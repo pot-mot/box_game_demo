@@ -10,6 +10,7 @@ export type EntityLocale = {
     'entity.magnet': string
     'entity.water_area': string
     'entity.area_control': string
+    'entity.diorama_control': string
     'entity.field_float': string
     'entity.field_wind': string
     'entity.field_gravity': string
@@ -187,7 +188,6 @@ export type EntityLocale = {
     'recipe.bridge': string
     'recipe.great_hall': string
     'recipe.keep': string
-    'recipe.garden': string
 
     /* ── 地形生成器 ── */
     'terrain_gen.fbm': string
@@ -204,6 +204,7 @@ export const entityZh: EntityLocale = {
     'entity.magnet': '磁力方块',
     'entity.water_area': '水体控制',
     'entity.area_control': '区域控制',
+    'entity.diorama_control': '箱庭',
     'entity.field_float': '浮力场',
     'entity.field_wind': '风场',
     'entity.field_gravity': '重力场',
@@ -381,7 +382,6 @@ export const entityZh: EntityLocale = {
     'recipe.bridge': '廊桥',
     'recipe.great_hall': '大殿',
     'recipe.keep': '主楼',
-    'recipe.garden': '箱庭',
 
     /* ── 地形生成器 ── */
     'terrain_gen.fbm': 'FBM 噪声',
@@ -398,6 +398,7 @@ export const entityEn: EntityLocale = {
     'entity.magnet': 'Magnet',
     'entity.water_area': 'Water Area Control',
     'entity.area_control': 'Area Control',
+    'entity.diorama_control': 'Diorama',
     'entity.field_float': 'Buoyancy Field',
     'entity.field_wind': 'Wind Field',
     'entity.field_gravity': 'Gravity Field',
@@ -575,7 +576,6 @@ export const entityEn: EntityLocale = {
     'recipe.bridge': 'Bridge',
     'recipe.great_hall': 'Great Hall',
     'recipe.keep': 'Keep',
-    'recipe.garden': 'Garden',
 
     /* ── Terrain generators ── */
     'terrain_gen.fbm': 'FBM Noise',

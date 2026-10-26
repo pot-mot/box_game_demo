@@ -1,4 +1,5 @@
 import {shallowRef, type ShallowRef} from 'vue'
+import type {OwnershipStore} from '../types/ownership_store.ts'
 import type {EntityInfoSource, EntityPanelInfo} from '../entity/common/types/entity_info.ts'
 import type {EntityType} from '../entity/constants.ts'
 import {focusPanel} from './entity_control_panel.ts'
@@ -12,6 +13,8 @@ export interface ElementListPanelOptions {
     /** 侧栏顶部位置（px）。 */
     readonly top?: number
     readonly debug?: DebugViewSource
+    readonly ownership?: OwnershipStore
+    readonly dioramaIdToEntityId?: (dioramaId: string) => number | undefined
 }
 
 const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRowSnapshot[]): boolean => {
@@ -21,6 +24,7 @@ const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRow
         const y = b[i]!
         if (
             x.key !== y.key ||
+            x.parentId !== y.parentId ||
             x.badgeLabel !== y.badgeLabel ||
             x.badgeColor !== y.badgeColor ||
             x.rowText !== y.rowText ||
@@ -36,13 +40,17 @@ const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRow
 export const refreshElementRows = (
     rows: ShallowRef<readonly ElementRowSnapshot[]>,
     sources: readonly Pick<EntityInfoSource, 'getSelectedId' | 'panelInfo'>[],
+    options: Pick<ElementListPanelOptions, 'ownership' | 'dioramaIdToEntityId'> = {},
 ): void => {
     const next: ElementRowSnapshot[] = []
     for (const source of sources) {
         const selId = source.getSelectedId()
         const list: readonly EntityPanelInfo[] = source.panelInfo
         for (const entry of list) {
+            const owner = entry.type === 'diorama' ? undefined
+                : options.ownership?.get({type: entry.type, runtimeId: entry.id})
             next.push({
+                parentId: owner && options.dioramaIdToEntityId?.(owner.dioramaId),
                 key: `${entry.type}-${entry.id}`,
                 id: entry.id,
                 type: entry.type,
@@ -118,5 +126,5 @@ export const setupElementListPanel = (
         },
     })
 
-    return () => refreshElementRows(rows, sources)
+    return () => refreshElementRows(rows, sources, options)
 }

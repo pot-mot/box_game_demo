@@ -3,11 +3,11 @@ import {computed, ref, type ShallowRef} from 'vue'
 import type {EntityType} from '../entity/constants.ts'
 import type {StringLocaleKey} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
-import Icon from './icons/Icon.vue'
 import PanelDisclosure from './PanelDisclosure.vue'
+import ElementListRow from './ElementListRow.vue'
 
 /** 实体列表分组标识（与展示名解耦，展示名走本地化） */
-const ENTITY_GROUPS = ['character', 'box', 'area', 'terrain', 'building', 'fragment', 'interactable', 'item', 'other'] as const
+const ENTITY_GROUPS = ['character', 'box', 'area', 'terrain', 'building', 'fragment', 'interactable', 'item', 'diorama', 'other'] as const
 type EntityGroup = typeof ENTITY_GROUPS[number]
 
 const TYPE_GROUPS: Record<EntityType, EntityGroup> = {
@@ -19,6 +19,7 @@ const TYPE_GROUPS: Record<EntityType, EntityGroup> = {
     'fragment/common': 'fragment',
     'interactable': 'interactable',
     item: 'item',
+    diorama: 'diorama',
 }
 
 const GROUP_LABELS: Record<EntityGroup, StringLocaleKey> = {
@@ -30,10 +31,12 @@ const GROUP_LABELS: Record<EntityGroup, StringLocaleKey> = {
     fragment: 'element.group.fragment',
     interactable: 'element.group.interactable',
     item: 'element.group.item',
+    diorama: 'element.group.diorama',
     other: 'element.group.other',
 }
 
 export interface ElementRowSnapshot {
+    readonly parentId?: number
     readonly key: string
     readonly id: number
     readonly type: EntityType
@@ -59,8 +62,17 @@ const toggleCollapsed = (): void => {
 }
 
 const groupedRows = computed(() => {
+    const children = new Map<number, ElementRowSnapshot[]>()
+    for (const row of props.rows.value) {
+        if (row.type === 'diorama') children.set(row.id, [])
+    }
     const map = new Map<EntityGroup, ElementRowSnapshot[]>()
     for (const row of props.rows.value) {
+        const nested = row.parentId === undefined ? undefined : children.get(row.parentId)
+        if (nested) {
+            nested.push(row)
+            continue
+        }
         const group = TYPE_GROUPS[row.type] ?? 'other'
         let list = map.get(group)
         if (list === undefined) {
@@ -72,7 +84,9 @@ const groupedRows = computed(() => {
     return ENTITY_GROUPS.map(group => ({
         group,
         labelKey: GROUP_LABELS[group],
-        items: map.get(group) ?? [],
+        items: (map.get(group) ?? []).map(row => ({
+            row, children: row.type === 'diorama' ? children.get(row.id) : undefined,
+        })),
     })).filter(section => section.items.length > 0)
 })
 
@@ -96,32 +110,12 @@ const isEmpty = computed(() => props.rows.value.length === 0)
                 >
                     {{ t(section.labelKey) }}
                 </div>
-                <div
-                    v-for="row in section.items"
-                    :key="row.key"
-                    class="dc-list-row"
-                    :class="{'is-selected': row.selected}"
-                    :data-id="String(row.id)"
-                    :data-type="row.type"
-                    :tabindex="props.onDelete === undefined ? 0 : undefined"
-                    :role="props.onDelete === undefined ? 'button' : undefined"
-                    @click="props.onSelect(row.type, row.id)"
-                    @keydown.enter.self="props.onSelect(row.type, row.id)"
-                    @keydown.space.self.prevent="props.onSelect(row.type, row.id)"
-                    @mouseenter="props.onHover?.(row.type, row.id)"
-                >
-                    <span class="dc-list-badge" :style="{background: row.badgeColor}">{{ row.badgeLabel }}</span>
-                    <span class="dc-list-info">{{ row.rowText }}</span>
-                    <button
-                        v-if="props.onDelete !== undefined"
-                        type="button"
-                        class="dc-list-del ep-del"
-                        :title="t('element.delete')"
-                        @click.stop="props.onDelete?.(row.type, row.id)"
-                    >
-                        <Icon name="close" size="sm" />
-                    </button>
-                </div>
+                <template v-for="{row, children} in section.items" :key="row.key">
+                    <ElementListRow :row="row" :actions="props" />
+                    <div v-if="children?.length" class="dc-list dc-list-children">
+                        <ElementListRow v-for="child in children" :key="child.key" :row="child" :actions="props" />
+                    </div>
+                </template>
             </div>
             <div v-if="isEmpty" class="dc-list-empty">
                 {{ t('element.empty') }}
@@ -154,29 +148,9 @@ const isEmpty = computed(() => props.rows.value.length === 0)
     padding-top: 0;
 }
 
-.dc-list-row {
-    display: flex;
-    align-items: center;
-    gap: var(--dc-space-1);
-    padding: 2px var(--dc-space-1);
-    border-radius: var(--dc-radius-sm);
-    cursor: pointer;
-    transition: background var(--dc-transition);
-}
-
-.dc-list-row:hover {
-    background: var(--dc-bg-3);
-}
-
-.dc-list-row.is-selected {
-    background: color-mix(in srgb, var(--dc-blue) 32%, transparent);
-}
-
-.dc-list-badge {
-    font-size: var(--dc-fs-10);
-    padding: 1px var(--dc-space-1);
-    border-radius: var(--dc-radius-sm);
-    margin-right: var(--dc-space-1);
-    color: var(--dc-text);
+.dc-list-children {
+    margin-left: var(--dc-space-2);
+    padding-left: var(--dc-space-2);
+    border-left: 1px solid var(--dc-border);
 }
 </style>

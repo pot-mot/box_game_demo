@@ -8,6 +8,7 @@
 - 功能滚动容器统一 `scrollbar-gutter:stable`（`.dc-scroll`）；装饰用 SVG 图标（`src/ui/icons/Icon.vue` / `src/ui/icons/sprite.ts`，禁止 Unicode/emoji 图标）。
 - UI 文案禁止硬编码：Vue 组件一律经 `src/i18n/vue.ts` 的 `useI18n()` 取用，非 Vue 逻辑经 `src/i18n/index.ts` 的 `translate()` 取用。
 - 迁移或修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。
+- 元素列表的箱庭子实体使用 `.dc-list-children` 缩进容器，不新增硬编码间距；归属关系来自 `OwnershipStore`。
 - 实体属性面板经 `PanelContext.update` 逐帧刷新动态字段（坐标 / 朝向 / 当前生命 / 当前韧性 / 原点等）：仅跳过当前聚焦、或已被编辑但尚未 Apply 的输入框，避免覆盖用户输入；`Apply` 或重新渲染后恢复实时刷新。
 
 ## Vue 3 UI 组织
