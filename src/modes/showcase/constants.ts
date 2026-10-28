@@ -407,3 +407,7 @@ export const GROUNDING_STAGE = {
     speed: 1.3, limit: 2, spawnClearance: 0.1, normalLength: 0.28,
     maxSlope: 20, defaultSlope: 8, sampleCount: 100, hudInterval: 0.1,
 } as const
+
+/* 建筑生成过程单步演示 */
+export const BUILDING_STEP_INTERVAL = 0.12
+export const BUILDING_DEFAULT_OPS_PER_STEP = 16

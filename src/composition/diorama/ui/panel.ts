@@ -45,6 +45,7 @@ const createSection = (key: StringLocaleKey): HTMLElement => {
 
 const RECIPE_LABELS: Record<string, StringLocaleKey> = {
     fortress: 'diorama.recipe.fortress',
+    dungeon: 'diorama.recipe.dungeon',
 }
 
 const NODE_KIND_LABELS: Record<DioramaNode['kind'], StringLocaleKey> = {

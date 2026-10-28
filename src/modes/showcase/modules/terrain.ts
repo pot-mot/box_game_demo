@@ -7,6 +7,10 @@ import {createSharedWorld} from '../../../physics/world.ts'
 import {setupTerrain} from '../../../entity/terrain/common/physics/world.ts'
 import {setupBuildingGenerator} from '../../../entity/building_generator/world.ts'
 import type {BuildingGeneratorContext} from '../../../entity/building_generator/types/index.ts'
+import {BUILDING_RECIPE_IDS} from '../../../entity/building_generator/types/index.ts'
+import {RECIPE_LABELS} from '../../../entity/building_generator/ui/labels.ts'
+import type {BuildingConfig} from '../../../entity/building_generator/validation.ts'
+import {captureBuildingOps, type BuildingBlockOp} from '../building_generation_ops.ts'
 import {
     TERRAIN_GRID_SIZE,
     TERRAIN_CELL_SIZE,
@@ -15,12 +19,12 @@ import {
     TERRAIN_FRICTION,
     TERRAIN_DEFAULT_GENERATOR,
     TERRAIN_GENERATORS,
-    BUILDING_GRID_COLUMNS,
-    BUILDING_GRID_SPACING,
     TERRAIN_CAMERA_DISTANCE,
     TERRAIN_CAMERA_TARGET_Y,
+    BUILDING_STEP_INTERVAL,
+    BUILDING_DEFAULT_OPS_PER_STEP,
 } from '../constants.ts'
-import {ref} from 'vue'
+import {reactive, ref} from 'vue'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import TerrainPanel from './TerrainPanel.vue'
@@ -33,52 +37,35 @@ const GENERATOR_LABELS: Record<string, StringLocaleKey> = {
     flat: 'terrain_gen.flat',
 }
 
-/** 建筑配方 id → 文案键（复用编辑模式 recipe.*） */
-const RECIPE_LABELS: Record<string, StringLocaleKey> = {
-    house: 'recipe.house',
-    tower: 'recipe.tower',
-    wall: 'recipe.wall',
-    platform: 'recipe.platform',
-    ruin: 'recipe.ruin',
-    tree: 'recipe.tree',
-    stairs: 'recipe.stairs',
-    spiral_stairs: 'recipe.spiral_stairs',
-    bridge: 'recipe.bridge',
-    great_hall: 'recipe.great_hall',
-    keep: 'recipe.keep',
+interface SizeSpec {
+    readonly x: number
+    readonly y: number
+    readonly z: number
 }
 
-interface RecipeSpec {
-    readonly recipe: string
-    readonly sizeX: number
-    readonly sizeY: number
-    readonly sizeZ: number
+/** 各配方默认初始化尺寸 */
+const RECIPE_SIZES: Record<string, SizeSpec> = {
+    house: {x: 8, y: 5, z: 8},
+    tower: {x: 6, y: 12, z: 6},
+    wall: {x: 10, y: 3, z: 1},
+    platform: {x: 8, y: 1, z: 8},
+    ruin: {x: 8, y: 5, z: 8},
+    tree: {x: 5, y: 7, z: 5},
+    stairs: {x: 6, y: 8, z: 6},
+    spiral_stairs: {x: 7, y: 10, z: 7},
+    bridge: {x: 12, y: 6, z: 5},
+    great_hall: {x: 12, y: 8, z: 12},
+    keep: {x: 14, y: 12, z: 14},
+    dungeon: {x: 44, y: 20, z: 44},
 }
 
-/** 展示的全部建筑配方（尺寸按配方特征给出；生成器内部对最小尺寸有保护） */
-const RECIPE_SPECS: readonly RecipeSpec[] = [
-    {recipe: 'house', sizeX: 8, sizeY: 5, sizeZ: 8},
-    {recipe: 'tower', sizeX: 6, sizeY: 12, sizeZ: 6},
-    {recipe: 'wall', sizeX: 10, sizeY: 3, sizeZ: 1},
-    {recipe: 'platform', sizeX: 8, sizeY: 1, sizeZ: 8},
-    {recipe: 'ruin', sizeX: 8, sizeY: 5, sizeZ: 8},
-    {recipe: 'tree', sizeX: 5, sizeY: 7, sizeZ: 5},
-    {recipe: 'stairs', sizeX: 6, sizeY: 8, sizeZ: 6},
-    {recipe: 'spiral_stairs', sizeX: 7, sizeY: 10, sizeZ: 7},
-    {recipe: 'bridge', sizeX: 12, sizeY: 6, sizeZ: 5},
-    {recipe: 'great_hall', sizeX: 12, sizeY: 8, sizeZ: 12},
-    {recipe: 'keep', sizeX: 14, sizeY: 12, sizeZ: 14},
-]
+const sizeOf = (recipe: string): SizeSpec => RECIPE_SIZES[recipe] ?? {x: 8, y: 5, z: 8}
 
 /**
  * 复杂地形与建筑子模块。
  *
- * 内容：一片 FBM 起伏地形 + 全部 11 种建筑生成配方（平房 / 塔楼 / 城墙 / 平台 / 废墟 / 树木 / 阶梯 / 旋转楼梯 /
- * 廊桥 / 大殿 / 主楼）按网格摆放，建筑基座自动贴合地形高度。面板可切换地形生成器（FBM / 正弦 / 阶梯 /
- * 平坦）与「随机重建」——切换生成器会重铺地形并按新高度重新放置全部建筑。
- *
- * 使用生产同一套 `setupTerrain` + `setupBuildingGenerator`（体素块存储、贪心网格合并、粗 LOD、按距离卸载、
- * 近处 trimesh 碰撞体）；每帧调用 `building.updateView(camera, dt)` 摊还构建分块网格。起到地形 / 建筑系统的人员测试效果。
+ * 通过下拉选择单个建筑配方，调整种子 / 尺寸 / 地形，并用「单步 / 播放」观察体素生成过程。
+ * 使用生产同一套 terrain + building generator（块存储、贪心合并、LOD、trimesh 碰撞）。
  */
 export const terrainModule: ShowcaseModule = {
     id: 'terrain',
@@ -94,7 +81,14 @@ export const terrainModule: ShowcaseModule = {
         sceneCtx.orbit.setDistance(TERRAIN_CAMERA_DISTANCE)
 
         let generatorId = TERRAIN_DEFAULT_GENERATOR
-        let seed = 1
+        const form = reactive({
+            recipe: 'house', seed: '1', sizeX: '', sizeY: '', sizeZ: '',
+            ops: String(BUILDING_DEFAULT_OPS_PER_STEP), playing: false, cursor: 0, total: 0,
+        })
+        let worldId: number | undefined
+        let ops: BuildingBlockOp[] = []
+        let stepTimer = 0
+
         const terrainId = terrain.add(
             {
                 gridSize: TERRAIN_GRID_SIZE,
@@ -107,28 +101,50 @@ export const terrainModule: ShowcaseModule = {
             0, 0, 0,
         ).id
 
-        const placed: number[] = []
-        const placeBuildings = (): void => {
-            for (const id of placed) building.remove(id)
-            placed.length = 0
-            for (let i = 0; i < RECIPE_SPECS.length; i++) {
-                const spec = RECIPE_SPECS[i]
-                if (spec === undefined) continue
-                const col = i % BUILDING_GRID_COLUMNS
-                const row = Math.floor(i / BUILDING_GRID_COLUMNS)
-                const x = (col - (BUILDING_GRID_COLUMNS - 1) / 2) * BUILDING_GRID_SPACING
-                const z = (row - (Math.ceil(RECIPE_SPECS.length / BUILDING_GRID_COLUMNS) - 1) / 2) * BUILDING_GRID_SPACING
-                const y = (terrain.getHeightAt(x, z, 20) ?? 0) + 0.05
-                const world = building.add(
-                    {recipe: spec.recipe, seed, sizeX: spec.sizeX, sizeY: spec.sizeY, sizeZ: spec.sizeZ},
-                    x, y, z,
-                )
-                placed.push(world.id)
+        const activeGenerator = ref(generatorId)
+        const applyBatch = (): void => {
+            const opsPerStep = Math.max(1, Number.parseInt(form.ops, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
+            if (worldId === undefined || form.cursor >= ops.length) {
+                form.playing = false
+                return
             }
+            const count = Math.max(1, Math.min(opsPerStep, ops.length - form.cursor))
+            for (let i = 0; i < count; i++) {
+                const op = ops[form.cursor + i]
+                if (op !== undefined) building.setBlock(worldId, op.x, op.y, op.z, op.material)
+            }
+            form.cursor += count
+            if (form.cursor >= ops.length) form.playing = false
         }
 
-        /* —— 面板（左侧）：地形生成器切换 + 随机重建 + 建筑清单 —— */
-        const activeGenerator = ref(generatorId)
+        const regenerate = (): void => {
+            const {recipe} = form
+            const defaults = sizeOf(recipe)
+            const sizeX = Math.max(1, Number.parseInt(form.sizeX, 10) || defaults.x)
+            const sizeY = Math.max(1, Number.parseInt(form.sizeY, 10) || defaults.y)
+            const sizeZ = Math.max(1, Number.parseInt(form.sizeZ, 10) || defaults.z)
+            const seed = Number.parseInt(form.seed, 10) || 0
+            const config: BuildingConfig = {recipe, seed, sizeX, sizeY, sizeZ}
+            Object.assign(form, {seed: String(seed), sizeX: String(sizeX), sizeY: String(sizeY), sizeZ: String(sizeZ)})
+            form.playing = false
+            stepTimer = 0
+            if (worldId !== undefined) {
+                building.remove(worldId)
+                worldId = undefined
+            }
+            const y = (terrain.getHeightAt(0, 0, 20) ?? 0) + 0.05
+            const world = building.add(config, 0, y, 0)
+            worldId = world.id
+            ops = captureBuildingOps(config)
+            /* 先清掉完整生成结果，再从第一块开始逐步回放 */
+            for (const op of ops) building.setBlock(world.id, op.x, op.y, op.z)
+            form.cursor = 0
+            form.total = ops.length
+            const maxSize = Math.max(sizeX, sizeY, sizeZ)
+            sceneCtx.orbit.target.set(sizeX / 2, y + sizeY / 2, sizeZ / 2)
+            sceneCtx.orbit.setDistance(Math.max(TERRAIN_CAMERA_DISTANCE, maxSize * 1.6 + 12))
+        }
+
         const applyGenerator = (next: string): void => {
             generatorId = next
             activeGenerator.value = next
@@ -140,22 +156,33 @@ export const terrainModule: ShowcaseModule = {
                 friction: TERRAIN_FRICTION,
                 generatorId,
             })
-            placeBuildings()
+            regenerate()
         }
-        applyGenerator(generatorId)
-
+        const selectRecipe = (recipe: string): void => {
+            const size = sizeOf(recipe)
+            form.recipe = recipe
+            form.sizeX = String(size.x)
+            form.sizeY = String(size.y)
+            form.sizeZ = String(size.z)
+            form.ops = String(recipe === 'dungeon' ? Math.max(BUILDING_DEFAULT_OPS_PER_STEP, 128) : BUILDING_DEFAULT_OPS_PER_STEP)
+            regenerate()
+        }
+        selectRecipe(form.recipe)
         const panelHandle = mountVue(TerrainPanel, {
             generators: TERRAIN_GENERATORS.map(id => ({id, labelKey: GENERATOR_LABELS[id]})),
             activeGenerator,
-            recipes: RECIPE_SPECS.map(spec => ({id: spec.recipe, labelKey: RECIPE_LABELS[spec.recipe]})),
+            recipes: BUILDING_RECIPE_IDS.map(id => ({id, labelKey: RECIPE_LABELS[id]})),
+            form,
             onSelectGenerator: applyGenerator,
-            onReseed: () => {
-                seed = Math.floor(Math.random() * 1_000_000) + 1
-                placeBuildings()
+            onSelectRecipe: selectRecipe,
+            onRegenerate: regenerate,
+            onStep: applyBatch,
+            onPlay: () => {
+                if (form.cursor >= ops.length) regenerate()
+                form.playing = !form.playing
             },
         })
 
-        /* 点击聚焦：命中建筑体素网格即把相机飞向该建筑（聚焦距离与标记环随建筑尺寸） */
         const focus = setupClickFocus<number>({
             scene: sceneCtx.scene,
             camera: sceneCtx.camera,
@@ -182,7 +209,15 @@ export const terrainModule: ShowcaseModule = {
         })
 
         const updater = (dt: number): void => {
-            /* 静态建筑不参与物理步进：每帧更新可见性 / 分块网格 / 近处碰撞体 */
+            if (form.playing) {
+                stepTimer += dt
+                while (form.playing && stepTimer >= BUILDING_STEP_INTERVAL) {
+                    stepTimer -= BUILDING_STEP_INTERVAL
+                    applyBatch()
+                }
+            } else {
+                stepTimer = 0
+            }
             building.updateView(sceneCtx.camera, dt)
             sceneCtx.followGrid()
             sceneCtx.orbit.update(dt)

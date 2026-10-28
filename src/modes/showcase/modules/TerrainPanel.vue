@@ -13,9 +13,26 @@ const props = defineProps<{
     readonly activeGenerator: Ref<string>
     readonly recipes: ReadonlyArray<{readonly id: string; readonly labelKey?: StringLocaleKey}>
     readonly onSelectGenerator: (id: string) => void
-    readonly onReseed: () => void
+    readonly form: {
+        recipe: string
+        seed: string
+        sizeX: string
+        sizeY: string
+        sizeZ: string
+        ops: string
+        playing: boolean
+        cursor: number
+        total: number
+    }
+    readonly onSelectRecipe: (recipe: string) => void
+    readonly onRegenerate: () => void
+    readonly onStep: () => void
+    readonly onPlay: () => void
 }>()
 
+const form = props.form
+const fields = ['seed', 'sizeX', 'sizeY', 'sizeZ', 'ops'] as const
+const labels = ['showcase.terrain.seed', 'panel.x', 'panel.y', 'panel.z', 'showcase.terrain.ops_per_step'] as const
 const {t} = useI18n()
 
 const blurTarget = (e: MouseEvent): void => {
@@ -46,17 +63,26 @@ const blurTarget = (e: MouseEvent): void => {
                 {{ gen.labelKey !== undefined ? t(gen.labelKey) : gen.id }}
             </button>
         </div>
-        <button type="button" class="sch-ter-btn" @click="props.onReseed(); blurTarget($event)">
-            {{ t('showcase.terrain.reseed') }}
-        </button>
-        <div class="sch-ter-section">
-            {{ t('showcase.terrain.recipes') }}
-        </div>
-        <div class="sch-ter-list">
-            <span v-for="spec in props.recipes" :key="spec.id" class="sch-ter-chip">
+        <div class="sch-ter-section">{{ t('showcase.terrain.building') }}</div>
+        <select id="showcase-terrain-recipe" v-model="form.recipe" class="dc-select" @change="props.onSelectRecipe(form.recipe)">
+            <option v-for="spec in props.recipes" :key="spec.id" :value="spec.id">
                 {{ spec.labelKey !== undefined ? t(spec.labelKey) : spec.id }}
-            </span>
+            </option>
+        </select>
+        <label v-for="(key, i) in fields" :key="key" class="dc-label">
+            {{ t(labels[i]!) }}
+            <input :id="'showcase-terrain-' + key.replace('size', 'size-').toLowerCase()" class="dc-input sch-ter-input"
+                type="number" :value="form[key]" @input="form[key] = ($event.target as HTMLInputElement).value" />
+        </label>
+        <div class="sch-ter-tabs">
+            <button class="sch-ter-btn" @click="props.onRegenerate(); blurTarget($event)">{{ t('showcase.terrain.regenerate') }}</button>
+            <button class="sch-ter-btn" :disabled="form.playing || form.cursor >= form.total" @click="props.onStep(); blurTarget($event)">{{ t('showcase.terrain.step') }}</button>
+            <button class="sch-ter-btn" :disabled="!form.total" @click="props.onPlay(); blurTarget($event)">
+                {{ t(form.playing ? 'showcase.terrain.pause' : form.cursor >= form.total ? 'showcase.terrain.reset' : 'showcase.terrain.play') }}
+            </button>
+            <button class="sch-ter-btn" @click="props.onRegenerate(); blurTarget($event)">{{ t('showcase.terrain.reset') }}</button>
         </div>
+        <div class="sch-ter-progress">{{ t({key: 'showcase.terrain.progress', args: [String(form.cursor), String(form.total)]}) }}</div>
     </div>
 </template>
 
@@ -81,9 +107,5 @@ const blurTarget = (e: MouseEvent): void => {
     border-radius: var(--dc-radius); padding: 4px 12px; cursor: pointer; font: inherit; margin-top: 6px;
 }
 .sch-ter-btn:hover { background: var(--dc-bg-2); border-color: var(--dc-border-strong); }
-.sch-ter-list { max-height: 32vh; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.sch-ter-chip {
-    background: var(--dc-bg-1); border: 1px solid var(--dc-border); border-radius: var(--dc-radius);
-    padding: 2px 8px; font-size: 11px; color: var(--dc-text-dim);
-}
+.sch-ter-input { width: 50%; }
 </style>

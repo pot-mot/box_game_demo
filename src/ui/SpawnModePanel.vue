@@ -13,6 +13,7 @@ const MODES: readonly SpawnMode[] = [
     'building_generator',
     'interactable',
     'diorama',
+    'slope_block',
 ]
 
 const MODE_LABELS: Record<SpawnMode, StringLocaleKey> = {
@@ -23,6 +24,7 @@ const MODE_LABELS: Record<SpawnMode, StringLocaleKey> = {
     'building_generator': 'spawn.building',
     'interactable': 'spawn.interactable',
     'diorama': 'spawn.diorama',
+    'slope_block': 'spawn.slope_block',
 }
 
 const props = defineProps<{

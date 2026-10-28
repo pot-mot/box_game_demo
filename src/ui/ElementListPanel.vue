@@ -7,7 +7,7 @@ import PanelDisclosure from './PanelDisclosure.vue'
 import ElementListRow from './ElementListRow.vue'
 
 /** 实体列表分组标识（与展示名解耦，展示名走本地化） */
-const ENTITY_GROUPS = ['character', 'box', 'area', 'terrain', 'building', 'fragment', 'interactable', 'item', 'diorama', 'other'] as const
+const ENTITY_GROUPS = ['character', 'box', 'area', 'terrain', 'building', 'fragment', 'interactable', 'item', 'diorama', 'slope', 'other'] as const
 type EntityGroup = typeof ENTITY_GROUPS[number]
 
 const TYPE_GROUPS: Record<EntityType, EntityGroup> = {
@@ -20,6 +20,7 @@ const TYPE_GROUPS: Record<EntityType, EntityGroup> = {
     'interactable': 'interactable',
     item: 'item',
     diorama: 'diorama',
+    slope_block: 'slope',
 }
 
 const GROUP_LABELS: Record<EntityGroup, StringLocaleKey> = {
@@ -32,6 +33,7 @@ const GROUP_LABELS: Record<EntityGroup, StringLocaleKey> = {
     interactable: 'element.group.interactable',
     item: 'element.group.item',
     diorama: 'element.group.diorama',
+    slope: 'element.group.slope',
     other: 'element.group.other',
 }
 
