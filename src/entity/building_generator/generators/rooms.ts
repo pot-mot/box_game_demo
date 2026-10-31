@@ -1,5 +1,7 @@
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
 import type {BuildingConfig} from '../validation.ts'
+import {floorSlab} from './architecture.ts'
+import {clampBlockWriter} from './bounds.ts'
 import {createRng} from './rng.ts'
 import type {BlockWriter} from './structures.ts'
 
@@ -234,6 +236,8 @@ export const generateRoomBuildingLayout = (
 
     const firstRoom = rooms[0]
     const door = options.door === true && firstRoom !== undefined ? findFrontDoor(firstRoom) : undefined
+    /* 屋顶锚点不得超出配置的 Y 范围（极小尺寸时 sy 会被抬到 3） */
+    const topY = Math.max(0, Math.trunc(config.sizeY) - 1)
     const anchors: RoomAnchorPlan[] = []
     if (door !== undefined) {
         anchors.push({id: 'door', position: [door.x + 0.5, door.floorY, door.z + 0.5], dir: '-z'})
@@ -242,12 +246,12 @@ export const generateRoomBuildingLayout = (
     for (const room of rooms) {
         anchors.push({id: room.id, position: [room.centerX, room.floorY, room.centerZ], dir: '+z'})
         anchors.push({id: `interior_${room.id}`, position: [room.centerX, room.floorY, room.centerZ], dir: '+z'})
-        anchors.push({id: `roof_${room.id}`, position: [room.centerX, sy - 1, room.centerZ], dir: '+z'})
+        anchors.push({id: `roof_${room.id}`, position: [room.centerX, topY, room.centerZ], dir: '+z'})
     }
     if (rooms.length > 0) {
         const center = rooms[0]
         anchors.push({id: 'interior', position: [center.centerX, center.floorY, center.centerZ], dir: '+z'})
-        anchors.push({id: 'roof', position: [center.centerX, sy - 1, center.centerZ], dir: '+z'})
+        anchors.push({id: 'roof', position: [center.centerX, topY, center.centerZ], dir: '+z'})
     }
 
     return {rooms, door, anchors}
@@ -259,14 +263,18 @@ const isBoundary = (room: RoomPlan, x: number, z: number): boolean =>
     !room.cells.has(key(x, z + 1)) ||
     !room.cells.has(key(x, z - 1))
 
-/** 写入房间地板 / 边界墙 / 天花板，并处理门洞与废墟化 */
+/** 写入房间地板 / 边界墙 / 天花板 / 完整底面，并处理门洞与废墟化 */
 export const writeRoomBuilding = (
     config: BuildingConfig,
-    writer: BlockWriter,
+    rawWriter: BlockWriter,
     layout: RoomBuildingLayout,
     options: RoomBuildingOptions,
 ): void => {
-    const sy = Math.max(3, config.sizeY)
+    const sizeX = Math.max(1, Math.trunc(config.sizeX))
+    const sizeY = Math.max(1, Math.trunc(config.sizeY))
+    const sizeZ = Math.max(1, Math.trunc(config.sizeZ))
+    const writer = clampBlockWriter(rawWriter, sizeX, sizeY, sizeZ)
+    const sy = Math.max(3, sizeY)
     const rng = createRng(config.seed ^ 0x9e3779b9)
     const ceilingY = sy - 1
     for (const room of layout.rooms) {
@@ -296,6 +304,20 @@ export const writeRoomBuilding = (
                 }
                 if (rng() < ruin * 0.6) writer.clear(x, ceilingY, z)
             }
+        }
+    }
+
+    /* 完整底面：铺满请求的 X/Z 范围并最后写入，保证四边与原点均有砖块贴合，
+     * 不会被房间清空 / 门洞 / 废墟坍塌挖掉。 */
+    floorSlab(writer, 0, 0, 0, sizeX, sizeZ, options.floorMaterial)
+
+    /* 底面写入后重新打开门洞：保留 y=0 底板，门洞从底面上方开始，保持可通行；
+     * 不超过天花板，避免在极矮建筑上把屋顶打穿。 */
+    if (layout.door !== undefined) {
+        const doorStartY = Math.max(1, layout.door.floorY)
+        for (let dy = 0; dy < 2; dy++) {
+            const y = doorStartY + dy
+            if (y < ceilingY) writer.clear(layout.door.x, y, layout.door.z)
         }
     }
 }

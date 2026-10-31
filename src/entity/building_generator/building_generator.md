@@ -59,6 +59,7 @@
 - `rng.ts`：种子化 mulberry32，保证同配置生成确定性结果。
 - `structures.ts`：顶层配方 `house` / `tower` / `wall` / `platform` / `ruin` / `tree` / `stairs` / `spiral_stairs` / `bridge` / `great_hall` / `keep` / `dungeon` 共 12 种，均以局部坐标经 `BlockWriter.set/clear` 写入。
 - `rooms.ts`：`house` / `tower` / `ruin` 共用的基础不规则房间布局——多个不重叠的闭合折线房间、每间随机地板高度、边界墙与天花板，支持正面门洞与废墟随机坍塌。
+    - 与地牢一致，`writeRoomBuilding` 最后写入 `y=0` 的完整 `sizeX × sizeZ` 底面，保证从局部原点向 `+x / +z` 都贴到边缘；写入经 `clampBlockWriter` 限制在请求尺寸内，门洞在底面之上重新打开以保持通行。
 - 配置 `BuildingConfig = {recipe, seed, sizeX, sizeY, sizeZ}`（见 `validation.ts`）。
 - 新增配方：在 `structures.ts` 实现 `GeneratorFn` 并登记到 `RECIPES`；未知配方回退 `house`。
 - **生成配方只用于创作期**；存档以显式体素数据为准（见第七节），与生成器代码版本解耦。
@@ -130,6 +131,7 @@
 |------|------|
 | `entity/building_generator/world.ts` | 实体源：增删、选中、体素拾取、存读档、每帧视图更新 |
 | `entity/building_generator/generators/rooms.ts` | 基础不规则房间布局（house / tower / ruin）与写入 |
+| `entity/building_generator/generators/bounds.ts` | 体素写入范围兜底（限制在请求的 sizeX / sizeY / sizeZ 内） |
 | `entity/building_generator/generators/anchors.ts` | 按配方推导默认连接锚点（门 / 楼梯 / 桥端 / 角塔 / 室内 / 屋顶 / 地牢房间与交互物） |
 | `entity/building_generator/generators/dungeon.ts` | 地牢布局求解与体素写入（不规则房间 / 连接 / 垂直交通） |
 | `entity/building_generator/edit/brush.ts` | 建造笔刷：体素拾取 → 放置 / 擦除 / 道具 / 区域填充 / 材质替换 / 预制体 |
@@ -172,6 +174,10 @@
 - **结构原语**（`generators/architecture.ts`）：`BlockWriter` 只有轴对齐 `set/clear`，所有旋转/镜像在结构函数内部做坐标变换；统一辅助 `rotateQuarter(x, z, q)`（局部 (x,z) 绕原点顺时针 q×90°）。函数：`stairs`（每级 `rise=1`）、`spiralStairs`（极坐标逐格、半径随高增大）、`pillar`、`dougong`（柱顶交错木构）、`pitchedRoof`（双坡、檐口外扩 1 格成飞檐）、`corridor`（两点曼哈顿折线走道，跨沟壑自动补支柱至调用方给定地面高度）、`floorSlab`。
 - **配方**（`generators/structures.ts`，`generateBuilding` 未知配方回退 `house`）：顶层配方共 12 种，包含 `house` / `tower` / `wall` / `platform` / `ruin` / `tree` / `stairs` / `spiral_stairs` / `bridge` / `great_hall` / `keep` / `dungeon`；新配方自动出现在编辑面板与笔刷下拉。
 - **地牢配方**（`generators/dungeon.ts`）：程序化不规则房间 / 地板高度 / 墙体 / 天花板 / 廊道 / 楼梯 / 门洞 / 升降梯竖井 / 旋转楼梯；布局可由 `generateDungeonLayout(config)` 读取，供箱庭组合层生成交互物锚点。
+    - **严格按配置尺寸生成**：`sizeX` / `sizeZ` 独立生效（不再压成正方形、不再夹取 24..48），`sizeY` 决定层数与墙高上限；房间边距按尺寸自适应。
+    - **底面铺满**：最后一层写入 `y=0` 的完整 `sizeX × sizeZ` 地板，保证从局部原点 `(0,0,0)` 向 `+x / +z` 都至少有一块砖贴到 `sizeX-1` / `sizeZ-1` 边缘；因此建筑世界原点即底面最小角，编辑模式点击的 `x/y/z` 就是生成起点。
+    - **顶层顶满**：每层天花板受 `sizeY - 1` 约束，且最顶层强制把天花板顶到 `sizeY - 1`，保证 `+Y` 边缘有砖块。
+    - **越界兜底**：`writeDungeon` / `writeRoomBuilding` 均经 `generators/bounds.ts` 的 `clampBlockWriter` 过滤写入，实际体素恒在 `(0,0,0)..(sizeX-1,sizeY-1,sizeZ-1)` 内。
 - **组合层端口**：`BuildingGeneratorContext` 提供 `add(..., yawQuarter?)`、声明式 `stampStructure(id, spec)`、按配方查询锚点 `getAnchors(id)`，以及返回 `BuildingWorld[]` 的 `loadSaveWorlds`。箱庭组合层只能经这些公开端口生成 / 变形建筑，不得直接操作 `ChunkStore` 或复制配方几何。
 - **性能**：大体量生成会让上千 chunk 变脏；渲染/物理每帧分别最多重建 4/2 个 chunk（摊还，生成后首次可见有数秒渐次构建）。生成器写入不走 `MAX_FILL_BLOCKS`（该限制仅交互式区域工具）。静态建筑不参与物理步进，可见性由 `updateView` 维护。
 - **存档解耦**：只存显式体素（palette + RLE），配方变更不影响旧档；交互物落点不随建筑存档保存，建筑加载后交互物以自身存档条目恢复。

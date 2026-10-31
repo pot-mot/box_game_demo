@@ -40,7 +40,55 @@ describe('基础不规则房间布局', () => {
         expect([...blocks.values()].some(material => material === 'brick')).toBe(true)
         expect([...blocks.values()].some(material => material === 'tile')).toBe(true)
         const door = layout.door!
-        expect(blocks.has(`${door.x},${door.floorY},${door.z}`)).toBe(false)
+        expect(blocks.has(`${door.x},${Math.max(1, door.floorY)},${door.z}`)).toBe(false)
+    })
+
+    it('底面铺满请求范围，且全部体素不越界', () => {
+        const rectangular = {...config, sizeX: 10, sizeY: 6, sizeZ: 7}
+        const blocks = new Map<string, SurfaceMaterialId>()
+        const writer: BlockWriter = {
+            set: (x, y, z, material) => { blocks.set(`${x},${y},${z}`, material) },
+            clear: (x, y, z) => { blocks.delete(`${x},${y},${z}`) },
+        }
+        const layout = generateRoomBuildingLayout(rectangular, HOUSE_ROOM_OPTIONS)
+        writeRoomBuilding(rectangular, writer, layout, HOUSE_ROOM_OPTIONS)
+
+        for (const cell of blocks.keys()) {
+            const [x, y, z] = cell.split(',').map(Number)
+            expect(x).toBeGreaterThanOrEqual(0)
+            expect(x).toBeLessThan(rectangular.sizeX)
+            expect(y).toBeGreaterThanOrEqual(0)
+            expect(y).toBeLessThan(rectangular.sizeY)
+            expect(z).toBeGreaterThanOrEqual(0)
+            expect(z).toBeLessThan(rectangular.sizeZ)
+        }
+
+        /* 底面 y=0 必须铺满完整 X/Z 范围，四边与原点都有砖块贴合 */
+        for (let x = 0; x < rectangular.sizeX; x++) {
+            for (let z = 0; z < rectangular.sizeZ; z++) {
+                expect(blocks.get(`${x},0,${z}`)).toBe(HOUSE_ROOM_OPTIONS.floorMaterial)
+            }
+        }
+    })
+
+    it('极小尺寸仍只生成请求范围内的底面', () => {
+        const tiny = {...config, sizeX: 2, sizeY: 1, sizeZ: 3}
+        const blocks = new Map<string, SurfaceMaterialId>()
+        const writer: BlockWriter = {
+            set: (x, y, z, material) => { blocks.set(`${x},${y},${z}`, material) },
+            clear: (x, y, z) => { blocks.delete(`${x},${y},${z}`) },
+        }
+        writeRoomBuilding(tiny, writer, {rooms: [], door: undefined, anchors: []}, HOUSE_ROOM_OPTIONS)
+        expect(blocks.size).toBe(6)
+        for (const cell of blocks.keys()) {
+            const [x, y, z] = cell.split(',').map(Number)
+            expect(x).toBeGreaterThanOrEqual(0)
+            expect(x).toBeLessThan(tiny.sizeX)
+            expect(y).toBeGreaterThanOrEqual(0)
+            expect(y).toBeLessThan(tiny.sizeY)
+            expect(z).toBeGreaterThanOrEqual(0)
+            expect(z).toBeLessThan(tiny.sizeZ)
+        }
     })
 
     it('同种子布局确定', () => {

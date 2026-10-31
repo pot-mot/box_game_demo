@@ -141,7 +141,7 @@ interface DioramaBlueprint {
 ## 扩展指南
 
 1. **新增配方**：在 `recipes/` 实现 `(seed) => DioramaBlueprint` 并登记到 `recipes/index.ts`；在 i18n 增加 `diorama.recipe.<id>`。
-2. **地牢配方**：房间 / 廊道 / 楼梯由 `entity/building_generator/generators/dungeon.ts` 写入体素；门 / 闸门 / 升降梯 / 开关通过 `generateDungeonLayout` 的锚点转换为人口规则，组合层不直接写交互物。
+2. **地牢配方**：房间 / 廊道 / 楼梯由 `entity/building_generator/generators/dungeon.ts` 写入体素；门 / 闸门 / 升降梯 / 开关通过 `generateDungeonLayout` 的锚点转换为人口规则，组合层不直接写交互物。地牢严格按节点 `sizeX / sizeY / sizeZ` 生成，底面铺满 `sizeX × sizeZ` 且最小角对齐节点原点，因此箱庭生成点的 `x / y / z` 即底面起点；顶层天花板顶到 `sizeY - 1`。`house / tower / ruin`（`rooms.ts`）同样铺满请求底面并限制在节点尺寸内。
 3. **多层连接**：布局对重叠房间按种子选择旋转楼梯或升降梯 + 开关；电梯开关共享 channel。
 4. **新增节点类型**：更新 `types.ts` 判别联合 → `blueprint.ts` 校验 → `plan.ts` 变换 / 足迹 → `materialize.ts` 端口创建 → 存档 zod schema。
 5. **新增人口规则**：更新 `PopulationRule`、zod schema、`population.ts` 生成与 `materialize.ts` 创建。

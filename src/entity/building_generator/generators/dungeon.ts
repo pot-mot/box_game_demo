@@ -1,12 +1,18 @@
 import type {BuildingConfig} from '../validation.ts'
 import type {BlockWriter} from './structures.ts'
-import {spiralStairs} from './architecture.ts'
+import {floorSlab, spiralStairs} from './architecture.ts'
+import {clampBlockWriter} from './bounds.ts'
 import {createRng} from './rng.ts'
 
 /** 单层高度间隔（上下层底板之间的格数） */
 const LEVEL_GAP = 10
-/** 房间与地图边界的安全距离 */
-const MARGIN = 3
+/** 地牢最多层数 */
+const MAX_LEVELS = 3
+/** 房间与地图边界的安全距离上限 */
+const MAX_MARGIN = 3
+/** 房间最小 / 最大墙高 */
+const MIN_WALL_HEIGHT = 3
+const MAX_WALL_HEIGHT = 4
 /** 墙体材质 / 地板 / 天花板 */
 const WALL_MATERIAL = 'brick' as const
 const FLOOR_MATERIAL = 'rock' as const
@@ -16,8 +22,28 @@ type Cell = readonly [number, number]
 type Dir = '+x' | '-x' | '+z' | '-z'
 
 const key = (x: number, z: number): string => `${x},${z}`
-const inBounds = (size: number, x: number, z: number): boolean =>
-    x >= MARGIN && x < size - MARGIN && z >= MARGIN && z < size - MARGIN
+
+/**
+ * 房间可用范围：按实际 X/Z 尺寸独立计算边距。
+ * 小尺寸自动收缩边距，避免固定 3 格边距在窄房间下直接挤掉全部可用格。
+ */
+interface RoomBounds {
+    readonly sizeX: number
+    readonly sizeZ: number
+    readonly marginX: number
+    readonly marginZ: number
+}
+
+const roomBoundsOf = (sizeX: number, sizeZ: number): RoomBounds => ({
+    sizeX,
+    sizeZ,
+    marginX: Math.max(1, Math.min(MAX_MARGIN, Math.floor(sizeX / 8))),
+    marginZ: Math.max(1, Math.min(MAX_MARGIN, Math.floor(sizeZ / 8))),
+})
+
+const inBounds = (bounds: RoomBounds, x: number, z: number): boolean =>
+    x >= bounds.marginX && x < bounds.sizeX - bounds.marginX &&
+    z >= bounds.marginZ && z < bounds.sizeZ - bounds.marginZ
 
 interface RoomDraft {
     readonly id: string
@@ -82,7 +108,10 @@ export interface DungeonAnchor {
 }
 
 export interface DungeonLayout {
-    readonly size: number
+    /** 实际生成范围（局部坐标 0..sizeX-1，与 BuildingConfig 一致） */
+    readonly sizeX: number
+    readonly sizeY: number
+    readonly sizeZ: number
     readonly levels: number
     readonly rooms: readonly RoomDraft[]
     readonly doors: readonly DungeonDoor[]
@@ -130,7 +159,7 @@ const addOccupied = (cells: Set<string>, occupied: Set<string>): void => {
 /** 生成不规则房间：基础矩形 + 1~2 个附着的侧向矩形（L / T / 十字形） */
 const makeRoomCells = (
     rng: () => number,
-    size: number,
+    bounds: RoomBounds,
     baseX: number,
     baseZ: number,
     baseW: number,
@@ -142,30 +171,24 @@ const makeRoomCells = (
     for (let i = 0; i < extensions; i++) {
         const side = Math.floor(rng() * 4)
         const spread = 2 + Math.floor(rng() * Math.max(1, Math.min(baseW, baseH) - 3))
+        const w = 3 + Math.floor(rng() * 3)
+        const h = 3 + Math.floor(rng() * 3)
         if (side === 0) {
-            const w = 3 + Math.floor(rng() * 3)
-            const h = 3 + Math.floor(rng() * 3)
             const x = baseX + baseW
             const z = baseZ + Math.min(baseH - 1, spread)
-            if (inBounds(size, x + w - 1, z + h - 1) && inBounds(size, x, z)) addRect(cells, x, z, w, h)
+            if (inBounds(bounds, x, z) && inBounds(bounds, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
         } else if (side === 1) {
-            const w = 3 + Math.floor(rng() * 3)
-            const h = 3 + Math.floor(rng() * 3)
             const x = baseX - w
             const z = baseZ + Math.min(baseH - 1, spread)
-            if (inBounds(size, x, z) && inBounds(size, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
+            if (inBounds(bounds, x, z) && inBounds(bounds, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
         } else if (side === 2) {
-            const w = 3 + Math.floor(rng() * 3)
-            const h = 3 + Math.floor(rng() * 3)
             const x = baseX + Math.min(baseW - 1, spread)
             const z = baseZ + baseH
-            if (inBounds(size, x, z) && inBounds(size, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
+            if (inBounds(bounds, x, z) && inBounds(bounds, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
         } else {
-            const w = 3 + Math.floor(rng() * 3)
-            const h = 3 + Math.floor(rng() * 3)
             const x = baseX + Math.min(baseW - 1, spread)
             const z = baseZ - h
-            if (inBounds(size, x, z) && inBounds(size, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
+            if (inBounds(bounds, x, z) && inBounds(bounds, x + w - 1, z + h - 1)) addRect(cells, x, z, w, h)
         }
     }
     return cells
@@ -308,51 +331,77 @@ const doorSpec = (
 
 /** 生成箱庭/地牢布局：房间、连接、开口、垂直交通与交互锚点 */
 export const generateDungeonLayout = (config: BuildingConfig): DungeonLayout => {
-    const size = Math.max(24, Math.min(48, Math.min(config.sizeX, config.sizeZ)))
-    const levels = Math.max(2, Math.min(3, Math.floor(config.sizeY / 9)))
+    /* 严格采用配置尺寸：X/Z 独立，不再压成正方形或夹在固定区间 */
+    const sizeX = Math.max(1, Math.trunc(config.sizeX))
+    const sizeY = Math.max(1, Math.trunc(config.sizeY))
+    const sizeZ = Math.max(1, Math.trunc(config.sizeZ))
+    const bounds = roomBoundsOf(sizeX, sizeZ)
+    const innerX = sizeX - bounds.marginX * 2
+    const innerZ = sizeZ - bounds.marginZ * 2
+    const levels = Math.max(1, Math.min(MAX_LEVELS, Math.floor((sizeY + 1) / LEVEL_GAP)))
     const rng = createRng(config.seed)
 
-    const rooms: RoomDraft[] = []
-    for (let level = 0; level < levels; level++) {
-        const occupied = new Set<string>()
-        const levelRooms: RoomDraft[] = []
-        /* 中心主室：保证每层中央有重叠面积，供垂直交通使用 */
-        const coreW = 10
-        const coreH = 10
-        const coreCells = makeRoomCells(rng, size, Math.floor(size / 2) - coreW / 2, Math.floor(size / 2) - coreH / 2, coreW, coreH)
-        addOccupied(coreCells, occupied)
-        const core: RoomDraft = {
-            id: `room_${level}_0`, level,
-            floorY: level * LEVEL_GAP + 1 + Math.floor(rng() * 3),
-            wallHeight: 3 + Math.floor(rng() * 2),
-            cells: coreCells, list: toList(coreCells), centerX: 0, centerZ: 0,
-        }
-        refreshCenter(core)
-        levelRooms.push(core)
+    /** 每层地板高度：限制在 [1, sizeY - 墙高下限 - 1]，保证墙体 / 天花板仍在请求高度内 */
+    const floorYOf = (level: number): number => {
+        const raw = level * LEVEL_GAP + 1 + Math.floor(rng() * 3)
+        return Math.max(1, Math.min(raw, sizeY - MIN_WALL_HEIGHT - 1))
+    }
+    /** 墙高：普通层随机；顶层强制把天花板顶到 sizeY - 1，绝不超过请求的 Y 范围 */
+    const wallHeightOf = (floorY: number, top: boolean): number => {
+        const maxWall = Math.max(1, sizeY - 1 - floorY)
+        if (top) return maxWall
+        const raw = MIN_WALL_HEIGHT + Math.floor(rng() * (MAX_WALL_HEIGHT - MIN_WALL_HEIGHT + 1))
+        return Math.max(1, Math.min(raw, maxWall))
+    }
 
-        const targetRooms = 3 + Math.floor(rng() * 2)
-        for (let attempt = 0; attempt < 40 && levelRooms.length < targetRooms; attempt++) {
-            const w = 6 + Math.floor(rng() * 4)
-            const h = 6 + Math.floor(rng() * 4)
-            const x = MARGIN + Math.floor(rng() * Math.max(1, size - MARGIN * 2 - w))
-            const z = MARGIN + Math.floor(rng() * Math.max(1, size - MARGIN * 2 - h))
-            const cells = makeRoomCells(rng, size, x, z, w, h)
-            if (overlaps(cells, occupied)) continue
-            addOccupied(cells, occupied)
-            const room: RoomDraft = {
-                id: `room_${level}_${levelRooms.length}`,
-                level,
-                floorY: level * LEVEL_GAP + 1 + Math.floor(rng() * 3),
-                wallHeight: 3 + Math.floor(rng() * 2),
-                cells,
-                list: toList(cells),
-                centerX: 0,
-                centerZ: 0,
+    const rooms: RoomDraft[] = []
+    /* 可用内区不足时不再生成房间，仅保留完整底面（由 writeDungeon 写入） */
+    if (innerX >= 3 && innerZ >= 3) {
+        for (let level = 0; level < levels; level++) {
+            const occupied = new Set<string>()
+            const levelRooms: RoomDraft[] = []
+            /* 中心主室：保证每层中央有重叠面积，供垂直交通使用 */
+            const coreW = Math.max(3, Math.min(10, innerX))
+            const coreH = Math.max(3, Math.min(10, innerZ))
+            const coreX = Math.floor((sizeX - coreW) / 2)
+            const coreZ = Math.floor((sizeZ - coreH) / 2)
+            const coreCells = makeRoomCells(rng, bounds, coreX, coreZ, coreW, coreH)
+            addOccupied(coreCells, occupied)
+            const coreFloorY = floorYOf(level)
+            const core: RoomDraft = {
+                id: `room_${level}_0`, level,
+                floorY: coreFloorY,
+                wallHeight: wallHeightOf(coreFloorY, level === levels - 1),
+                cells: coreCells, list: toList(coreCells), centerX: 0, centerZ: 0,
             }
-            refreshCenter(room)
-            levelRooms.push(room)
+            refreshCenter(core)
+            levelRooms.push(core)
+
+            const targetRooms = 3 + Math.floor(rng() * 2)
+            for (let attempt = 0; attempt < 40 && levelRooms.length < targetRooms; attempt++) {
+                const w = Math.max(3, Math.min(6 + Math.floor(rng() * 4), innerX))
+                const h = Math.max(3, Math.min(6 + Math.floor(rng() * 4), innerZ))
+                const x = bounds.marginX + Math.floor(rng() * Math.max(1, innerX - w + 1))
+                const z = bounds.marginZ + Math.floor(rng() * Math.max(1, innerZ - h + 1))
+                const cells = makeRoomCells(rng, bounds, x, z, w, h)
+                if (overlaps(cells, occupied)) continue
+                addOccupied(cells, occupied)
+                const floorY = floorYOf(level)
+                const room: RoomDraft = {
+                    id: `room_${level}_${levelRooms.length}`,
+                    level,
+                    floorY,
+                    wallHeight: wallHeightOf(floorY, level === levels - 1),
+                    cells,
+                    list: toList(cells),
+                    centerX: 0,
+                    centerZ: 0,
+                }
+                refreshCenter(room)
+                levelRooms.push(room)
+            }
+            rooms.push(...levelRooms)
         }
-        rooms.push(...levelRooms)
     }
 
     const doors: DungeonDoor[] = []
@@ -395,12 +444,13 @@ export const generateDungeonLayout = (config: BuildingConfig): DungeonLayout => 
         const useSpiral = (config.seed + level) % 2 === 0
         const center = best.cells[Math.floor(best.cells.length / 2)]
         if (useSpiral) {
+            const desiredRise = Math.max(4, best.upper.floorY - best.lower.floorY + 1)
             spirals.push({
                 id: `spiral_${verticalCounter}`,
                 x: center[0],
                 z: center[1],
                 floorY: best.lower.floorY,
-                rise: Math.max(4, best.upper.floorY - best.lower.floorY + 1),
+                rise: Math.max(1, Math.min(desiredRise, sizeY - 1 - best.lower.floorY)),
             })
         } else {
             const channel = `dungeon_elev_${config.seed}_${level}`
@@ -408,15 +458,19 @@ export const generateDungeonLayout = (config: BuildingConfig): DungeonLayout => 
             const switchLowerId = `switch_${verticalCounter}_lower`
             const switchUpperId = `switch_${verticalCounter}_upper`
             const lowerCenter = best.cells[Math.floor(best.cells.length / 2)]
+            const desiredTravel = Math.max(1, best.upper.floorY - best.lower.floorY)
             elevators.push({
                 id: elevatorId,
                 anchorId: `elev_${verticalCounter}`,
                 channel,
                 floorY: best.lower.floorY,
-                travel: Math.max(1, best.upper.floorY - best.lower.floorY),
+                travel: Math.max(1, Math.min(desiredTravel, sizeY - 1 - best.lower.floorY)),
                 position: [lowerCenter[0] + 0.5, best.lower.floorY, lowerCenter[1] + 0.5],
             })
-            const switchOffset: Cell = [lowerCenter[0] + 3, lowerCenter[1]]
+            const switchOffset: Cell = [
+                Math.min(sizeX - 1, Math.max(0, lowerCenter[0] + 3)),
+                lowerCenter[1],
+            ]
             switches.push({
                 id: switchLowerId,
                 anchorId: `switch_${verticalCounter}_lower`,
@@ -450,7 +504,7 @@ export const generateDungeonLayout = (config: BuildingConfig): DungeonLayout => 
         })
     }
 
-    return {size, levels, rooms, doors, elevators, switches, spirals, anchors}
+    return {sizeX, sizeY, sizeZ, levels, rooms, doors, elevators, switches, spirals, anchors}
 }
 
 const writeRoom = (writer: BlockWriter, room: RoomDraft): void => {
@@ -467,8 +521,9 @@ const writeRoom = (writer: BlockWriter, room: RoomDraft): void => {
 }
 
 /** 按布局写入完整地牢体素（房间 / 廊道 / 楼梯 / 开口 / 竖井） */
-export const writeDungeon = (config: BuildingConfig, writer: BlockWriter): void => {
+export const writeDungeon = (config: BuildingConfig, rawWriter: BlockWriter): void => {
     const layout = generateDungeonLayout(config)
+    const writer = clampBlockWriter(rawWriter, layout.sizeX, layout.sizeY, layout.sizeZ)
     for (const room of layout.rooms) writeRoom(writer, room)
 
     /* 开口清空：先清出墙洞，再让廊道从外侧接入 */
@@ -573,4 +628,8 @@ export const writeDungeon = (config: BuildingConfig, writer: BlockWriter): void 
             for (let dy = 0; dy < door.height; dy++) writer.clear(outsideX, door.floorY + dy, outsideZ)
         }
     }
+
+    /* 完整底面：铺满请求的 X/Z 范围并最后写入，保证四边与原点均有砖块贴合，
+     * 且不会被竖井 / 门洞 / 廊道的清空操作挖掉。 */
+    floorSlab(writer, 0, 0, 0, layout.sizeX, layout.sizeZ, FLOOR_MATERIAL)
 }
