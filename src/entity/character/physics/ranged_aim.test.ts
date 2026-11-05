@@ -10,8 +10,8 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 /**
  * 远程瞄准 / 弹道朝向回归：
  * 1. 玩家远程攻击期间角色转向「瞄准方向」（相机前方），而不是保持原朝向；
- * 2. 玩家弹道水平方向严格取瞄准方向（相机前方），不受武器骨骼姿态偏差 / 上一帧采样延迟影响；
- * 3. 非玩家（AI）弹道仍取武器实际朝向（muzzleDir）。
+ * 2. 弹道水平方向严格取瞄准方向（玩家 = 相机前方），不受武器骨骼姿态偏差 / 上一帧采样延迟影响；
+ * 3. AI 的瞄准方向由 `world.ts` 每帧写入（目标方向 + 移动提前量），弹道同样取该方向。
  */
 
 /** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
@@ -187,5 +187,36 @@ describe('远程瞄准与弹道朝向', () => {
         const player = system.getAll().find(c => c.state.identity.id === id)!
         expect(player.state.combat.attackActive).toBe(false)
         expect(player.stateMachine.currentState).not.toBe('attacking')
+    })
+
+    it('AI 弹道按目标横向移动给出提前量：弹道角明显大于直指目标当前位置', () => {
+        /* AI 长弓在原点，玩家在 +Z 8m 并持续向 +X 移动：弹道应朝目标「将要到达」的位置偏转，
+         * 而不是正对目标当前位置（后者是旧版按枪口姿态发射的近似结果）。 */
+        const aiConfig: CharacterSaveConfig = {...rangedSaveConfig('longbow'), isPlayer: false, faction: 1}
+        const ai = system.add(aiConfig, 0, 0, 0)
+        const player = system.add({...rangedSaveConfig('longsword'), faction: 0}, 0, 0, 8)
+        system.markPlayer(player.id)
+        system.setAIEnabled(true)
+        system.activateAI()
+
+        let bullet: RAPIER.RigidBody | undefined
+        for (let i = 0; i < 180 && bullet === undefined; i++) {
+            system.setPlayerMove(1, 0, false, 1, 0)
+            /* 与 main.ts 一致：先推进物理世界，再跑角色子系统 */
+            shared.world.step(shared.eventQueue)
+            shared.eventBus.drain()
+            system.update(FIXED_TIME_STEP)
+            bullet = findBulletBody(shared)
+        }
+        expect(bullet).toBeDefined()
+
+        const aiEntity = system.getAll().find(c => c.state.identity.id === ai.id)!
+        const aiPos = aiEntity.body.translation()
+        const playerPos = system.getAll().find(c => c.state.identity.id === player.id)!.body.translation()
+        const straightAngle = Math.atan2(playerPos.x - aiPos.x, playerPos.z - aiPos.z)
+        const lv = bullet!.linvel()
+        const shotAngle = Math.atan2(lv.x, lv.z)
+        /* 目标向 +X 移动 → 弹道比直指当前位置再多偏出数度（提前量） */
+        expect(shotAngle).toBeGreaterThan(straightAngle + 0.1)
     })
 })

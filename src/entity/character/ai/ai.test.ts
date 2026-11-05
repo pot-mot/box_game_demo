@@ -21,8 +21,8 @@ import {approachHandler} from './combat/states/approach.ts'
 import {volleyHandler} from './combat/states/volley.ts'
 import {kiteHandler} from './combat/states/kite.ts'
 import {fleeHandler} from './combat/states/flee.ts'
-import {aimAndFireAt} from './combat/aim.ts'
-import {COMBAT_SHOT_INTERVAL} from './constants.ts'
+import {aimAndFireAt, leadAimDirection} from './combat/aim.ts'
+import {COMBAT_SHOT_INTERVAL, KITE_RETREAT_WINDOW} from './constants.ts'
 
 /** 构造最低限度 CharacterEntity */
 const makeChar = (
@@ -34,6 +34,7 @@ const makeChar = (
         cooldownTimer?: number
         isDead?: boolean
         attackActive?: boolean
+        linvel?: {x: number; y: number; z: number}
     },
     combatStrategy: CombatSubStrategy = 'tactical',
     offhandWeaponId?: string,
@@ -60,7 +61,10 @@ const makeChar = (
     state.ai.combatStrategy = combatStrategy
     return {
         state,
-        body: {translation: () => ({x, y: 0, z})} as unknown as CharacterEntity['body'],
+        body: {
+            translation: () => ({x, y: 0, z}),
+            linvel: () => overrides?.linvel ?? {x: 0, y: 0, z: 0},
+        } as unknown as CharacterEntity['body'],
         mainCollider: undefined as unknown as RAPIER.Collider,
         mesh: null!, wireframe: undefined, appearanceGroup: null!,
         colliders: [],
@@ -100,6 +104,7 @@ const makeCtx = (combatStrategy: CombatSubStrategy = 'tactical', targetId?: numb
         combatStrafeDir: 0,
         combatStrafeTimer: 0,
         combatFleeDir: {x: 0, z: 0},
+        combatKiteMinDist: -1,
         combatBurstAttackCount: 0,
         combatStrategy,
         combatConfig,
@@ -293,14 +298,39 @@ describe('AI 状态转换 — kite', () => {
         expect(guard.guard(ctx, char, enemies)).toBe(true)
     })
 
-    it('后退超时回到追逐', () => {
+    it('后退超时、未拉开距离且目标在射程外 → 回到追逐', () => {
         const char = makeChar(1, 0, 0, 0, 'ranged')
         const ctx = makeCtx('tactical', 2)
         ctx.combatState = 'kite'
         ctx.combatStateTime = 4
-        const enemies = [makeChar(2, 8, 0, 1, 'ranged')]
+        const enemies = [makeChar(2, 12, 0, 1, 'ranged')]
         const guard = kiteHandler.transitions.find(t => t.to === 'chase')!
         expect(guard.guard(ctx, char, enemies)).toBe(true)
+    })
+
+    it('后退超时、未拉开距离且目标在射程内 → 回头攻击（无法风筝时不再空耗）', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged')
+        const ctx = makeCtx('tactical', 2)
+        ctx.combatState = 'kite'
+        ctx.combatStateTime = 4
+        ctx.combatKiteMinDist = 5
+        const enemies = [makeChar(2, 5, 0, 1, 'ranged')]
+        const guard = kiteHandler.transitions.find(t => t.to === 'attack')!
+        expect(guard.guard(ctx, char, enemies)).toBe(true)
+    })
+
+    it('后退超时但仍在有效拉开距离 → 超时不打断风筝', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged')
+        const ctx = makeCtx('tactical', 2)
+        ctx.combatState = 'kite'
+        ctx.combatStateTime = 4
+        /* 最近接近点为 3m，当前 4m：已拉开 1m ≥ 进度阈值 */
+        ctx.combatKiteMinDist = 3
+        const enemies = [makeChar(2, 4, 0, 1, 'ranged')]
+        const toAttack = kiteHandler.transitions.find(t => t.to === 'attack')!
+        const toChase = kiteHandler.transitions.find(t => t.to === 'chase')!
+        expect(toAttack.guard(ctx, char, enemies)).toBe(false)
+        expect(toChase.guard(ctx, char, enemies)).toBe(false)
     })
 })
 
@@ -593,6 +623,45 @@ describe('AI 远程瞄准门控', () => {
     })
 })
 
+describe('远程 AI 弹道提前量（leadAimDirection）', () => {
+    const out = {x: 0, z: 0}
+
+    it('静止目标：瞄准方向直指目标', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged')
+        const target = makeChar(2, 0, 8, 1, 'ranged')
+        leadAimDirection(char, target, 20, 0, out)
+        expect(out.x).toBeCloseTo(0, 5)
+        expect(out.z).toBeCloseTo(1, 5)
+    })
+
+    it('横向移动目标：按目标速度与飞行时间给出提前量', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged')
+        /* 目标在 +Z 8m，向 +X 以 4m/s 移动；弹速 20 → 飞行 0.4s → 提前 1.6m */
+        const target = makeChar(2, 0, 8, 1, 'ranged', {linvel: {x: 4, y: 0, z: 0}})
+        leadAimDirection(char, target, 20, 0, out)
+        expect(out.x).toBeGreaterThan(0)
+        expect(out.z).toBeGreaterThan(0)
+        expect(out.x / out.z).toBeCloseTo(1.6 / 8, 5)
+    })
+
+    it('抛掷角计入水平弹速：水平弹速越低，提前量越大', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged')
+        const target = makeChar(2, 0, 10, 1, 'ranged', {linvel: {x: 4, y: 0, z: 0}})
+        const flat = {x: 0, z: 0}
+        const arc = {x: 0, z: 0}
+        leadAimDirection(char, target, 10, 0, flat)
+        leadAimDirection(char, target, 10, Math.PI / 3, arc)
+        expect(arc.x / arc.z).toBeGreaterThan(flat.x / flat.z)
+    })
+
+    it('与目标重合：退化为 +Z 方向，不产生 NaN', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged')
+        const target = makeChar(2, 0, 0, 1, 'ranged', {linvel: {x: 3, y: 0, z: 0}})
+        leadAimDirection(char, target, 20, 0, out)
+        expect(out).toEqual({x: 0, z: 1})
+    })
+})
+
 describe('flee 逃跑 / 回身射击交替', () => {
     it('按战斗目标（与朝向锁定一致）判定瞄准并回身射击，而非背后最近的敌人', () => {
         const char = makeChar(1, 0, 0, 0, 'ranged', undefined, 'cowardly')
@@ -696,7 +765,7 @@ describe('远程回身射击流程（站定转身 → 开火）', () => {
         expect(ctx.combatAimActive).toBe(false)
     })
 
-    it('kite：射程内且节流到点但未对准时站定转身（移动清零、锁朝向），对准后开火', () => {
+    it('kite：射程内且节流到点但未对准时边后撤边转身（不清零移动），对准后边后撤边开火', () => {
         const char = makeChar(1, 0, 0, 0, 'ranged')
         const ctx = makeCtx('tactical', 2)
         ctx.combatState = 'kite'
@@ -707,12 +776,36 @@ describe('远程回身射击流程（站定转身 → 开火）', () => {
 
         ctx.getFacingAngle = () => Math.PI
         kiteHandler.update(0.016, ctx, char, [char, target], setInput)
-        expect(captured).toMatchObject({dx: 0, dz: 0, attack: false})
+        /* 未对准：仍远离目标（-Z）后撤，不停下 */
+        expect(captured).toMatchObject({attack: false})
+        expect(captured!.dz).toBeLessThan(0)
         expect(ctx.combatAimActive).toBe(true)
 
         ctx.getFacingAngle = () => 0
         kiteHandler.update(0.016, ctx, char, [char, target], setInput)
+        /* 对准：沿后撤方向移动的同时开火，弹道指向目标 */
         expect(captured).toMatchObject({attack: true, attackDZ: 1})
+        expect(captured!.dz).toBeLessThan(0)
+        expect(ctx.combatShotTimer).toBeCloseTo(COMBAT_SHOT_INTERVAL, 5)
+    })
+
+    it('kite：射击动作期间继续后撤，并保证动作结束后仍有整速后撤窗口', () => {
+        const char = makeChar(1, 0, 0, 0, 'ranged', {attackActive: true})
+        const ctx = makeCtx('tactical', 2)
+        ctx.combatState = 'kite'
+        ctx.combatShotTimer = 0
+        const target = makeChar(2, 0, 5, 1, 'ranged')
+        let captured: {dx: number; dz: number; attack: boolean; sprint?: boolean} | undefined
+        const setInput: AISetInput = (dx, dz, attack, _attackDX, _attackDZ, _block, sprint) => { captured = {dx, dz, attack, sprint} }
+
+        kiteHandler.update(0.016, ctx, char, [char, target], setInput)
+        /* 射击动作不再原地站定：继续远离目标 */
+        expect(captured!.attack).toBe(false)
+        expect(captured!.dz).toBeLessThan(0)
+        expect(ctx.combatAimActive).toBe(true)
+        /* 动作结束后至少保留 KITE_RETREAT_WINDOW 秒整速（跑步）后撤 */
+        expect(ctx.combatShotTimer).toBeGreaterThanOrEqual(KITE_RETREAT_WINDOW)
+        expect(captured!.sprint).toBe(true)
     })
 })
 

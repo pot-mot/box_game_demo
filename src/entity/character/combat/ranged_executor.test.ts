@@ -39,12 +39,12 @@ const makeWeaponRuntime = (weaponOverrides: Partial<RangedWeaponConfig> = {}, da
 }
 
 /** 在 +Z 方向开火：进入段的 release 阶段后首次 update 生成子弹（武器参数取自 combat.weapon）。
- * `muzzle` 可选：模拟 world 每帧从武器骨骼采样的真实枪口朝向（缺省不设 → 回退到起手方向 +Z）。 */
+ * `aim` 可选：模拟 world 每帧写入的瞄准方向（缺省不设 → 回退到起手方向 +Z）。 */
 const fireForward = (
     executor: RangedExecutor,
     shooter: CharacterEntity,
     runtime: WeaponRuntime,
-    muzzle?: {x: number; z: number},
+    aim?: {x: number; z: number},
 ): void => {
     shooter.state.combat.weapon = runtime.weapon
     shooter.state.combat.attacks = runtime.attacks
@@ -55,9 +55,9 @@ const fireForward = (
     const releaseIndex = resolvePhases(segment.phases).findIndex(phase => phase.name === 'release')
     shooter.state.combat.phaseIndex = releaseIndex >= 0 ? releaseIndex : 0
     executor.start(shooter.state.combat, shooter, {x: 0, y: 0, z: 1}, noopCtx)
-    if (muzzle) {
-        shooter.state.combat.muzzleDirX = muzzle.x
-        shooter.state.combat.muzzleDirZ = muzzle.z
+    if (aim) {
+        shooter.state.combat.attackDirX = aim.x
+        shooter.state.combat.attackDirZ = aim.z
     }
     executor.update(DT, shooter.state.combat, shooter, noopCtx)
 }
@@ -101,11 +101,11 @@ describe('投掷物可穿过类别', () => {
         await initRapier()
     })
 
-    it('弹道沿武器实时朝向（muzzleDir）发射，而非起手时记录的瞄准方向', () => {
+    it('弹道沿瞄准方向（attackDir）发射：释放帧以 world 写入的瞄准方向为准', () => {
         const hw = createHarnessWorld()
         const executor = createRangedExecutor(hw.shared, new Scene())
         const shooter = makeChar(hw, 1, 0, SHOOTER_Y, 0)
-        /* 起手瞄准方向固定为 +Z，但武器实际朝 +X（角色未转身到位） */
+        /* 段起手方向固定为 +Z，但瞄准方向已转到 +X（world 每帧写入） */
         const frontTarget = makeChar(hw, 2, 0, SHOOTER_Y, TARGET_Z)
         const sideTarget = makeChar(hw, 3, TARGET_Z, SHOOTER_Y, 0)
 

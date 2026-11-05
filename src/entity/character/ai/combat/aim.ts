@@ -1,6 +1,6 @@
 import type {CharacterEntity} from '../../../../character/types.ts'
 import type {AIContext, AISetInput} from '../types.ts'
-import {AIM_ALIGN_HALF_ANGLE} from '../constants.ts'
+import {AIM_ALIGN_HALF_ANGLE, MAX_AIM_LEAD_TIME} from '../constants.ts'
 
 /**
  * 目标方位与角色朝向的夹角（rad，0 = 正对目标）。
@@ -32,6 +32,49 @@ export const isAimingAtTarget = (
     character: CharacterEntity,
     target: CharacterEntity,
 ): boolean => facingAngleTo(ctx, character, target) <= AIM_ALIGN_HALF_ANGLE
+
+/**
+ * 远程 AI 弹道瞄准方向（含目标移动提前量，写入 out 的 x/z，水平单位向量）。
+ *
+ * 弹道不再取武器骨骼实际朝向：各武器释放帧的枪口 / 弓臂相对身体朝向存在固定姿态偏差
+ *（实测长弓约 6°），且角色转身尚未到位时会进一步放大，直接按枪口发射会系统性地打偏。
+ * 这里按「目标当前位置 + 目标水平速度 × 弹丸飞行时间」求提前量，飞行时间用弹丸水平速度
+ *（`projectileSpeed × cos(throwAngle)`）估算，并受 `MAX_AIM_LEAD_TIME` 上限保护。
+ * 目标与射手重合 / 速度无效时退化为朝目标当前位置。
+ */
+export const leadAimDirection = (
+    character: CharacterEntity,
+    target: CharacterEntity,
+    projectileSpeed: number,
+    throwAngle: number,
+    out: {x: number; z: number},
+): void => {
+    const pos = character.body.translation()
+    const tp = target.body.translation()
+    let dx = tp.x - pos.x
+    let dz = tp.z - pos.z
+    const dist = Math.hypot(dx, dz)
+    if (dist < 0.001) {
+        out.x = 0
+        out.z = 1
+        return
+    }
+    const hSpeed = projectileSpeed * Math.cos(throwAngle)
+    if (hSpeed > 0.001) {
+        const leadTime = Math.min(dist / hSpeed, MAX_AIM_LEAD_TIME)
+        const tv = target.body.linvel()
+        dx += tv.x * leadTime
+        dz += tv.z * leadTime
+    }
+    const len = Math.hypot(dx, dz)
+    if (len < 0.001) {
+        out.x = 0
+        out.z = 1
+        return
+    }
+    out.x = dx / len
+    out.z = dz / len
+}
 
 /** 回身射击流程结果：`aiming` = 正在站定转身，`firing` = 已对准并开火 */
 export const AIM_FIRE_RESULTS = ['aiming', 'firing'] as const

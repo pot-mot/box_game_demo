@@ -17,8 +17,9 @@ export type {PeaceState}
 /** 箱子生成回调签名 */
 export type SpawnBoxCallback = (entry: BoxSpawnEntry, x: number, y: number, z: number, size: {width: number; height: number; depth: number}) => void
 
-/** AI 输入回调：移动方向 + 攻击意图 + 可选显式攻击方向（缺省取移动方向，供边逃边射等移动/攻击分离场景）+ 可选格挡保持 */
-export type AISetInput = (dx: number, dz: number, attack: boolean, attackDX?: number, attackDZ?: number, block?: boolean) => void
+/** AI 输入回调：移动方向 + 攻击意图 + 可选显式攻击方向（缺省取移动方向，供边逃边射等移动/攻击分离场景）
+ * + 可选格挡保持 + 可选跑步（风筝 / 逃跑需要真正拉开距离时使用，体力由动作层统一扣减） */
+export type AISetInput = (dx: number, dz: number, attack: boolean, attackDX?: number, attackDZ?: number, block?: boolean, sprint?: boolean) => void
 
 /** 攻击检测箱检查器：目标是否在角色的攻击检测箱内（缺失时 AI 回退圆形距离判定） */
 export type AttackDetectChecker = (character: CharacterEntity, target: CharacterEntity) => boolean
@@ -90,6 +91,9 @@ export interface AIContext {
     combatStrafeDir: number
     combatStrafeTimer: number
     combatFleeDir: {x: number; z: number}
+    /** 本次 kite 期间记录的目标最近距离（m，`-1` = 尚未采样）：用于判定风筝是否真的拉开距离，
+     * 从最近接近点算起无进展超过 `kiteTimeout` 才放弃后撤转攻击 / 追击 */
+    combatKiteMinDist: number
     combatBurstAttackCount: number
     combatStrategy: CombatSubStrategy
     combatConfig: CombatConfig

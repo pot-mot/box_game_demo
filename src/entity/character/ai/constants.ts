@@ -34,12 +34,25 @@ export const COMBAT_LOSE_RANGE_FACTOR = 2
 /** 远程出招前允许的瞄准角误差（rad，约 20°）：未对准目标时先转向瞄准，不背身开火 */
 export const AIM_ALIGN_HALF_ANGLE = Math.PI / 9
 
+/** 远程 AI 瞄准提前量上限（秒）：按目标速度 × 弹丸飞行时间预测落点，
+ * 飞行时间超过该值（极慢弹丸 / 超远目标）时不再继续外推，避免子弹飞向目标前方过远处 */
+export const MAX_AIM_LEAD_TIME = 1.2
+
+/** 风筝后撤窗口（秒）：开火动作期间持续后撤，动作结束后至少再保留该时长的整速后撤。
+ * 远程攻击动作常长于 `COMBAT_SHOT_INTERVAL`，缺少该窗口会让风筝 AI 被开火动作占满全部时间，
+ * 表现为原地站桩开火、从不拉开距离 */
+export const KITE_RETREAT_WINDOW = 2.5
+
+/** 风筝后撤进度阈值（m）：进入 kite 后拉开距离不足该值视为「无法脱离」（被同速目标咬住 / 被堵），
+ * 超过 `kiteTimeout` 才切回攻击或追击；有进展时持续后撤，不再按时间强行中断风筝 */
+export const KITE_PROGRESS_EPS = 0.5
+
 /** 战斗期间重新选择目标的尝试间隔（秒）：远程 AI 朝向锁定目标后，背后敌人落入视锥盲区，
  * 靠该定时的**全向**扫描（忽略朝向扇形，仍受侦测半径与视线遮挡约束）周期性重新选目标 */
 export const COMBAT_RETARGET_INTERVAL = 10
 
 /** 远程 AI 两次开火之间的最小间隔（秒）：与武器起手就绪（冷却）共同节流。
- * 退避类状态（kite / flee）据此形成「后退逃跑（面朝移动方向）→ 站定转身射击」交替；
+ * 退避类状态（kite / flee）据此形成「后退逃跑 + 回身射击」交替（kite 另加 `KITE_RETREAT_WINDOW`）；
  * 环绕/逼近类状态（volley / approach）据此在两次射击之间恢复走位 */
 export const COMBAT_SHOT_INTERVAL = 1.0
 

@@ -150,6 +150,7 @@ export const createAIMachine = (
         combatStrafeDir: 0,
         combatStrafeTimer: 0,
         combatFleeDir: {x: 0, z: 0},
+        combatKiteMinDist: -1,
         combatBurstAttackCount: 0,
         combatStrategy,
         combatConfig: DEFAULT_COMBAT_CONFIGS[combatStrategy],
@@ -319,7 +320,8 @@ export const notifyAIDamaged = (
     ctx.combatState = 'chase'
     ctx.combatStateTime = 0
     ctx.combatTargetId = sourceId
-    /* 新一场战斗：重置卡死重试计数与残留绕行 */
+    /* 新一场战斗：重置卡死重试计数与残留绕行 / 风筝最近距离 */
+    ctx.combatKiteMinDist = -1
     ctx.combatStallRetries = 0
     ctx.combatDetourTimer = 0
     ctx.combatRetargetTimer = COMBAT_RETARGET_INTERVAL
@@ -387,8 +389,9 @@ export const updateAI = (
             const retarget = findNearestEnemy(ctx, character, allCharacters, true)
             if (retarget !== undefined && retarget.id !== ctx.combatTargetId) {
                 ctx.combatTargetId = retarget.id
-                /* 换目标：清理旧目标的卡死绕行方向，避免沿用失效路线 */
+                /* 换目标：清理旧目标的卡死绕行方向与风筝最近距离，避免沿用失效路线 / 进度基准 */
                 ctx.combatDetourTimer = 0
+                ctx.combatKiteMinDist = -1
             }
         }
     }
@@ -403,8 +406,9 @@ export const updateAI = (
     let pendingAttack = false
     let pendingAttackDX: number | undefined
     let pendingAttackDZ: number | undefined
+    let pendingSprint = false
     let pendingValid = false
-    const trackedSetInput: AISetInput = (dx, dz, attack, attackDX, attackDZ) => {
+    const trackedSetInput: AISetInput = (dx, dz, attack, attackDX, attackDZ, _block, sprint) => {
         intentDX = dx
         intentDZ = dz
         if (attack) intentAttack = true
@@ -413,6 +417,7 @@ export const updateAI = (
         pendingAttack = attack
         pendingAttackDX = attackDX
         pendingAttackDZ = attackDZ
+        pendingSprint = sprint ?? false
         pendingValid = true
     }
 
@@ -459,7 +464,7 @@ export const updateAI = (
     /* 统一转发本帧输入：战斗态叠加反应式格挡（目标在威胁范围内起手/开火且朝向我方 → 举盾） */
     if (pendingValid) {
         const block = ctx.activeFsm === 'combat' && shouldReactiveBlock(ctx, character, allCharacters)
-        setInput(pendingDX, pendingDZ, pendingAttack, pendingAttackDX, pendingAttackDZ, block)
+        setInput(pendingDX, pendingDZ, pendingAttack, pendingAttackDX, pendingAttackDZ, block, pendingSprint)
     }
 
     /* 静止自检：决策层对被截断输入的兜底（接触阻断/nav stuck 清零后由这里触发自救）；

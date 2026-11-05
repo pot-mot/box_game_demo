@@ -15,9 +15,11 @@ import {createProjectileSystem} from '../projectile/system.ts'
  * `entity/character/projectile` 分包（`createProjectileSystem`）。
  *
  * 开火时机 = `release` 阶段开始的那一帧（先拉弓 / 举枪，释放帧才出弹，每段只发射一次）；
- * 弹道水平方向：**玩家 = 瞄准方向（相机前方）**，保证子弹准确飞向玩家对着的方向；
- * 非玩家（AI）= 武器实际朝向（`world.ts` 每帧从武器骨骼采样的 `muzzleDir`），
- * 保留「背身开火按枪口」的既有行为。无相应数据时回退到段起手记录的瞄准方向。
+ * 弹道水平方向统一取**瞄准方向** `combat.attackDirX/Z`：
+ * 玩家 = 相机前方；AI = 战斗目标方向 + 移动提前量（`world.ts` 每帧写入）。
+ * 不再按武器骨骼实际朝向发射——各武器释放帧的枪口 / 弓臂相对身体朝向有固定姿态偏差
+ *（长弓实测约 6°），且转身未到位时会进一步放大，导致系统性打偏。
+ * 无瞄准数据时回退到段起手记录的方向。
  */
 
 /** 当前段阶段名（无段/阶段用尽时 undefined；开火门控用） */
@@ -72,16 +74,10 @@ export const createRangedExecutor = (
 
         const dir = attackDirections.get(entity.state.identity.id)
         const aimReady = Math.hypot(combat.attackDirX, combat.attackDirZ) > 0.001
-        const muzzleReady = Math.hypot(combat.muzzleDirX, combat.muzzleDirZ) > 0.001
-        /* 玩家：弹道水平方向严格取瞄准方向（相机前方）——玩家以准心瞄准，
-         * 不把武器骨骼姿态偏差（各武器可达 ~10°~25°）与上一帧采样延迟带入弹道。
-         * 非玩家（AI）：沿用武器实际朝向（`muzzleDir`），保留「背身开火按枪口」的既有行为。
-         * 两者都缺数据时回退到段起手记录的瞄准方向。 */
-        const useAim = entity.state.identity.isPlayer && aimReady
-        const fallbackDx = dir?.dx ?? combat.attackDirX
-        const fallbackDz = dir?.dz ?? combat.attackDirZ
-        const ndx = useAim ? combat.attackDirX : (muzzleReady ? combat.muzzleDirX : fallbackDx)
-        const ndz = useAim ? combat.attackDirZ : (muzzleReady ? combat.muzzleDirZ : fallbackDz)
+        /* 弹道严格取瞄准方向：玩家 = 相机前方，AI = 目标方向 + 提前量。
+         * 不把武器骨骼姿态偏差与采样延迟带入弹道；无瞄准数据时回退到段起手记录的方向。 */
+        const ndx = aimReady ? combat.attackDirX : (dir?.dx ?? 0)
+        const ndz = aimReady ? combat.attackDirZ : (dir?.dz ?? 1)
         const dirLen = Math.hypot(ndx, ndz)
         const fixedDx = dirLen < 0.001 ? 0 : ndx / dirLen
         const fixedDz = dirLen < 0.001 ? 1 : ndz / dirLen

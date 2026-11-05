@@ -37,6 +37,7 @@ export const initCombatContext = (
     ctx.combatStrafeDir = 0
     ctx.combatStrafeTimer = 0
     ctx.combatFleeDir = {x: 0, z: 0}
+    ctx.combatKiteMinDist = -1
     ctx.combatBurstAttackCount = 0
     ctx.combatStallRetries = 0
     ctx.combatDetourX = 0

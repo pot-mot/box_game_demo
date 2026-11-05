@@ -49,6 +49,7 @@ import {createRapierNavSensor, type NavSensor} from '../ai/nav/sensor.ts'
 import {createRapierLineOfSight, type LineOfSightChecker} from '../ai/line_of_sight.ts'
 import {createRapierLosRayCaster, createRapierNavRayCaster} from './rapier_queries.ts'
 import {createAIMachine, notifyAIDamaged, updateAI} from '../ai/machine.ts'
+import {leadAimDirection} from '../ai/combat/aim.ts'
 import {notifyAIKill, setOriginFromCharacter} from '../ai/origin.ts'
 import {DEFAULT_AI_BLOCK_COOLDOWN, DEFAULT_AI_BLOCK_DURATION, DEFAULT_CHASE_LEASH_RADIUS} from '../ai/constants.ts'
 import {processNav} from '../ai/nav/machine.ts'
@@ -111,10 +112,11 @@ interface EquipmentPhysicsExtensions {
 /** 刀光轨迹刀尖采样复用向量（避免每帧分配） */
 const _trailTipVec = new Vector3()
 
-/** 远程枪口世界朝向采样复用对象（武器骨骼世界四元数 × 本地 +Y，投影到水平面） */
-const _muzzleQuat = new Quaternion()
-const _muzzleVec = new Vector3()
+/** 远程枪口世界坐标采样复用对象（武器骨骼世界位置） */
 const _muzzlePos = new Vector3()
+
+/** 远程 AI 弹道瞄准方向复用对象（目标方向 + 移动提前量） */
+const _aiAimDir = {x: 0, z: 1}
 
 /** 角色朝向提取复用对象（将旋转后的前向量投影到水平面求朝向，避免每帧分配） */
 const _facingForward = new Vector3()
@@ -1672,7 +1674,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                     : undefined
                 aiCtx.nav.ignoredMesh = combatTarget !== undefined && !combatTarget.state.combat.isDead ? combatTarget.mesh : null
 
-                updateAI(dt, aiCtx, entity, characters, (dx, dz, attack, attackDX, attackDZ, block) => {
+                updateAI(dt, aiCtx, entity, characters, (dx, dz, attack, attackDX, attackDZ, block, sprint) => {
                     /* 若与另一个角色有物理接触，禁止继续向其方向推挤 */
                     let finalDX = dx
                     let finalDZ = dz
@@ -1705,7 +1707,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                         jump = navResult.jump
                     }
 
-                    entity.stateMachine.setInput(finalDX, finalDZ, jump, attack, false, 'light', 0, false, false, block ?? false)
+                    entity.stateMachine.setInput(finalDX, finalDZ, jump, attack, false, 'light', 0, false, false, block ?? false, 0, sprint ?? false)
                     /* 记录意图方向（过滤前）：驱动朝向持续对准目标/路点，被接触阻断/nav 卡住时
                      * 仍能转正朝向，保证攻击检测箱门控与发射方向可用（过滤后方向会清零导致朝向自锁）。
                      * 站定攻击 / 停步对峙时移动分量为 0，改用 AI 显式提供的攻击方向维持面向目标。 */
@@ -1741,7 +1743,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                     && playerShieldHoldTime >= block.holdThreshold
                 entity.stateMachine.setInput(playerDx, playerDz, playerJump, playerAttackPending, playerRoll, playerAttackKey, playerAttackHoldDuration, playerAttackHeld, playerInteractPending, playerBlockHeld, playerSwimLift, playerSprint, playerFly, playerFlyLift)
                 /* 攻击期间（含待起手帧）瞄准方向持续取相机前方：角色随之转向瞄准方向，
-                 * 射击弹道再由武器实际朝向（muzzleDir）决定，避免背身射向目标 */
+                 * 弹道也按该瞄准方向发射（不随武器骨骼姿态偏差偏轴） */
                 if (playerAttackPending || entity.state.combat.attackActive) {
                     entity.state.combat.attackDirX = playerForwardX
                     entity.state.combat.attackDirZ = playerForwardZ
@@ -1902,6 +1904,14 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                     ? charById.get(aiCombatTargetId)
                     : undefined
                 const aiAimTarget = aiCombatTarget !== undefined && !aiCombatTarget.state.combat.isDead ? aiCombatTarget : undefined
+                /* 远程 AI 弹道瞄准方向：目标方向 + 移动提前量，每帧刷新（release 帧由 ranged_executor 取用）。
+                 * 弹道不再跟随武器骨骼姿态（各武器释放帧存在固定偏差，长弓实测约 6°），
+                 * 身体朝向仍按目标当前位置锁定，仅弹道使用提前量。 */
+                if (aiAimTarget !== undefined && attackWeapon.type === 'ranged') {
+                    leadAimDirection(entity, aiAimTarget, attackWeapon.projectileSpeed, attackWeapon.throwAngle ?? 0, _aiAimDir)
+                    entity.state.combat.attackDirX = _aiAimDir.x
+                    entity.state.combat.attackDirZ = _aiAimDir.z
+                }
                 /** 仅在「站定转身瞄准 / 射击动作」期间把朝向锁到目标；移动阶段（含逃跑/回撤）朝向跟随移动方向 */
                 const aiFacingTarget = aiAimTarget !== undefined
                     && (entity.state.combat.attackActive || (aiCtx !== undefined && aiCtx.combatAimActive))
@@ -2037,8 +2047,8 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                 /* 上半身/下半身半胶囊碰撞箱随骨骼（碰撞节点）同步 */
                 syncCollidersFromNodes(entity, model)
 
-                /* 远程枪口世界朝向：武器本地 +Y = 枪口/弹道方向；在骨骼姿势与身体朝向写入后采样，
-                 * 供 ranged_executor 在 release 帧作为弹道初始方向（角色朝向 + 出手动画共同决定） */
+                /* 远程枪口世界坐标：在骨骼姿势与身体朝向写入后采样，供弹丸从枪口 / 口部生成
+                 *（弹道方向由 `combat.attackDir` 决定，不再取武器骨骼朝向） */
                 if (rangedWeapon && !entity.state.timers.isDying) {
                     const muzzleJointId = attackWeapon.mountJointId
                     const muzzleGroup = (muzzleJointId !== undefined ? model.jointGroups.get(muzzleJointId) : undefined) ?? model.weaponGroup
@@ -2048,13 +2058,6 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                         entity.state.combat.muzzleX = _muzzlePos.x
                         entity.state.combat.muzzleY = _muzzlePos.y
                         entity.state.combat.muzzleZ = _muzzlePos.z
-                        muzzleGroup.getWorldQuaternion(_muzzleQuat)
-                        _muzzleVec.set(0, 1, 0).applyQuaternion(_muzzleQuat)
-                        const muzzleLen = Math.hypot(_muzzleVec.x, _muzzleVec.z)
-                        if (muzzleLen > 0.001) {
-                            entity.state.combat.muzzleDirX = _muzzleVec.x / muzzleLen
-                            entity.state.combat.muzzleDirZ = _muzzleVec.z / muzzleLen
-                        }
                     }
                 }
 

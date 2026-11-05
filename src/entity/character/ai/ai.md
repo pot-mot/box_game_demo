@@ -10,8 +10,8 @@
 ## 陷阱
 
 - 战斗 AI 导航避障把「除自身外所有角色」视为墙绕行；短近战检测箱前缘（如短剑 ≈0.68m）小于导航前向探测 `DEFAULT_CHECK_DISTANCE = 1.5m`——必须把**当前 combat target 从导航感知排除**（`NavRunContext.ignoredMesh`，由 `world.ts` 每帧按 `activeFsm === 'combat' && combatTargetId` 设为目标 mesh），否则 AI 会环绕目标、永不进入 `attack`。
-- **远程 AI 朝向策略**：默认跟随移动方向（逃跑/回撤时面朝移动方向，禁止背身放风筝）；仅 `combatAimActive`（站定瞄准）或 `attackActive`（射击动作）期间由 `world.ts` 锁到战斗目标。回身射击统一走 `ai/combat/aim.ts` 的 `aimAndFireAt`（站定 → 转身 → 攻击），未对准（夹角 > `AIM_ALIGN_HALF_ANGLE`）只站定不出手，开火受 `COMBAT_SHOT_INTERVAL` 节流。
-- **弹道水平方向按主体分源**：玩家 = 瞄准方向（`combat.attackDirX/Z` = 相机前方）；非玩家（AI）= 武器实际朝向（`world.ts` 每帧从武器骨骼本地 +Y 采样写入 `combat.muzzleDirX/Z`，`ranged_executor` 据此发射，无数据回退 `attackDir`）。
+- **远程 AI 朝向策略**：默认跟随移动方向（逃跑/回撤时面朝移动方向，禁止背身放风筝）；仅 `combatAimActive`（站定瞄准）或 `attackActive`（射击动作）期间由 `world.ts` 锁到战斗目标。非 `kite` 状态的回身射击统一走 `ai/combat/aim.ts` 的 `aimAndFireAt`（站定 → 转身 → 攻击），未对准（夹角 > `AIM_ALIGN_HALF_ANGLE`）只站定不出手，开火受 `COMBAT_SHOT_INTERVAL` 节流。**`kite` 例外**：开火动作期间继续后撤（边退边射），未对准时也边后撤边转身，动作结束后保留 `KITE_RETREAT_WINDOW` 的跑步后撤窗口（详见 §3.5）。
+- **弹道水平方向统一取瞄准方向**（`combat.attackDirX/Z`）：玩家 = 相机前方；AI = 战斗目标方向 + 目标移动提前量（`world.ts` 每帧经 `ai/combat/aim.ts` 的 `leadAimDirection` 写入）。**不再按武器骨骼实际朝向发射**（原 `combat.muzzleDirX/Z` 已移除：长弓等武器释放帧枪口相对身体朝向存在约 6° 固定偏差，会系统性打偏）；枪口 / 口部世界坐标只用于弹丸生成位置。
 
 ## 一、整体架构
 
@@ -79,7 +79,7 @@ AI 决策层（entity/character/ai/machine.ts）
 | `chase` | 近战/远程 | 朝目标移动；**近战进入攻击检测箱后原地停步**（含冷却期），远程到理想距离停止 |
 | `approach` | 仅远程 | 朝目标移动，到达射击范围后**站定转向瞄准 → 开火** |
 | `volley` | 仅远程 | 围绕目标环形移动，两次射击之间走位、节流到点后站定瞄准射击 |
-| `kite` | 仅远程 | 面朝移动方向远离目标，节流到点且射程内时回身站定射击 |
+| `kite` | 仅远程 | 后撤拉开距离；射击动作期间边退边射，动作结束后保留整速后撤窗口（跑步） |
 | `attack` | 近战/远程 | 面向目标并攻击；**近战原地出招**（移动输入为 0，仅传递目标方向作为攻击 / 朝向意图），远程站定转向瞄准后开火 |
 | `flee` | 近战/远程 | 面朝移动方向逃跑（远程为「逃跑 / 站定回身射击」交替，见 §3.3） |
 | `inactive` | — | 空操作终止状态，触发返回和平 FSM |
@@ -139,7 +139,7 @@ origin, originStrategy, originConfig, originTimer  // spawnPoint 为不可变初
 
 // 战斗字段
 combatState, combatStateTime, combatTargetId
-combatStrafeDir, combatStrafeTimer, combatFleeDir
+combatStrafeDir, combatStrafeTimer, combatFleeDir, combatKiteMinDist
 combatBurstAttackCount, combatStrategy, combatConfig
 
 // 和平字段
@@ -266,13 +266,16 @@ detectBox.offset   = 估算 offset
 
 ### 3.5 远程转向与瞄准（`combat/aim.ts`）
 
-远程角色的弹道取自**武器实际朝向**（见 `weapon.md` §3.3），因此出招前必须先把身体与武器转到目标方向，禁止"背身射出飞向目标的子弹"。规则：
+远程 AI 的弹道**不再取武器实际朝向**，而是取 `combat.attackDirX/Z`（瞄准方向）；`world.ts` 在有存活战斗目标且武器为远程时每帧用 `leadAimDirection` 写入该方向（目标方向 + 提前量）。出招前仍需把身体转向目标，使释放帧姿态与弹道方向一致。规则：
 
-- **朝向策略（移动面朝移动方向 / 瞄准时锁目标）**：远程武器 AI 默认朝向跟随移动方向——**需要逃跑或回撤时面朝移动方向**（不再背对移动方向、面朝目标倒退）。只有当 AI 进入「站定转身瞄准」流程时，`combatAimActive` 置位，`world.ts` 才把朝向锁到当前战斗目标；射击动作期间同样锁目标。`updateAI` 每帧清零 `combatAimActive`，由战斗状态按需重新置位。
-- **回身射击完整流程**（`aimAndFireAt`，`combat/aim.ts`）：**寻找目标**（由状态解析 `combatTargetId`）→ **站定**（移动输入清零）→ **转身**（未对准时保持站定、由朝向系统转向）→ **攻击**（对准后原地开火）。`attack` / `approach` / `volley` / `kite` / `flee` 的远程开火统一走该流程；未对准不发起攻击（`isAimingAtTarget`，`AIM_ALIGN_HALF_ANGLE` ≈ 20°）。近战不受影响（攻击判定箱随武器模型）。
-- **远程开火节流**（`COMBAT_SHOT_INTERVAL`，`combatShotTimer`）：与武器起手就绪（冷却）共同节流。退避类状态（`kite` / `flee`）据此形成「后退逃跑（面朝移动方向）→ 站定转身射击」交替；`volley` / `approach` 据此在两次射击之间恢复走位。
+- **朝向策略（移动面朝移动方向 / 瞄准时锁目标）**：远程武器 AI 默认朝向跟随移动方向——**需要逃跑或回撤时面朝移动方向**（不再背对移动方向、面朝目标倒退）。只有当 AI 进入「站定转身瞄准」流程（`combatAimActive`）或射击动作进行中（`attackActive`）时，`world.ts` 才把朝向锁到当前战斗目标。`updateAI` 每帧清零 `combatAimActive`，由战斗状态按需重新置位。
+- **弹道提前量**（`leadAimDirection`）：按「目标当前位置 + 目标水平速度 × 弹丸飞行时间」求瞄准方向；飞行时间 = `距离 / (projectileSpeed × cos(throwAngle))`，并受 `MAX_AIM_LEAD_TIME` 上限保护。目标静止 / 与射手重合时退化为直线指向目标；水平速度无效时同样安全退化。
+- **回身射击完整流程**（`aimAndFireAt`，`combat/aim.ts`）：**寻找目标**（由状态解析 `combatTargetId`）→ **站定**（移动输入清零）→ **转身**（未对准时保持站定、由朝向系统转向）→ **攻击**（对准后原地开火）。`attack` / `approach` / `volley` / `flee` 的远程开火统一走该流程；未对准不发起攻击（`isAimingAtTarget`，`AIM_ALIGN_HALF_ANGLE` ≈ 20°）。近战不受影响（攻击判定箱随武器模型）。
+- **`kite` 的边退边射例外**：远程攻击动作（长弓约 1.6s）远长于 `COMBAT_SHOT_INTERVAL`，若按 `aimAndFireAt` 站定开火会占满整个风筝周期、AI 原地不动。因此 `kite` 自己实现瞄准：未对准时**边后撤边转身**（不清零移动），对准后**边后撤边开火**（`setInput(-adx, -adz, true, adx, adz)`，朝向锁目标）；`attackActive` 期间同样持续后撤，并把 `combatShotTimer` 至少抬到 `KITE_RETREAT_WINDOW`，保证动作结束后有一段**跑步整速后撤**。
+- **风筝超时不再按时间强行打断**：`combatKiteMinDist` 记录本次 `kite` 期间的目标最近距离，只有**从最近接近点算起**未拉开 `KITE_PROGRESS_EPS` 且超过 `kiteTimeout` 时才转 `attack`（目标在射程内）或 `chase`（射程外）；持续拉开距离时会一直风筝，直到 `dist > retreatRange × 1.5` 转入 `volley`。
+- **远程开火节流**（`COMBAT_SHOT_INTERVAL`，`combatShotTimer`）：与武器起手就绪（冷却）共同节流。`volley` / `approach` / `attack` 据此在两次射击之间恢复走位；`flee` 据此形成「逃跑 → 站定回身射击」交替；`kite` 见上。
 - **战斗期定时全向重选目标**（`COMBAT_RETARGET_INTERVAL` = 10s）：朝向锁定目标期间背后敌人落入扇形盲区，远超时不会自动换目标。因此战斗中每 10s 用 `findNearestEnemy(..., ignoreFacing)` 做一次**全向**扫描（跳过朝向扇形门控、改用直接视线射线并**排除目标自身网格**，仍受侦测半径约束），把目标换成当前最近敌人（目标未变则不动，换目标时清理旧目标的卡死绕行方向）。进入战斗 / 受击仇恨时重置计时。
-- 与出手动画的 `draw` / `aim` 阶段叠加：阶段本身负责举枪/拉弓，朝向系统负责转身，二者共同保证 `release` 帧枪口已指向目标。
+- 与出手动画的 `draw` / `aim` 阶段叠加：阶段本身负责举枪/拉弓，朝向系统负责转身，二者共同保证 `release` 帧枪口指向目标附近；弹道按上述瞄准方向（含提前量）发射，不受枪口姿态偏差影响。
 
 ### 3.6 卡死检测与自愈（静止检测）
 
@@ -326,12 +329,15 @@ AI 的移动输入在到达动作层前要经过两道"清零闸门"：**接触�
 | `AIM_ALIGN_HALF_ANGLE` | `π/9`（20°） | 远程出招前允许的瞄准角误差；未对准先转向 |
 | `COMBAT_RETARGET_INTERVAL` | `10` | 战斗期全向重选目标的尝试间隔（秒） |
 | `COMBAT_SHOT_INTERVAL` | `1.0` | 远程 AI 两次开火的最小间隔（秒），与武器冷却共同节流 |
+| `KITE_RETREAT_WINDOW` | `2.5` | 风筝动作结束后的整速后撤窗口（秒）：`kite` 在射击动作期间持续后撤，并把开火节流至少抬到该值 |
+| `KITE_PROGRESS_EPS` | `0.5` | 风筝有效进展阈值（m）：从本次最近接近点拉开不足该值时，超时才转攻击 / 追击 |
+| `MAX_AIM_LEAD_TIME` | `1.2` | 远程 AI 瞄准提前量的飞行时间上限（秒），防止低速弹丸对远处目标外推过远 |
 
 **nav stuck 倒退逃逸**（`nav/machine.ts`）：stuck 状态累计超过 `config.stuckTimeout` 后，输出 `STUCK_ESCAPE_DURATION`（0.5s）的"意图反向倒退 + 跳跃"逃逸脉冲尝试物理挣脱（对墙/坑均安全），随后重新评估路径。**逃逸脉冲受预算上限约束**（`STUCK_ESCAPE_MAX_RETRIES`，单次 stuck episode 内 2 次）：耗尽后停止原地重复反向跳，交由决策层静止检测兜底（绕行/重掷/放弃战斗）——否则坑底/墙角会陷入 `idle → jumping → falling → idle` 的无限向后连跳。与决策层静止检测构成两级防线：先倒退挣脱，仍无效才重掷路点/放弃目标。
 
 **静止检测的逃逸位移豁免**：`updateStallDetection` 判定"确认在动"时排除 nav stuck 期间的位移（`ctx.nav.state !== 'stuck'` 才重置锚点与 `combatStallRetries`）。逃逸脉冲的倒退跳跃位移不解决卡死，若计入会持续重置卡死重试计数，导致永不放弃战斗。
 
-**朝向规则**：AI 朝向由意图方向（过滤前）驱动（`world.ts` `aiTargetDirs`），被清零闸门拦住时仍持续转向目标/路点，保证攻击检测箱门控与发射方向可用（若用过滤后方向，被卡住时朝向冻结会与检测箱门控互锁）。**例外**：远程 AI 仅在「站定转身瞄准 / 射击动作」期间（`combatAimActive` / `attackActive`）朝向锁到战斗目标；其余战斗移动（含逃跑/回撤）朝移动方向（见 §3.5）。
+**朝向规则**：AI 朝向由意图方向（过滤前）驱动（`world.ts` `aiTargetDirs`），被清零闸门拦住时仍持续转向目标/路点，保证攻击检测箱门控可用（若用过滤后方向，被卡住时朝向冻结会与检测箱门控互锁）。**例外**：远程 AI 仅在「站定转身瞄准 / 射击动作」期间（`combatAimActive` / `attackActive`）朝向锁到战斗目标；其余战斗移动（含逃跑/回撤）朝移动方向（见 §3.5）。远程弹道取 `combat.attackDir`（含提前量），不依赖朝向。
 
 ---
 
