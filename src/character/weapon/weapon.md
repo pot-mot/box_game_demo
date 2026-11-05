@@ -10,6 +10,7 @@
 - **段 id**：`{classId}_{moduleId}_{模板键}`；远程单模式沿用 `{classId}_{动作}`。
 - **攻击模组**：`AttackModuleId` 为跨体形选择单位；武器以 `attackModules` 声明支持能力，每模组独立连段。人形模组可带 `holdMode`（`one_handed` / `two_handed` / `dual_wield`）表示握持语义。
 - **可用模组由全部武器槽决定**：`resolveAttackModules` 汇总所有装备槽（含天然默认）；`dual_wield` 额外要求副手同类近战；跨槽模组用 `requiredSlots` / `heavySlot`（如龙吐息）。
+- **编辑面板预览与运行时同源**：角色编辑面板的持握 / 攻击模组选项按面板**当前选中的全部武器槽**即时解析（`createWeaponRuntime` + `resolveAttackModules`），不读取运行时装备；双手选同一近战武器立即出现单持 / 双手共持 / 双持三档，仅主手装备或两手武器不同时双持不可用。
 - **攻击动画真相源**：各体形作者数据在 `entity/character/body_form/<form>/skeleton_animation/attack_clips/`（按武器拆分），经 `common/skeleton_animation/authored_attack.ts` 的 `compileAuthoredAttackClip` 编译为运行时 clip；未提供作者数据的段可回退公式动画。人形支撑手双轨来自离线生成数据。
 - **支撑手离线烘焙**：攻击段与基础状态均预烘焙支撑手（左肩/左肘），生产运行时零 IK；修改 `pose_fns` / 武器网格 / 基础状态时长后必须运行 `pnpm bake:support-hands`。作者可在攻击段声明 `supportHand: 'authored'` 改由左臂关键帧直接驱动（长弓拉弦），此时该段不生成支撑手双轨。
 - **惯用手**：canonical 数据恒为右撇子；左撇子由 `mirrorClip` 派生，不写专有数据。

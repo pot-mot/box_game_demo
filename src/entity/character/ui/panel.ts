@@ -10,6 +10,8 @@ import {createEntityPanel} from '../../../ui/components/entity_panel.ts'
 import {createIcon} from '../../../ui/icons/icon.ts'
 import type {WeaponConfig, WeaponType} from '../../../character/weapon/catalog.ts'
 import {findWeaponLike, weaponAttacksOf, weaponDisplayName, weaponsOfForm} from '../../../character/weapon/catalog.ts'
+import {createWeaponRuntime, type WeaponRuntime} from '../../../character/weapon/weapon_runtime.ts'
+import {resolveAttackModules} from '../../../character/combat/attack_modules.ts'
 import {HANDEDNESS, HANDEDNESS_LABELS, isHandedness} from '../../../character/handedness.ts'
 import type {RangedWeaponConfig} from '../../../character/weapon/ranged_weapon.ts'
 import type {ChargeTuning} from '../../../character/weapon/charge_tuning.ts'
@@ -452,6 +454,7 @@ export const createCharacterPanel = (ctx: Omit<CharacterEntitySystem, 'panel'>):
     appendLocalizedText(weaponSelectLabel, 'character.weapon')
     weaponSelectLabel.appendChild(document.createTextNode(' '))
     const weaponSelect = document.createElement('select')
+    weaponSelect.id = 'weapon-select'
     weaponSelect.className = 'dc-select'
     weaponSelect.style.cssText = 'max-width:180px'
     weaponSelectLabel.appendChild(weaponSelect)
@@ -1302,6 +1305,46 @@ export const createCharacterPanel = (ctx: Omit<CharacterEntitySystem, 'panel'>):
     const primarySlotOf = (form: BodyForm): string | undefined =>
         form.equipSlots.find(slot => slot.kind === 'weapon')?.bodyPart
 
+    /**
+     * 重建攻击模组选项：按**面板当前选中的全部武器槽**（主手 / 副手 / 额外槽）解析可用模组，
+     * 不读取运行时装备。这样切换武器下拉后，选项立即反映「双手同类武器可双持」等可用性，
+     * 无需先 Apply 再重开面板。
+     */
+    const rebuildAttackModuleOptions = (): void => {
+        const sel = getSelected()
+        const previous = attackModuleSelect.value
+        attackModuleSelect.innerHTML = ''
+        const form = bodyFormOf(bodyFormSelect.value)
+        const slots = new Map<string, WeaponRuntime>()
+        const primarySlot = primarySlotOf(form)
+        if (primarySlot !== undefined && weaponSelect.value.length > 0) {
+            slots.set(primarySlot, createWeaponRuntime(weaponSelect.value))
+        }
+        const hasOffhand = form.equipSlots.some(slot => slot.kind === 'weapon' && slot.bodyPart === 'off_hand')
+        if (hasOffhand && offhandSelect.value.length > 0) {
+            slots.set('off_hand', createWeaponRuntime(offhandSelect.value))
+        }
+        for (const [slot, select] of extraWeaponSlotSelects) {
+            if (select.value.length > 0) slots.set(slot, createWeaponRuntime(select.value))
+        }
+        const modules = resolveAttackModules(slots)
+        for (const [moduleId, module] of modules) {
+            const option = document.createElement('option')
+            option.value = moduleId
+            localizeApply(option, el => { el.textContent = translate(module.def.nameKey) })
+            attackModuleSelect.appendChild(option)
+        }
+        /* 优先保留面板原选择；不可用时回退运行时当前模组，再回退首个可用模组 */
+        const runtimeModule = sel?.state.combat.attackModule
+        const preferred = modules.has(previous)
+            ? previous
+            : runtimeModule !== undefined && modules.has(runtimeModule)
+                ? runtimeModule
+                : undefined
+        attackModuleSelect.value = preferred ?? modules.keys().next().value ?? ''
+        attackModuleHint.style.display = modules.size <= 1 ? 'none' : ''
+    }
+
     /** 重建额外武器槽下拉（狼头/爪、马蹄、龙翼爪/吐息等） */
     const rebuildExtraWeaponSlots = (form: BodyForm, sel: CharacterEntity | undefined): void => {
         extraWeaponRows.replaceChildren()
@@ -1327,6 +1370,8 @@ export const createCharacterPanel = (ctx: Omit<CharacterEntitySystem, 'panel'>):
                 ?? form.defaultWeaponLoadout[slot.bodyPart]
             if (current !== undefined) select.value = current
             select.addEventListener('change', refreshStatFormulas)
+            /* 额外槽（如吐息）同样参与可用攻击模组解析，切换后即时刷新模组选项 */
+            select.addEventListener('change', () => rebuildAttackModuleOptions())
             label.appendChild(select)
             row.appendChild(label)
             extraWeaponRows.appendChild(row)
@@ -1359,28 +1404,11 @@ export const createCharacterPanel = (ctx: Omit<CharacterEntitySystem, 'panel'>):
         showAttackFields(offhandAttackFields, offhand)
         applyOffhandFieldVisibility(hasOffhand)
         refreshStatFormulas()
+        rebuildAttackModuleOptions()
     }
 
     /* 切换基础模组时立即刷新面板武器 / 装备候选项与显隐，无需等待 Apply */
     bodyFormSelect.addEventListener('change', () => previewBodyForm(bodyFormOf(bodyFormSelect.value)))
-
-    /** 重建攻击模组选项：来自当前角色全部武器槽解析出的可用模组表 */
-    const rebuildAttackModuleOptions = (): void => {
-        const sel = getSelected()
-        const previous = attackModuleSelect.value
-        attackModuleSelect.innerHTML = ''
-        if (sel === undefined) return
-        for (const [moduleId, module] of sel.state.combat.attackModules) {
-            const option = document.createElement('option')
-            option.value = moduleId
-            localizeApply(option, el => { el.textContent = translate(module.def.nameKey) })
-            attackModuleSelect.appendChild(option)
-        }
-        attackModuleSelect.value = sel.state.combat.attackModules.has(previous)
-            ? previous
-            : sel.state.combat.attackModule
-        attackModuleHint.style.display = sel.state.combat.attackModules.size <= 1 ? 'none' : ''
-    }
 
     /* 运行时箱型配置缓存（preset 为字符串，提交时经 isBoxPresetId 校验） */
     let cachedBoxTypes: Array<{
@@ -1823,6 +1851,8 @@ export const createCharacterPanel = (ctx: Omit<CharacterEntitySystem, 'panel'>):
                     staminaMaxInput.value = formatNumber(updated.state.stamina.max)
                     curStamina.value = formatNumber(updated.state.stamina.current)
                     refreshStatFormulas()
+                    /* 应用后按实际装备再同步一次模组选项（体形 / 白名单回退可能改变可用集） */
+                    rebuildAttackModuleOptions()
                 }
                 /* 应用后清除「待应用」标记，动态字段恢复逐帧实时刷新 */
                 dirtyDynamic.clear()
