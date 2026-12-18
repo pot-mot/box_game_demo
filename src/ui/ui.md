@@ -2,11 +2,18 @@
 
 ## 约定
 
-- 全部模式 / 面板 / HUD 遵循 `docs/ui/ui_style_guide.md`；样式只走 `src/assets/theme.css` 的 `--dc-*` 令牌与 `.dc-*` 组件类（禁止硬编码颜色 / 字体 / 圆角 / 间距）。
-- 功能滚动容器统一 `scrollbar-gutter:stable`（`.dc-scroll`）；装饰用 SVG 图标（`src/ui/icons/`，禁止 Unicode/emoji 图标）。
-- UI 文案禁止硬编码，一律经 `src/i18n/` 的 `translate` / `localizeText` / `localizeTitle` / `localizePlaceholder` 取用。
-- 迁移存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。
+- 全部模式 / 面板 / HUD 遵循 `docs/ui/ui_style_guide.md` 与 `docs/ui/css_style_guide.md`；样式按**令牌/工具类（`src/assets/theme.css`）→ 通用基础类（`src/assets/components.css`）→ 组件私有样式（各 `.vue` 的 `<style scoped>`）**三层组织，禁止硬编码颜色 / 字体 / 圆角 / 间距。
+- 功能滚动容器统一 `scrollbar-gutter:stable`（`.dc-scroll`）；装饰用 SVG 图标（`src/ui/icons/Icon.vue` / `src/ui/icons/sprite.ts`，禁止 Unicode/emoji 图标）。
+- UI 文案禁止硬编码：Vue 组件一律经 `src/i18n/vue.ts` 的 `useI18n()` 取用，非 Vue 逻辑经 `src/i18n/index.ts` 的 `translate()` 取用。
+- 迁移或修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。
 - 实体属性面板经 `PanelContext.update` 逐帧刷新动态字段（坐标 / 朝向 / 当前生命 / 当前韧性 / 原点等）：仅跳过当前聚焦、或已被编辑但尚未 Apply 的输入框，避免覆盖用户输入；`Apply` 或重新渲染后恢复实时刷新。
+
+## Vue 3 UI 组织
+
+- **挂载桥接**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)`，对外保留原有 `setupXxx` / `createXxx` / `showXxx` 函数签名。
+- **响应式 i18n**：`src/i18n/vue.ts` 提供 `useI18n()`，语言切换时自动重渲染。
+- **通用组件**：`src/ui/icons/Icon.vue`（SVG sprite 图标）、`src/ui/components/`（`EntityPanelShell.vue`、`Section.vue`、`NumberField.vue`、`ActionRow.vue`、`MessageDialog.vue`）。
+- **仿真状态隔离**：**禁止**将 `CharacterState` 或 Three / Rapier 对象传入 Vue `reactive()`；高频刷新面板使用轻量不可变快照 + `shallowRef` 变更比对，避免无变化帧触发重渲染。
 
 ## 文档
 

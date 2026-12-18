@@ -1,4 +1,5 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
+import {nextTick} from 'vue'
 import type {Mock} from 'vitest'
 import {createEmitter, type SourceEventMap} from '../../../box/base/types/event_emitter.ts'
 import {setupTerrainSculptPanel, type TerrainSculptPanelSource} from './sculpt_panel.ts'
@@ -46,12 +47,13 @@ describe('地形雕刻面板：显隐与启用', () => {
         dispose()
     })
 
-    it('未选中地形时隐藏；选中后显示', () => {
+    it('未选中地形时隐藏；选中后显示', async () => {
         mount()
         expect(panel().style.display).toBe('none')
 
         selectedId = 3
         emitter.emit('select', 3)
+        await nextTick()
         expect(panel().style.display).toBe('')
     })
 
@@ -65,7 +67,7 @@ describe('地形雕刻面板：显隐与启用', () => {
         expect(onToggle).toHaveBeenLastCalledWith(true)
     })
 
-    it('取消选中时隐藏并强制关闭雕刻', () => {
+    it('取消选中时隐藏并强制关闭雕刻', async () => {
         selectedId = 3
         mount()
         checkbox().checked = true
@@ -73,6 +75,7 @@ describe('地形雕刻面板：显隐与启用', () => {
 
         selectedId = undefined
         emitter.emit('select', undefined)
+        await nextTick()
 
         expect(panel().style.display).toBe('none')
         expect(sculpt.isEnabled()).toBe(false)

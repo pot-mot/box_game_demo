@@ -1,5 +1,6 @@
 import './assets/style.css'
 import './assets/theme.css'
+import './assets/components.css'
 import {type Mesh} from 'three'
 import type {EntityInfoSource} from './entity/box/base/types/entity_info.ts'
 import type {EntityTickHandler} from './types/physics.ts'

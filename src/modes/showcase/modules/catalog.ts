@@ -8,8 +8,8 @@ import type {AnimationContext} from '../../../entity/character/appearance/types.
 import {weaponPresetOrDefault} from '../../../character/weapon/catalog.ts'
 import {DEFAULT_HANDEDNESS} from '../../../character/handedness.ts'
 import {resolveArmorLoadout} from '../../../character/armor/catalog.ts'
-import {ITEM_DEFS, ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, itemDisplayName, itemDisplayDescription} from '../../../inventory/items.ts'
 import type {ItemCategory, ItemDef} from '../../../inventory/items.ts'
+import {ITEM_CATEGORY_LABELS} from '../../../inventory/items.ts'
 import {equipBodyPartLabelKey} from '../../../character/equipment/types.ts'
 import {createGridBoxMaterial} from '../../../render/gridMaterial.ts'
 import {scaleBoxUVs} from '../../../render/texture.ts'
@@ -24,9 +24,9 @@ import {
     FORCE_FIELD_COLOR, FORCE_FIELD_EDGE_COLOR,
 } from '../../../entity/area/render/constants.ts'
 import {ACTOR_JUMP_HEIGHT, ACTOR_SPEED, CATALOG_CAMERA_DISTANCE, CATALOG_CAMERA_TARGET_Y, CATALOG_CUBE_Y} from '../constants.ts'
-import {translate, type StringLocaleKey} from '../../../i18n/index.ts'
-import {localizeText, localizeApply} from '../../../i18n/dom.ts'
-import {createIcon} from '../../../ui/icons/icon.ts'
+import {translate} from '../../../i18n/index.ts'
+import {mountVue} from '../../../ui/mount.ts'
+import CatalogPanel from './CatalogPanel.vue'
 
 /** 类别代表色（图鉴格子图标着色 / 非装备类预览方块取色） */
 const CATEGORY_COLORS: Record<ItemCategory, number> = {
@@ -140,69 +140,6 @@ export const catalogModule: ShowcaseModule = {
         sceneCtx.orbit.target.set(0, CATALOG_CAMERA_TARGET_Y, 0)
         sceneCtx.orbit.setDistance(CATALOG_CAMERA_DISTANCE)
 
-        /* —— 图鉴面板（右侧）：筛选标签 + 格子网格 + 详情 —— */
-        const style = document.createElement('style')
-        style.textContent = `
-.sch-cat {
-    position: fixed; top: 16px; right: 16px; bottom: 16px; width: 468px;
-    background: var(--dc-bg-2); color: var(--dc-text);
-    font-family: var(--dc-font-body); font-size: var(--dc-fs-13); line-height: 1.5;
-    border: 1px solid var(--dc-border); border-radius: var(--dc-radius-lg);
-    box-shadow: var(--dc-shadow-panel), inset 0 0 0 1px var(--dc-hairline);
-    padding: 12px 14px; display: flex; flex-direction: column; user-select: none;
-}
-.sch-cat-title { font-family: var(--dc-font-display); font-size: 15px; font-weight: 700; color: var(--dc-gold); }
-.sch-cat-sub { color: var(--dc-text-dim); font-size: 11px; margin: 2px 0 8px; }
-.sch-cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.sch-cat-tab {
-    background: var(--dc-bg-3); color: var(--dc-text-dim); border: 1px solid var(--dc-border);
-    border-radius: var(--dc-radius); padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px;
-}
-.sch-cat-tab:hover { background: var(--dc-bg-2); border-color: var(--dc-border-strong); }
-.sch-cat-tab.active { background: var(--dc-bg-3); border-color: var(--dc-orange); color: var(--dc-gold-bright); }
-.sch-cat-grid { flex: 1; overflow-y: auto; scrollbar-gutter: stable; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; align-content: start; }
-.sch-cat-cell {
-    display: flex; flex-direction: column; align-items: stretch; gap: 3px;
-    aspect-ratio: 1; padding: 4px 3px; overflow: hidden;
-    background: var(--dc-bg-1); color: var(--dc-text-dim); border: 1px solid var(--dc-border); border-radius: var(--dc-radius);
-    cursor: pointer; font: inherit; font-size: 10px; line-height: 1.15;
-}
-.sch-cat-cell:hover { border-color: var(--dc-border-strong); }
-.sch-cat-cell.active { border-color: var(--dc-gold); background: color-mix(in srgb, var(--dc-gold) 12%, transparent); color: var(--dc-gold-bright); }
-.sch-cat-icon { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 0; }
-.sch-cat-label {
-    flex: none; display: flex; align-items: center; justify-content: center; text-align: center;
-    overflow: hidden; word-break: break-all;
-}
-.sch-cat-detail { border-top: 1px solid var(--dc-border); margin-top: 8px; padding-top: 8px; min-height: 76px; }
-.sch-cat-head { display: flex; align-items: center; gap: 8px; }
-.sch-cat-name { font-weight: 700; color: var(--dc-gold-bright); }
-.sch-cat-subline { color: var(--dc-text-dim); font-size: 12px; }
-.sch-cat-desc { color: var(--dc-text-dim); font-size: 12px; margin-top: 3px; }
-`
-        document.head.appendChild(style)
-
-        const panel = document.createElement('div')
-        panel.className = 'sch-cat'
-        const title = document.createElement('div')
-        title.className = 'sch-cat-title'
-        localizeText(title, 'showcase.catalog.title')
-        const sub = document.createElement('div')
-        sub.className = 'sch-cat-sub'
-        localizeText(sub, 'showcase.catalog.subtitle')
-        const tabs = document.createElement('div')
-        tabs.className = 'sch-cat-tabs'
-        const grid = document.createElement('div')
-        grid.className = 'sch-cat-grid'
-        const detail = document.createElement('div')
-        detail.className = 'sch-cat-detail'
-        panel.appendChild(title)
-        panel.appendChild(sub)
-        panel.appendChild(tabs)
-        panel.appendChild(grid)
-        panel.appendChild(detail)
-        document.body.appendChild(panel)
-
         /* —— 预览切换 —— */
         let modelVisible = true
         const showPreview = (def: ItemDef | undefined): void => {
@@ -230,93 +167,11 @@ export const catalogModule: ShowcaseModule = {
             }
         }
 
-        const renderDetail = (def: ItemDef | undefined): void => {
-            detail.replaceChildren()
-            if (def === undefined) {
-                const hint = document.createElement('div')
-                hint.className = 'sch-cat-desc'
-                localizeText(hint, 'showcase.catalog.hint')
-                detail.appendChild(hint)
-                return
-            }
-            const name = document.createElement('div')
-            name.className = 'sch-cat-name'
-            localizeApply(name, el => { el.textContent = itemDisplayName(def) })
-            const head = document.createElement('div')
-            head.className = 'sch-cat-head'
-            const headIcon = createIcon(def.icon, {size: 'lg'})
-            headIcon.style.color = categoryColorHex(def)
-            head.appendChild(headIcon)
-            head.appendChild(name)
-            const subline = document.createElement('div')
-            subline.className = 'sch-cat-subline'
-            localizeApply(subline, el => { el.textContent = subLineOf(def) })
-            const desc = document.createElement('div')
-            desc.className = 'sch-cat-desc'
-            localizeApply(desc, el => { el.textContent = itemDisplayDescription(def) })
-            detail.appendChild(head)
-            detail.appendChild(subline)
-            detail.appendChild(desc)
-        }
-
-        let activeId: string | undefined
-        const cells = new Map<string, HTMLButtonElement>()
-        const select = (def: ItemDef): void => {
-            activeId = def.id
-            for (const [id, cell] of cells) {
-                const active = id === activeId
-                if (cell.classList.contains('active') !== active) cell.classList.toggle('active', active)
-            }
-            showPreview(def)
-            renderDetail(def)
-        }
-
-        /* 筛选标签：全部 + 各类别 */
-        let filter: ItemCategory | 'all' = 'all'
-        const buildGrid = (): void => {
-            grid.replaceChildren()
-            cells.clear()
-            const defs = filter === 'all' ? ITEM_DEFS : ITEM_DEFS.filter(def => def.category === filter)
-            for (const def of defs) {
-                const cell = document.createElement('button')
-                cell.type = 'button'
-                cell.className = 'sch-cat-cell'
-                const iconWrap = document.createElement('span')
-                iconWrap.className = 'sch-cat-icon'
-                iconWrap.style.color = categoryColorHex(def)
-                iconWrap.appendChild(createIcon(def.icon, {size: 'lg'}))
-                const label = document.createElement('span')
-                label.className = 'sch-cat-label'
-                localizeApply(label, el => { el.textContent = itemDisplayName(def) })
-                cell.appendChild(iconWrap)
-                cell.appendChild(label)
-                cell.addEventListener('click', () => { select(def); cell.blur() })
-                grid.appendChild(cell)
-                cells.set(def.id, cell)
-            }
-        }
-        const tabButtons = new Map<ItemCategory | 'all', HTMLButtonElement>()
-        const setFilter = (next: ItemCategory | 'all'): void => {
-            filter = next
-            for (const [key, btn] of tabButtons) {
-                const active = key === filter
-                if (btn.classList.contains('active') !== active) btn.classList.toggle('active', active)
-            }
-            buildGrid()
-        }
-        const makeTab = (key: ItemCategory | 'all', labelKey: StringLocaleKey): void => {
-            const btn = document.createElement('button')
-            btn.type = 'button'
-            btn.className = 'sch-cat-tab'
-            localizeText(btn, labelKey)
-            btn.addEventListener('click', () => { setFilter(key); btn.blur() })
-            tabs.appendChild(btn)
-            tabButtons.set(key, btn)
-        }
-        makeTab('all', 'showcase.catalog.all')
-        for (const category of ITEM_CATEGORIES) makeTab(category, ITEM_CATEGORY_LABELS[category])
-        setFilter('all')
-        renderDetail(undefined)
+        const panelHandle = mountVue(CatalogPanel, {
+            categoryColorHex,
+            subLineOf,
+            onSelect: (def: ItemDef) => { showPreview(def) },
+        })
 
         /* —— 逐帧：装备预览驱动待机动画；方块预览缓慢自转；渲染 —— */
         let stateTime = 0
@@ -349,8 +204,7 @@ export const catalogModule: ShowcaseModule = {
             updater,
             dispose: () => {
                 clearCube()
-                panel.remove()
-                style.remove()
+                panelHandle.unmount()
                 model.dispose()
                 sceneCtx.dispose()
             },

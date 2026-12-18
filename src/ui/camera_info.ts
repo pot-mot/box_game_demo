@@ -1,25 +1,22 @@
+import {shallowRef} from 'vue'
 import {type PerspectiveCamera} from 'three'
 import {translate} from '../i18n/index.ts'
+import {mountVue} from './mount.ts'
+import CameraInfo, {type CameraInfoSnapshot} from './CameraInfo.vue'
 
-const toDeg = (v: number) => (v * 180 / Math.PI).toFixed(1)
+const toDeg = (v: number): string => (v * 180 / Math.PI).toFixed(1)
 
-export const setupCameraInfo = (camera: PerspectiveCamera): () => void => {
-    const el = document.createElement('div')
-    el.id = 'camera-info'
-    el.className = 'dc-panel dc-mono'
-    el.style.cssText = 'position:fixed;top:50px;left:16px;padding:12px 16px;pointer-events:none;min-width:280px;'
-    document.body.appendChild(el)
-
-    const posSpan = document.createElement('div')
-    const rotSpan = document.createElement('div')
-    const zoomSpan = document.createElement('div')
-    el.appendChild(posSpan)
-    el.appendChild(rotSpan)
-    el.appendChild(zoomSpan)
+export const setupCameraInfo = (camera: PerspectiveCamera): (() => void) => {
+    const info = shallowRef<CameraInfoSnapshot>({pos: '', rot: '', zoom: ''})
+    mountVue(CameraInfo, {info})
 
     return () => {
-        posSpan.textContent = translate({key: 'camera.pos', args: [camera.position.x.toFixed(2), camera.position.y.toFixed(2), camera.position.z.toFixed(2)]})
-        rotSpan.textContent = translate({key: 'camera.rot', args: [toDeg(camera.rotation.x), toDeg(camera.rotation.y), toDeg(camera.rotation.z)]})
-        zoomSpan.textContent = translate({key: 'camera.zoom', args: [camera.zoom.toFixed(2)]})
+        const pos = translate({key: 'camera.pos', args: [camera.position.x.toFixed(2), camera.position.y.toFixed(2), camera.position.z.toFixed(2)]})
+        const rot = translate({key: 'camera.rot', args: [toDeg(camera.rotation.x), toDeg(camera.rotation.y), toDeg(camera.rotation.z)]})
+        const zoom = translate({key: 'camera.zoom', args: [camera.zoom.toFixed(2)]})
+        const prev = info.value
+        if (prev.pos !== pos || prev.rot !== rot || prev.zoom !== zoom) {
+            info.value = {pos, rot, zoom}
+        }
     }
 }

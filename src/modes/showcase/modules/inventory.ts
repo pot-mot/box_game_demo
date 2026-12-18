@@ -31,8 +31,10 @@ import {
 } from '../../../inventory/index.ts'
 import {ITEM_DEFS} from '../../../inventory/items.ts'
 import type {EquipSlot, InventoryState} from '../../../inventory/types.ts'
-import {localizeText, localizeApply} from '../../../i18n/dom.ts'
-import {translate, type StringLocaleKey} from '../../../i18n/index.ts'
+import {ref} from 'vue'
+import type {StringLocaleKey} from '../../../i18n/index.ts'
+import {mountVue} from '../../../ui/mount.ts'
+import InventoryHud from './InventoryHud.vue'
 import {
     INVENTORY_CAMERA_DISTANCE,
     INVENTORY_CAMERA_TARGET_Y,
@@ -191,53 +193,16 @@ export const inventoryModule: ShowcaseModule = {
         }
 
         /* —— HUD（左上）：标题 / 操作说明 / 最近交互提示 / 状态 —— */
-        const style = document.createElement('style')
-        style.textContent = `
-.sch-inv { position: fixed; top: 16px; left: 16px; width: 340px;
-    background: var(--dc-bg-2); color: var(--dc-text);
-    font-family: var(--dc-font-mono); font-size: var(--dc-fs-12); line-height: 1.5;
-    border: 1px solid var(--dc-border); border-radius: var(--dc-radius-lg);
-    box-shadow: var(--dc-shadow-panel), inset 0 0 0 1px var(--dc-hairline);
-    padding: 12px 14px; user-select: none; }
-.sch-inv-title { font-family: var(--dc-font-display); font-size: 15px; font-weight: 700; color: var(--dc-gold); letter-spacing: 1px; }
-.sch-inv-sub { color: var(--dc-text-dim); font-size: 11px; margin: 2px 0 8px; }
-.sch-inv-prompt { min-height: 18px; color: var(--dc-gold); font-size: 12px; }
-.sch-inv-status { border-top: 1px solid var(--dc-border); margin-top: 6px; padding-top: 6px; color: var(--dc-text-dim); min-height: 18px; font-size: 12px; }
-.sch-inv-btn { margin-top: 8px; background: var(--dc-bg-3); color: var(--dc-text); border: 1px solid var(--dc-border);
-    border-radius: var(--dc-radius); padding: 3px 10px; cursor: pointer; font: inherit; }
-.sch-inv-btn:hover { background: var(--dc-bg-2); border-color: var(--dc-border-strong); }
-`
-        document.head.appendChild(style)
-
-        const hud = document.createElement('div')
-        hud.className = 'sch-inv'
-        const hudTitle = document.createElement('div')
-        hudTitle.className = 'sch-inv-title'
-        localizeText(hudTitle, 'showcase.module.inventory.title')
-        const hudControls = document.createElement('div')
-        hudControls.className = 'sch-inv-sub'
-        localizeText(hudControls, 'showcase.inventory.controls')
-        const promptEl = document.createElement('div')
-        promptEl.className = 'sch-inv-prompt'
-        const statusEl = document.createElement('div')
-        statusEl.className = 'sch-inv-status'
-        let statusKey: StringLocaleKey = 'showcase.inventory.hint'
+        const promptText = ref('')
+        const statusKey = ref<StringLocaleKey>('showcase.inventory.hint')
         const setStatus = (key: StringLocaleKey): void => {
-            statusKey = key
-            statusEl.textContent = translate(key)
+            statusKey.value = key
         }
-        localizeApply(statusEl, el => { el.textContent = translate(statusKey) })
-        const openBtn = document.createElement('button')
-        openBtn.type = 'button'
-        openBtn.className = 'sch-inv-btn'
-        localizeText(openBtn, 'showcase.inventory.open')
-        openBtn.addEventListener('click', () => { toggleInventory(); openBtn.blur() })
-        hud.appendChild(hudTitle)
-        hud.appendChild(hudControls)
-        hud.appendChild(promptEl)
-        hud.appendChild(statusEl)
-        hud.appendChild(openBtn)
-        document.body.appendChild(hud)
+        const hudHandle = mountVue(InventoryHud, {
+            prompt: promptText,
+            statusKey,
+            onToggleInventory: toggleInventory,
+        })
 
         /* Tab 开关背包：输入注册表已拦截游戏画面内 Tab 的默认焦点切换；此处仅在焦点位于
          * 游戏画面（body）时响应，避免设置面板 / 表单内的 Tab 导航被误触发 */
@@ -289,7 +254,7 @@ export const inventoryModule: ShowcaseModule = {
             for (const target of interactionOut) {
                 if (best === undefined || target.score < best.score) best = target
             }
-            promptEl.textContent = best?.prompt ?? ''
+            promptText.value = best?.prompt ?? ''
             if (input.wasActionPressed('interact') && best !== undefined) {
                 interactables.activateInteraction(best.key)
             }
@@ -337,8 +302,7 @@ export const inventoryModule: ShowcaseModule = {
                 preview.dispose()
                 /* 箱子随场景释放；显式移除以便释放其网格 / 刚体 */
                 interactables.remove(chest.id)
-                hud.remove()
-                style.remove()
+                hudHandle.unmount()
                 stage.dispose()
             },
         }

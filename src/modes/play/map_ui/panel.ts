@@ -1,7 +1,8 @@
+import {ref} from 'vue'
 import type {BuildingGeneratorContext} from '../../../entity/building_generator/types/index.ts'
-import {translate} from '../../../i18n/index.ts'
-import {localizeText} from '../../../i18n/dom.ts'
 import {themeColor} from '../../../ui/theme.ts'
+import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
+import MapPanelView from './MapPanel.vue'
 
 const MAP_W = 480
 const MAP_H = 360
@@ -29,36 +30,13 @@ export const createMapPanel = (
     building: BuildingGeneratorContext,
     getMarkers: () => MapMarker[],
 ): MapPanel => {
-    const root = document.createElement('div')
-    root.className = 'dc-panel'
-    root.style.cssText = [
-        'position:fixed', 'left:50%', 'top:50%', 'transform:translate(-50%,-50%)',
-        'display:none', 'z-index:55', 'padding:12px', 'user-select:none',
-    ].join(';')
-    const title = document.createElement('div')
-    title.className = 'dc-panel__title'
-    localizeText(title, 'play.map.title')
-    root.appendChild(title)
-    const canvas = document.createElement('canvas')
-    canvas.width = MAP_W
-    canvas.height = MAP_H
-    canvas.style.cssText = 'display:block;border:1px solid var(--dc-border);border-radius:var(--dc-radius);background:var(--dc-bg-0)'
-    root.appendChild(canvas)
-    const hint = document.createElement('div')
-    hint.className = 'dc-dim'
-    hint.style.cssText = 'margin-top:6px;min-height:18px'
-    root.appendChild(hint)
-    /* 惰性挂载：首次显示时才加入 DOM，避免 play 启动即多出一个 canvas、多一个 WebGL 无关元素 */
-    let mounted = false
-    const mount = (): void => {
-        if (mounted) return
-        document.body.appendChild(root)
-        mounted = true
-    }
+    const visible = ref(false)
+    const pickMode = ref(false)
+    const cursor = ref('default')
 
-    const ctx = canvas.getContext('2d')!
-    let visible = false
-    let pickMode = false
+    let handle: VueMountHandle | undefined
+    let canvasEl: HTMLCanvasElement | undefined
+    let ctx: CanvasRenderingContext2D | undefined
     let onPick: ((key: string) => void) | undefined
     let playerX = 0
     let playerZ = 0
@@ -104,6 +82,7 @@ export const createMapPanel = (
     }
 
     const draw = (): void => {
+        if (ctx === undefined) return
         currentBounds = computeBounds()
         ctx.clearRect(0, 0, MAP_W, MAP_H)
         /* 建筑范围 */
@@ -158,7 +137,8 @@ export const createMapPanel = (
     }
 
     const pickAt = (clientX: number, clientY: number): MapMarker | undefined => {
-        const rect = canvas.getBoundingClientRect()
+        if (canvasEl === undefined) return undefined
+        const rect = canvasEl.getBoundingClientRect()
         const mx = (clientX - rect.left) * (MAP_W / rect.width)
         const my = (clientY - rect.top) * (MAP_H / rect.height)
         let best: MapMarker | undefined
@@ -172,46 +152,65 @@ export const createMapPanel = (
         return best
     }
 
-    canvas.addEventListener('mousemove', (e) => {
-        const m = pickAt(e.clientX, e.clientY)
-        const next = m?.key
-        if (next !== hoverKey) {
-            hoverKey = next
-            canvas.style.cursor = m !== undefined ? 'pointer' : 'default'
-            draw()
-        }
-    })
-    canvas.addEventListener('click', (e) => {
-        if (!pickMode) return
-        const m = pickAt(e.clientX, e.clientY)
-        if (m !== undefined) onPick?.(m.key)
-    })
+    /* 惰性挂载：首次显示时才挂载 Vue 组件与 Canvas */
+    const ensureMounted = (): void => {
+        if (handle !== undefined) return
+        handle = mountVue(MapPanelView, {
+            width: MAP_W,
+            height: MAP_H,
+            visible,
+            pickMode,
+            cursor,
+            onCanvasReady: (canvas: HTMLCanvasElement) => {
+                canvasEl = canvas
+                ctx = canvas.getContext('2d') ?? undefined
+                if (visible.value) draw()
+            },
+            onCanvasMouseMove: (e: MouseEvent) => {
+                const m = pickAt(e.clientX, e.clientY)
+                const next = m?.key
+                if (next !== hoverKey) {
+                    hoverKey = next
+                    cursor.value = m !== undefined ? 'pointer' : 'default'
+                    draw()
+                }
+            },
+            onCanvasClick: (e: MouseEvent) => {
+                if (!pickMode.value) return
+                const m = pickAt(e.clientX, e.clientY)
+                if (m !== undefined) onPick?.(m.key)
+            },
+        })
+    }
 
     const setVisible = (v: boolean): void => {
-        visible = v
-        if (v) mount()
-        root.style.display = v ? 'block' : 'none'
-        if (v) draw()
+        visible.value = v
+        if (v) {
+            ensureMounted()
+            draw()
+        }
     }
 
     return {
         setVisible,
-        isVisible: () => visible,
-        toggle: () => setVisible(!visible),
+        isVisible: () => visible.value,
+        toggle: () => setVisible(!visible.value),
         beginTeleportSelect: (pick) => {
-            pickMode = true
+            pickMode.value = true
             onPick = pick
-            hint.textContent = translate('play.map.hint')
             setVisible(true)
         },
         update: (x, z, yaw) => {
             playerX = x
             playerZ = z
             playerYaw = yaw
-            if (visible) draw()
+            if (visible.value) draw()
         },
         dispose: () => {
-            root.remove()
+            handle?.unmount()
+            handle = undefined
+            canvasEl = undefined
+            ctx = undefined
         },
     }
 }

@@ -1,0 +1,303 @@
+/**
+ * 通用基础组件样式层
+ * 跨模块复用的 .dc-* 控件与结构类（面板、按钮、表单、徽章、进度条、图标、通用列表项）。
+ * 所有颜色、字号、间距、圆角与阴影统一引用 theme.css 的 --dc-* 设计令牌。
+ */
+
+/* ══ 面板与表单结构 ══ */
+
+.dc-panel {
+    background: var(--dc-bg-2);
+    color: var(--dc-text);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius-lg);
+    box-shadow: var(--dc-shadow-panel), inset 0 0 0 1px var(--dc-hairline), var(--dc-inset);
+}
+
+.dc-panel__title {
+    font-family: var(--dc-font-display);
+    font-size: var(--dc-fs-16);
+    font-weight: 700;
+    color: var(--dc-gold);
+    letter-spacing: 1px;
+    padding-bottom: var(--dc-space-2);
+    border-bottom: 1px solid var(--dc-border);
+    margin-bottom: var(--dc-space-3);
+}
+
+.dc-section {
+    border-top: 1px solid var(--dc-border);
+    padding: var(--dc-space-2) 0;
+}
+
+.dc-divider {
+    border: none;
+    border-top: 1px solid var(--dc-border);
+    margin: var(--dc-space-2) 0;
+}
+
+.dc-row {
+    display: flex;
+    align-items: center;
+    gap: var(--dc-space-2);
+    padding: var(--dc-space-1) 0;
+}
+
+.dc-label {
+    color: var(--dc-text-dim);
+    font-size: var(--dc-fs-12);
+}
+
+.dc-hint {
+    color: var(--dc-text-mute);
+    font-size: var(--dc-fs-11);
+}
+
+/* 只读公式文本（结果 / 括号 / 加值 / 乘区）：与输入框同字号、同前景色，便于核对数值 */
+.dc-formula {
+    color: var(--dc-text);
+    font-size: var(--dc-fs-13);
+    white-space: nowrap;
+}
+
+/* ══ 按钮 ══ */
+
+.dc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dc-space-1);
+    padding: 6px 14px;
+    font-family: var(--dc-font-body);
+    font-size: var(--dc-fs-13);
+    line-height: 1.4;
+    color: var(--dc-text);
+    background: var(--dc-bg-3);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius);
+    cursor: pointer;
+    transition: background var(--dc-transition), border-color var(--dc-transition), color var(--dc-transition), box-shadow var(--dc-transition);
+}
+
+.dc-btn:hover {
+    background: var(--dc-bg-2);
+    border-color: var(--dc-border-strong);
+    box-shadow: 0 0 8px var(--dc-glow-ember);
+}
+
+.dc-btn:active {
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.dc-btn:disabled,
+.dc-btn.is-disabled {
+    color: var(--dc-text-disabled);
+    border-color: var(--dc-border);
+    background: var(--dc-bg-2);
+    cursor: default;
+    box-shadow: none;
+    opacity: 0.7;
+}
+
+.dc-btn--primary {
+    color: var(--dc-text);
+    background: var(--dc-red);
+    border-color: var(--dc-red-bright);
+}
+
+.dc-btn--primary:hover {
+    background: var(--dc-red-bright);
+    border-color: var(--dc-orange);
+}
+
+.dc-btn--danger {
+    color: var(--dc-danger);
+    background: transparent;
+    border-color: var(--dc-danger);
+}
+
+.dc-btn--danger:hover {
+    color: var(--dc-text);
+    background: var(--dc-red);
+    border-color: var(--dc-red-bright);
+}
+
+.dc-btn--ghost {
+    color: var(--dc-text-dim);
+    background: transparent;
+    border-color: var(--dc-border);
+}
+
+.dc-btn--ghost:hover {
+    color: var(--dc-text);
+    background: var(--dc-bg-3);
+}
+
+.dc-btn--active,
+.dc-btn.is-active {
+    color: var(--dc-gold-bright);
+    background: var(--dc-bg-3);
+    border-color: var(--dc-orange);
+    box-shadow: 0 0 8px var(--dc-glow-ember);
+}
+
+.dc-btn--lg {
+    padding: 14px 44px;
+    font-size: var(--dc-fs-16);
+    border-radius: var(--dc-radius);
+}
+
+.dc-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: var(--dc-text-dim);
+    background: transparent;
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius-sm);
+    cursor: pointer;
+    transition: color var(--dc-transition), border-color var(--dc-transition), background var(--dc-transition);
+}
+
+.dc-icon-btn:hover {
+    color: var(--dc-gold);
+    border-color: var(--dc-border-strong);
+    background: var(--dc-bg-3);
+}
+
+/* ══ 表单控件 ══ */
+
+.dc-input,
+.dc-select {
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: var(--dc-fs-13);
+    color: var(--dc-text);
+    background: var(--dc-bg-3);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius-sm);
+    transition: border-color var(--dc-transition), box-shadow var(--dc-transition);
+}
+
+.dc-input:focus,
+.dc-select:focus {
+    border-color: var(--dc-gold);
+    box-shadow: 0 0 6px var(--dc-glow-ember);
+    outline: none;
+}
+
+.dc-input::placeholder {
+    color: var(--dc-text-mute);
+}
+
+.dc-check {
+    accent-color: var(--dc-gold);
+}
+
+/* ══ 徽章 ══ */
+
+.dc-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    font-size: var(--dc-fs-10);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius-sm);
+    color: var(--dc-text-dim);
+}
+
+.dc-badge--info {
+    color: var(--dc-blue);
+    border-color: var(--dc-blue);
+}
+
+.dc-badge--warn {
+    color: var(--dc-warning);
+    border-color: var(--dc-warning);
+}
+
+.dc-badge--danger {
+    color: var(--dc-danger);
+    border-color: var(--dc-danger);
+}
+
+/* ══ 列表与列表操作 ══ */
+
+.dc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dc-list-info {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dc-list-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    color: var(--dc-danger);
+    cursor: pointer;
+    padding: 0 var(--dc-space-1);
+}
+
+.dc-list-del:hover {
+    color: var(--dc-red-bright);
+}
+
+.dc-list-empty {
+    color: var(--dc-text-mute);
+    padding: var(--dc-space-1) 0;
+}
+
+/* ══ 进度条 ══ */
+
+.dc-bar {
+    height: 6px;
+    background: var(--dc-bg-3);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius-sm);
+    overflow: hidden;
+}
+
+.dc-bar__fill {
+    height: 100%;
+    width: 0;
+    background: var(--dc-orange-bright);
+    transition: width var(--dc-transition), background var(--dc-transition);
+}
+
+/* ══ 图标 ══ */
+
+.dc-icon {
+    width: var(--dc-icon);
+    height: var(--dc-icon);
+    flex: none;
+    color: currentColor;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: middle;
+    pointer-events: none;
+}
+
+.dc-icon--sm {
+    width: var(--dc-icon-sm);
+    height: var(--dc-icon-sm);
+}
+
+.dc-icon--lg {
+    width: var(--dc-icon-lg);
+    height: var(--dc-icon-lg);
+}

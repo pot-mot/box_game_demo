@@ -1,0 +1,161 @@
+<script setup lang="ts">
+import {onBeforeUnmount, onMounted, ref, type Ref} from 'vue'
+import type {SpawnMode} from '../types/spawnMode.ts'
+import type {StringLocaleKey} from '../i18n/index.ts'
+import {useI18n} from '../i18n/vue.ts'
+import Icon from './icons/Icon.vue'
+
+const MODES: readonly SpawnMode[] = [
+    'box',
+    'area',
+    'character',
+    'terrain',
+    'building_generator',
+    'interactable',
+]
+
+const MODE_LABELS: Record<SpawnMode, StringLocaleKey> = {
+    'box': 'spawn.box',
+    'area': 'spawn.area',
+    'character': 'spawn.character',
+    'terrain': 'spawn.terrain',
+    'building_generator': 'spawn.building',
+    'interactable': 'spawn.interactable',
+}
+
+const props = defineProps<{
+    readonly currentMode: Ref<SpawnMode>
+    readonly onSelectMode: (mode: SpawnMode) => void
+}>()
+
+const {t} = useI18n()
+
+const open = ref(false)
+const containerRef = ref<HTMLDivElement | null>(null)
+
+const close = (): void => {
+    open.value = false
+}
+
+const toggle = (): void => {
+    open.value = !open.value
+}
+
+const selectMode = (mode: SpawnMode): void => {
+    props.onSelectMode(mode)
+    close()
+}
+
+const handleDocumentClick = (e: MouseEvent): void => {
+    const target = e.target as Node
+    if (open.value && !(containerRef.value?.contains(target) ?? false)) {
+        close()
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('click', handleDocumentClick)
+})
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', handleDocumentClick)
+})
+</script>
+
+<template>
+    <div
+        id="spawn-mode-panel"
+        ref="containerRef"
+        class="dc-dropdown spawn-mode-panel"
+    >
+        <div
+            class="dc-dropdown__header"
+            :class="{'is-open': open}"
+            @click.stop="toggle"
+        >
+            <Icon name="chevron-down" size="sm" />
+            <span>{{ t(MODE_LABELS[props.currentMode.value]) }}</span>
+        </div>
+        <div
+            v-show="open"
+            class="dc-dropdown__menu"
+        >
+            <div
+                v-for="mode in MODES"
+                :key="mode"
+                class="dc-dropdown__item"
+                :class="{'is-active': props.currentMode.value === mode}"
+                @click.stop="selectMode(mode)"
+            >
+                {{ t(MODE_LABELS[mode]) }}
+            </div>
+        </div>
+    </div>
+</template>
+
+<style scoped>
+.spawn-mode-panel {
+    position: fixed;
+    top: var(--dc-space-4);
+    left: var(--dc-space-4);
+    min-width: 200px;
+    user-select: none;
+    z-index: 100;
+}
+
+.dc-dropdown {
+    font-family: var(--dc-font-body);
+    font-size: var(--dc-fs-13);
+}
+
+.dc-dropdown__header {
+    display: flex;
+    align-items: center;
+    gap: var(--dc-space-2);
+    padding: var(--dc-space-2) var(--dc-space-4);
+    background: var(--dc-bg-2);
+    color: var(--dc-text);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius);
+    cursor: pointer;
+    transition: border-color var(--dc-transition), background var(--dc-transition);
+}
+
+.dc-dropdown__header:hover {
+    border-color: var(--dc-border-strong);
+}
+
+.dc-dropdown__header.is-open {
+    border-radius: var(--dc-radius) var(--dc-radius) 0 0;
+}
+
+.dc-dropdown__header.is-open :deep(.dc-icon) {
+    transform: rotate(180deg);
+}
+
+.dc-dropdown__menu {
+    background: var(--dc-bg-1);
+    border: 1px solid var(--dc-border);
+    border-top: none;
+    border-radius: 0 0 var(--dc-radius) var(--dc-radius);
+    overflow: hidden;
+}
+
+.dc-dropdown__item {
+    padding: 6px var(--dc-space-4);
+    color: var(--dc-text-dim);
+    cursor: pointer;
+    transition: background var(--dc-transition), color var(--dc-transition);
+}
+
+.dc-dropdown__item:hover {
+    background: var(--dc-bg-3);
+    color: var(--dc-text);
+}
+
+.dc-dropdown__item.is-active {
+    color: var(--dc-gold);
+    background: var(--dc-bg-3);
+    font-weight: 700;
+}
+</style>

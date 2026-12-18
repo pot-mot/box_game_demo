@@ -1,4 +1,5 @@
 import {describe, it, expect, beforeEach} from 'vitest'
+import {nextTick} from 'vue'
 import {setupElementListPanel} from './element_list_panel.ts'
 import {createInputRegistry} from '../input/registry.ts'
 import {createEmitter, type SourceEmitter} from '../entity/box/base/types/event_emitter.ts'
@@ -64,11 +65,12 @@ describe('元素列表面板：Delete 删除', () => {
         expect(terrain.removed).toEqual([3])
     })
 
-    it('每帧刷新徽章与行文本（阵营 / 倾向等变化即时同步）', () => {
+    it('每帧刷新徽章与行文本（阵营 / 倾向等变化即时同步）', async () => {
         const {source} = createFakeSource('character')
         const update = setupElementListPanel([source])
         source.panelInfo.push({id: 1, type: 'character', badgeLabel: 'F0', badgeColor: '#111111', rowText: 'old'})
         update()
+        await nextTick()
         const row = document.querySelector<HTMLElement>('[data-id="1"]')!
         expect(row.children[0].textContent).toBe('F0')
         expect((row.children[0] as HTMLElement).style.background).not.toBe('')
@@ -79,6 +81,7 @@ describe('元素列表面板：Delete 删除', () => {
         entry.badgeColor = '#ff0000'
         entry.rowTextOf = () => 'new'
         update()
+        await nextTick()
         expect(row.children[0].textContent).toBe('F2')
         expect(row.children[1].textContent).toBe('new')
     })

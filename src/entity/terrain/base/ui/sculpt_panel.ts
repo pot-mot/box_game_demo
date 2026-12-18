@@ -1,6 +1,8 @@
+import {ref} from 'vue'
 import type {TerrainSculpt} from '../edit/sculpt.ts'
 import type {SourceEmitter} from '../../../box/base/types/event_emitter.ts'
-import {localizeText} from '../../../../i18n/dom.ts'
+import {mountVue} from '../../../../ui/mount.ts'
+import SculptPanel from './SculptPanel.vue'
 
 /** 地形雕刻面板所需的地形源最小接口（便于测试注入，避免依赖完整 `TerrainContext`） */
 export interface TerrainSculptPanelSource {
@@ -18,53 +20,35 @@ export const setupTerrainSculptPanel = (
     terrainSources: readonly TerrainSculptPanelSource[],
     onToggle: (enabled: boolean) => void,
 ): (() => void) => {
-    const container = document.createElement('div')
-    container.id = 'terrain-sculpt-panel'
-    container.className = 'dc-panel'
-    container.style.cssText = 'position:fixed;bottom:24px;left:16px;display:none;padding:10px 14px;min-width:200px;user-select:none;'
-
-    const header = document.createElement('div')
-    header.className = 'dc-panel__title'
-    localizeText(header, 'entity.terrain_sculpt_title')
-    container.appendChild(header)
-
-    const enableRow = document.createElement('label')
-    enableRow.className = 'dc-label'
-    enableRow.style.cssText = 'display:block;margin-top:6px'
-    const enableCheckbox = document.createElement('input')
-    enableCheckbox.type = 'checkbox'
-    enableCheckbox.className = 'dc-check'
-    enableCheckbox.id = 'terrain-sculpt-enable'
-    enableRow.appendChild(enableCheckbox)
-    const enableText = document.createElement('span')
-    localizeText(enableText, 'entity.terrain_sculpt_enable')
-    enableRow.appendChild(enableText)
-    container.appendChild(enableRow)
-
-    enableCheckbox.addEventListener('change', () => {
-        sculpt.setEnabled(enableCheckbox.checked)
-        onToggle(enableCheckbox.checked)
-    })
-
     const hasSelection = (): boolean => terrainSources.some(ts => ts.getSelectedId() !== undefined)
+    const visible = ref(hasSelection())
+    const enabled = ref(false)
 
-    const setVisible = (visible: boolean): void => {
-        container.style.display = visible ? '' : 'none'
-        if (visible) return
-        enableCheckbox.checked = false
+    const setVisible = (nextVisible: boolean): void => {
+        visible.value = nextVisible
+        if (nextVisible) return
+        enabled.value = false
         if (sculpt.isEnabled()) {
             sculpt.setEnabled(false)
             onToggle(false)
         }
     }
 
-    const unsubscribers = terrainSources.map(ts => ts.events.on('select', () => { setVisible(hasSelection()) }))
+    const handle = mountVue(SculptPanel, {
+        visible,
+        enabled,
+        onChange: (checked: boolean) => {
+            enabled.value = checked
+            sculpt.setEnabled(checked)
+            onToggle(checked)
+        },
+    })
 
-    document.body.appendChild(container)
+    const unsubscribers = terrainSources.map(ts => ts.events.on('select', () => { setVisible(hasSelection()) }))
     setVisible(hasSelection())
 
     return () => {
         for (const unsubscribe of unsubscribers) unsubscribe()
-        container.remove()
+        handle.unmount()
     }
 }

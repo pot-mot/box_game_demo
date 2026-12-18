@@ -20,8 +20,10 @@ import {
     TERRAIN_CAMERA_DISTANCE,
     TERRAIN_CAMERA_TARGET_Y,
 } from '../constants.ts'
-import {localizeText, localizeApply} from '../../../i18n/dom.ts'
-import {translate, type StringLocaleKey} from '../../../i18n/index.ts'
+import {ref} from 'vue'
+import type {StringLocaleKey} from '../../../i18n/index.ts'
+import {mountVue} from '../../../ui/mount.ts'
+import TerrainPanel from './TerrainPanel.vue'
 
 /** 地形生成器 id → 文案键（复用编辑模式 terrain_gen.*） */
 const GENERATOR_LABELS: Record<string, StringLocaleKey> = {
@@ -127,53 +129,11 @@ export const terrainModule: ShowcaseModule = {
             }
         }
 
-        /* —— 面板（右上角下方）：地形生成器切换 + 随机重建 + 建筑清单 —— */
-        const style = document.createElement('style')
-        style.textContent = `
-.sch-ter { position: fixed; top: 16px; left: 16px; width: 300px;
-    background: rgba(0,0,0,.72); color: #e8e4da; font: 13px/1.5 system-ui, sans-serif;
-    border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(4px); user-select: none; }
-.sch-ter-title { font-size: 15px; font-weight: 700; color: #ffd070; }
-.sch-ter-sub { color: #9aa3b2; font-size: 11px; margin: 2px 0 8px; }
-.sch-ter-section { color: #7f8a9c; font-size: 11px; letter-spacing: 1px; margin: 8px 0 4px; }
-.sch-ter-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.sch-ter-tab { background: #2a2f3a; color: #d8dce4; border: 1px solid #3a4150; border-radius: 6px;
-    padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px; }
-.sch-ter-tab:hover { background: #353c4a; }
-.sch-ter-tab.active { background: #4a5a3a; border-color: #7a9a5a; color: #ffe9a0; }
-.sch-ter-btn { background: #2a2f3a; color: #e8e4da; border: 1px solid #3a4150; border-radius: 6px;
-    padding: 4px 12px; cursor: pointer; font: inherit; margin-top: 6px; }
-.sch-ter-btn:hover { background: #353c4a; }
-.sch-ter-list { max-height: 32vh; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.sch-ter-chip { background: #1a1f28; border: 1px solid #313a48; border-radius: 6px; padding: 2px 8px; font-size: 11px; color: #c8cdd8; }
-`
-        document.head.appendChild(style)
-
-        const panel = document.createElement('div')
-        panel.className = 'sch-ter'
-        const title = document.createElement('div')
-        title.className = 'sch-ter-title'
-        localizeText(title, 'showcase.terrain.title')
-        const sub = document.createElement('div')
-        sub.className = 'sch-ter-sub'
-        localizeText(sub, 'showcase.terrain.subtitle')
-        panel.appendChild(title)
-        panel.appendChild(sub)
-
-        const genSection = document.createElement('div')
-        genSection.className = 'sch-ter-section'
-        localizeText(genSection, 'showcase.terrain.generator')
-        panel.appendChild(genSection)
-
-        const tabs = document.createElement('div')
-        tabs.className = 'sch-ter-tabs'
-        const tabButtons = new Map<string, HTMLButtonElement>()
+        /* —— 面板（左侧）：地形生成器切换 + 随机重建 + 建筑清单 —— */
+        const activeGenerator = ref(generatorId)
         const applyGenerator = (next: string): void => {
             generatorId = next
-            for (const [key, btn] of tabButtons) {
-                const active = key === generatorId
-                if (btn.classList.contains('active') !== active) btn.classList.toggle('active', active)
-            }
+            activeGenerator.value = next
             terrain.updateConfig(terrainId, {
                 gridSize: TERRAIN_GRID_SIZE,
                 cellSize: TERRAIN_CELL_SIZE,
@@ -184,45 +144,18 @@ export const terrainModule: ShowcaseModule = {
             })
             placeBuildings()
         }
-        for (const gen of TERRAIN_GENERATORS) {
-            const btn = document.createElement('button')
-            btn.type = 'button'
-            btn.className = 'sch-ter-tab'
-            const key = GENERATOR_LABELS[gen]
-            if (key !== undefined) localizeText(btn, key)
-            btn.addEventListener('click', () => { applyGenerator(gen); btn.blur() })
-            tabs.appendChild(btn)
-            tabButtons.set(gen, btn)
-        }
-        panel.appendChild(tabs)
         applyGenerator(generatorId)
 
-        const reseedBtn = document.createElement('button')
-        reseedBtn.type = 'button'
-        reseedBtn.className = 'sch-ter-btn'
-        localizeText(reseedBtn, 'showcase.terrain.reseed')
-        reseedBtn.addEventListener('click', () => {
-            seed = Math.floor(Math.random() * 1_000_000) + 1
-            placeBuildings()
-            reseedBtn.blur()
+        const panelHandle = mountVue(TerrainPanel, {
+            generators: TERRAIN_GENERATORS.map(id => ({id, labelKey: GENERATOR_LABELS[id]})),
+            activeGenerator,
+            recipes: RECIPE_SPECS.map(spec => ({id: spec.recipe, labelKey: RECIPE_LABELS[spec.recipe]})),
+            onSelectGenerator: applyGenerator,
+            onReseed: () => {
+                seed = Math.floor(Math.random() * 1_000_000) + 1
+                placeBuildings()
+            },
         })
-        panel.appendChild(reseedBtn)
-
-        const listSection = document.createElement('div')
-        listSection.className = 'sch-ter-section'
-        localizeText(listSection, 'showcase.terrain.recipes')
-        panel.appendChild(listSection)
-        const list = document.createElement('div')
-        list.className = 'sch-ter-list'
-        for (const spec of RECIPE_SPECS) {
-            const chip = document.createElement('span')
-            chip.className = 'sch-ter-chip'
-            const key = RECIPE_LABELS[spec.recipe]
-            localizeApply(chip, el => { el.textContent = key === undefined ? spec.recipe : translate(key) })
-            list.appendChild(chip)
-        }
-        panel.appendChild(list)
-        document.body.appendChild(panel)
 
         /* 点击聚焦：命中建筑体素网格即把相机飞向该建筑（聚焦距离与标记环随建筑尺寸） */
         const focus = setupClickFocus<number>({
@@ -263,8 +196,7 @@ export const terrainModule: ShowcaseModule = {
             updater,
             dispose: () => {
                 focus.dispose()
-                panel.remove()
-                style.remove()
+                panelHandle.unmount()
                 sceneCtx.dispose()
             },
         }

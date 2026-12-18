@@ -1,4 +1,5 @@
 import {describe, it, expect, beforeAll, beforeEach} from 'vitest'
+import {nextTick} from 'vue'
 import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../../physics/world.ts'
@@ -32,11 +33,12 @@ describe('角色编辑面板：武器持握 / 攻击模组选项', () => {
         system = setupCharacterEntities(new Scene(), createSharedWorld())
     })
 
-    it('人形按面板当前武器选择即时刷新：双手同类武器三档齐全，主手单独 / 不同武器仅单持与双手共持', () => {
+    it('人形按面板当前武器选择即时刷新：双手同类武器三档齐全，主手单独 / 不同武器仅单持与双手共持', async () => {
         const {id} = system.add(characterConfig(), 0, 0, 0)
         system.select(id)
         const container = document.createElement('div')
         system.panel.render(container)
+        await nextTick()
 
         const weaponSelect = container.querySelector<HTMLSelectElement>('#weapon-select')!
         const offhandSelect = container.querySelector<HTMLSelectElement>('#offhand-weapon-select')!
@@ -48,16 +50,19 @@ describe('角色编辑面板：武器持握 / 攻击模组选项', () => {
         /* 主手换长剑、副手仍空手：双持不可用，仅单持 / 双手共持 */
         weaponSelect.value = 'long_sword'
         weaponSelect.dispatchEvent(new Event('change'))
+        await nextTick()
         expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed'])
 
         /* 双手同为长剑：三档齐全（无需 Apply 即可预览） */
         offhandSelect.value = 'long_sword'
         offhandSelect.dispatchEvent(new Event('change'))
+        await nextTick()
         expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed', 'dual_wield'])
 
         /* 两手不同武器：回到单持 / 双手共持 */
         offhandSelect.value = 'short_sword'
         offhandSelect.dispatchEvent(new Event('change'))
+        await nextTick()
         expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed'])
     })
 })

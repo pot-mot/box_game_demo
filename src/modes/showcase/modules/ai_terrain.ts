@@ -13,7 +13,9 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 import type {CombatSubStrategy} from '../../../character/ai_strategy/types.ts'
 import type {OriginSubStrategy} from '../../../character/ai_strategy/origin.ts'
 import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
-import {localizeText} from '../../../i18n/dom.ts'
+import {shallowRef} from 'vue'
+import {mountVue} from '../../../ui/mount.ts'
+import AiTerrainHud, {type AiHudRow} from './AiTerrainHud.vue'
 import {
     AI_CAMERA_DISTANCE,
     AI_CAMERA_TARGET_Y,
@@ -78,69 +80,15 @@ interface AiHud {
 }
 
 const createAiHud = (onReset: () => void): AiHud => {
-    const style = document.createElement('style')
-    style.textContent = `
-.sch-ai-hud {
-    position: fixed; top: 16px; left: 16px; width: 460px;
-    background: var(--dc-bg-2); color: var(--dc-text);
-    font-family: var(--dc-font-mono); font-size: var(--dc-fs-12); line-height: 1.5;
-    border: 1px solid var(--dc-border); border-radius: var(--dc-radius-lg);
-    box-shadow: var(--dc-shadow-panel), inset 0 0 0 1px var(--dc-hairline);
-    padding: 12px 14px; user-select: none;
-}
-.sch-ai-title { font-family: var(--dc-font-display); font-size: 15px; font-weight: 700; color: var(--dc-gold); letter-spacing: 1px; }
-.sch-ai-sub { color: var(--dc-text-dim); font-size: 11px; margin: 2px 0 8px; }
-.sch-ai-reset {
-    background: var(--dc-bg-3); color: var(--dc-text); border: 1px solid var(--dc-border);
-    border-radius: var(--dc-radius); padding: 3px 10px; cursor: pointer; font: inherit; margin-bottom: 8px;
-}
-.sch-ai-reset:hover { background: var(--dc-bg-2); border-color: var(--dc-border-strong); }
-.sch-ai-list { max-height: 60vh; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 2px; }
-.sch-ai-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.sch-ai-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-`
-    document.head.appendChild(style)
-
-    const root = document.createElement('div')
-    root.className = 'sch-ai-hud'
-    const title = document.createElement('div')
-    title.className = 'sch-ai-title'
-    localizeText(title, 'showcase.ai.title')
-    const sub = document.createElement('div')
-    sub.className = 'sch-ai-sub'
-    localizeText(sub, 'showcase.ai.subtitle')
-    const resetBtn = document.createElement('button')
-    resetBtn.type = 'button'
-    resetBtn.className = 'sch-ai-reset'
-    localizeText(resetBtn, 'showcase.ai.reset')
-    resetBtn.addEventListener('click', () => { onReset(); resetBtn.blur() })
-    const list = document.createElement('div')
-    list.className = 'sch-ai-list'
-    root.appendChild(title)
-    root.appendChild(sub)
-    root.appendChild(resetBtn)
-    root.appendChild(list)
-    document.body.appendChild(root)
+    const rowsRef = shallowRef<readonly AiHudRow[]>([])
+    const handle = mountVue(AiTerrainHud, {rows: rowsRef, onReset})
 
     return {
         refresh: (rows) => {
-            list.replaceChildren()
-            for (const row of rows) {
-                const el = document.createElement('div')
-                el.className = 'sch-ai-row'
-                const dot = document.createElement('span')
-                dot.className = 'sch-ai-dot'
-                dot.style.background = row.color
-                const text = document.createElement('span')
-                text.textContent = row.text
-                el.appendChild(dot)
-                el.appendChild(text)
-                list.appendChild(el)
-            }
+            rowsRef.value = rows
         },
         dispose: () => {
-            root.remove()
-            style.remove()
+            handle.unmount()
         },
     }
 }

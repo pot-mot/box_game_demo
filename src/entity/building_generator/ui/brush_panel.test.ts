@@ -1,4 +1,5 @@
 import {describe, it, expect, vi} from 'vitest'
+import {nextTick} from 'vue'
 import {setupBuildingBrushPanel} from './brush_panel.ts'
 import {createEmitter, type SourceEventMap} from '../../box/base/types/event_emitter.ts'
 import type {BuildingBrush, BuildingBrushTool} from '../edit/brush.ts'
@@ -50,14 +51,16 @@ const setup = (initialSelected: number | undefined = undefined) => {
 }
 
 describe('setupBuildingBrushPanel：仅选中建筑时显示', () => {
-    it('未选中时隐藏，选中后显示，取消选中后再次隐藏', () => {
+    it('未选中时隐藏，选中后显示，取消选中后再次隐藏', async () => {
         const {panel, select, cleanup} = setup()
         expect(panel.style.display).toBe('none')
 
         select(1)
+        await nextTick()
         expect(panel.style.display).toBe('')
 
         select(undefined)
+        await nextTick()
         expect(panel.style.display).toBe('none')
 
         cleanup()
@@ -69,9 +72,10 @@ describe('setupBuildingBrushPanel：仅选中建筑时显示', () => {
         cleanup()
     })
 
-    it('隐藏时强制关闭已启用的笔刷并复位开关、回调 onToggle(false)', () => {
+    it('隐藏时强制关闭已启用的笔刷并复位开关、回调 onToggle(false)', async () => {
         const {brush, onToggle, checkbox, select, cleanup} = setup()
         select(1)
+        await nextTick()
 
         checkbox.checked = true
         checkbox.dispatchEvent(new Event('change'))
@@ -79,6 +83,7 @@ describe('setupBuildingBrushPanel：仅选中建筑时显示', () => {
         expect(onToggle).toHaveBeenLastCalledWith(true)
 
         select(undefined)
+        await nextTick()
         expect(brush.isEnabled()).toBe(false)
         expect(checkbox.checked).toBe(false)
         expect(onToggle).toHaveBeenLastCalledWith(false)

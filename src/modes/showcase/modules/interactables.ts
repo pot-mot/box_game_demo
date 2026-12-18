@@ -25,8 +25,10 @@ import {
     PLAYER_JUMP_HEIGHT,
     PLAYER_SPAWN_Z,
 } from '../constants.ts'
-import {localizeText, localizeApply} from '../../../i18n/dom.ts'
-import {translate, type StringLocaleKey} from '../../../i18n/index.ts'
+import {ref, shallowRef} from 'vue'
+import type {StringLocaleKey} from '../../../i18n/index.ts'
+import {mountVue} from '../../../ui/mount.ts'
+import InteractablesPanel, {type InteractableShowcaseRow} from './InteractablesPanel.vue'
 
 /**
  * 演示摆放清单：7 类交互物，其中**传送点放两个**（可互相传送演示效果）。
@@ -106,72 +108,14 @@ export const interactablesModule: ShowcaseModule = {
         playerControl.update(0)
 
         /* —— 面板（左侧）：逐交互物激活按钮 + 击杀 / 重置 + 提示与事件状态 —— */
-        const style = document.createElement('style')
-        style.textContent = `
-.sch-it { position: fixed; top: 16px; left: 16px; width: 320px;
-    background: rgba(0,0,0,.72); color: #e8e4da; font: 13px/1.5 system-ui, sans-serif;
-    border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(4px); user-select: none; }
-.sch-it-title { font-size: 15px; font-weight: 700; color: #ffd070; }
-.sch-it-sub { color: #9aa3b2; font-size: 11px; margin: 2px 0 8px; }
-.sch-it-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.sch-it-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sch-it-btn { background: #2a2f3a; color: #e8e4da; border: 1px solid #3a4150; border-radius: 6px;
-    padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px; }
-.sch-it-btn:hover { background: #353c4a; }
-.sch-it-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.sch-it-prompt { margin-top: 8px; min-height: 18px; color: #ffe9a0; font-size: 12px; }
-.sch-it-status { border-top: 1px solid #333; margin-top: 4px; padding-top: 6px; color: #9aa3b2; min-height: 18px; font-size: 12px; }
-`
-        document.head.appendChild(style)
-
-        const panel = document.createElement('div')
-        panel.className = 'sch-it'
-        const title = document.createElement('div')
-        title.className = 'sch-it-title'
-        localizeText(title, 'showcase.interact.title')
-        const sub = document.createElement('div')
-        sub.className = 'sch-it-sub'
-        localizeText(sub, 'showcase.interact.subtitle')
-        const controls = document.createElement('div')
-        controls.className = 'sch-it-sub'
-        localizeText(controls, 'showcase.interact.controls')
-        panel.appendChild(title)
-        panel.appendChild(sub)
-        panel.appendChild(controls)
-
-        const list = document.createElement('div')
-        panel.appendChild(list)
-
-        const promptEl = document.createElement('div')
-        promptEl.className = 'sch-it-prompt'
-        panel.appendChild(promptEl)
-
-        const status = document.createElement('div')
-        status.className = 'sch-it-status'
-        let statusKey: StringLocaleKey = 'showcase.interact.hint'
+        const rowsRef = shallowRef<readonly InteractableShowcaseRow[]>([])
+        const promptText = ref('')
+        const statusKey = ref<StringLocaleKey>('showcase.interact.hint')
         const setStatus = (key: StringLocaleKey): void => {
-            statusKey = key
-            status.textContent = translate(key)
+            statusKey.value = key
         }
-        localizeApply(status, el => { el.textContent = translate(statusKey) })
-        panel.appendChild(status)
 
-        const actions = document.createElement('div')
-        actions.className = 'sch-it-actions'
-        const killBtn = document.createElement('button')
-        killBtn.type = 'button'
-        killBtn.className = 'sch-it-btn'
-        localizeText(killBtn, 'showcase.interact.kill')
-        const resetBtn = document.createElement('button')
-        resetBtn.type = 'button'
-        resetBtn.className = 'sch-it-btn'
-        localizeText(resetBtn, 'showcase.interact.reset')
-        actions.appendChild(killBtn)
-        actions.appendChild(resetBtn)
-        panel.appendChild(actions)
-        document.body.appendChild(panel)
-
-        interface Entry { id: number; kind: InteractableKind; rowEl: HTMLElement }
+        interface Entry { id: number; kind: InteractableKind }
         let entries: Entry[] = []
         /* 传送点 id（≥2 时激活其一即传送到另一个）与玩家重生点（存档点激活后更新） */
         const teleportIds: number[] = []
@@ -187,25 +131,9 @@ export const interactablesModule: ShowcaseModule = {
                 /* 交互物原点在**底面**（体素自 y=0 向上搭建，碰撞体上偏 h/2），故放地面 y=0 */
                 const {id} = interactables.add(config, x, 0, INTERACTABLE_ROW_Z, 0)
                 if (kind === 'teleport') teleportIds.push(id)
-
-                const rowEl = document.createElement('div')
-                rowEl.className = 'sch-it-row'
-                const labelEl = document.createElement('span')
-                labelEl.className = 'sch-it-label'
-                localizeApply(labelEl, el => { el.textContent = translate(INTERACTABLE_LABELS[kind]) })
-                const btn = document.createElement('button')
-                btn.type = 'button'
-                btn.className = 'sch-it-btn'
-                localizeText(btn, 'showcase.interact.activate')
-                btn.addEventListener('click', () => {
-                    interactables.activate(id)
-                    btn.blur()
-                })
-                rowEl.appendChild(labelEl)
-                rowEl.appendChild(btn)
-                list.appendChild(rowEl)
-                return {id, kind, rowEl}
+                return {id, kind}
             })
+            rowsRef.value = entries.map(entry => ({id: entry.id, labelKey: INTERACTABLE_LABELS[entry.kind]}))
         }
         spawnAll()
 
@@ -243,14 +171,17 @@ export const interactablesModule: ShowcaseModule = {
             characterSystem.setCollisionVisible(false)
             followPoint.set(respawnPos.x, INTERACTABLE_CAMERA_TARGET_Y, respawnPos.z)
         }
-        killBtn.addEventListener('click', () => { killPlayer(); killBtn.blur() })
-
-        resetBtn.addEventListener('click', () => {
-            for (const entry of entries) interactables.remove(entry.id)
-            list.replaceChildren()
-            spawnAll()
-            setStatus('showcase.interact.hint')
-            resetBtn.blur()
+        const panelHandle = mountVue(InteractablesPanel, {
+            rows: rowsRef,
+            prompt: promptText,
+            statusKey,
+            onActivate: (id: number) => { interactables.activate(id) },
+            onKill: killPlayer,
+            onReset: () => {
+                for (const entry of entries) interactables.remove(entry.id)
+                spawnAll()
+                setStatus('showcase.interact.hint')
+            },
         })
 
         /* 击杀快捷键（K）：独立事件监听，随模式释放 */
@@ -308,7 +239,7 @@ export const interactablesModule: ShowcaseModule = {
             for (const target of interactionOut) {
                 if (best === undefined || target.score < best.score) best = target
             }
-            promptEl.textContent = best?.prompt ?? ''
+            promptText.value = best?.prompt ?? ''
             if (input.wasActionPressed('interact') && best !== undefined) {
                 interactables.activateInteraction(best.key)
             }
@@ -353,8 +284,7 @@ export const interactablesModule: ShowcaseModule = {
             dispose: () => {
                 events.abort()
                 focus.dispose()
-                panel.remove()
-                style.remove()
+                panelHandle.unmount()
                 stage.dispose()
             },
         }
