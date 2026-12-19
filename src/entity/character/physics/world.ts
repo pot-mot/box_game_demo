@@ -4,42 +4,36 @@ import type {SharedWorld} from '../../../physics/world.ts'
 import {createColliderForBody, setBodyMass} from '../../../physics/rapier_utils.ts'
 import {applyRenderPose, captureObjectRenderPose, resetObjectRenderPose} from '../../../physics/render_interpolation.ts'
 import {createBodyEnvironment, resetBodyEnvironment} from '../../../physics/environment.ts'
-import {worldizeHurtBlock, zeroWorldHurtBlock, type HurtBlock, type WorldHurtBlock} from '../../../character/hurt_blocks.ts'
+import {worldizeHurtBlock, zeroWorldHurtBlock, type WorldHurtBlock} from '../../../character/hurt_blocks.ts'
 import {refreshStaminaProfile} from '../../../character/stamina/runtime.ts'
-import {bodyFormOf, isKnownBodyFormId, HUMANOID_BODY_FORM, weaponSelectableFor, type ColliderSpec} from '../body_form/index.ts'
+import {bodyFormOf, isKnownBodyFormId, HUMANOID_BODY_FORM, weaponSelectableFor} from '../body_form/index.ts'
 import {type ContactTracker, createContactTracker, queryColliderContacts} from '../../../physics/contact_tracking.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
-import type {TendencyConfig, TendencyId} from '../../../character/faction.ts'
+import type {TendencyConfig} from '../../../character/faction.ts'
 import {resolveTendency} from '../../../character/faction.ts'
 import type {AttackResult} from '../../../character/combat/types.ts'
-import {createCombatComponent, holdModeOfCombat, refreshCombatAttackModules, setCombatAttackModule, setCombatBreath, setCombatEquipment, setCombatWeaponSlot, updateShieldBlock} from '../../../character/combat/types.ts'
+import {createCombatComponent, refreshCombatAttackModules, setCombatAttackModule, setCombatBreath, setCombatEquipment, setCombatWeaponSlot, updateShieldBlock} from '../../../character/combat/types.ts'
 import type {DefenseProfile} from '../../../character/combat/defense.ts'
 import type {DamageTypeProfile} from '../../../character/combat/damage_type.ts'
 import {filterEquipmentState} from '../body_form/common/equip.ts'
 import {resolveBodyFormBase} from '../body_form/common/base.ts'
-import {resolveArmorLoadout, resolveEquipmentPieces, resolveLimbLoadout} from '../../../character/armor/catalog.ts'
-import type {EquipmentColliderSpec, EquipmentColliderShape, EquipmentHurtBoxSpec, EquipmentState} from '../../../character/equipment/types.ts'
+import type {EquipmentState} from '../../../character/equipment/types.ts'
 import {EMPTY_EQUIPMENT_STATE, withEquipmentAt} from '../../../character/equipment/types.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import {attackModuleOfBodyState, withAttackModuleBodyState} from '../../../character/state/attack_module_state.ts'
 import {canStartAttack, tickSegmentCooldowns} from '../../../character/combat/attack_runtime.ts'
-import {createWeaponRuntime, type WeaponRuntime} from '../../../character/weapon/weapon_runtime.ts'
-import {findWeaponLike, weaponAttacksOf, weaponDisplayName} from '../../../character/weapon/catalog.ts'
+import {weaponAttacksOf} from '../../../character/weapon/catalog.ts'
 import {breathModuleOf} from '../../../character/weapon/breath_module.ts'
-import {translate, type StringLocaleKey} from '../../../i18n/index.ts'
-import type {HoldMode} from '../../../character/weapon/hold_mode.ts'
 import {isHandedness} from '../../../character/handedness.ts'
-import type {ShieldBlockConfig} from '../../../character/weapon/constants.ts'
 import {sanitizeLockPoints, type LockPointConfig} from '../../../character/lock_point.ts'
 import {segmentTotalDuration, isChargeableKey, type AttackKey, type GroundAttackKey} from '../../../character/weapon/attack_chain.ts'
 import {createCharacterStateMachine} from '../../../character/state_machine/machine.ts'
 import {createCharacterStateMachineData} from '../../../character/state/types.ts'
 import {CharacterRuntime} from '../runtime.ts'
 import {isAirborneAttackState} from '../../../character/state_machine/states/air_attacking.ts'
-import type {CharacterStateName} from '../../../character/state_machine/types.ts'
 import {DYING_DURATION} from '../../../character/state_machine/states/dying.ts'
-import type {AIContext, CombatState, PeaceState, SpawnBoxCallback} from '../ai/types.ts'
+import type {AIContext, SpawnBoxCallback} from '../ai/types.ts'
 import type {CombatSubStrategy, PeaceSubStrategy, OriginSubStrategy} from '../../../character/ai_strategy/types.ts'
 import type {PeaceConfig} from '../../../character/ai_strategy/peace.ts'
 import {DEFAULT_PEACE_CONFIGS} from '../../../character/ai_strategy/peace.ts'
@@ -63,9 +57,8 @@ import type {CreatureModel} from '../appearance/types.ts'
 import type {BoneEventRecord} from '../../../skeleton/anim/types.ts'
 import {ROTATION_SPEED, SELECT_PALETTE, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
 import {DEFAULT_CHARACTER_CONFIG} from '../validation.ts'
-import {CHARACTER_COLLISION_GROUP, CHARACTER_COLLISION_MASK} from '../constants.ts'
 import {formBodyRadius, formEyeHeight} from '../body_form/common/geometry.ts'
-import {categoryCollisionGroups, collisionCategoryOf} from '../../../physics/collision_category.ts'
+import {collisionCategoryOf} from '../../../physics/collision_category.ts'
 import {CHARACTER_LINEAR_DAMPING, CHARACTER_SEPARATION_SPEED} from './constants.ts'
 import {PROJECTILE_RADIUS} from '../projectile/constants.ts'
 import type {GroundContactLike} from './ground_state.ts'
@@ -91,23 +84,16 @@ import {isWeakFlinchReceptive} from '../../../character/combat/impact.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
 import {FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
 import {INTERACTION_DURATION} from '../../../character/interaction/types.ts'
+import {
+    applyEquipmentVisuals, collectEquipmentExtensions, holdModeOf, primaryWeaponSlotOf, resolveWeaponIdForSlot, resolveWeaponLoadout,
+    weaponRuntimeOf, weaponSlotsOfPlan, type RuntimeEquipmentColliderSpec,
+} from './equipment_runtime.ts'
+import {makeColliderDescForSpec, makeEquipmentColliderDesc, originToCenterY} from './collider_desc.ts'
+import {characterRowText, factionBadgeColor} from './panel_labels.ts'
+import {createShieldColliders} from './shield_collider.ts'
 
 /** Rapier 带 body/bodyHandle 反查的超类型 */
 type CharacterRigidBody = RAPIER.RigidBody
-
-/** 运行时装备碰撞体规格（逐关节 + 局部偏移 / 旋转） */
-interface RuntimeEquipmentColliderSpec {
-    readonly nodeId: string
-    readonly shape: EquipmentColliderShape
-    readonly offset: {readonly x: number; readonly y: number; readonly z: number}
-    readonly rotation: {readonly x: number; readonly y: number; readonly z: number}
-    readonly category: import('../../../physics/collision_category.ts').CollisionCategory
-}
-
-interface EquipmentPhysicsExtensions {
-    readonly colliders: readonly RuntimeEquipmentColliderSpec[]
-    readonly hurtBlocks: readonly HurtBlock[]
-}
 
 /** 刀光轨迹刀尖采样复用向量（避免每帧分配） */
 const _trailTipVec = new Vector3()
@@ -135,128 +121,8 @@ const _rollSpinQuat = new Quaternion()
 const _rollYawQuat = new Quaternion()
 const _rollPivot = new Vector3()
 const _rollOffset = new Vector3()
-const _shieldQuat = new Quaternion()
 
 const _swimPitchQuat = new Quaternion()
-
-/** 读取当前攻击模组派生的握持语义（仅人形模组有值；生物为 undefined） */
-const holdModeOf = (entity: CharacterEntity): HoldMode | undefined => holdModeOfCombat(entity.state.combat)
-
-/** 同步装备外观：每个体形由自身 `appearance/equipment` 构建真实网格 */
-const applyEquipmentVisuals = (model: import('../appearance/types.ts').CreatureModel, entity: CharacterEntity): void => {
-    if (model.equipEquipmentState !== undefined) {
-        model.equipEquipmentState(entity.state.combat.equipment)
-        return
-    }
-    model.equipArmor?.(resolveArmorLoadout(entity.state.combat.equipment.armor))
-    model.equipLimbs?.(resolveLimbLoadout(entity.state.combat.equipment.limb))
-}
-
-/** 收集全部装备的碰撞体 / 受击箱扩展（现有装备为空数组 → 无扩展） */
-const collectEquipmentExtensions = (
-    plan: ReturnType<typeof bodyFormOf>,
-    equipment: EquipmentState,
-): EquipmentPhysicsExtensions => {
-    const colliders: RuntimeEquipmentColliderSpec[] = []
-    const hurtBlocks: HurtBlock[] = []
-    const addPiece = (pieceId: string, piece: {readonly colliders?: readonly EquipmentColliderSpec[]; readonly hurtBoxes?: readonly EquipmentHurtBoxSpec[]}): void => {
-        for (const spec of piece.colliders ?? []) {
-            colliders.push({
-                nodeId: spec.jointId,
-                shape: spec.shape,
-                offset: spec.offset ?? {x: 0, y: 0, z: 0},
-                rotation: spec.rotation ?? {x: 0, y: 0, z: 0},
-                category: spec.category ?? 'character',
-            })
-        }
-        for (const [index, spec] of (piece.hurtBoxes ?? []).entries()) {
-            hurtBlocks.push({
-                id: spec.id ?? `equip:${pieceId}:${index}`,
-                jointId: spec.jointId,
-                shape: spec.shape,
-                ...(spec.offset !== undefined ? {offsetLocal: spec.offset} : {}),
-                ...(spec.rotation !== undefined ? {rotationLocal: spec.rotation} : {}),
-            })
-        }
-    }
-    for (const piece of resolveEquipmentPieces(equipment, plan.id)) addPiece(piece.id, piece)
-    for (const slot of weaponSlotsOfPlan(plan)) {
-        const weaponId = resolveWeaponIdForSlot(plan, slot.bodyPart, equipment)
-        if (weaponId === undefined) continue
-        const weapon = findWeaponLike(weaponId)
-        if (weapon !== undefined) addPiece(weapon.id, weapon)
-    }
-    return {colliders, hurtBlocks}
-}
-
-/** 装备扩展碰撞体描述（显式碰撞类别，fail-closed 默认 character） */
-const makeEquipmentColliderDesc = (spec: RuntimeEquipmentColliderSpec, scale: number): RAPIER.ColliderDesc => {
-    const base = spec.shape.kind === 'capsule'
-        ? RAPIER.ColliderDesc.capsule(spec.shape.halfHeight * scale, spec.shape.radius * scale)
-        : RAPIER.ColliderDesc.cuboid(spec.shape.half.x * scale, spec.shape.half.y * scale, spec.shape.half.z * scale)
-    const euler = new Euler(spec.rotation.x, spec.rotation.y, spec.rotation.z, 'XYZ')
-    const quat = new Quaternion().setFromEuler(euler)
-    return base
-        .setTranslation(spec.offset.x * scale, spec.offset.y * scale, spec.offset.z * scale)
-        .setRotation({x: quat.x, y: quat.y, z: quat.z, w: quat.w})
-        .setFriction(0)
-        .setDensity(0)
-        .setCollisionGroups(categoryCollisionGroups(CHARACTER_COLLISION_GROUP, CHARACTER_COLLISION_MASK, spec.category))
-        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
-}
-
-/** 根据 AttackConfig 解析武器运行时（武器预设 + 数值覆写） */
-const weaponRuntimeOf = (attack: AttackConfig, attackModule?: string): WeaponRuntime => {
-    return createWeaponRuntime(attack.weaponId, {
-        damage: attack.damage,
-        cooldown: attack.cooldown,
-        charge: attack.charge,
-        ranged: attack.ranged,
-    }, attackModule)
-}
-
-/** 某体形的全部武器槽（按槽位表顺序；首个 = 主槽） */
-const weaponSlotsOfPlan = (plan: ReturnType<typeof bodyFormOf>) =>
-    plan.equipSlots.filter(slot => slot.kind === 'weapon')
-
-/** 主武器槽 bodyPart（首个武器槽；面板主武器数值覆写作用于该槽） */
-const primaryWeaponSlotOf = (plan: ReturnType<typeof bodyFormOf>): string | undefined =>
-    weaponSlotsOfPlan(plan)[0]?.bodyPart
-
-/** 解析某武器槽最终使用的武器 id：存档有效值优先，否则回填天然默认 */
-const resolveWeaponIdForSlot = (
-    plan: ReturnType<typeof bodyFormOf>,
-    slot: string,
-    equipment: EquipmentState,
-): string | undefined => {
-    const requested = equipment.weapon[slot]
-    if (requested !== undefined) {
-        const weapon = findWeaponLike(requested)
-        if (weapon !== undefined && weapon.formId === plan.id && weapon.equipBodyParts.includes(slot)) return requested
-    }
-    return plan.defaultWeaponLoadout[slot]
-}
-
-/** 为体形全部武器槽构建运行时（天然默认兜底）与回填后的装备状态 */
-const resolveWeaponLoadout = (
-    plan: ReturnType<typeof bodyFormOf>,
-    equipment: EquipmentState,
-    overrides?: readonly {readonly slot: string; readonly attack: AttackConfig}[],
-): {readonly runtimes: Map<string, WeaponRuntime>; readonly equipment: EquipmentState} => {
-    const runtimes = new Map<string, WeaponRuntime>()
-    let next = equipment
-    for (const slot of weaponSlotsOfPlan(plan)) {
-        const weaponId = resolveWeaponIdForSlot(plan, slot.bodyPart, next)
-        if (weaponId === undefined) continue
-        const override = overrides?.find(entry => entry.slot === slot.bodyPart)
-        const runtime = override !== undefined && override.attack.weaponId === weaponId
-            ? weaponRuntimeOf(override.attack)
-            : createWeaponRuntime(weaponId)
-        runtimes.set(slot.bodyPart, runtime)
-        next = withEquipmentAt(next, 'weapon', slot.bodyPart, weaponId)
-    }
-    return {runtimes, equipment: next}
-}
 
 /* 视线扇形可视化 castFan 命中距离复用缓冲 */
 const _fanVizDists = new Float32Array(VISION_FAN_RAY_COUNT)
@@ -274,34 +140,6 @@ const sampleVisionDistances = (
     if (los === null) return undefined
     los.castFan(x, eyeY, z, yaw, len, _fanVizDists, selfMesh)
     return _fanVizDists
-}
-
-/** 角色实体原点（脚底）到物理刚体中心（碰撞体中心）的 Y 向偏移（由体形计划提供） */
-const originToCenterY = (config: CharacterConfig): number =>
-    bodyFormOf(config.bodyFormId).base.centerOffsetY * config.scale
-
-/** 按体形碰撞 spec 生成 Rapier 碰撞体描述（尺寸随 scale 缩放；密度 0、类别 character） */
-const makeColliderDescForSpec = (spec: ColliderSpec, scale: number): RAPIER.ColliderDesc => {
-    const base = spec.kind === 'capsule'
-        ? RAPIER.ColliderDesc.capsule(spec.halfHeight * scale, spec.radius * scale)
-        : RAPIER.ColliderDesc.cuboid(spec.half.x * scale, spec.half.y * scale, spec.half.z * scale)
-    return base
-        .setTranslation(0, spec.offsetY * scale, 0)
-        .setFriction(0)
-        /* 密度 0：质量完全由附加质量决定，与碰撞体尺寸（scale）解耦 */
-        .setDensity(0)
-        .setCollisionGroups(categoryCollisionGroups(CHARACTER_COLLISION_GROUP, CHARACTER_COLLISION_MASK, 'character'))
-        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
-}
-
-/** 根据阵营取 badge 颜色 */
-const factionBadgeColor = (faction: number, isPlayer: boolean): string => {
-    if (isPlayer) return '#ffaa00'
-    const p = SELECT_PALETTE(faction)
-    const r = (p.bodyColor >> 16) & 0xff
-    const g = (p.bodyColor >> 8) & 0xff
-    const b = p.bodyColor & 0xff
-    return `rgb(${r},${g},${b})`
 }
 
 export interface CharacterEntitySystem extends EntityInfoSource {
@@ -424,13 +262,8 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const facingAngles = new Map<number, number>()
     const previousFacingAngles = new Map<number, number>()
     const smoothedTurnRates = new Map<number, number>()
-    /** 盾遮挡体：每持盾角色的无父刚体 parentless sensor 碰撞体 + 其当前 `ShieldBlockConfig`（配置引用变化时重建） */
-    const shieldColliders = new Map<number, {collider: RAPIER.Collider; block: ShieldBlockConfig}>()
-    /**
-     * 盾碰撞体 handle → 持盾角色 id（供子弹形状扫描按阵营过滤归属）。
-     * Rapier 的 handle 在碰撞体销毁后可能被复用，每次重建 / 销毁都同步维护。
-     */
-    const shieldOwnerByHandle = new Map<number, number>()
+    /** 盾遮挡体系统（每持盾角色的无父刚体 sensor 碰撞体 + handle → 持盾角色 id 反查） */
+    const shields = createShieldColliders(world, id => facingAngles.get(id) ?? 0)
     /** 角色调试可视化（碰撞 / 攻击 / 受击 / 攻击检测区 / 视线扇形；由各模式开关驱动） */
     const debugViews = new Map<number, CharacterDebugView>()
     /** 角色 id → 装备扩展碰撞体规格（与 entity.equipmentColliders 一一对应） */
@@ -465,59 +298,6 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                 }
                 : {}),
         })
-    }
-
-    /** 销毁角色盾遮挡体碰撞体（重建 / 卸盾 / 移除角色时调用） */
-    const destroyShieldCollider = (id: number): void => {
-        const state = shieldColliders.get(id)
-        if (state === undefined) return
-        shieldOwnerByHandle.delete(state.collider.handle)
-        world.removeCollider(state.collider, false)
-        shieldColliders.delete(id)
-    }
-
-    /**
-     * 每帧同步盾遮挡体：持盾时懒创建 parentless sensor（membership 仅 `'shield'` 类别位、mask 0，不参与物理，
-     * 仅供子弹形状扫描），按 body 位置 + 朝向 + `cover` 写 world 位姿；仅举盾且未破防时启用。
-     *
-     * 注意：本函数在 `world.step` 之后运行，移动碰撞体不刷新 Rapier 查询管线，故同帧子弹 `castShape`
-     * 命中的盾位姿比角色晚一帧（≤ 1 帧位移）。当前由「命中半径内补扫」补偿，未观察到穿透；若后续
-     * 高速弹在盾缘漏判，再评估在全部盾同步后补一次 `queryPipeline.update()`。
-     */
-    const syncShieldCollider = (entity: CharacterEntity): void => {
-        const block = entity.state.combat.block
-        if (block === undefined) {
-            destroyShieldCollider(entity.state.identity.id)
-            return
-        }
-        let state = shieldColliders.get(entity.state.identity.id)
-        if (state === undefined || state.block !== block) {
-            destroyShieldCollider(entity.state.identity.id)
-            const {cover} = block
-            const desc = RAPIER.ColliderDesc.cuboid(cover.width / 2, cover.height / 2, cover.depth / 2)
-                .setSensor(true)
-                .setCollisionGroups(categoryCollisionGroups(0, 0, 'shield'))
-            state = {collider: createColliderForBody(world, desc, undefined), block}
-            shieldColliders.set(entity.state.identity.id, state)
-            shieldOwnerByHandle.set(state.collider.handle, entity.state.identity.id)
-        }
-        const active = entity.state.combat.blocking && entity.state.combat.guard > 0 && !entity.state.combat.isDead
-        state.collider.setEnabled(active)
-        if (!active) return
-        const scale = entity.state.config.scale
-        const p = entity.body.translation()
-        const yaw = facingAngles.get(entity.state.identity.id) ?? 0
-        /* `cover` 相对角色原点（脚底）：body 中心比原点高 originToCenterY，故减去还原到原点坐标 */
-        const originY = p.y - originToCenterY(entity.state.config)
-        const offsetZ = block.cover.offsetZ * scale
-        const offsetY = block.cover.offsetY * scale
-        state.collider.setTranslation({
-            x: p.x + Math.sin(yaw) * offsetZ,
-            y: originY + offsetY,
-            z: p.z + Math.cos(yaw) * offsetZ,
-        })
-        _shieldQuat.setFromAxisAngle(_upAxis, yaw)
-        state.collider.setRotation(_shieldQuat)
     }
 
     let playerAttackPending = false
@@ -588,7 +368,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         hitstopTimer = HITSTOP_DURATION
         meleeImpactListener?.(x, y, z)
     }, () => worldDamageTargets?.() ?? [])
-    const rangedExecutor = createRangedExecutor(shared, scene, () => worldDamageTargets?.() ?? [], (handle) => shieldOwnerByHandle.get(handle))
+    const rangedExecutor = createRangedExecutor(shared, scene, () => worldDamageTargets?.() ?? [], (handle) => shields.ownerByHandle.get(handle))
     registerSkillExecutor('melee', meleeExecutor)
     registerSkillExecutor('ranged', rangedExecutor)
 
@@ -621,100 +401,13 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     /** 盾按住已持续时长（秒）：达到 block.holdThreshold 后进入格挡 */
     let playerShieldHoldTime = 0
 
-    /** 角色 FSM 状态 → 本地化键 */
-    const CHARACTER_STATE_KEYS: Record<CharacterStateName, StringLocaleKey> = {
-        idle: 'entity.state.idle',
-        walking: 'entity.state.walking',
-        sprinting: 'entity.state.sprinting',
-        jumping: 'entity.state.jumping',
-        falling: 'entity.state.falling',
-        flying: 'entity.state.flying',
-        swimming: 'entity.state.swimming',
-        floating: 'entity.state.floating',
-        attacking: 'entity.state.attacking',
-        air_attacking: 'entity.state.air_attacking',
-        dying: 'entity.state.dying',
-        rolling: 'entity.state.rolling',
-        flinching: 'entity.state.flinching',
-        interacting: 'entity.state.interacting',
-        knockdown: 'entity.state.knockdown',
-        getting_up: 'entity.state.getting_up',
-        blocking: 'entity.state.blocking',
-        guard_broken: 'entity.state.guard_broken',
-    }
-
-    /** AI 战斗层状态 → 本地化键 */
-    const COMBAT_STATE_KEYS: Record<CombatState, StringLocaleKey> = {
-        chase: 'entity.ai.combat.chase',
-        approach: 'entity.ai.combat.approach',
-        volley: 'entity.ai.combat.volley',
-        kite: 'entity.ai.combat.kite',
-        attack: 'entity.ai.combat.attack',
-        flee: 'entity.ai.combat.flee',
-        inactive: 'entity.ai.combat.inactive',
-    }
-
-    /** AI 和平层状态 → 本地化键 */
-    const PEACE_STATE_KEYS: Record<PeaceState, StringLocaleKey> = {
-        patrol: 'entity.ai.peace.patrol',
-        build: 'entity.ai.peace.build',
-    }
-
-    /** 列表行当前状态文本：角色 FSM 状态；AI 激活时追加 AI 双层 FSM（和平/战斗层:子状态）；死亡显示「已死亡」 */
-    const stateLabelOf = (ch: CharacterEntity): string => {
-        if (ch.state.combat.isDead) return translate('entity.state.dead')
-        const state = translate(CHARACTER_STATE_KEYS[ch.stateMachine.currentState])
-        const ai = aiMap.get(ch.state.identity.id)
-        if (ai === undefined) return state
-        return ai.activeFsm === 'combat'
-            ? `${state}|${translate('entity.ai.combat')}:${translate(COMBAT_STATE_KEYS[ai.combatState])}`
-            : `${state}|${translate('entity.ai.peace')}:${translate(PEACE_STATE_KEYS[ai.peaceState])}`
-    }
-
-    /** 攻击倾向 → 列表行文案键 */
-    const TENDENCY_LABEL_KEYS: Record<TendencyId, StringLocaleKey> = {
-        hostileAll: 'character.tendency.hostile_all',
-        hostileExceptSelf: 'character.tendency.hostile_except_self',
-        hostileTo: 'character.tendency.hostile_to',
-        hostileExcept: 'character.tendency.hostile_except',
-        pacifist: 'character.tendency.pacifist',
-    }
-    /** 和平 / 战斗 / 原点策略 → 列表行文案键 */
-    const PEACE_STRATEGY_LABEL_KEYS: Record<PeaceSubStrategy, StringLocaleKey> = {
-        patrol: 'character.peace.patrol',
-        build: 'character.peace.build',
-    }
-    const COMBAT_STRATEGY_LABEL_KEYS: Record<CombatSubStrategy, StringLocaleKey> = {
-        tactical: 'character.combat.tactical',
-        aggressive: 'character.combat.aggressive',
-        cowardly: 'character.combat.cowardly',
-    }
-    const ORIGIN_STRATEGY_LABEL_KEYS: Record<OriginSubStrategy, StringLocaleKey> = {
-        resident: 'character.origin.resident',
-        fighter: 'character.origin.fighter',
-        hunter: 'character.origin.hunter',
-        roamer: 'character.origin.roamer',
-    }
-
-    /** 单条角色列表行文本（武器名 / 倾向 / 三层 AI 策略；语言切换后由 element_list 按需重算） */
-    const characterRowText = (ch: CharacterEntity): string => {
-        const playerPrefix = ch.state.identity.isPlayer ? translate('entity.player_prefix') : ''
-        const weapon = ch.state.combat.weapon
-        const weaponName = weaponDisplayName(weapon)
-        const tendency = translate(TENDENCY_LABEL_KEYS[ch.state.combat.tendencyConfig.tendencyId])
-        const peace = translate(PEACE_STRATEGY_LABEL_KEYS[ch.state.ai.peaceStrategy])
-        const combat = translate(COMBAT_STRATEGY_LABEL_KEYS[ch.state.ai.combatStrategy])
-        const origin = translate(ORIGIN_STRATEGY_LABEL_KEYS[ch.state.ai.originStrategy])
-        return `${playerPrefix}#${ch.state.identity.id}  HP:${ch.state.combat.health}/${ch.state.combat.maxHealth}  ${weaponName}  ${tendency} | ${peace} | ${combat} | ${origin}  [${stateLabelOf(ch)}]`
-    }
-
     const refreshPlayerLabel = (): void => {
         const infoById = new Map(panelInfos.map(pi => [pi.id, pi]))
         for (const ch of characters) {
             const pi = infoById.get(ch.state.identity.id)
             if (!pi) continue
-            pi.rowText = characterRowText(ch)
-            pi.rowTextOf = () => characterRowText(ch)
+            pi.rowText = characterRowText(ch, aiMap.get(ch.state.identity.id))
+            pi.rowTextOf = () => characterRowText(ch, aiMap.get(ch.state.identity.id))
             pi.badgeLabel = ch.state.identity.isPlayer ? 'P' : `F${ch.state.combat.faction}`
             pi.badgeColor = factionBadgeColor(ch.state.combat.faction, ch.state.identity.isPlayer)
         }
@@ -1215,7 +908,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         facingAngles.delete(entity.state.identity.id)
         previousFacingAngles.delete(entity.state.identity.id)
         smoothedTurnRates.delete(entity.state.identity.id)
-        destroyShieldCollider(entity.state.identity.id)
+        shields.destroy(entity.state.identity.id)
 
         characters.splice(idx, 1)
         aiMap.delete(id)
@@ -2083,7 +1776,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             }
 
             /* 盾遮挡体同步：须在攻击 / 弹丸执行器之前（同帧子弹形状扫描据此命中盾） */
-            syncShieldCollider(entity)
+            shields.sync(entity)
 
             if (entity.state.combat.attackActive && !entity.state.combat.isDead) {
                 const activeType = entity.state.combat.activeWeapon?.type ?? entity.state.combat.weapon.type

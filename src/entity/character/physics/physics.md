@@ -6,6 +6,19 @@
 - **真实变换与渲染变换分离**：`syncTrueTransforms()` 每物理步把 body 真实位置写到 `mesh` / `appearanceGroup`（碰撞体同步必须用真实位置）；`captureRenderState()` 在步末记录可视节点变换；渲染帧 `syncPositions(alpha)` 用 `render_interpolation.ts` 写插值。相机 / HUD 取 `getPlayerRenderPosition()`（插值后的身体中心），不得直接读 `body.translation()`。
 - 输入注入链路：`input/` 注册表动作抽象 → `modes/control/player_control.ts` 的 `move()` 每渲染帧读取并调用 `characterSystem.setPlayerMove()` → `world.ts` 统一转成 `stateMachine.setInput()`，不直接调 move/jump。游泳竖直意图 `swimLift`（镜头前向垂直分量 × 前后输入）同链路透传。跳跃 / 翻滚是渲染帧采样的边沿，`setPlayerMove` 内**锁存 OR** 到下一个物理步消费（高刷下存在 0 步渲染帧）。
 
+## `world.ts` 拆分进度（P1）
+
+`setupCharacterEntities` 是共享可变闭包状态的巨型工厂，正按「先抽无状态纯函数 / 窄状态切片，再引入共享上下文」分阶段拆分。已抽出的平级模块：
+
+| 模块 | 内容 |
+|---|---|
+| `equipment_runtime.ts` | 武器槽解析 / 武器运行时 / 装备扩展碰撞体与受击箱收集 / 装备外观同步（纯函数） |
+| `collider_desc.ts` | 体形碰撞布局与装备扩展的 Rapier `ColliderDesc`、`originToCenterY`（纯函数） |
+| `panel_labels.ts` | 列表行 / 状态 / 阵营徽标文案（AI 上下文由调用方传入） |
+| `shield_collider.ts` | `createShieldColliders(world, getYaw)`：盾遮挡体 sensor 与 handle→持盾角色反查 |
+
+后续（update 每物理步各阶段、玩家输入、AI 桥接、体形热切换）需先把闭包内的 Map / 标量状态收敛为显式上下文对象再逐块抽取。
+
 ## 碰撞箱（两半胶囊）与受击子块
 
 - 角色物理碰撞体由**体形骨架**（`BodyForm.skeleton.colliderLayout`）声明：人形 = 上/下半身两个半胶囊（竖直拼接等价原单胶囊），均 density 0、类别 `character`。实体持有 `colliders: RAPIER.Collider[]`（`mainCollider = colliders[0]`，地面/分离沿用首个）；改 scale 或换体形时按 `skeleton.colliderLayout` 重建。
