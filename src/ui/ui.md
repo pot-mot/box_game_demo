@@ -10,6 +10,8 @@
 
 ## Vue 3 UI 组织
 
+- 设置面板提供原地返回主页回调时，先卸载面板并移除文档点击监听，再调用宿主回调。未提供回调时继续使用页面刷新。保存入口仅在提供保存回调时显示。
+
 - **挂载桥接**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)`，对外保留原有 `setupXxx` / `createXxx` / `showXxx` 函数签名。
 - **响应式 i18n**：`src/i18n/vue.ts` 提供 `useI18n()`，语言切换时自动重渲染。
 - **通用组件**：`src/ui/icons/Icon.vue`（SVG sprite 图标）、`src/ui/components/`（`EntityPanelShell.vue`、`Section.vue`、`NumberField.vue`、`ActionRow.vue`、`MessageDialog.vue`）。

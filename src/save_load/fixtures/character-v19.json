@@ -1,0 +1,16 @@
+{
+    "version": 19,
+    "entities": [
+        {
+            "type": "character",
+            "position": [0, 0, 0],
+            "quaternion": [0, 0, 0, 1],
+            "config": {
+                "bodyFormId": "humanoid",
+                "bodyState": {"handedness": "right"},
+                "equipment": {"limb": {}, "weapon": {}, "armor": {}},
+                "isPlayer": true
+            }
+        }
+    ]
+}

@@ -15,6 +15,8 @@
 - `pnpm type-check` — `tsc --noEmit` 仅类型检查
 - `pnpm test` — `vitest run` 全量单元测试
 - `pnpm verify` — 全量测试 + 构建 + 架构检查（收尾唯一验收入口）
+- 存档测试默认读取受版本控制的 `src/save_load/fixtures/`，个人目录另用 `pnpm vitest run src/save_load/saved_files.test.ts --mode local-saves` 检查。
+- `pnpm check:architecture` — 依赖检查覆盖 TypeScript 与 Vue 单文件组件的普通脚本和 `script setup`。
 - `pnpm vitest run <测试文件>` — 只跑指定单元测试（开发期首选）
 - `pnpm bake:support-hands` — 重新生成人形双手共持支撑手离线烘焙数据（修改 `pose_fns` / 武器网格 / 基础状态时长后必须运行）
 - `pnpm format:attack-clips` — 压缩人形攻击作者数据的 `times` / 每关节 `joints` / `positions` 数组为单行

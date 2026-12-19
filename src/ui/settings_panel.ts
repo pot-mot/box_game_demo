@@ -14,10 +14,18 @@ export const setupSettingsPanel = (
     onReturnHome?: () => void,
     onTeleportToSave?: () => void,
     onSaveWorld?: () => void,
-): VueMountHandle =>
-    mountVue(SettingsPanel, {
+): VueMountHandle => {
+    const handle = mountVue(SettingsPanel, {
         openOperations,
-        ...(onReturnHome !== undefined ? {onReturnHome} : {}),
+        ...(onReturnHome !== undefined ? {
+            onReturnHome: () => {
+                // 展示模式原地返回启动屏，先释放齿轮、菜单和文档点击监听。
+                handle.unmount()
+                onReturnHome()
+            },
+        } : {}),
         ...(onTeleportToSave !== undefined ? {onTeleportToSave} : {}),
         ...(onSaveWorld !== undefined ? {onSaveWorld} : {}),
     })
+    return handle
+}

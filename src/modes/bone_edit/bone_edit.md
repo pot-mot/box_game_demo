@@ -39,6 +39,8 @@
 
 ## 4. 可测试契约
 
+- 轨道区重新显示须恢复 `flex` 布局并复用画布。轨道视图仅依赖骨架的 `getFocus` 与历史的 `startEdit`、`endEdit` 接口。
+
 - 时间轴 `#bone-timeline` 持续输出：`data-form`、`data-playhead-time`、武器/惯用手状态。
 - 时间轴缩放输入 `#bone-timeline-zoom`：单位为 px/秒，输入有效数字后按回车应用；Ctrl+滚轮缩放时同步回写。
 - 左侧视图面板 `#bone-view-panel` 输出：`data-edit-enabled`、`data-show-joints`、`data-show-bones`、`data-show-model`；复选框 `#bone-edit-lock` / `#bone-show-joints` / `#bone-show-bones` / `#bone-show-model`。

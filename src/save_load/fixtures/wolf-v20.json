@@ -1,0 +1,19 @@
+{
+    "version": 20,
+    "entities": [
+        {
+            "type": "character",
+            "position": [2, 0, 0],
+            "quaternion": [0, 0, 0, 1],
+            "config": {
+                "bodyFormId": "wolf",
+                "aiEnabled": false,
+                "equipment": {
+                    "limb": {},
+                    "weapon": {"head": "wolf_bite", "claw": "wolf_claw"},
+                    "armor": {"head": "wolf_head_guard"}
+                }
+            }
+        }
+    ]
+}

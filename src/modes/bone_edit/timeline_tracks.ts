@@ -13,8 +13,8 @@ import TrackList, {type TrackRowItem} from './TrackList.vue'
 /** 轨道视图依赖（DOM 容器 + 时间轴状态读写 + 运行期回调槽） */
 export interface TrackViewHost {
     readonly store: AnimationStore
-    readonly world: SkeletonEntitiesContext
-    readonly history: BoneEditHistory
+    readonly world: Pick<SkeletonEntitiesContext, 'getFocus'>
+    readonly history: Pick<BoneEditHistory, 'startEdit' | 'endEdit'>
     readonly runtime: TimelineRuntime
     readonly getSelection: () => KeyframeSelection
     readonly setSelection: (selection: KeyframeSelection) => void

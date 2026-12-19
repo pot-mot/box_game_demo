@@ -129,6 +129,8 @@ src/modes/showcase/
 
 ## 验证
 
+- `menu.test.ts` 检查卡片选择、菜单显隐复用与销毁。原地返回启动屏后应无设置齿轮，再进入任一模式只有一个齿轮，见 `src/ui/settings_panel.test.ts`。
+
 - 单元测试：
   - `src/modes/showcase/actor.test.ts` — 近战满蓄力前置、远程 / 吐息弹丸生成。
   - `src/modes/showcase/projectile.test.ts` — 展示弹丸视觉生命周期。

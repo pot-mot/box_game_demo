@@ -1,5 +1,6 @@
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {dirname, join, normalize, relative} from 'node:path'
+import {parse} from 'vue/compiler-sfc'
 
 const root = process.cwd()
 const debt = JSON.parse(readFileSync(join(root, 'scripts', 'architecture_debt.json'), 'utf8').replace(/^\uFEFF/, ''))
@@ -9,18 +10,26 @@ const walk = (dir, out = []) => {
     for (const name of readdirSync(dir)) {
         const full = join(dir, name)
         if (statSync(full).isDirectory()) walk(full, out)
-        else if (name.endsWith('.ts')) out.push(full)
+        else if (name.endsWith('.ts') || name.endsWith('.vue')) out.push(full)
     }
     return out
 }
 
-const sourceFiles = walk(join(root, 'src')).filter(file => !file.endsWith('.test.ts'))
+const files = walk(join(root, 'src'))
+const sourceFiles = files.filter(file => !file.endsWith('.test.ts'))
+const readScript = file => {
+    const text = readFileSync(file, 'utf8')
+    if (!file.endsWith('.vue')) return text
+    const {descriptor, errors} = parse(text, {filename: file})
+    if (errors.length > 0) throw new Error(`${file} 组件解析失败：${errors.join('\n')}`)
+    return [descriptor.script?.content, descriptor.scriptSetup?.content].join('\n')
+}
 const violations = new Set()
 const toPosix = value => value.replaceAll('\\', '/')
 const rel = file => toPosix(relative(root, file))
 
 for (const file of sourceFiles) {
-    const text = readFileSync(file, 'utf8')
+    const text = readScript(file)
     const fileRel = rel(file)
     for (const match of text.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
         const spec = match[1]
@@ -52,11 +61,11 @@ const entityOf = path => {
     /* `src/entity/` 根下的单文件（如 constants.ts）不是 entity 包 */
     return name !== undefined && existsSync(join(root, 'src', 'entity', name)) && statSync(join(root, 'src', 'entity', name)).isDirectory() ? name : undefined
 }
-for (const file of walk(join(root, 'src'))) {
+for (const file of files) {
     const fileRel = rel(file)
     const from = entityOf(fileRel)
     if (from === undefined) continue
-    const text = readFileSync(file, 'utf8')
+    const text = readScript(file)
     for (const match of text.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
         const spec = match[1]
         if (!spec.startsWith('.')) continue

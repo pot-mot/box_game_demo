@@ -1,0 +1,61 @@
+import {expect, it, vi} from 'vitest'
+import {nextTick} from 'vue'
+import {translate} from '../i18n/index.ts'
+import {setupSettingsPanel} from './settings_panel.ts'
+
+const openMenu = async (onSaveWorld?: () => void, onReturnHome?: () => void) => {
+    const panel = setupSettingsPanel(vi.fn(), onReturnHome, undefined, onSaveWorld)
+    panel.host.querySelector<HTMLButtonElement>('#settings-btn')!.click()
+    await nextTick()
+    const menu = panel.host.querySelector<HTMLElement>('#settings-menu')!
+    const save = Array.from(menu.querySelectorAll<HTMLElement>('.dc-menu-item'))
+        .find(item => item.textContent.trim() === translate('settings.save_world'))
+    return {menu, save, unmount: panel.unmount}
+}
+
+it('展示模式原地返回主页时先释放设置组件，再进入其他模式只有一个齿轮', async () => {
+    const onReturnHome = vi.fn(() => {
+        expect(document.querySelector('#settings-btn, #settings-menu')).toBeNull()
+    })
+    const {menu, unmount} = await openMenu(undefined, onReturnHome)
+    try {
+        const home = Array.from(menu.querySelectorAll<HTMLElement>('.dc-menu-item'))
+            .find(item => item.textContent.trim() === translate('settings.return_home'))
+        home!.click()
+        await nextTick()
+        expect(onReturnHome).toHaveBeenCalledTimes(1)
+        const next = setupSettingsPanel(vi.fn())
+        try {
+            expect(document.querySelectorAll('#settings-btn')).toHaveLength(1)
+        } finally {
+            next.unmount()
+        }
+    } finally {
+        unmount()
+    }
+})
+
+it('保存世界只触发一次回调并收起设置菜单', async () => {
+    const onSave = vi.fn()
+    const {menu, save, unmount} = await openMenu(onSave)
+    try {
+        expect(menu.style.display).not.toBe('none')
+        expect(save).toBeDefined()
+        save!.click()
+        await nextTick()
+        expect(onSave).toHaveBeenCalledTimes(1)
+        expect(menu.style.display).toBe('none')
+    } finally {
+        unmount()
+    }
+})
+
+it('未提供保存回调时菜单中没有保存入口', async () => {
+    const {menu, save, unmount} = await openMenu()
+    try {
+        expect(menu.style.display).not.toBe('none')
+        expect(save).toBeUndefined()
+    } finally {
+        unmount()
+    }
+})
