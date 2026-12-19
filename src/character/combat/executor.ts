@@ -46,13 +46,3 @@ export interface SkillExecutor {
         ctx: ExecutorContext,
     ): void
 }
-
-/** 全局技能执行器注册表（键 = 武器类型） */
-export const SKILL_EXECUTOR_REGISTRY = new Map<WeaponType, SkillExecutor>()
-
-export const registerSkillExecutor = (type: WeaponType, executor: SkillExecutor): void => {
-    SKILL_EXECUTOR_REGISTRY.set(type, executor)
-}
-
-export const getSkillExecutor = (type: WeaponType): SkillExecutor | undefined =>
-    SKILL_EXECUTOR_REGISTRY.get(type)

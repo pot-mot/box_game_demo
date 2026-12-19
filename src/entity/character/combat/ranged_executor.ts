@@ -117,6 +117,7 @@ export const createRangedExecutor = (
         _ctx: ExecutorContext,
     ): void => {
         attackDirections.delete(entity.state.identity.id)
+        firedThisAttack.delete(entity.state.identity.id)
     }
 
     return {

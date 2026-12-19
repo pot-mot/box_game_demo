@@ -1,0 +1,397 @@
+import {Quaternion, Vector3} from 'three'
+import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
+import type {CharacterEntity} from '../../../character/types.ts'
+import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
+import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
+import type {AIContext} from '../ai/types.ts'
+import {leadAimDirection} from '../ai/combat/aim.ts'
+import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
+import {ROTATION_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
+import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
+import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
+import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
+import {INTERACTION_DURATION} from '../../../character/interaction/types.ts'
+import {holdModeOf} from './equipment_runtime.ts'
+import {originToCenterY} from './collider_desc.ts'
+import type {CharacterRegistry} from './character_registry.ts'
+import type {createRenderSync} from './render_sync.ts'
+import type {createColliderSync} from './collider_sync.ts'
+import type {createPlayerInput} from './player_input.ts'
+
+/** 刀光轨迹刀尖采样复用向量（避免每帧分配） */
+const _trailTipVec = new Vector3()
+
+/** 远程枪口世界坐标采样复用对象（武器骨骼世界位置） */
+const _muzzlePos = new Vector3()
+
+/** 远程 AI 弹道瞄准方向复用对象（目标方向 + 移动提前量） */
+const _aiAimDir = {x: 0, z: 1}
+
+/** 死亡倒下合成复用对象（绕「上 × 倒向」轴旋转 dyingFallAngle 再叠加朝向，避免每帧分配） */
+const _deathFallAxis = new Vector3()
+const _deathFallQuat = new Quaternion()
+const _deathYawQuat = new Quaternion()
+const _upAxis = new Vector3(0, 1, 0)
+
+/** 翻滚根旋转合成复用对象（朝向 × 本地前滚翻自转，并绕身体中心做位置补偿，避免每帧分配） */
+const _rollAxis = new Vector3(1, 0, 0)
+const _rollSpinQuat = new Quaternion()
+const _rollYawQuat = new Quaternion()
+const _rollPivot = new Vector3()
+const _rollOffset = new Vector3()
+
+const _swimPitchQuat = new Quaternion()
+
+/** 在关节动画之后合成根姿态，并让游泳碰撞节点跟随俯卧姿势。 */
+const applyRootPose = (entity: CharacterEntity, model: CreatureModel, newAngle: number): void => {
+    const state = entity.stateMachine.currentState
+    const uprightRoot = bodyFormOf(entity.state.config.bodyFormId).uprightRoot !== false
+    if (entity.state.timers.isDying) {
+        /* 死亡倒下：仅竖直体形绕世界轴「上 × 倒向」旋转 dyingFallAngle；
+         * 俯卧体形本身已贴地，只保留 yaw，避免再向地面翻转 90° */
+        _deathFallAxis.set(entity.state.timers.dyingFallDirZ, 0, -entity.state.timers.dyingFallDirX)
+        if (uprightRoot && _deathFallAxis.lengthSq() > 1e-8) {
+            _deathFallAxis.normalize()
+            _deathFallQuat.setFromAxisAngle(_deathFallAxis, entity.state.timers.dyingFallAngle)
+            _deathYawQuat.setFromAxisAngle(_upAxis, newAngle)
+            model.group.quaternion.copy(_deathFallQuat).multiply(_deathYawQuat)
+        } else {
+            model.group.rotation.set(0, newAngle, 0)
+        }
+    } else if (state === 'knockdown' || state === 'getting_up') {
+        /* 倒地 / 起身：竖直体形绕世界轴「上 × 倒向」旋转 knockdownFallAngle；
+         * 俯卧体形只保留 yaw（方向 / 角度仍由状态推进） */
+        _deathFallAxis.set(entity.state.timers.knockdownFallDirZ, 0, -entity.state.timers.knockdownFallDirX)
+        if (uprightRoot && _deathFallAxis.lengthSq() > 1e-8) {
+            _deathFallAxis.normalize()
+            _deathFallQuat.setFromAxisAngle(_deathFallAxis, entity.state.timers.knockdownFallAngle)
+            _deathYawQuat.setFromAxisAngle(_upAxis, newAngle)
+            model.group.quaternion.copy(_deathFallQuat).multiply(_deathYawQuat)
+        } else {
+            model.group.rotation.set(0, newAngle, 0)
+        }
+    } else if (state === 'rolling') {
+        /* 翻滚前滚翻：clip 只含蜷缩姿态，根自转由状态驻留时间推导（与死亡倒地同样由根姿态合成）；
+         * 根原点在脚底，绕身体中心自转需位置补偿 `center − Q·center`，否则会绕脚底划大圈 */
+        /* 根自转圈数按体形（四足 0 = 低伏冲刺不做前滚翻；缺省 1 = 前滚翻一周） */
+        const rollTurns = bodyFormOf(entity.state.config.bodyFormId).rollSpinTurns ?? 1
+        _rollSpinQuat.setFromAxisAngle(_rollAxis, Math.PI * 2 * rollTurns * rollSpinProgress(
+            entity.stateMachine.stateTime,
+            entity.state.combat.rollSkill.config.duration,
+        ))
+        _rollYawQuat.setFromAxisAngle(_upAxis, newAngle)
+        model.group.quaternion.copy(_rollYawQuat).multiply(_rollSpinQuat)
+        _rollPivot.set(0, originToCenterY(entity.state.config), 0)
+        _rollOffset.copy(_rollPivot).applyQuaternion(model.group.quaternion)
+        model.group.position.add(_rollPivot).sub(_rollOffset)
+    } else if (state === 'swimming' && uprightRoot) {
+        /* 竖直体形俯卧游泳：绕本地 X 轴前倾（face-down），绕身体中心做位置补偿（同翻滚）；
+         * 俯卧体形骨架本身已水平，不能再叠加前倾 */
+        _swimPitchQuat.setFromAxisAngle(_rollAxis, SWIM_PRONE_PITCH)
+        _rollYawQuat.setFromAxisAngle(_upAxis, newAngle)
+        model.group.quaternion.copy(_rollYawQuat).multiply(_swimPitchQuat)
+        _rollPivot.set(0, originToCenterY(entity.state.config), 0)
+        _rollOffset.copy(_rollPivot).applyQuaternion(model.group.quaternion)
+        model.group.position.add(_rollPivot).sub(_rollOffset)
+    } else {
+        /* 运行时朝向仅绕 Y（清除编辑态可能残留的 X/Z 视觉倾斜） */
+        model.group.rotation.set(0, newAngle, 0)
+    }
+    /* 碰撞箱可视化同步跟随身体朝向 */
+    entity.mesh.rotation.set(0, newAngle, 0)
+
+    /* 俯卧游泳：让上/下半身碰撞节点前倾，使 B2 驱动的半胶囊随之俯卧（与视觉一致） */
+    {
+        const swimPitch = uprightRoot && state === 'swimming' ? SWIM_PRONE_PITCH : 0
+        const lowerNode = model.jointGroups.get('lowerBodyCollider')
+        const upperNode = model.jointGroups.get('upperBodyCollider')
+        if (lowerNode !== undefined) lowerNode.rotation.x = swimPitch
+        if (upperNode !== undefined) upperNode.rotation.x = swimPitch
+    }
+}
+
+/** 推进动画与根姿态，再同步碰撞、挂点和调试图形。 */
+export const createPoseStep = (
+    registry: Pick<CharacterRegistry,
+        'charById' | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails'
+        | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates'>,
+    view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
+    collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
+    player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ'>,
+) => {
+    const {
+        charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, facingAngles,
+        previousFacingAngles, smoothedTurnRates,
+    } = registry
+
+    const advanceAnimation = (
+        entity: CharacterEntity, dt: number, model: CreatureModel, sys: AppearanceSystem,
+        activeSegment: AttackSegment | undefined,
+    ): boolean => {
+        const linvel = entity.body.linvel()
+        const hSpeed = Math.hypot(linvel.x, linvel.z)
+        /* 计算阶段动画上下文（仅 attacking 状态注入当前段信息） */
+        const inAttacking = activeSegment !== undefined
+        const phases = inAttacking ? resolvePhases(activeSegment.phases) : []
+        const phaseDuration = inAttacking && entity.state.combat.phaseIndex < phases.length
+            ? phaseDurationOf(phases[entity.state.combat.phaseIndex], activeSegment.duration, activeSegment.recovery)
+            : 1
+        const totalDuration = activeSegment !== undefined ? activeSegment.duration + activeSegment.recovery : 1
+        const ctxPhaseName = inAttacking && entity.state.combat.phaseIndex < phases.length
+            ? phases[entity.state.combat.phaseIndex].name
+            : undefined
+
+        /* 持盾手（可能双手各持一盾）：格挡姿态据此决定抬哪只手臂，基础姿态据此校正盾面朝向。
+         * 双手共持时副手盾挂背、不计入（与 `updateShieldBlock` 的盾来源一致）。 */
+        const mainWeapon = entity.state.combat.weapon
+        const offWeapon = entity.state.combat.offhand
+        const shieldHands = {
+            main: mainWeapon.type === 'melee' && mainWeapon.block !== undefined,
+            off: holdModeOf(entity) !== 'two_handed'
+                && offWeapon !== undefined && offWeapon.weapon.type === 'melee' && offWeapon.weapon.block !== undefined,
+        }
+
+        /* 倒地 / 起身时长可配置：动画层按同一状态时长定位 clip，与根旋转曲线同拍 */
+        const animState = entity.stateMachine.currentState
+        const stateDuration = animState === 'knockdown'
+            ? entity.state.combat.knockdownDuration
+            : animState === 'getting_up'
+                ? entity.state.combat.getUpDuration
+                : animState === 'flinching'
+                    ? entity.state.combat.flinchDuration
+                    : animState === 'rolling'
+                        ? entity.state.combat.rollSkill.config.duration
+                        : animState === 'interacting'
+                            ? INTERACTION_DURATION
+                            : animState === 'guard_broken'
+                                ? (entity.state.combat.block?.guardBreakDuration ?? FALLBACK_GUARD_BREAK_DURATION)
+                                : undefined
+        /* 进入起身首帧时按实际面朝重算翻身时长（180° = 0.25s），保证倒地段朝向漂移后仍按角速度对齐 */
+        const facingYaw = facingAngles.get(entity.state.identity.id) ?? 0
+        if (animState === 'getting_up' && entity.stateMachine.stateTime === 0) {
+            const targetYaw = Math.atan2(entity.state.timers.knockdownFallDirX, entity.state.timers.knockdownFallDirZ)
+            let turnDiff = targetYaw - facingYaw
+            turnDiff = ((turnDiff + Math.PI) % (2 * Math.PI)) - Math.PI
+            entity.state.combat.getUpTurnDuration = Math.abs(turnDiff) / GET_UP_TURN_SPEED
+        }
+        /* 起身前翻身阶段不算爬起进度：动画停在伏地首帧，翻身结束后再推进 */
+        const animStateTime = animState === 'getting_up'
+            ? Math.max(entity.stateMachine.stateTime - Math.max(entity.state.combat.getUpTurnDuration, 0), 0)
+            : entity.stateMachine.stateTime
+        const isHumanoid = bodyFormOf(entity.state.config.bodyFormId).id === HUMANOID_BODY_FORM.id
+        const facingYawForAnim = facingAngles.get(entity.state.identity.id) ?? 0
+        const previousFacing = previousFacingAngles.get(entity.state.identity.id) ?? facingYawForAnim
+        let turnDelta = facingYawForAnim - previousFacing
+        turnDelta = ((turnDelta + Math.PI) % (Math.PI * 2)) - Math.PI
+        const targetTurnRate = dt > 0 ? Math.max(-8, Math.min(8, turnDelta / dt)) : 0
+        const previousTurnRate = smoothedTurnRates.get(entity.state.identity.id) ?? 0
+        const turnRate = previousTurnRate + (targetTurnRate - previousTurnRate) * Math.min(1, dt * 12)
+        smoothedTurnRates.set(entity.state.identity.id, turnRate)
+        previousFacingAngles.set(entity.state.identity.id, facingYawForAnim)
+        const aimDirection = {
+            x: Math.sin(facingYawForAnim),
+            y: 0,
+            z: Math.cos(facingYawForAnim),
+        }
+        const stateProgress = stateDuration !== undefined && stateDuration > 0
+            ? animStateTime / stateDuration
+            : 0
+        const attackTotalProgress = inAttacking && totalDuration > 0 ? entity.state.combat.attackTimer / totalDuration : 0
+        const animParams = entity.state.animation.params
+        animParams.horizontalSpeed = hSpeed
+        animParams.verticalSpeed = linvel.y
+        animParams.turnRate = turnRate
+        animParams.aimDirection = aimDirection
+        animParams.facingYaw = facingYawForAnim
+        animParams.attackCharge = entity.state.combat.attackCharge
+        animParams.attackTotalProgress = attackTotalProgress
+        animParams.stateProgress = stateProgress
+        if (isHumanoid) {
+            animParams.holdMode = holdModeOf(entity) ?? 'one_handed'
+            animParams.handedness = humanoidBodyStateOf(entity.state.bodyState).handedness
+            animParams.weaponClassId = entity.state.combat.weapon.classId
+            animParams.shieldHands = shieldHands
+        }
+        sys.update(dt, model, animState, {
+            stateTime: animStateTime,
+            ...(stateDuration !== undefined ? {stateDuration} : {}),
+            horizontalSpeed: hSpeed,
+            verticalSpeed: linvel.y,
+            turnRate,
+            facingYaw: facingYawForAnim,
+            aimDirection,
+            ...(isHumanoid
+                ? {humanoid: {
+                    holdMode: holdModeOf(entity) ?? 'one_handed',
+                    handedness: humanoidBodyStateOf(entity.state.bodyState).handedness,
+                    weaponClassId: entity.state.combat.weapon.classId,
+                    shieldHands,
+                }}
+                : {}),
+            attackSegment: inAttacking ? activeSegment : undefined,
+            attackPhase: ctxPhaseName,
+            attackPhaseProgress: phaseDuration > 0 ? entity.state.combat.phaseTimer / phaseDuration : 0,
+            attackTotalProgress,
+            attackPhaseIndex: entity.state.combat.phaseIndex,
+            attackCharge: entity.state.combat.attackCharge,
+            attackHolding: entity.state.combat.attackHolding,
+            weaponHeld: model.weaponMesh !== null,
+        })
+        return inAttacking && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
+    }
+
+    const updateFacingAndMounts = (entity: CharacterEntity, dt: number, model: CreatureModel, aiCtx: AIContext | undefined, inAttacking: boolean): void => {
+        const vx = entity.body.linvel().x
+        const vz = entity.body.linvel().z
+        const currentAngle = facingAngles.get(entity.state.identity.id) ?? 0
+        const isRolling = entity.stateMachine.currentState === 'rolling'
+        const isKnockdown = entity.stateMachine.currentState === 'knockdown'
+        const isGettingUp = entity.stateMachine.currentState === 'getting_up'
+        /* 起身前置翻身：躺在地上按固定角速度转到倒向（正面朝下），180° = 0.25s。
+         * 末尾多允许一个物理步，确保离散步长下也能转到目标角（步进按剩余角夹紧，不越过）。 */
+        const turnDuration = Math.max(entity.state.combat.getUpTurnDuration, 0)
+        const turningOver = isGettingUp
+            && entity.stateMachine.stateTime > 0
+            && turnDuration - entity.stateMachine.stateTime > -dt
+
+        let targetAngle: number
+        /** 当前攻击实际武器（吐息重击 = 吐息模组；其余 = 主武器） */
+        const attackWeapon = entity.state.combat.attackActive ? (entity.state.combat.activeWeapon ?? entity.state.combat.weapon) : entity.state.combat.weapon
+        /** 远程武器（近战不受瞄准朝向影响，攻击判定箱随武器模型） */
+        const rangedWeapon = attackWeapon.type === 'ranged'
+        /** 当前战斗目标 id（仅 AI 处于 combat 时有效） */
+        const aiCombatTargetId = aiCtx !== undefined && aiCtx.activeFsm === 'combat'
+            ? aiCtx.combatTargetId
+            : undefined
+        const aiCombatTarget = !entity.state.identity.isPlayer && !entity.state.timers.isDying && rangedWeapon && aiCombatTargetId !== undefined
+            ? charById.get(aiCombatTargetId)
+            : undefined
+        const aiAimTarget = aiCombatTarget !== undefined && !aiCombatTarget.state.combat.isDead ? aiCombatTarget : undefined
+        /* 远程 AI 弹道瞄准方向：目标方向 + 移动提前量，每帧刷新（release 帧由 ranged_executor 取用）。
+         * 弹道不再跟随武器骨骼姿态（各武器释放帧存在固定偏差，长弓实测约 6°），
+         * 身体朝向仍按目标当前位置锁定，仅弹道使用提前量。 */
+        if (aiAimTarget !== undefined && attackWeapon.type === 'ranged') {
+            leadAimDirection(entity, aiAimTarget, attackWeapon.projectileSpeed, attackWeapon.throwAngle ?? 0, _aiAimDir)
+            entity.state.combat.attackDirX = _aiAimDir.x
+            entity.state.combat.attackDirZ = _aiAimDir.z
+        }
+        /** 仅在「站定转身瞄准 / 射击动作」期间把朝向锁到目标；移动阶段（含逃跑/回撤）朝向跟随移动方向 */
+        const aiFacingTarget = aiAimTarget !== undefined
+            && (entity.state.combat.attackActive || (aiCtx !== undefined && aiCtx.combatAimActive))
+        if (isKnockdown || (isGettingUp && !turningOver)) {
+            /* 倒地段与翻身结束后的爬起段都锁定朝向：避免躺地时被 AI / 输入带着原地打转 */
+            targetAngle = currentAngle
+        } else if (entity.state.identity.isPlayer) {
+            const inputLen = Math.hypot(player.moveX(), player.moveZ())
+            if (isRolling) {
+                /* 翻滚期间朝向锁定翻滚方向：输入转向不改变朝向，避免边滚边原地打转 */
+                targetAngle = Math.atan2(entity.state.combat.rollSkill.dirX, entity.state.combat.rollSkill.dirZ)
+            } else if (entity.stateMachine.currentState === 'interacting' && entity.state.interaction.active) {
+                /* 交互期间朝向锁定交互目标 */
+                const myPos = entity.body.translation()
+                const tdx = (entity.state.interaction.targetX ?? myPos.x) - myPos.x
+                const tdz = (entity.state.interaction.targetZ ?? myPos.z) - myPos.z
+                targetAngle = Math.hypot(tdx, tdz) > VELOCITY_DIR_THRESHOLD
+                    ? Math.atan2(tdx, tdz)
+                    : currentAngle
+            } else if (rangedWeapon && inAttacking) {
+                /* 玩家远程攻击：转向瞄准方向（相机前方），draw/aim 阶段完成转向后武器才对准目标 */
+                const aimLen = Math.hypot(entity.state.combat.attackDirX, entity.state.combat.attackDirZ)
+                targetAngle = aimLen > VELOCITY_DIR_THRESHOLD
+                    ? Math.atan2(entity.state.combat.attackDirX, entity.state.combat.attackDirZ)
+                    : currentAngle
+            } else if (inputLen > VELOCITY_DIR_THRESHOLD) {
+                targetAngle = Math.atan2(player.moveX(), player.moveZ())
+            } else {
+                targetAngle = currentAngle
+            }
+        } else if (aiFacingTarget) {
+            /* 转向/瞄准流程：站定瞄准或射击动作期间持续对准目标 */
+            const myPos = entity.body.translation()
+            const tp = aiAimTarget.body.translation()
+            const tdx = tp.x - myPos.x
+            const tdz = tp.z - myPos.z
+            targetAngle = Math.hypot(tdx, tdz) > VELOCITY_DIR_THRESHOLD
+                ? Math.atan2(tdx, tdz)
+                : currentAngle
+        } else {
+            const aiDir = aiTargetDirs.get(entity.state.identity.id)
+            if (aiDir !== undefined) {
+                const aiDirLen = Math.hypot(aiDir.dx, aiDir.dz)
+                targetAngle = aiDirLen > VELOCITY_DIR_THRESHOLD
+                    ? Math.atan2(aiDir.dx, aiDir.dz)
+                    : currentAngle
+            } else {
+                targetAngle = Math.hypot(vx, vz) > VELOCITY_DIR_THRESHOLD
+                    ? Math.atan2(vx, vz)
+                    : currentAngle
+            }
+        }
+
+        let newAngle: number
+        if (turningOver) {
+            const targetYaw = Math.atan2(entity.state.timers.knockdownFallDirX, entity.state.timers.knockdownFallDirZ)
+            let turnDiff = targetYaw - currentAngle
+            turnDiff = ((turnDiff + Math.PI) % (2 * Math.PI)) - Math.PI
+            const step = GET_UP_TURN_SPEED * dt
+            newAngle = currentAngle + Math.max(-step, Math.min(step, turnDiff))
+        } else {
+            let diff = targetAngle - currentAngle
+            diff = ((diff + Math.PI) % (2 * Math.PI)) - Math.PI
+            newAngle = currentAngle + diff * Math.min(ROTATION_SPEED * dt, 1)
+        }
+        facingAngles.set(entity.state.identity.id, newAngle)
+        applyRootPose(entity, model, newAngle)
+
+        /* 受击子块世界化（动画 + 根姿态之后；命中检定读取 entity.hurtBlocks） */
+        collision.refreshHurtBlocks(entity, model)
+        /* 上半身/下半身半胶囊碰撞箱随骨骼（碰撞节点）同步 */
+        collision.syncCollidersFromNodes(entity, model)
+
+        /* 远程枪口世界坐标：在骨骼姿势与身体朝向写入后采样，供弹丸从枪口 / 口部生成
+         *（弹道方向由 `combat.attackDir` 决定，不再取武器骨骼朝向） */
+        if (rangedWeapon && !entity.state.timers.isDying) {
+            const muzzleJointId = attackWeapon.mountJointId
+            const muzzleGroup = (muzzleJointId !== undefined ? model.jointGroups.get(muzzleJointId) : undefined) ?? model.weaponGroup
+            if (muzzleGroup !== null && muzzleGroup !== undefined) {
+                muzzleGroup.updateWorldMatrix(true, false)
+                muzzleGroup.getWorldPosition(_muzzlePos)
+                entity.state.combat.muzzleX = _muzzlePos.x
+                entity.state.combat.muzzleY = _muzzlePos.y
+                entity.state.combat.muzzleZ = _muzzlePos.z
+            }
+        }
+    }
+
+    const updatePose = (entity: CharacterEntity, dt: number, aiCtx: AIContext | undefined): void => {
+        const model = appearanceModels.get(entity.state.identity.id)
+        const sys = appearanceSystems.get(entity.state.identity.id)
+        if (!model || !sys) return
+        const state = entity.stateMachine.currentState
+        const segment = state === 'attacking' || state === 'air_attacking' ? entity.state.combat.activeSegment : undefined
+        const trailActive = advanceAnimation(entity, dt, model, sys, segment)
+        updateFacingAndMounts(entity, dt, model, aiCtx, segment !== undefined)
+
+        /* 刀光轨迹：attacking 状态的打击/释放/旋转阶段激活，采样刀尖世界坐标 */
+        const trail = weaponTrails.get(entity.state.identity.id)
+        if (trail) {
+            const tip = model.weaponTip
+            if (tip) {
+                tip.getWorldPosition(_trailTipVec)
+                trail.update(dt, _trailTipVec, trailActive)
+            } else {
+                trail.update(dt, _trailTipVec, false)
+            }
+        }
+
+        /* 角色调试可视化：各分类开关由角色调试视图内部门控，
+         * 几何与判定同源（攻击 / 受击 / 检测 / 视线） */
+        const bPos = entity.body.translation()
+        const yaw = facingAngles.get(entity.state.identity.id) ?? 0
+        view.syncCharacterDebug(entity, bPos.x, bPos.y, bPos.z, yaw, false)
+    }
+
+    return {
+        updatePose,
+    }
+}

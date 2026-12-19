@@ -105,6 +105,25 @@ describe('角色系统的子弹清理', () => {
         throw new Error('角色未在 180 帧内发射子弹')
     }
 
+    it('后创建的展示世界不会接管原世界的攻击与弹丸', () => {
+        const otherWorld = createSharedWorld()
+        const otherScene = new Scene()
+        const other = setupCharacterEntities(otherScene, otherWorld)
+        const baseline = otherScene.children.length
+        try {
+            fireOneBullet()
+            expect(countSensorColliders(otherWorld)).toBe(0)
+            expect(otherScene.children).toHaveLength(baseline)
+            other.clearBullets()
+            expect(countSensorColliders(shared)).toBe(1)
+        } finally {
+            system.clearBullets()
+            other.clearBullets()
+            otherWorld.eventQueue.free()
+            otherWorld.world.free()
+        }
+    })
+
     it('远程攻击产生子弹（物理 sensor 刚体 + 场景 mesh）', () => {
         const childrenBeforeFire = fireOneBullet()
         expect(countSensorColliders(shared)).toBe(1)
