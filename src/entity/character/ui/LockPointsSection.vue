@@ -49,15 +49,16 @@ const jointOptionLabel = (id: string, name: string): string => {
                     {{ jointOptionLabel(opt.id, opt.name) }}
                 </option>
             </select>
-            <div v-for="(axisKey, axis) in OFFSET_AXIS_LABELS" :key="axis" class="dc-field">
-                <label class="dc-field__label">{{ t(axisKey) }}</label>
+            <label v-for="(axisKey, axis) in OFFSET_AXIS_LABELS" :key="axis" class="dc-label">
+                <span>{{ t(axisKey) }}</span>
+                {{ ' ' }}
                 <input
                     v-model="point.offset[axis]"
                     type="number"
                     step="0.01"
-                    class="dc-input dc-field__control lock-point-offset lock-points__offset"
+                    class="dc-input lock-point-offset lock-points__offset"
                 >
-            </div>
+            </label>
             <button type="button" class="dc-list-del" @click="removePoint(index)">
                 <Icon name="close" size="sm" />
             </button>

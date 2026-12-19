@@ -972,6 +972,10 @@ const handleDelete = (): void => {
 </template>
 
 <style scoped>
+#character-panel {
+    min-width: 260px;
+}
+
 .character-panel__check-label {
     cursor: pointer;
 }

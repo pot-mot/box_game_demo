@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
             :class="{'is-open': open}"
             @click.stop="toggle"
         >
-            <Icon name="chevron-down" size="sm" />
+            <Icon name="chevron-down" size="sm" class="dc-dropdown__chevron" />
             <span>{{ t(MODE_LABELS[props.currentMode.value]) }}</span>
         </div>
         <div
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
     border-radius: var(--dc-radius) var(--dc-radius) 0 0;
 }
 
-.dc-dropdown__header.is-open :deep(.dc-icon) {
+.dc-dropdown__header.is-open .dc-dropdown__chevron {
     transform: rotate(180deg);
 }
 

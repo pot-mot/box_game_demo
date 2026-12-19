@@ -57,8 +57,8 @@ const handleDelete = (): void => {
 <template>
     <EntityPanelShell id="fragment-panel" title-key="entity.fragment">
         <Section title-key="panel.lifetime" />
-        <NumberField v-model="lifetime" label-key="entity.remaining" min="0" step="0.1" />
-        <NumberField v-model="maxLifetime" label-key="panel.max" min="0.1" step="0.1" />
+        <NumberField v-model="lifetime" label-key="entity.remaining" min="0" step="0.1" size="sm" />
+        <NumberField v-model="maxLifetime" label-key="panel.max" min="0.1" step="0.1" size="sm" />
 
         <Section title-key="panel.rot" />
         <NumberField v-model="rotX" label-key="panel.x" min="-360" max="360" step="0.1" />
@@ -72,7 +72,7 @@ const handleDelete = (): void => {
                 <input v-model="mass" type="number" min="0" step="0.1" class="dc-input fragment-panel__mass">
             </label>
         </div>
-        <NumberField v-model="friction" label-key="panel.friction" min="0" max="1" step="0.01" />
+        <NumberField v-model="friction" label-key="panel.friction" min="0" max="1" step="0.01" size="md" />
 
         <ActionRow :on-apply="handleApply" :on-delete="handleDelete" />
     </EntityPanelShell>

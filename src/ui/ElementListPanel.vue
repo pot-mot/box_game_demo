@@ -67,7 +67,7 @@ const groupedRows = computed(() => {
         group,
         labelKey: GROUP_LABELS[group],
         items: map.get(group) ?? [],
-    }))
+    })).filter(section => section.items.length > 0)
 })
 
 const isEmpty = computed(() => props.rows.value.length === 0)
@@ -84,12 +84,14 @@ const isEmpty = computed(() => props.rows.value.length === 0)
         </div>
         <div class="dc-list" @mouseleave="props.onHover(undefined, undefined)">
             <div
-                v-for="section in groupedRows"
-                v-show="section.items.length > 0"
+                v-for="(section, index) in groupedRows"
                 :key="section.group"
                 class="dc-list"
             >
-                <div class="dc-list-group-title">
+                <div
+                    class="dc-list-group-title"
+                    :class="{'dc-list-group-title--first': index === 0}"
+                >
                     {{ t(section.labelKey) }}
                 </div>
                 <div
@@ -138,6 +140,12 @@ const isEmpty = computed(() => props.rows.value.length === 0)
     padding: var(--dc-space-1) var(--dc-space-1) 0;
     margin-top: var(--dc-space-1);
     border-top: 1px solid var(--dc-border);
+}
+
+.dc-list-group-title--first {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0;
 }
 
 .dc-list-row {

@@ -180,7 +180,7 @@ const handleDelete = (): void => {
                     <input v-model="mass" type="number" min="0" step="0.1" class="dc-input box-panel__mass">
                 </label>
             </div>
-            <NumberField v-model="friction" label-key="panel.friction" min="0" max="1" step="0.01" />
+            <NumberField v-model="friction" label-key="panel.friction" min="0" max="1" step="0.01" size="md" />
             <div class="dc-section">
                 <label class="dc-label">
                     <span>{{ t('panel.material') }}</span>
@@ -221,8 +221,8 @@ const handleDelete = (): void => {
                     <span>{{ t('entity.magnet') }}</span>
                 </label>
                 <div class="box-panel__trait-params">
-                    <NumberField v-model="radius" label-key="panel.radius" min="0.1" max="50" step="0.5" />
-                    <NumberField v-model="strength" label-key="panel.strength" min="0" max="100" step="0.5" />
+                    <NumberField v-model="radius" label-key="panel.radius" min="0.1" max="50" step="0.5" size="sm" />
+                    <NumberField v-model="strength" label-key="panel.strength" min="0" max="100" step="0.5" size="sm" />
                 </div>
             </div>
             <div class="dc-section">
@@ -231,9 +231,9 @@ const handleDelete = (): void => {
                     <span>{{ t('panel.elastic') }}</span>
                 </label>
                 <div class="box-panel__trait-params">
-                    <NumberField v-model="stiffness" label-key="panel.stiffness" min="1" max="500" step="1" />
-                    <NumberField v-model="damping" label-key="panel.damping" min="0.01" max="2" step="0.01" />
-                    <NumberField v-model="maxDeform" label-key="panel.max_deform" min="0.01" max="0.8" step="0.01" />
+                    <NumberField v-model="stiffness" label-key="panel.stiffness" min="1" max="500" step="1" size="sm" />
+                    <NumberField v-model="damping" label-key="panel.damping" min="0.01" max="2" step="0.01" size="sm" />
+                    <NumberField v-model="maxDeform" label-key="panel.max_deform" min="0.01" max="0.8" step="0.01" size="sm" />
                 </div>
             </div>
 

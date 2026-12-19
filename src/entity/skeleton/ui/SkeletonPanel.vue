@@ -203,16 +203,16 @@ const handleApplyBone = (): void => {
 
             <Section title-key="skeleton.pos" />
             <div class="dc-row skeleton-panel__row-tight">
-                <NumberField v-model="posX" label-key="panel.x" />
-                <NumberField v-model="posY" label-key="panel.y" />
-                <NumberField v-model="posZ" label-key="panel.z" />
+                <NumberField v-model="posX" label-key="panel.x" :disabled="disabled" />
+                <NumberField v-model="posY" label-key="panel.y" :disabled="disabled" />
+                <NumberField v-model="posZ" label-key="panel.z" :disabled="disabled" />
             </div>
 
             <Section title-key="skeleton.rot_euler" />
             <div class="dc-row skeleton-panel__row-tight">
-                <NumberField v-model="rotX" label-key="panel.x" />
-                <NumberField v-model="rotY" label-key="panel.y" />
-                <NumberField v-model="rotZ" label-key="panel.z" />
+                <NumberField v-model="rotX" label-key="panel.x" :disabled="disabled" />
+                <NumberField v-model="rotY" label-key="panel.y" :disabled="disabled" />
+                <NumberField v-model="rotZ" label-key="panel.z" :disabled="disabled" />
             </div>
 
             <Section title-key="skeleton.cascade" />
@@ -297,10 +297,10 @@ const handleApplyBone = (): void => {
             </div>
 
             <Section title-key="skeleton.length" />
-            <NumberField v-model="boneLength" label-key="skeleton.l" />
+            <NumberField v-model="boneLength" label-key="skeleton.l" :disabled="disabled" />
 
             <Section title-key="skeleton.roll" />
-            <NumberField v-model="boneRoll" label-key="skeleton.r" />
+            <NumberField v-model="boneRoll" label-key="skeleton.r" :disabled="disabled" />
 
             <button
                 type="button"

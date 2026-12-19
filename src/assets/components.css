@@ -30,6 +30,11 @@
     padding: var(--dc-space-2) 0;
 }
 
+.dc-panel__title + .dc-section {
+    border-top: none;
+    padding-top: 0;
+}
+
 .dc-divider {
     border: none;
     border-top: 1px solid var(--dc-border);

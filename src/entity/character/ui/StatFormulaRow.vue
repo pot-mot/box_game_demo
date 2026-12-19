@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import type {StatTerm} from '../../../character/armor/catalog.ts'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
-import {useI18n} from '../../../i18n/vue.ts'
+import NumberField from '../../../ui/components/NumberField.vue'
 import {formatNumber, renderStatTerm} from './helpers.ts'
 
 const props = defineProps<{
@@ -27,8 +27,6 @@ const emit = defineEmits<{
     currentInput: []
 }>()
 
-const {t} = useI18n()
-
 const addendList = computed(() => props.addends ?? [])
 const mulList = computed(() => props.multipliers ?? [])
 
@@ -48,45 +46,37 @@ const mulText = computed(() =>
     mulList.value.length > 0 ? ` × ${mulList.value.map(renderStatTerm).join(' × ')}` : '',
 )
 
-const onCurrentInput = (e: Event): void => {
-    emit('update:currentValue', (e.target as HTMLInputElement).value)
+const onCurrentUpdate = (value: string): void => {
+    emit('update:currentValue', value)
     emit('currentInput')
 }
 
-const onBaseInput = (e: Event): void => {
-    emit('update:baseValue', (e.target as HTMLInputElement).value)
+const onBaseUpdate = (value: string): void => {
+    emit('update:baseValue', value)
 }
 </script>
 
 <template>
     <div class="dc-row formula-row">
         <template v-if="props.currentLabelKey !== undefined">
-            <div class="dc-field">
-                <label class="dc-field__label">{{ t(props.currentLabelKey) }}</label>
-                <input
-                    type="number"
-                    class="dc-input dc-field__control"
-                    :min="props.currentMin"
-                    :step="props.currentStep"
-                    :value="props.currentValue ?? ''"
-                    @input="onCurrentInput"
-                >
-            </div>
+            <NumberField
+                :model-value="props.currentValue ?? ''"
+                :label-key="props.currentLabelKey"
+                :min="props.currentMin"
+                :step="props.currentStep"
+                @update:model-value="onCurrentUpdate"
+            />
             <span class="dc-formula">{{ ' / ' }}</span>
         </template>
         <span class="dc-formula">{{ resultText }}</span>
         <span class="dc-formula">{{ ' | (' }}</span>
-        <div class="dc-field">
-            <label class="dc-field__label">{{ t(props.baseLabelKey) }}</label>
-            <input
-                type="number"
-                class="dc-input dc-field__control"
-                :min="props.baseMin"
-                :step="props.baseStep"
-                :value="props.baseValue"
-                @input="onBaseInput"
-            >
-        </div>
+        <NumberField
+            :model-value="props.baseValue"
+            :label-key="props.baseLabelKey"
+            :min="props.baseMin"
+            :step="props.baseStep"
+            @update:model-value="onBaseUpdate"
+        />
         <span class="dc-formula">{{ addendText }}</span>
         <span class="dc-formula">)</span>
         <span class="dc-formula">{{ mulText }}</span>

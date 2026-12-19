@@ -65,4 +65,28 @@ describe('角色编辑面板：武器持握 / 攻击模组选项', () => {
         await nextTick()
         expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed'])
     })
+
+    it('渲染结果不含未定义的 dc-field 类，数值输入为行内 label.dc-label 且底部操作栏具备 dc-row dc-actions', async () => {
+        const {id} = system.add(characterConfig(), 0, 0, 0)
+        system.select(id)
+        const container = document.createElement('div')
+        system.panel.render(container)
+        await nextTick()
+
+        const panel = container.querySelector('#character-panel')!
+        expect(panel.querySelectorAll('.dc-field, .dc-field__label, .dc-field__control').length).toBe(0)
+
+        /* 公式行内的数值输入均直接位于 label.dc-label 中 */
+        const formulaInputs = panel.querySelectorAll('.formula-row input[type="number"]')
+        expect(formulaInputs.length).toBeGreaterThan(0)
+        for (const input of formulaInputs) {
+            expect(input.parentElement?.tagName).toBe('LABEL')
+            expect(input.parentElement?.classList.contains('dc-label')).toBe(true)
+        }
+
+        /* 底部操作栏恢复 dc-row 弹性容器与等宽按钮类 */
+        const actions = panel.querySelector('.dc-actions')
+        expect(actions?.classList.contains('dc-row')).toBe(true)
+        expect(actions?.querySelectorAll('.dc-actions__btn').length).toBe(2)
+    })
 })

@@ -8,6 +8,7 @@ import {MATERIAL_LABELS, PROP_LABELS, findIn, recipeLabel} from './labels.ts'
 import type {BuildingBrush, BuildingBrushTool} from '../edit/brush.ts'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {useI18n} from '../../../i18n/vue.ts'
+import NumberField from '../../../ui/components/NumberField.vue'
 
 const BRUSH_TOOLS = ['place', 'erase', 'prop', 'fill', 'replace', 'stamp'] as const
 
@@ -138,52 +139,10 @@ const onEnableInput = (e: Event): void => {
                     </option>
                 </select>
             </label>
-            <div class="dc-field">
-                <label class="dc-field__label">{{ t('panel.seed') }}</label>
-                <input
-                    v-model="stampSeed"
-                    type="number"
-                    step="1"
-                    class="dc-input dc-field__control"
-                    @change="syncStampConfig"
-                >
-            </div>
-            <div class="dc-field">
-                <label class="dc-field__label">{{ t('panel.x') }}</label>
-                <input
-                    v-model="stampSizeX"
-                    type="number"
-                    min="1"
-                    max="64"
-                    step="1"
-                    class="dc-input dc-field__control"
-                    @change="syncStampConfig"
-                >
-            </div>
-            <div class="dc-field">
-                <label class="dc-field__label">{{ t('panel.y') }}</label>
-                <input
-                    v-model="stampSizeY"
-                    type="number"
-                    min="1"
-                    max="64"
-                    step="1"
-                    class="dc-input dc-field__control"
-                    @change="syncStampConfig"
-                >
-            </div>
-            <div class="dc-field">
-                <label class="dc-field__label">{{ t('panel.z') }}</label>
-                <input
-                    v-model="stampSizeZ"
-                    type="number"
-                    min="1"
-                    max="64"
-                    step="1"
-                    class="dc-input dc-field__control"
-                    @change="syncStampConfig"
-                >
-            </div>
+            <NumberField v-model="stampSeed" label-key="panel.seed" step="1" @change="syncStampConfig" />
+            <NumberField v-model="stampSizeX" label-key="panel.x" min="1" max="64" step="1" @change="syncStampConfig" />
+            <NumberField v-model="stampSizeY" label-key="panel.y" min="1" max="64" step="1" @change="syncStampConfig" />
+            <NumberField v-model="stampSizeZ" label-key="panel.z" min="1" max="64" step="1" @change="syncStampConfig" />
         </div>
         <label class="dc-label brush-panel__enable">
             <input
