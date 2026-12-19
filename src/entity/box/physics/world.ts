@@ -7,13 +7,13 @@ import {categoryCollisionGroups} from '../../../physics/collision_category.ts'
 import {createColliderForBody, quatVmult, setBodyMass} from '../../../physics/rapier_utils.ts'
 import {applyRenderPose, captureBodyRenderPose} from '../../../physics/render_interpolation.ts'
 import type {VelocitySnapshots} from '../../../physics/velocity_snapshots.ts'
-import type {FragmentEntityContext} from '../../fragment/common/types'
-import type {XYZ} from '../base/types'
-import type {EntityPanelInfo} from '../base/types/entity_info'
-import {createEmitter, type EntityEventMap, type SourceEventMap} from '../base/types/event_emitter'
-import {clampHealth, clampHealthOnMaxChange} from '../base/types/health'
-import {createWireframe, cleanupWireframe} from '../base/render'
-import {findNonOverlappingY} from '../base/physics'
+import type {FragmentSink} from '../../common/destruction/types'
+import type {XYZ} from '../../common/types'
+import type {EntityPanelInfo} from '../../common/types/entity_info'
+import {createEmitter, type EntityEventMap, type SourceEventMap} from '../../common/types/event_emitter'
+import {clampHealth, clampHealthOnMaxChange} from '../../common/types/health'
+import {createWireframe, cleanupWireframe} from '../../common/render'
+import {findNonOverlappingY} from '../../common/physics'
 import type {Box, BoxConfig, BoxAddOptions, BoxEntityContext, CollisionRecord} from '../types'
 import type {EntityType} from '../../constants.ts'
 import {badgeOf, BOX_TRAIT_IDS, type BoxTraitId} from '../constants.ts'
@@ -49,7 +49,7 @@ const enabledTraits = (config: BoxConfig): BoxTraitId[] =>
     BOX_TRAIT_IDS.filter(id => config[id] !== undefined)
 
 export interface BoxSetupDeps {
-    fragmentCtx: FragmentEntityContext
+    fragmentCtx: FragmentSink
     velocitySnapshots: VelocitySnapshots
     physicsEnv: PhysicsEnv
 }

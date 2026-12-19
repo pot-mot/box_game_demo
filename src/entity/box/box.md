@@ -27,7 +27,7 @@
 | `physics/world.ts` | `setupBoxes(scene, shared, deps)`：CRUD、碰撞单订阅按特性分发、trait 生命周期、`preSync` / `syncPositions` |
 | `render/` | 统一着色器网格与燃烧粒子（`createBoxMesh` 等）|
 | `ui/index.ts` | 编辑面板（`box-panel`）+ `formatRowText` |
-| `base/` | 通用框架（wireframe、非重叠定位、面板上下文、刚体 schema）|
+| （已上提） | 通用框架（wireframe、非重叠定位、面板上下文、刚体 schema）已移至 [`../common/`](../common/common.md)；碎片接收端经 `common/destruction` 的 `FragmentSink` 注入，不直接依赖 `fragment` 包 |
 
 ## 陷阱
 

@@ -2,8 +2,8 @@ import {describe, it, expect, beforeEach} from 'vitest'
 import {nextTick} from 'vue'
 import {setupElementListPanel} from './element_list_panel.ts'
 import {createInputRegistry} from '../input/registry.ts'
-import {createEmitter, type SourceEmitter} from '../entity/box/base/types/event_emitter.ts'
-import type {EntityInfoSource} from '../entity/box/base/types/entity_info.ts'
+import {createEmitter, type SourceEmitter} from '../entity/common/types/event_emitter.ts'
+import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
 import type {EntityType} from '../entity/constants.ts'
 
 interface FakeSource {

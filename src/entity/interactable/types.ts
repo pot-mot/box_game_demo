@@ -1,5 +1,5 @@
 import type {SurfaceMaterialId} from '../../render/materials/index.ts'
-import type {EntityInfoSource} from '../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../common/types/entity_info.ts'
 import type {InteractionTarget} from '../../character/interaction/types.ts'
 import type {WorldDamageTarget} from '../../character/combat/world_targets.ts'
 import type {InventoryState, InventorySaveData} from '../../inventory/types.ts'

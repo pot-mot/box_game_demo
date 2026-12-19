@@ -1,6 +1,6 @@
 import {quatVmult, type RapVector3} from '../../../../physics/rapier_utils.ts'
-import {computeFractureFromPoints} from '../../../destroyed/geometry/voronoi_fracture.ts'
-import type {FragmentData} from '../../../destroyed/types'
+import {computeFractureFromPoints} from '../../../common/destruction/geometry/voronoi_fracture.ts'
+import type {FragmentData} from '../../../common/destruction/types'
 import type {CollisionRecord, DestructibleRuntime} from '../../types'
 import {
     MAX_COLLISION_HISTORY,

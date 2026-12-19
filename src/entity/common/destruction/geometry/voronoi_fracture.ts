@@ -1,4 +1,4 @@
-import {v3Length, type RapVector3} from '../../../physics/rapier_utils.ts'
+import {v3Length, type RapVector3} from '../../../../physics/rapier_utils.ts'
 
 const EPS = 1e-6
 const PLANE_EPS = 1e-5

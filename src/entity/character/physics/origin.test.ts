@@ -6,7 +6,7 @@ import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 import {HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import {SAVE_FORMAT_VERSION, type CharacterSaveConfig, type SaveData, type SavableCharacter} from '../../../save_load/types.ts'
 import {loadWorldFromData} from '../../../save_load/deserialize.ts'
-import type {EntityInfoSource} from '../../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 
 /** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
 const canvasCtxStub = (): Record<string, unknown> => ({

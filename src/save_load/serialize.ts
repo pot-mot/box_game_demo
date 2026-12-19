@@ -1,5 +1,5 @@
-import type {EntityInfoSource} from '../entity/box/base/types/entity_info.ts'
-import type {FragmentData} from '../entity/destroyed/types'
+import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
+import type {FragmentData} from '../entity/common/destruction/types'
 import type {TerrainContext} from '../entity/terrain/base/types'
 import type {GameMode} from '../modes/constants'
 import type {EntityType} from '../entity/constants.ts'

@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-import type {PanelContext} from '../../box/base/ui'
+import type {PanelContext} from '../../common/ui'
 import type {BuildingGeneratorContext, BuildingWorld} from '../types'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
 import BuildingPanel from './BuildingPanel.vue'

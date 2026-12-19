@@ -6,7 +6,7 @@ import {
     LineBasicMaterial,
     LineSegments,
 } from 'three'
-import type {FragmentData} from '../../../destroyed/types'
+import type {FragmentData} from '../../../common/destruction/types'
 import type {SurfaceMaterialId} from '../../../../render/materials/ids.ts'
 import type {Fragment} from '../types'
 import {TILE_SIZE} from '../../../../render/constants.ts'

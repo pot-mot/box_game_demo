@@ -88,7 +88,7 @@
 ## 架构规则
 
 1. **分包原则** — 代码按 `character/`（角色领域模型）、`entity/`（实体实现）、`modes/`（游戏模式）、`physics/`（共享物理）、`render/`（渲染管线）、`input/`（输入注册表）、`i18n/`（国际化，叶子包，不依赖其它 `src/` 包）、`ui/`（面板）、`save_load/`（存档）分包。禁止循环依赖。
-2. **依赖方向** — `character/` 是独立领域层，不依赖 `entity/`。`entity/character/` 依赖 `character/`。各 entity 之间不相互引用（**唯一例外**：`entity/character/skeleton/` 可引用通用骨架层 `entity/skeleton/`；`entity/skeleton/` 保持与人形无关，人形定义与外观装配由 `entity/character/` 提供并经 `SkeletonPreset` 注入，不得反向引用 `entity/character/`）。
+2. **依赖方向** — `character/` 是独立领域层，不依赖 `entity/`。`entity/character/` 依赖 `character/`。各 entity 之间不相互引用（含测试，`check_architecture.mjs` 强制）：共享契约 / 工具只放 `entity/common/`（`common/` 不得依赖任何具体 entity）；需要联动时由调用方（`main.ts` / `modes/`）注入接口，跨 entity 组合测试放 `src/test_integration/`。**唯一例外**：`entity/character/` 可引用通用骨架层 `entity/skeleton/`；`entity/skeleton/` 保持与人形无关，人形定义与外观装配由 `entity/character/` 提供并经 `SkeletonPreset` 注入，不得反向引用 `entity/character/`）。
 3. **单 RAF 循环** — 所有帧驱动逻辑集中在 `main.ts` 的 `tick()` 中，禁止自行启动 RAF。渲染帧只负责按累加器决定本帧执行几个 **固定 1/60 物理步**（`physics/fixed_step.ts` 的 `createFixedStepClock`，不追赶、超限丢欠账）；play / 展示模式的状态机 / 计时器 / 动画在物理步内按 `FIXED_TIME_STEP` 推进，渲染帧再按 `alpha` 做**滞后一拍插值**（`physics/render_interpolation.ts`）；编辑模式 Execute 保持原有变速步进语义。子系统 updater 分为每渲染帧（输入 / 相机 / HUD）与每物理步（游戏逻辑）两类。
 4. **常量集中** — 各分包的 magic number 必须提取到对应的 `constants.ts`，禁止散落在函数体内。
 5. **状态机驱动角色** — `entity/character/physics/world.ts` 在 play / 展示模式每物理步调用 `stateMachine.update(FIXED_TIME_STEP, entity)`（编辑模式由 `tick` 按渲染 delta 调用）→ 状态直接操作 `entity.body`（`setLinvel` 等）→ `syncTrueTransforms()` 写真实位置供碰撞体同步 → 渲染帧 `syncPositions(alpha)` 写插值后的可视变换。输入注入链路：`input/` 注册表动作抽象（`getInputRegistry()`）→ `modes/control/player_control.ts` 的 `move()` 每渲染帧读取动作并调用 `characterSystem.setPlayerMove()`（跳跃 / 翻滚边沿锁存到物理步消费）→ `world.ts` 统一转成 `stateMachine.setInput()`，不直接调 move/jump。详见 [`src/character/state_machine/state_machine.md`](src/character/state_machine/state_machine.md)。
@@ -131,7 +131,8 @@ src/
 │   ├── interactable/            # 交互物实体系统（行为 + 信号联动 + 可破坏 + 网格 + 编辑面板）
 │   ├── item/                    # 掉落物实体（sensor body 漂浮小立方体，拾取经交互）
 │   ├── building_generator/      # 建筑生成器（体素 / 结构原语 / 分块面剔除渲染 / 距离卸载 / trimesh 物理）
-│   ├── box/ fragment/ destroyed/ area/ terrain/   # 统一箱子（可组合特性）/ 碎片 / Voronoi 断裂 / 区域（几何+材质+物理场）/ Trimesh 地形
+│   ├── common/                  # entity 共享契约与工具（EntityInfoSource / PanelContext / 事件发射器 / 线框 / mesh_builder / 碎裂几何），不依赖任何具体 entity
+│   ├── box/ fragment/ area/ terrain/   # 统一箱子（可组合特性）/ 碎片 / 区域（几何+材质+物理场）/ Trimesh 地形
 ├── inventory/                   # 背包与物品领域模型（items 目录 / grid 俄罗斯方块布局 / 增删装备 / 存档转换）
 ├── modes/                       # control / bone_edit / edit / play / showcase
 ├── ui/                          # 面板（相机HUD、属性面板、列表侧栏、设置）
@@ -179,6 +180,7 @@ src/
 | 交互物 | [`src/entity/interactable/interactable.md`](src/entity/interactable/interactable.md) | 交互物行为、信号、可破坏 |
 | 掉落物 | [`src/entity/item/item.md`](src/entity/item/item.md) | 掉落物拾取 |
 | 箱子 | [`src/entity/box/box.md`](src/entity/box/box.md) | 统一箱子、可组合特性、预设 |
+| entity 共享层 | [`src/entity/common/common.md`](src/entity/common/common.md) | 跨 entity 共享契约、跨包依赖规则 |
 | 区域 | [`src/entity/area/area.md`](src/entity/area/area.md) | 几何/视觉材质/物理场、角色环境通道 |
 | 地形 | [`src/entity/terrain/terrain.md`](src/entity/terrain/terrain.md) | Trimesh 地形、雕刻 |
 | 背包 | [`src/inventory/inventory.md`](src/inventory/inventory.md) | 背包/装备 UI 与持久化 |

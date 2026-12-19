@@ -368,7 +368,7 @@ export const defenseTermsOf / attackTermsOf / poiseTermsOf / moveSpeedTermsOf = 
 
 ### 4.2 外观装配（共享网格构建器 + 独立 gen）
 
-`src/entity/character/appearance/mesh_builder.ts`（**新增，武器与护甲共用**）：
+`src/entity/common/render/mesh_builder.ts`（**新增，武器与护甲共用**）：
 
 ```ts
 /** 程序化网格构建器：统一登记几何 / 材质 / 网格，集中释放 */
@@ -551,8 +551,8 @@ limb?: {head?: string; arms?: string; body?: string; legs?: string}
 | `src/entity/character/body_form/humanoid/equipment/armor.test.ts` | 人形护甲护栏、装备解析、数值汇总与逐项拆解单测 |
 | `src/entity/character/body_form/humanoid/equipment/limb.test.ts` | 人形肢体护栏、种族覆盖、装备解析与护甲+肢体合并单测 |
 | `src/entity/character/appearance/limb_mesh.test.ts` | 种族肢体构建 / 粗壮度 / 阵营重着色单测 |
-| `src/entity/character/appearance/mesh_builder.ts` | 共享网格构建器（武器 / 护甲共用的几何 / 材质工厂与生命周期管理） |
-| `src/entity/character/appearance/mesh_builder.test.ts` | 构建器几何工厂 / 组装 / 释放单测 |
+| `src/entity/common/render/mesh_builder.ts` | 共享网格构建器（武器 / 护甲共用的几何 / 材质工厂与生命周期管理） |
+| `src/entity/common/render/mesh_builder.test.ts` | 构建器几何工厂 / 组装 / 释放单测 |
 | `src/entity/character/appearance/armor_mesh.ts` | 程序化护甲部件构建器（每形状独立 gen + 关节白名单） |
 | `src/entity/character/appearance/armor_mesh.test.ts` | 构建 / 清理 / 关节白名单 / 外扩尺寸单测 |
 | `src/character/armor/armor.md` | 本文档 |
@@ -626,11 +626,11 @@ limb?: {head?: string; arms?: string; body?: string; legs?: string}
 | 单测 | `body_form/humanoid/equipment/armor.test.ts` | 人形护甲 id/槽位/体形合法、数值非负、四件满配护栏；`resolveEquipmentPieces` + 汇总函数贯通；`resolveArmorLoadout` 与逐项拆解；本地化显示名 |
 | 单测 | `body_form/humanoid/equipment/limb.test.ts` | 人形肢体 id/槽位/种族合法、每个肢体槽覆盖三族；单件数值护栏；装备状态解析；护甲 + 肢体合并汇总 |
 | 单测 | `appearance/limb_mesh.test.ts` | 三族在全部肢体关节生成部件、cleanup 清空；未知关节空；骷髅 < 精灵 < 兽人粗壮度；纵向对齐不沉地；阵营调色板改变材质颜色；头部主块带种族脸部 map 且三族各异；头部含种族特征几何（部件数 > 主块、兽人獠牙前伸） |
-| 单测 | `appearance/mesh_builder.test.ts` | `trackMaterial` / `trackTexture` 登记外部资源，`dispose` 一并释放 |
+| 单测 | `entity/common/render/mesh_builder.test.ts` | `trackMaterial` / `trackTexture` 登记外部资源，`dispose` 一并释放 |
 | 单测 | `weapon/melee_weapon.test.ts` / `ranged_weapon.test.ts` | 每个预设声明了合法 `damageType`；法杖 / 魔杖为 `magic` |
 | 单测 | `entity/character/combat/melee_executor.test.ts` / `ranged_executor.test.ts` | 物理防御减免近战；魔法防御减免法杖弹丸、物理防御不减免；攻击加成按武器类别匹配计入（不匹配不参与）；爆炸继承类别与加成 |
 | 单测 | `combat/explosion.test.ts` | `damageType` 参数生效、目标防御参与结算 |
-| 单测 | `appearance/mesh_builder.test.ts` | 几何工厂类型、`add` 组装（位置 / 旋转 / 阴影）、`faceBox` 六面材质、`dispose` 清空 group、实例隔离 |
+| 单测 | `entity/common/render/mesh_builder.test.ts` | 几何工厂类型、`add` 组装（位置 / 旋转 / 阴影）、`faceBox` 六面材质、`dispose` 清空 group、实例隔离 |
 | 单测 | `appearance/armor_mesh.test.ts` | 各槽位部件挂到正确关节（含臂部 / 靴白名单）、尺寸外扩大于身体部件、脚尖条前伸、`cleanup` 释放几何/材质；`hideBodyParts` 不影响几何；身体部位 → 关节映射完备（指向预设骨架关节） |
 | 单测 | `state_machine/machine.test.ts` | 装备移速乘数生效：walking 速度 = 基础 × 乘数 |
 | 单测 | `save_load/validation.test.ts` | 旧档缺 `armor`/`defense`/`baseAttack` 回退默认；非法值回退；armor 含四槽位 roundtrip |

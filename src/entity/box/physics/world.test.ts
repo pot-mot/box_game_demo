@@ -4,8 +4,8 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {createPhysicsEnv} from '../../../physics/env.ts'
 import {createVelocitySnapshots} from '../../../physics/velocity_snapshots.ts'
-import {setupFragmentEntities} from '../../fragment/common/physics/world.ts'
 import {setupBoxes} from './world.ts'
+import type {FragmentSink} from '../../common/destruction/types'
 import type {BoxEntityContext, BoxConfig} from '../types'
 import {DEFAULT_BOX_CONFIG} from '../validation.ts'
 
@@ -68,7 +68,8 @@ describe('unified box 刚体质量（config.mass 参与物理）', () => {
         const shared = createSharedWorld()
         const physicsEnv = createPhysicsEnv()
         const velocitySnapshots = createVelocitySnapshots(shared.eventBus, () => physicsEnv.getAllBodies())
-        const fragmentCtx = setupFragmentEntities(scene, shared)
+        /* 质量回归不涉及碎裂：碎片接收端用空桩，避免依赖 fragment 实体包 */
+        const fragmentCtx: FragmentSink = {add: () => undefined}
         ctx = setupBoxes(scene, shared, {fragmentCtx, velocitySnapshots, physicsEnv})
     })
 

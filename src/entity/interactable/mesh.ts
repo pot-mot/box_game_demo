@@ -1,6 +1,6 @@
 import {Group, Mesh} from 'three'
 import {getSurfaceMaterial} from '../../render/materials/index.ts'
-import {createMeshBuilder} from '../character/appearance/mesh_builder.ts'
+import {createMeshBuilder} from '../common/render/mesh_builder.ts'
 import type {InteractableConfig} from './types.ts'
 
 export interface InteractableMesh {

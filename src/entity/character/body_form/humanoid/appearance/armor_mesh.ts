@@ -4,7 +4,7 @@ import {BONE_IVORY_COLOR, ELF_BLUSH_COLOR, ELF_CLOTH_COLOR, ELF_GOLDEN_HAIR_COLO
 import {PRESET_PART_SIZES} from '../skeleton/skeleton.ts'
 import {HAND_HEIGHT_RATIO} from '../state/constants.ts'
 import {ARMOR_PAD, ARMOR_TOP_OVERLAP, armorThicknessOf} from '../state/constants.ts'
-import {createMeshBuilder, type MeshBuilder} from '../../../appearance/mesh_builder.ts'
+import {createMeshBuilder, type MeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import type {ArmorBodyPart, ArmorMeshConfig, ArmorMeshId, LimbMeshConfig, LimbRace} from '../../../../../character/equipment/mesh_config.ts'
 import type {CharacterMaterialId} from '../../../../../render/character_materials.ts'
 

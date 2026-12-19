@@ -1,9 +1,9 @@
 import {z} from 'zod'
 import type {LineSegments} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
-import type {BaseEntity, XYZ} from '../../../box/base/types'
-import type {EntityInfoSource} from '../../../box/base/types/entity_info'
-import type {FragmentData} from '../../../destroyed/types'
+import type {BaseEntity, XYZ} from '../../../common/types'
+import type {EntityInfoSource} from '../../../common/types/entity_info'
+import type {FragmentData, FragmentSink} from '../../../common/destruction/types'
 import type {SurfaceMaterialId} from '../../../../render/materials/ids.ts'
 import {FragmentConfigSchema} from '../validation.ts'
 
@@ -19,7 +19,7 @@ export interface Fragment extends BaseEntity<FragmentConfig> {
     fragmentData: FragmentData
 }
 
-export interface FragmentEntityContext extends EntityInfoSource {
+export interface FragmentEntityContext extends EntityInfoSource, FragmentSink {
     add: (
         data: FragmentData,
         label: string,

@@ -4,7 +4,7 @@ import {
     AdditiveBlending,
 } from 'three'
 import type {BoxConfig, Box, ParticleData} from '../types'
-import {makeEdgeLines} from '../base/render'
+import {makeEdgeLines} from '../../common/render'
 import {scaleBoxUVs} from '../../../render/texture.ts'
 import type {SurfaceMaterialId} from '../../../render/materials/ids.ts'
 import {TILE_SIZE} from '../../../render/constants.ts'

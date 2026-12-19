@@ -10,7 +10,7 @@ import type {CreatureModel} from '../../appearance/types.ts'
 import type {FormAnimation} from './skeleton_animation/form_animation.ts'
 import type {EquipSlotDef, EquipmentModuleDef, EquipmentState} from '../../../../character/equipment/types.ts'
 import type {BodyFormBase} from './base.ts'
-import type {MeshBuilder} from '../../appearance/mesh_builder.ts'
+import type {MeshBuilder} from '../../../common/render/mesh_builder.ts'
 
 /**
  * 体形计划（BodyForm）：一个体形的完整定义 —— 状态 / 骨架 / 外观 / 动画 / 装备。

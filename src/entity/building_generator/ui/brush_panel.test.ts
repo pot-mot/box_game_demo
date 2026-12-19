@@ -1,7 +1,7 @@
 import {describe, it, expect, vi} from 'vitest'
 import {nextTick} from 'vue'
 import {setupBuildingBrushPanel} from './brush_panel.ts'
-import {createEmitter, type SourceEventMap} from '../../box/base/types/event_emitter.ts'
+import {createEmitter, type SourceEventMap} from '../../common/types/event_emitter.ts'
 import type {BuildingBrush, BuildingBrushTool} from '../edit/brush.ts'
 import type {BuildingPropKind} from '../props/kinds.ts'
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'

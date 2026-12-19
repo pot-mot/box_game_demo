@@ -3,7 +3,7 @@ import type {CharacterMaterialId} from '../../../../../render/character_material
 import type {EquipmentState} from '../../../../../character/equipment/types.ts'
 import type {EquipmentAppearanceBuilder, EquipmentAppearanceHandle} from '../types.ts'
 import {findArmorPreset} from '../../../../../character/armor/catalog.ts'
-import type {MeshBuilder} from '../../../appearance/mesh_builder.ts'
+import type {MeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import {darkenColor} from '../../../../../render/constants.ts'
 
 /** 单个装甲槽位的锻造上下文（每个挂载关节调用一次） */

@@ -1,7 +1,7 @@
 import {describe, it, expect, beforeAll, afterAll, vi} from 'vitest'
 import {createFragmentMesh} from './index.ts'
 import {TILE_SIZE} from '../../../../render/constants.ts'
-import type {FragmentData} from '../../../destroyed/types'
+import type {FragmentData} from '../../../common/destruction/types'
 
 /**
  * happy-dom 不支持 canvas 2d，注入 2d 上下文桩（表面材质纹理需要）。

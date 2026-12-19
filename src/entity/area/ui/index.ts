@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-import type {PanelContext} from '../../box/base/ui'
+import type {PanelContext} from '../../common/ui'
 import type {Area, AreaEntityContext, AreaShape} from '../types'
 import {enabledFields} from '../constants.ts'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'

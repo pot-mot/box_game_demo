@@ -1,5 +1,5 @@
 import {shallowRef} from 'vue'
-import type {EntityInfoSource, EntityPanelInfo} from '../entity/box/base/types/entity_info.ts'
+import type {EntityInfoSource, EntityPanelInfo} from '../entity/common/types/entity_info.ts'
 import type {EntityType} from '../entity/constants.ts'
 import {focusPanel} from './entity_control_panel.ts'
 import {getInputRegistry} from '../input/registry.ts'

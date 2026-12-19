@@ -1,5 +1,5 @@
 import {Euler, Vector3, type Group, type Mesh} from 'three'
-import {createMeshBuilder, type MeshBuilder} from './mesh_builder.ts'
+import {createMeshBuilder, type MeshBuilder} from '../../common/render/mesh_builder.ts'
 
 import {WEAPON_MESH_IDS, type WeaponAttackBoxSpec, type WeaponMeshConfig, type WeaponMeshId, type WeaponLocalHitBox} from '../../../character/weapon/mesh_config.ts'
 

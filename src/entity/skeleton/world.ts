@@ -1,5 +1,5 @@
 import {Mesh, type Scene} from 'three'
-import type {PanelContext} from '../box/base/ui'
+import type {PanelContext} from '../common/ui'
 import type {Skeleton, JointCascadeSettings} from '../../skeleton/skeleton.ts'
 import {syncBoneLengths} from '../../skeleton/bone.ts'
 import {skeletonFromDefinition, type SkeletonDefinition} from '../../skeleton/anim/serialization.ts'

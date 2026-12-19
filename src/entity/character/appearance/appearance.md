@@ -12,7 +12,7 @@
   `AppearanceSystem` / `CharacterColorPalette`。
 - `constants.ts`：阵营调色板 / `factionColorOf` / `SELECT_PALETTE` / `walkSpeedScale` /
   `STATE_BLEND_DURATION` / `WEAPON_GRIP_FLEX` / `PRESET_PALETTE` / 格挡与死亡姿态时长等共享常量。
-- `mesh_builder.ts`：程序化几何/材质工厂，统一登记并在 `dispose` 释放。
+- `mesh_builder`（已上提至 `entity/common/render/mesh_builder.ts`，交互物等共用）：程序化几何/材质工厂，统一登记并在 `dispose` 释放。
 - `weapon_mesh.ts`：全部武器网格生成器 + 固有握持 `WEAPON_MESH_GRIPS` + 本地命中箱。
 - `weapon_trail.ts`：刀光拖尾。
 - `skeleton_bridge.ts`：场景 Group 与领域骨架桥接（人形 / 生物共用）。

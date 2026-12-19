@@ -1,4 +1,4 @@
-import type {PanelContext} from '../../../box/base/ui'
+import type {PanelContext} from '../../../common/ui'
 import type {FragmentEntityContext, Fragment} from '../types'
 import {mountVue, type VueMountHandle} from '../../../../ui/mount.ts'
 import FragmentPanel from './FragmentPanel.vue'

@@ -5,7 +5,7 @@ import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 import {collectWorldState} from '../../../save_load/serialize.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
-import type {EntityInfoSource} from '../../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 
 /** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
 const canvasCtxStub = (): Record<string, unknown> => ({

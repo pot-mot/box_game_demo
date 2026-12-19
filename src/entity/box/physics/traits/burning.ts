@@ -1,5 +1,5 @@
 import type {BurningRuntime} from '../../types'
-import {clampHealth} from '../../base/types/health'
+import {clampHealth} from '../../../common/types/health'
 
 /** 推进燃烧一步：生命值随时间递减，燃烧进度 = 1 - 生命 / 上限 */
 export const stepBurning = (rt: BurningRuntime, dt: number): void => {

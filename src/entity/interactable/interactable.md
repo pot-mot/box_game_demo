@@ -164,7 +164,7 @@ export interface InteractableBehavior {
 
 ## 6. 视觉（`mesh.ts`）
 
-- 复用 `entity/character/appearance/mesh_builder.ts` 的 `createMeshBuilder()` 构建立方体组合，材质取 `getSurfaceMaterial(config.material)`。
+- 复用 `entity/common/render/mesh_builder.ts` 的 `createMeshBuilder()` 构建立方体组合，材质取 `getSurfaceMaterial(config.material)`。
 - 可动部件（门扇、闸门、升降梯平台、箱盖）作为 `group` 的子节点，行为只改子节点 local transform。
 - 破坏后或销毁时 `builder.dispose()`；共享材质不得 dispose。
 

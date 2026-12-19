@@ -3,7 +3,7 @@ import type {SkeletonDefinition} from '../../../../../skeleton/anim/serializatio
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
 import {createJointHierarchy} from '../../../../../skeleton/render/joint_hierarchy.ts'
 import {createCharacterMaterial, isCharacterMaterialId, type CharacterMaterialId} from '../../../../../render/character_materials.ts'
-import {createMeshBuilder, type MeshBuilder} from '../../../appearance/mesh_builder.ts'
+import {createMeshBuilder, type MeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import {createWeaponMesh, resolveAttackBoxes, WEAPON_MESH_GRIPS, type WeaponMeshConfig} from '../../../appearance/weapon_mesh.ts'
 import type {EquipmentMountSpec} from '../../../../../character/equipment/types.ts'
 import type {WeaponAttackBoxSpec} from '../../../../../character/weapon/mesh_config.ts'

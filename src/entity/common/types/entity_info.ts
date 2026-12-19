@@ -1,5 +1,5 @@
 import type {Mesh, Object3D} from 'three'
-import type {EntityType} from '../../../constants'
+import type {EntityType} from '../../constants'
 import type {PanelContext} from '../ui'
 import type {SourceEmitter} from './event_emitter'
 import type {XYZ} from './index'

@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-import type {PanelContext} from '../../box/base/ui/index.ts'
+import type {PanelContext} from '../../common/ui/index.ts'
 import type {InteractableContext} from '../types.ts'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
 import InteractablePanel from './InteractablePanel.vue'

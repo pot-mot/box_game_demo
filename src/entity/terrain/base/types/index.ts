@@ -2,7 +2,7 @@ import {z} from 'zod'
 import type {LineSegments, Mesh} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {EntityType} from '../../../constants.ts'
-import type {EntityInfoSource} from '../../../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../../common/types/entity_info.ts'
 import {BaseTerrainConfigSchema} from '../validation.ts'
 
 export type BaseTerrainConfig = z.infer<typeof BaseTerrainConfigSchema>

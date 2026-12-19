@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-import type {PanelContext} from '../../../box/base/ui'
+import type {PanelContext} from '../../../common/ui'
 import type {TerrainContext} from '../types'
 import type {StringLocaleKey} from '../../../../i18n/index.ts'
 import {mountVue, type VueMountHandle} from '../../../../ui/mount.ts'

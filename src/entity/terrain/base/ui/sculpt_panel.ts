@@ -1,6 +1,6 @@
 import {ref} from 'vue'
 import type {TerrainSculpt} from '../edit/sculpt.ts'
-import type {SourceEmitter} from '../../../box/base/types/event_emitter.ts'
+import type {SourceEmitter} from '../../../common/types/event_emitter.ts'
 import {mountVue} from '../../../../ui/mount.ts'
 import SculptPanel from './SculptPanel.vue'
 

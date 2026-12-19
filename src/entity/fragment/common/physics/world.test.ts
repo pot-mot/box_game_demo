@@ -6,7 +6,7 @@ import {getSurfaceGridTexture} from '../../../../render/materials/index.ts'
 import {DEFAULT_SURFACE_MATERIAL, type SurfaceMaterialId} from '../../../../render/materials/ids.ts'
 import {setupFragmentEntities} from './world.ts'
 import type {FragmentEntityContext} from '../types'
-import type {FragmentData} from '../../../destroyed/types'
+import type {FragmentData} from '../../../common/destruction/types'
 
 /**
  * happy-dom 不支持 canvas 2d，注入 2d 上下文桩（表面材质纹理 / 网格遮罩纹理需要）。

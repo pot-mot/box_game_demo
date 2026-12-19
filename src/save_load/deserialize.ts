@@ -1,6 +1,6 @@
 import {v3} from '../physics/rapier_utils.ts'
-import type {EntityInfoSource} from '../entity/box/base/types/entity_info.ts'
-import type {FragmentData} from '../entity/destroyed/types'
+import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
+import type {FragmentData} from '../entity/common/destruction/types'
 import type {TerrainContext} from '../entity/terrain/base/types'
 import type {EntityType} from '../entity/constants.ts'
 import type {SaveData, FragmentDataJSON, EntitySourceMap, SavableEntity} from './types.ts'

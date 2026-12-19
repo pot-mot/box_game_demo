@@ -1,8 +1,8 @@
 import {z} from 'zod'
 import type {LineSegments, Mesh} from 'three'
-import type {XYZ} from '../../box/base/types/index.ts'
-import type {EntityEmitter} from '../../box/base/types/event_emitter.ts'
-import type {EntityInfoSource} from '../../box/base/types/entity_info.ts'
+import type {XYZ} from '../../common/types/index.ts'
+import type {EntityEmitter} from '../../common/types/event_emitter.ts'
+import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 import {AreaConfigSchema, AreaShapeSchema} from '../validation.ts'
 
 export type AreaConfig = z.infer<typeof AreaConfigSchema>

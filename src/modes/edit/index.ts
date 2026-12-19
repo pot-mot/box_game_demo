@@ -1,5 +1,5 @@
 import {type PerspectiveCamera, type Scene, type WebGLRenderer, type Object3D} from 'three'
-import type {EntityInfoSource} from '../../entity/box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
 import type {TerrainContext} from '../../entity/terrain/base/types'
 import type {BuildingGeneratorContext} from '../../entity/building_generator/types/index.ts'
 import {createBuildingBrush} from '../../entity/building_generator/edit/brush.ts'

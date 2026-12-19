@@ -1,7 +1,7 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {nextTick} from 'vue'
 import type {Mock} from 'vitest'
-import {createEmitter, type SourceEventMap} from '../../../box/base/types/event_emitter.ts'
+import {createEmitter, type SourceEventMap} from '../../../common/types/event_emitter.ts'
 import {setupTerrainSculptPanel, type TerrainSculptPanelSource} from './sculpt_panel.ts'
 import type {TerrainSculpt} from '../edit/sculpt.ts'
 

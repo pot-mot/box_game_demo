@@ -1,6 +1,6 @@
 import type {Camera, Group, Raycaster} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
-import type {EntityInfoSource} from '../../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
 import type {ChunkStore} from '../grid/block_world.ts'
 import type {BuildingConfig} from '../validation.ts'

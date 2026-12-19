@@ -1,5 +1,5 @@
 import type {Group, Mesh, MeshStandardMaterial} from 'three'
-import type {MeshBuilder} from '../../../appearance/mesh_builder.ts'
+import type {MeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import type {CharacterMaterialId} from '../../../../../render/character_materials.ts'
 
 /**

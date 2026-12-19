@@ -44,6 +44,32 @@ for (const file of sourceFiles) {
     }
 }
 
+/* entity 包之间禁止互相引用（含测试）：共享契约只能经 `entity/common/`；
+ * 唯一例外：`entity/character/` 可引用通用骨架层 `entity/skeleton/`；`entity/common/` 不得依赖任何具体 entity。 */
+const ENTITY_ALLOWED_EDGES = new Set(['character->skeleton'])
+const entityOf = path => {
+    const name = path.match(/^src\/entity\/([a-z_]+)\//)?.[1]
+    /* `src/entity/` 根下的单文件（如 constants.ts）不是 entity 包 */
+    return name !== undefined && existsSync(join(root, 'src', 'entity', name)) && statSync(join(root, 'src', 'entity', name)).isDirectory() ? name : undefined
+}
+for (const file of walk(join(root, 'src'))) {
+    const fileRel = rel(file)
+    const from = entityOf(fileRel)
+    if (from === undefined) continue
+    const text = readFileSync(file, 'utf8')
+    for (const match of text.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
+        const spec = match[1]
+        if (!spec.startsWith('.')) continue
+        const to = entityOf(toPosix(relative(root, normalize(join(dirname(file), spec)))) + '/')
+        if (to === undefined || to === from) continue
+        if (from === 'common') {
+            violations.add(`common->entity:${fileRel}->${to}`)
+        } else if (to !== 'common' && !ENTITY_ALLOWED_EDGES.has(`${from}->${to}`)) {
+            violations.add(`entity-cross:${fileRel}->${to}`)
+        }
+    }
+}
+
 if (readdirSync(join(root, 'src', 'entity', 'character')).includes('forms')) violations.add('legacy-forms-dir')
 if (readdirSync(join(root, 'src', 'character', 'weapon')).includes('attack_clips')) violations.add('attack-clips-in-domain')
 

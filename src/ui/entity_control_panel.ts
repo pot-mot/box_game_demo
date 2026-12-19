@@ -1,4 +1,4 @@
-import type {PanelContext} from '../entity/box/base/ui'
+import type {PanelContext} from '../entity/common/ui'
 import {getInputRegistry} from '../input/registry.ts'
 
 let container: HTMLElement | undefined

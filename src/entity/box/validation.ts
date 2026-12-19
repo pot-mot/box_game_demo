@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {RigidBodyConfigSchema} from './base/validation.ts'
+import {RigidBodyConfigSchema} from '../common/validation.ts'
 import {SURFACE_MATERIAL_IDS} from '../../render/materials/ids.ts'
 import {DEFAULT_BOX_MATERIAL} from './constants.ts'
 import {

@@ -1,4 +1,4 @@
-import {GROUND_Y} from '../../../../physics/constants.ts'
+import {GROUND_Y} from '../../../physics/constants.ts'
 import type {BoxSize} from '../types'
 
 export const OVERLAP_MAX_ATTEMPTS = 50

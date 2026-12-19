@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-import type {PanelContext} from '../../box/base/ui/index.ts'
+import type {PanelContext} from '../../common/ui/index.ts'
 import type {CharacterEntitySystem} from '../physics/world.ts'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
 import CharacterPanel from './CharacterPanel.vue'

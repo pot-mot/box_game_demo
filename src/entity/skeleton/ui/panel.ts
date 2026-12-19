@@ -1,5 +1,5 @@
 import {ref} from 'vue'
-import type {PanelContext} from '../../box/base/ui'
+import type {PanelContext} from '../../common/ui'
 import type {JointCascadeSettings} from '../../../skeleton/skeleton.ts'
 import {clearSelectedVisuals} from '../render/joint_groups.ts'
 import type {SkeletonSelection, SkeletonEntity} from '../world.ts'

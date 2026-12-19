@@ -30,7 +30,7 @@
 - 世界主循环只消费 `BodyForm.animation.createSystem(...)` 返回的 `AppearanceSystem`（`update`）与 `createModel`，
   不 import 任何 `body_form/<form>/` 内部实现。
 
-> 顶层 `appearance/` 仅保留跨体形共用工具（`mesh_builder` / `weapon_mesh` / `weapon_trail` / `skeleton_bridge` / 共享类型与常量）。
+> 顶层 `appearance/` 仅保留跨体形共用工具（`weapon_mesh` / `weapon_trail` / `skeleton_bridge` / 共享类型与常量；`mesh_builder` 已上提至 `entity/common/render/`）。
 
 ## 已注册体形
 

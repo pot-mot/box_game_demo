@@ -1,6 +1,6 @@
 import {Raycaster, Vector2, Vector3, Euler, type PerspectiveCamera, type WebGLRenderer, type Object3D} from 'three'
 import type {SpawnMode} from '../../types/spawnMode.ts'
-import type {EntityInfoSource} from '../../entity/box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
 import {SPAWN_DIST, CLICK_THRESHOLD} from './constants.ts'
 import {getInputRegistry} from '../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'

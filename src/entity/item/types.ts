@@ -1,6 +1,6 @@
 import type {Mesh} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
-import type {EntityInfoSource} from '../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../common/types/entity_info.ts'
 import type {InteractionTarget} from '../../character/interaction/types.ts'
 
 /** 掉落物实例（固定 body + sensor，漂浮小立方体） */

@@ -1,7 +1,7 @@
 import {type Scene} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../../../physics/world.ts'
-import type {EntityInfoSource} from '../../../box/base/types/entity_info.ts'
+import type {EntityInfoSource} from '../../../common/types/entity_info.ts'
 import type {TerrainContext} from '../../base/types'
 import {createTerrainContextImpl} from '../../base/physics'
 import fbmNoiseGenerator from '../../base/generators/fbm_noise.ts'
