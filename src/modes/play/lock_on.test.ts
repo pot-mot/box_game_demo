@@ -3,13 +3,15 @@ import {Group, Vector3} from 'three'
 import {createPlayerLockOn, selectLockOnTarget, wrapAngle, type LockOnCamera, type LockOnCharacterSource, type LockOnCandidate} from './lock_on.ts'
 import type {LockPointConfig} from '../../character/lock_point.ts'
 import {LOCK_ON_HALF_ANGLE, LOCK_ON_RADIUS} from './constants.ts'
+import type {LineOfSightChecker} from '../../entity/character/ai/line_of_sight.ts'
 
-const candidate = (actorId: number, pointIndex: number, x: number, z: number): LockOnCandidate => ({actorId, pointIndex, x, z})
+const candidate = (actorId: number, pointIndex: number, x: number, z: number): LockOnCandidate => ({actorId, pointIndex, x, y: 0, z})
 
 /** 测试角色：位置可变，锁定校验逐帧读取 */
 interface TestActor {
     readonly state: {
         readonly identity: {readonly id: number}
+        readonly config: {speed: number; jumpHeight: number; scale: number}
         lockPoints: LockPointConfig[]
         readonly combat: {
             isDead: boolean
@@ -20,6 +22,7 @@ interface TestActor {
     readonly body: {translation: () => {x: number; y: number; z: number}}
     readonly pos: {x: number; y: number; z: number}
     readonly appearanceGroup: Group
+    readonly mesh: Group
 }
 
 const makeActor = (id: number, x: number, z: number, attackTendency: (self: number, target: number) => boolean = () => true, lockPoints: LockPointConfig[] = []): TestActor => {
@@ -29,12 +32,14 @@ const makeActor = (id: number, x: number, z: number, attackTendency: (self: numb
     return {
         state: {
             identity: {id},
+            config: {speed: 0, jumpHeight: 0, scale: 1},
             lockPoints,
             combat: {isDead: false, faction: 0, attackTendency},
         },
         body: {translation: () => pos},
         pos,
         appearanceGroup,
+        mesh: new Group(),
     }
 }
 
@@ -47,9 +52,10 @@ const addJoint = (actor: TestActor, jointId: string, x: number, y: number, z: nu
     return joint
 }
 
-const makeSource = (player: TestActor | undefined, others: TestActor[]): LockOnCharacterSource => ({
+const makeSource = (player: TestActor | undefined, others: TestActor[], los?: LineOfSightChecker): LockOnCharacterSource => ({
     getPlayerCharacter: () => player,
     getAll: () => player ? [player, ...others] : others,
+    getLineOfSight: () => los ?? null,
 })
 
 /** 朝向角为 yaw 的相机（getWorldDirection 输出水平单位向量） */
@@ -188,6 +194,23 @@ describe('createPlayerLockOn', () => {
         expect(aim?.z).toBeCloseTo(5)
     })
 
+    it('以玩家实际高度筛选上下方目标，超出垂直视野时脱锁', () => {
+        const player = makeActor(1, 0, 0)
+        player.pos.y = 20
+        const enemy = makeActor(2, 0, 2)
+        const lockOn = createPlayerLockOn(makeSource(player, [enemy]), makeCamera(0))
+        for (const sign of [-1, 1]) {
+            enemy.pos.y = 20 + sign * 4
+            lockOn.toggle()
+            expect(lockOn.getAimPoint()).toBeUndefined()
+            enemy.pos.y = 20 + sign * 2
+            lockOn.toggle()
+            expect(lockOn.getAimPoint()?.y).toBe(enemy.pos.y)
+            enemy.pos.y = 20 + sign * 5
+            expect(lockOn.getAimPoint()).toBeUndefined()
+        }
+    })
+
     it('目标死亡或离开脱锁半径后自动解除', () => {
         const player = makeActor(1, 0, 0)
         const enemy = makeActor(2, 0, 5)
@@ -230,4 +253,19 @@ describe('createPlayerLockOn', () => {
         lockOn.toggle()
         expect(lockOn.getAimPoint()).toBeUndefined()
     })
+
+    it('skips a blocked center point and locks the next visible point', () => {
+        const player = makeActor(1, 0, 0)
+        const enemy = makeActor(2, 0, 5, () => true, [{jointId: 'head', offset: [0, 0, 0]}])
+        addJoint(enemy, 'head', 0, 1, 0)
+        const los: LineOfSightChecker = {
+            hasLOS: (_fx, _fy, _fz, _tx, ty) => ty > 0.5,
+            collectBlockers: () => {},
+            hasLOSPrepared: (_fx, _fy, _fz, _tx, ty) => ty > 0.5,
+        }
+        const lockOn = createPlayerLockOn(makeSource(player, [enemy], los), makeCamera(0))
+        lockOn.toggle()
+        expect(lockOn.getAimPoint()?.y).toBeCloseTo(1)
+    })
+
 })

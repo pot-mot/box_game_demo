@@ -1,6 +1,26 @@
+import {inTargetVolume} from '../../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../../character/types.ts'
 import type {AIContext, AISetInput} from '../types.ts'
 import {AIM_ALIGN_HALF_ANGLE, MAX_AIM_LEAD_TIME} from '../constants.ts'
+import {formEyeHeight} from '../../body_form/common/geometry.ts'
+
+
+/** 远程开火路径从发射者眼高直达目标中心，遮挡时禁止瞄准或发起攻击。 */
+export const hasClearCombatShot = (ctx: AIContext, character: CharacterEntity, target: CharacterEntity, radius = character.state.combat.weapon.detectionRange): boolean => {
+    const from = character.body.translation()
+    const to = target.body.translation()
+    const dx = to.x - from.x
+    const dz = to.z - from.z
+    if (!inTargetVolume(dx * dx + dz * dz, to.y - from.y, radius)) return false
+    const los = ctx.losChecker
+    if (los === null) return true
+    los.collectBlockers()
+    return los.hasLOSPrepared(
+        from.x, from.y + formEyeHeight(character.state.config), from.z,
+        to.x, to.y, to.z,
+        target.mesh, character.mesh,
+    )
+}
 
 /**
  * 目标方位与角色朝向的夹角（rad，0 = 正对目标）。
@@ -94,6 +114,11 @@ export const aimAndFireAt = (
     setInput: AISetInput,
 ): AimFireResult => {
     ctx.combatAimActive = true
+    const weapon = character.state.combat.weapon
+    if (!hasClearCombatShot(ctx, character, target, weapon.type === 'ranged' ? weapon.range : weapon.detectionRange)) {
+        setInput(0, 0, false)
+        return 'aiming'
+    }
     const pos = character.body.translation()
     const tp = target.body.translation()
     const dx = tp.x - pos.x

@@ -79,6 +79,8 @@ export interface CharacterAiState {
     chaseLeashRadius: number
     aiBlockDuration: number
     aiBlockCooldown: number
+    lastSeenTarget: {x: number; y: number; z: number}
+    lostSightTimer: number
 }
 
 /** 死亡 / 倒地计时与方向 */

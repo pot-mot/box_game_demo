@@ -375,4 +375,20 @@ describe('投掷物可穿过类别', () => {
         /* AI（非玩家）不套用蓄力曲线 */
         expect(speedOf(false, 1)).toBeCloseTo(bow.projectileSpeed, 3)
     })
+    it('release-path veto latches the attempt and prevents repeated wall-penetrating shots', () => {
+        const hw = createHarnessWorld()
+        let checks = 0
+        const executor = createRangedExecutor(hw.shared, new Scene(), undefined, undefined, () => {
+            checks++
+            return false
+        })
+        const shooter = makeChar(hw, 1, 0, SHOOTER_Y, 0)
+        const runtime = makeWeaponRuntime()
+        fireForward(executor, shooter, runtime)
+        executor.update(DT, shooter.state.combat, shooter, noopCtx)
+        expect(checks).toBe(1)
+        expect(executor.getBulletCount()).toBe(0)
+    })
+
+
 })

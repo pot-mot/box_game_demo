@@ -1,3 +1,4 @@
+import {inTargetVolume} from '../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {tickSegmentCooldowns} from '../../../character/combat/attack_runtime.ts'
 import type {CreatureModel} from '../appearance/types.ts'
@@ -11,14 +12,15 @@ import {createRangedExecutor} from '../combat/ranged_executor.ts'
 import {HITSTOP_DURATION, HITSTOP_TIMESCALE} from '../combat/constants.ts'
 import {originToCenterY} from './collider_desc.ts'
 import type {CharacterRegistry} from './character_registry.ts'
+import {formEyeHeight} from '../body_form/common/geometry.ts'
 
 /** 管理顿帧、战斗计时、命中事件及攻击执行器生命周期。 */
 export const createCombatStep = (
     registry: Pick<CharacterRegistry,
-        'scene' | 'shared' | 'characters' | 'aiTargetDirs' | 'appearanceModels' | 'facingAngles'
+        'scene' | 'shared' | 'characters' | 'aiTargetDirs' | 'aiMap' | 'appearanceModels' | 'facingAngles'
         | 'shields'>,
 ) => {
-    const {scene, shared, characters, aiTargetDirs, appearanceModels, facingAngles, shields} = registry
+    const {scene, shared, characters, aiTargetDirs, aiMap, appearanceModels, facingAngles, shields} = registry
 
     const getAllCharacters = (): readonly CharacterEntity[] => characters
     const getModel = (id: number): CreatureModel | undefined => appearanceModels.get(id)
@@ -59,7 +61,29 @@ export const createCombatStep = (
         hitstopTimer = HITSTOP_DURATION
         meleeImpactListener?.(x, y, z)
     }, () => worldDamageTargets?.() ?? [])
-    const rangedExecutor = createRangedExecutor(shared, scene, () => worldDamageTargets?.() ?? [], (handle) => shields.ownerByHandle.get(handle))
+    const rangedExecutor = createRangedExecutor(
+        shared,
+        scene,
+        () => worldDamageTargets?.() ?? [],
+        (handle) => shields.ownerByHandle.get(handle),
+        (entity, origin) => {
+            if (entity.state.identity.isPlayer) return true
+            const aiCtx = aiMap.get(entity.state.identity.id)
+            if (aiCtx === undefined || !aiCtx.combatTargetVisible || aiCtx.combatTargetId === undefined || aiCtx.losChecker === null) return false
+            const target = characters.find(candidate => candidate.state.identity.id === aiCtx.combatTargetId)
+            if (target === undefined || target.state.combat.isDead) return false
+            aiCtx.losChecker.collectBlockers()
+            const from = origin ?? entity.body.translation()
+            const to = target.body.translation()
+            const center = entity.body.translation()
+            const dx = to.x - center.x
+            const dz = to.z - center.z
+            const weapon = entity.state.combat.activeWeapon ?? entity.state.combat.weapon
+            if (weapon.type !== 'ranged' || !inTargetVolume(dx * dx + dz * dz, to.y - center.y, weapon.range)) return false
+            const startY = origin === undefined ? from.y + formEyeHeight(entity.state.config) : from.y
+            return aiCtx.losChecker.hasLOSPrepared(from.x, startY, from.z, to.x, to.y, to.z, target.mesh, entity.mesh)
+        },
+    )
     // 执行器绑定场景和物理世界，不能被随后创建的展示世界替换。
     const executors = {melee: meleeExecutor, ranged: rangedExecutor}
 
@@ -136,7 +160,8 @@ export const createCombatStep = (
             return
         }
 
-        const executor = executors[combat.activeWeapon?.type ?? combat.weapon.type]
+        const activeWeapon = combat.activeWeapon ?? combat.weapon
+        const executor = executors[activeWeapon.type]
         const previous = activatedAttacks.get(identity.id)
         if (previous !== executor) {
             if (previous) endAttack(entity)

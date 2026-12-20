@@ -221,6 +221,8 @@ export const createCharacterLifecycle = (
                 chaseLeashRadius,
                 aiBlockDuration,
                 aiBlockCooldown,
+                lastSeenTarget: {x, y, z},
+                lostSightTimer: 0,
             },
             hurtProfile: plan.skeleton.hurtProfile,
             hurtBlocks: plan.skeleton.hurtProfile.map(b => zeroWorldHurtBlock(b.id)),

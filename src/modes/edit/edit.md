@@ -11,7 +11,7 @@
 
 - `debug_view_panel.test.ts` 检查初始关闭及每个开关的独立回调。浏览器验收时检查显示控制与下方实体列表互不遮挡。
 
-- 实体列表上方常驻「显示控制」小面板（`modes/edit/debug_view_panel.ts`），五类角色调试可视化独立勾选、默认全部关闭：碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区（橙检测箱 + 橙射程圆环）/ 视线扇形（蓝）。
+- 实体列表上方常驻「显示控制」小面板（`modes/edit/debug_view_panel.ts`），五类角色调试可视化独立勾选、默认全部关闭：碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区（橙检测箱 + 橙射程圆环）/ 视线水平范围圆和边界（蓝）。
 - 勾选后对**全部角色**常态显示，且选中角色不会绕过开关；未勾选时即使选中也不显示。碰撞箱关闭只隐藏胶囊可视化，保留 `mesh` 供射线拾取与选中线框。
 - 可视化本体由角色渲染层 [`render/debug_view.ts`](../../entity/character/render/debug_view.ts) 的 `CharacterDebugView` 提供（与展示模式共用），编辑模式只负责开关与帧数据；攻击箱默认 50% 不透明，命中 / 释放阶段恢复 100%。
 - 角色系统接口：`CharacterEntitySystem.setDebugVisible(view, visible)` 独立控制；`setCollisionVisible(visible)` 保留为总开关（play / showcase 统一关闭全部调试可视化）。
@@ -65,7 +65,7 @@
 | 类别 | 默认操作 | 实现 |
 |------|----------|------|
 | 相机（纯摄像机方案） | 左键拖拽转视角（俯仰限 ±90°）、右键拖拽平移、滚轮缩放、WASD 前后 / 左右 + Z 升 / X 降，按住 `boost`（默认 Shift）加速 | `modes/control/camera_control.ts` `createCameraControl` |
-| 显示控制 | 实体列表上方面板勾选碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区 / 视线扇形（默认全关） | `modes/edit/debug_view_panel.ts` |
+| 显示控制 | 实体列表上方面板勾选碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区 / 视线调试（水平范围圆和边界；默认全关） | `modes/edit/debug_view_panel.ts` |
 | 选中 | 左键点击实体选中，点击空白取消 | `modes/edit/pointer_interaction.ts` |
 | 变换 | 拖拽 gizmo 平移 / 旋转圆弧；角色仅保留 Y 轴旋转 | `modes/edit/transform_gizmo.ts` |
 | 生成 | 「生成物体」绑定（默认 Ctrl+左键）在指针处生成当前生成类型 | `pointer_interaction.ts` + `modes/edit/spawn_mode.ts` |

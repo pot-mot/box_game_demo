@@ -11,6 +11,7 @@ import type {EquipmentState} from '../../../character/equipment/types.ts'
 import type {LockPointConfig} from '../../../character/lock_point.ts'
 import type {AttackKey} from '../../../character/weapon/attack_chain.ts'
 import type {SpawnBoxCallback} from '../ai/types.ts'
+import type {LineOfSightChecker} from '../ai/line_of_sight.ts'
 import type {CombatSubStrategy, PeaceSubStrategy, OriginSubStrategy} from '../../../character/ai_strategy/types.ts'
 import type {PeaceConfig} from '../../../character/ai_strategy/peace.ts'
 import type {CharacterDebugView as CharacterDebugViewKind} from '../../../character/debug_views.ts'
@@ -77,6 +78,7 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     setAIEnabled: (enabled: boolean) => void
     activateAI: () => void
     add: (config: CharacterSaveConfig, x: number, y: number, z: number, quat?: {x: number; y: number; z: number; w: number}, opts?: {health?: number}) => {id: number}
+    getLineOfSight: () => LineOfSightChecker | null
     getAll: () => readonly CharacterEntity[]
     setTransform: (id: number, pos: {x: number; y: number; z: number}, rotDeg: {x: number; y: number; z: number}) => void
     updateCharacterConfig: (id: number, charCfg: Partial<CharacterConfig>, newAttackSlot?: AttackConfig, newFaction?: number, newMaxHealth?: number, newTendencyConfig?: TendencyConfig, newHealth?: number, newEquipment?: {baseDefense?: DefenseProfile; baseAttack?: DamageTypeProfile; equipment?: EquipmentState}, newOffhand?: AttackConfig | null) => void
@@ -143,7 +145,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const collision = createColliderSync(registry)
     const player = createPlayerInput(registry)
     const ai = createAIBridge(registry)
-    const view = createRenderSync(registry, ai, collision, player)
+    const view = createRenderSync(registry, collision, player)
     const attacks = createCombatStep(registry)
     const life = createCharacterLifecycle(registry, view, collision, attacks)
     const config = createCharacterConfiguration(registry, view, collision, attacks)
@@ -207,6 +209,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
 
     const ctxWithoutPanel: Omit<CharacterEntitySystem, 'panel'> = {
         type: 'character',
+        getLineOfSight: ai.getLineOfSight,
         events,
         get panelInfo() { return panelInfos },
         getSelectedId: view.getSelectedId,

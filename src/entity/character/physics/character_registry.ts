@@ -32,7 +32,7 @@ export const createCharacterRegistry = (scene: Scene, shared: SharedWorld) => {
     const smoothedTurnRates = new Map<number, number>()
     /** 盾遮挡体系统（每持盾角色的无父刚体 sensor 碰撞体 + handle → 持盾角色 id 反查） */
     const shields = createShieldColliders(world, id => facingAngles.get(id) ?? 0)
-    /** 角色调试可视化（碰撞 / 攻击 / 受击 / 攻击检测区 / 视线扇形；由各模式开关驱动） */
+    /** 角色调试可视化（碰撞 / 攻击 / 受击 / 攻击检测区 / 视线调试；由各模式开关驱动） */
     const debugViews = new Map<number, CharacterDebugView>()
     /** 角色 id → 装备扩展碰撞体规格（与 entity.equipmentColliders 一一对应） */
     const equipmentColliderSpecs = new Map<number, readonly RuntimeEquipmentColliderSpec[]>()

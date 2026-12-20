@@ -1,5 +1,4 @@
 import {Raycaster, Vector3, type Mesh, type Object3D} from 'three'
-import {VISION_FAN_HALF_ANGLE, VISION_FAN_RAY_COUNT, VISION_FAN_RAY_STEP} from './constants.ts'
 
 const _origin = new Vector3()
 const _targetDir = new Vector3()
@@ -26,10 +25,6 @@ export interface LosRayCaster {
 /** 视线检查：`ignoreMesh` 用于排除目标自身的网格（射线终点落在目标体内时不算遮挡） */
 export interface LineOfSightChecker {
     hasLOS: (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number, ignoreMesh?: Object3D, selfMesh?: Object3D) => boolean
-    /** 扇形扫描：从 (fromX, fromY, fromZ) 向 yaw ±半角内发射 VISION_FAN_RAY_COUNT 条水平射线（步长 45°），
-     * 把每条射线最近遮挡物距离写入 out（无遮挡写 maxDist）；out 长度须 ≥ VISION_FAN_RAY_COUNT。
-     * `selfMesh` 为发射者自身网格 / 碰撞体，须排除（否则射线起点落在自身体内会自遮挡）。 */
-    castFan: (fromX: number, fromY: number, fromZ: number, yaw: number, maxDist: number, out: Float32Array, selfMesh?: Object3D) => void
     /** 收集遮挡网格（批量视线查询前调用一次），随后用 `hasLOSPrepared` 复用该列表，避免逐候选重建 */
     collectBlockers: () => void
     /** 复用最近一次 `collectBlockers` 收集的遮挡网格做视线判断（不重新收集） */
@@ -100,24 +95,8 @@ export const buildLineOfSight = (caster: LosRayCaster): LineOfSightChecker => {
         selfMesh?: Object3D,
     ): boolean => raycastLOS(fromX, fromY, fromZ, toX, toY, toZ, ignoreMesh, selfMesh)
 
-    const castFan = (
-        fromX: number, fromY: number, fromZ: number,
-        yaw: number, maxDist: number,
-        out: Float32Array,
-        selfMesh?: Object3D,
-    ): void => {
-        _origin.set(fromX, fromY, fromZ)
-        caster.beginFrame()
-        for (let i = 0; i < VISION_FAN_RAY_COUNT; i++) {
-            const a = yaw - VISION_FAN_HALF_ANGLE + i * VISION_FAN_RAY_STEP
-            const dx = Math.sin(a)
-            const dz = Math.cos(a)
-            const d = caster.castDistance(fromX, fromY, fromZ, dx, 0, dz, maxDist, selfMesh ?? null, null)
-            out[i] = d === Infinity ? maxDist : d
-        }
-    }
 
-    return {hasLOS, castFan, collectBlockers, hasLOSPrepared}
+    return {hasLOS, collectBlockers, hasLOSPrepared}
 }
 
 /** mesh 后端视线检查器（单测 / 无物理世界场景） */

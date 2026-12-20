@@ -2,7 +2,7 @@ import {v3Set, v3Length, type RapVector3} from '../../../../../physics/rapier_ut
 import type {CombatStateHandler} from '../types.ts'
 import {canStartAttack} from '../../../../../character/combat/attack_runtime.ts'
 import {COMBAT_LOSE_RANGE_FACTOR, COMBAT_SHOT_INTERVAL} from '../../constants.ts'
-import {aimAndFireAt} from '../aim.ts'
+import {aimAndFireAt, hasClearCombatShot} from '../aim.ts'
 
 const _fleeDir: RapVector3 = {x: 0, y: 0, z: 0}
 
@@ -129,8 +129,13 @@ export const fleeHandler: CombatStateHandler = {
                     if (!character.state.combat.attackTendency(character.state.combat.faction, other.state.combat.faction)) continue
                     const ox = other.body.translation().x - pos.x
                     const oz = other.body.translation().z - pos.z
-                    if (Math.hypot(ox, oz) < detRange) {
+                    if (Math.hypot(ox, oz) < detRange && hasClearCombatShot(ctx, character, other)) {
                         ctx.combatTargetId = other.state.identity.id
+                        const seen = other.body.translation()
+                        character.state.ai.lastSeenTarget.x = seen.x
+                        character.state.ai.lastSeenTarget.y = seen.y
+                        character.state.ai.lastSeenTarget.z = seen.z
+                        ctx.combatTargetVisible = true
                         ctx.combatBurstAttackCount++
                         return true
                     }

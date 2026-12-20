@@ -1,18 +1,14 @@
-/** 视线检测扇形总张角：身体前方 270°（正后方 90° 为视野盲区） */
-export const VISION_FAN_ANGLE = Math.PI * 1.5
-/** 视线扇形半角（朝向两侧各 135°） */
-export const VISION_FAN_HALF_ANGLE = VISION_FAN_ANGLE / 2
-/** 扇形扫描射线数：稀疏 7 条（配合逐次旋转偏移 + 节流重扫，用时间换取角度覆盖，降低每帧射线开销） */
-export const VISION_FAN_RAY_COUNT = 7
-/** 扇形扫描射线步长：270° / (7 - 1) = 45° */
-export const VISION_FAN_RAY_STEP = VISION_FAN_ANGLE / (VISION_FAN_RAY_COUNT - 1)
-/** 视线扇形重扫间隔（帧）：每 N 帧才重投一次射线，帧间复用缓存结果（观测到的最远遮挡距离） */
-export const VISION_FAN_RECAST_INTERVAL = 6
-/** 每次重扫整扇旋转偏移（rad，5°）：逐次旋转以在多个重扫周期内填补 45° 稀疏射线的角度空隙 */
-export const VISION_FAN_ROTATE_STEP = Math.PI / 36
+/** AI 感知轮询间隔（秒），按固定物理时间节流。 */
+export const AI_PERCEPTION_INTERVAL = 0.1
+/** 固定步进累计的浮点容差（秒）。 */
+export const AI_PERCEPTION_EPSILON = 0.0001
+/** 失去视线后的调查记忆时长（秒）。 */
+export const AI_LOST_SIGHT_MEMORY = 1.5
+/** 战斗目标允许离开侦测半径的倍率。 */
+export const AI_TARGET_RELEASE_RANGE_FACTOR = 1.3
+/** 270 度水平视野半角的余弦，边界点也视为可见。 */
+export const AI_VISION_HALF_ANGLE_COS = -Math.SQRT1_2
 
-/* ── 静止检测（卡死自愈） ── */
-/** 有移动意图的最小输入模长（与动作层 walking 守卫阈值一致） */
 export const STALL_INPUT_EPS = 0.001
 /** 检测窗口内水平位移超过该值（m）即视为"在动"，刷新锚点与计时 */
 export const STALL_CHECK_TRAVEL = 0.5
@@ -47,8 +43,8 @@ export const KITE_RETREAT_WINDOW = 2.5
  * 超过 `kiteTimeout` 才切回攻击或追击；有进展时持续后撤，不再按时间强行中断风筝 */
 export const KITE_PROGRESS_EPS = 0.5
 
-/** 战斗期间重新选择目标的尝试间隔（秒）：远程 AI 朝向锁定目标后，背后敌人落入视锥盲区，
- * 靠该定时的**全向**扫描（忽略朝向扇形，仍受侦测半径与视线遮挡约束）周期性重新选目标 */
+/** 战斗期全向重选间隔（秒）；当前目标可见时保留目标，到期后按无遮挡候选选择最近目标。 */
+
 export const COMBAT_RETARGET_INTERVAL = 10
 
 /** 远程 AI 两次开火之间的最小间隔（秒）：与武器起手就绪（冷却）共同节流。

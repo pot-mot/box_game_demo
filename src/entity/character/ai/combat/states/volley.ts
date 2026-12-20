@@ -1,5 +1,6 @@
 import {v3Set, v3Length, type RapVector3} from '../../../../../physics/rapier_utils.ts'
 import type {CombatStateHandler} from '../types.ts'
+import {hasClearCombatShot} from '../aim.ts'
 import {canStartAttack} from '../../../../../character/combat/attack_runtime.ts'
 import {COMBAT_LOSE_RANGE_FACTOR, COMBAT_SHOT_INTERVAL} from '../../constants.ts'
 import {aimAndFireAt} from '../aim.ts'
@@ -58,13 +59,20 @@ export const volleyHandler: CombatStateHandler = {
             const ox = other.body.translation().x - pos.x
             const oz = other.body.translation().z - pos.z
             const od = Math.hypot(ox, oz)
-            if (od < weapon.detectionRange && od < nearestDist * 0.6) {
+            if (od < weapon.detectionRange && od < nearestDist * 0.6 && hasClearCombatShot(ctx, character, other)) {
                 nearestDist = od
                 nearestId = other.state.identity.id
             }
         }
         if (nearestId !== target.state.identity.id) {
             ctx.combatTargetId = nearestId
+            const seen = allCharacters.find(other => other.state.identity.id === nearestId)?.body.translation()
+            if (seen !== undefined) {
+                character.state.ai.lastSeenTarget.x = seen.x
+                character.state.ai.lastSeenTarget.y = seen.y
+                character.state.ai.lastSeenTarget.z = seen.z
+                ctx.combatTargetVisible = true
+            }
         }
     },
     exit: () => {},

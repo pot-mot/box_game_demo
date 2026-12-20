@@ -261,7 +261,7 @@ export const createPoseStep = (
         const rangedWeapon = attackWeapon.type === 'ranged'
         /** 当前战斗目标 id（仅 AI 处于 combat 时有效） */
         const aiCombatTargetId = aiCtx !== undefined && aiCtx.activeFsm === 'combat'
-            ? aiCtx.combatTargetId
+            ? (aiCtx.combatTargetVisible ? aiCtx.combatTargetId : undefined)
             : undefined
         const aiCombatTarget = !entity.state.identity.isPlayer && !entity.state.timers.isDying && rangedWeapon && aiCombatTargetId !== undefined
             ? charById.get(aiCombatTargetId)

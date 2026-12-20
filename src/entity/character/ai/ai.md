@@ -49,12 +49,12 @@ AI 决策层（entity/character/ai/machine.ts）
 
 **工作流程**：
 
-1. 调用 `findNearestEnemy()` 检测敌人（三重门控：阵营敌对 + 在侦测半径内 + 身前 270° 扇形内 + 扇形扫描射线无遮挡）
+1. 调用 `findNearestEnemy()` 检测敌人（存活敌对 + 三维距离 + 上下各 60° + 水平 270° 点积视野 + 直接遮挡查询）
 2. 发现敌人 → 从 `peace` 切换到 `combat`，进入 `chase` 状态（`combatReentryTimer` 重新接敌冷却期内不进入，见 3.6）
 3. 无敌人且战斗 FSM 进入 `inactive` → 切换回 `peace`
 4. **怯懦角色**首次发现敌人且剩余 `attackBurstCount` 时，直接进入 `flee` 而非 `chase`
 5. **静止自检**：每帧 FSM 执行后检查"有移动意图但无位移"，超时触发卡死恢复（见 3.6）
-6. **定时重选目标**：战斗中每 `COMBAT_RETARGET_INTERVAL`（10s）做一次全向扫描（忽略朝向扇形）重新选择最近敌人，补上"朝向锁定目标导致背后敌人落入盲区"的缺口（见 3.5）
+6. **定时重选目标**：战斗中每 `COMBAT_RETARGET_INTERVAL`（10s）做一次全向扫描（忽略朝向门控，仍做距离和遮挡检查）重新选择最近可见敌人，补上"朝向锁定目标导致背后敌人落入盲区"的缺口（见 3.5）
 
 ### 2.2 和平子 FSM
 
@@ -274,7 +274,7 @@ detectBox.offset   = 估算 offset
 - **`kite` 的边退边射例外**：远程攻击动作（长弓约 1.6s）远长于 `COMBAT_SHOT_INTERVAL`，若按 `aimAndFireAt` 站定开火会占满整个风筝周期、AI 原地不动。因此 `kite` 自己实现瞄准：未对准时**边后撤边转身**（不清零移动），对准后**边后撤边开火**（`setInput(-adx, -adz, true, adx, adz)`，朝向锁目标）；`attackActive` 期间同样持续后撤，并把 `combatShotTimer` 至少抬到 `KITE_RETREAT_WINDOW`，保证动作结束后有一段**跑步整速后撤**。
 - **风筝超时不再按时间强行打断**：`combatKiteMinDist` 记录本次 `kite` 期间的目标最近距离，只有**从最近接近点算起**未拉开 `KITE_PROGRESS_EPS` 且超过 `kiteTimeout` 时才转 `attack`（目标在射程内）或 `chase`（射程外）；持续拉开距离时会一直风筝，直到 `dist > retreatRange × 1.5` 转入 `volley`。
 - **远程开火节流**（`COMBAT_SHOT_INTERVAL`，`combatShotTimer`）：与武器起手就绪（冷却）共同节流。`volley` / `approach` / `attack` 据此在两次射击之间恢复走位；`flee` 据此形成「逃跑 → 站定回身射击」交替；`kite` 见上。
-- **战斗期定时全向重选目标**（`COMBAT_RETARGET_INTERVAL` = 10s）：朝向锁定目标期间背后敌人落入扇形盲区，远超时不会自动换目标。因此战斗中每 10s 用 `findNearestEnemy(..., ignoreFacing)` 做一次**全向**扫描（跳过朝向扇形门控、改用直接视线射线并**排除目标自身网格**，仍受侦测半径约束），把目标换成当前最近敌人（目标未变则不动，换目标时清理旧目标的卡死绕行方向）。进入战斗 / 受击仇恨时重置计时。
+- **战斗期定时全向重选目标**（`COMBAT_RETARGET_INTERVAL` = 10s）：当前目标可见时不做例行候选重扫，避免微小距离变化抢锁。因此战斗中每 10s 用 `findNearestEnemy(..., ignoreFacing)` 做一次**全向**扫描（跳过朝向门控、改用直接视线射线并**排除目标自身碰撞体**，仍受侦测半径约束），把目标换成当前最近敌人（目标未变则不动，换目标时清理旧目标的卡死绕行方向）。进入战斗 / 受击仇恨时重置计时。
 - 与出手动画的 `draw` / `aim` 阶段叠加：阶段本身负责举枪/拉弓，朝向系统负责转身，二者共同保证 `release` 帧枪口指向目标附近；弹道按上述瞄准方向（含提前量）发射，不受枪口姿态偏差影响。
 
 ### 3.6 卡死检测与自愈（静止检测）
@@ -529,44 +529,17 @@ const COMBAT_SUB_STRATEGIES = ['tactical', 'aggressive', 'cowardly'] as const
 interface BoxSpawnEntry { preset: BoxPresetId; probability: number; /* ...尺寸/质量/摩擦 */ }
 ```
 
-### 5.5 `LineOfSightChecker` 与视线扇形
+### 5.5 直接视线感知
 
-**文件**：`src/entity/character/ai/line_of_sight.ts`
+`LineOfSightChecker` 提供直接线段查询：`hasLOS` 会收集当前遮挡物，`collectBlockers` + `hasLOSPrepared` 供一轮感知的多次查询复用同一份遮挡物。AI 每 `AI_PERCEPTION_INTERVAL = 0.1s` 执行一轮感知，首次立即执行；每轮先检查当前目标；它仍可见时跳过候选重扫，失视后才按距离查找替代目标，避免在密集战中反复抢锁。
 
-```ts
-interface LineOfSightChecker {
-    hasLOS(fromX, fromY, fromZ, toX, toY, toZ, ignoreMesh?, selfMesh?): boolean
-    /** 扇形扫描：向 yaw ±半角内发射 VISION_FAN_RAY_COUNT 条水平射线（每 10° 一条），
-     * 把每条射线最近遮挡物距离写入 out（无遮挡写 maxDist） */
-    castFan(fromX, fromY, fromZ, yaw, maxDist, out: Float32Array, selfMesh?): void
-    collectBlockers(): void
-    hasLOSPrepared(fromX..toZ, ignoreMesh?, selfMesh?): boolean
-}
-```
+发现条件依次为：存活、敌对、排除自身、身体中心三维距离不超过侦测半径、俯仰角在 ±60° 内（含边界）、实时水平朝向点积不小于 `AI_VISION_HALF_ANGLE_COS`（覆盖 270° 并包含边界），最后从自身眼高向候选身体中心做遮挡查询；中心被挡时再查询体形定义的眼高点。视线查询排除自身和目标碰撞体，其余碰撞过滤沿用 Rapier 查询实现。保持锁定和定时全向重选只跳过水平朝向门控，仍执行三维距离、俯仰角和遮挡检查。
 
-**射线来源统一走 Rapier 碰撞体 BVH**（`physics/raycast.ts` 的 `castRay` / `castRayAndGetNormal`），不再用 Three.js `Raycaster` 扫渲染 mesh：地形 / 建筑 trimesh 三角形再多也不影响单次查询成本（曾因 64×64 地形 + 23 个 AI 每帧 ~5M 次射线-三角形求交而完全卡死；改用 `castRay` 后同一场景主循环步从 ~187ms 降到 ~7ms）。扫描射线起点取眼部高度（`height × scale × 0.4`，与 debug 可视化同源）。
+当前目标失视后不使用其实时坐标：AI 将 `CharacterState.ai.lastSeenTarget` 数值快照作为调查点，`CharacterState.ai.lostSightTimer` 记录最多 1.5 秒的调查窗口；抵达后等待。重新可见会刷新快照，超时、目标死亡或失效、超过 1.3 倍侦测半径都会释放目标。直接可见目标在侦测半径至 1.3 倍之间可维持，避免边界抖动。失视期间跳过战斗 FSM，远程攻击发射的 release 阶段另在弹丸生成前做一次实际起点到目标中心的遮挡检查。
 
-**自身必须排除**：Rapier `castRay` 的 `solid=true` 会让起点落在自身体内的射线 toi=0 自遮挡，故接口新增 `selfMesh`（经 `world.ts` 的 `meshBodyHandle` 映射到刚体 handle 过滤）；`findNearestEnemy` / debug 可视化传 `character.mesh`，目标候选仍靠 `d - 胶囊半径 - 0.05` 容差处理自遮挡。
+### 5.5.1 视线调试显示
 
-**270° 扇形扫描（稀疏 + 节流 + 旋转采样）**（`machine.ts` `findNearestEnemy`）：索敌不用单条目标射线，而是用覆盖扇形的扫描射线。为降低每帧射线开销，采用**稀疏 7 条射线（步长 45°）+ 每 `VISION_FAN_RECAST_INTERVAL`（6）帧才重扫一次 + 每次重扫整扇旋转 `VISION_FAN_ROTATE_STEP`（5°）**：帧间复用缓存距离，多次重扫的旋转偏移逐步填补 45° 角度空隙（9 次重扫覆盖一个步长）。
-
-1. **角度门控**：目标方位角 `atan2(dx, dz)` 与角色朝向角（`ctx.getFacingAngle()`，由 `world.ts` 的 `facingAngles` 注入）的归一化角差超出 ±`VISION_FAN_HALF_ANGLE`（135°）则不可见，即正后方 90° 为盲区。
-2. **射线遮挡**：`castFan` 懒投射（有候选且 `visionFanCooldown ≤ 0` 才重扫一次），取相对**缓存扇形中心** `visionFanYaw` 最接近目标方位角的射线（量化到 45° 网格，含旋转偏移）；命中点早于目标体表（`d - 胶囊半径 - 0.05` 容差）才判遮挡——射线会命中目标自身网格，不加容差会把目标自遮挡误判为不可见。缓存状态挂在 `AIContext`（`visionFanDists` / `visionFanYaw` / `visionFanValid` / `visionFanCooldown` / `visionFanRotation`）。
-
-> 代价：稀疏 + 节流使遮挡判定**瞬时角分辨率降为 45°、结果最多滞后 6 帧**，薄障碍后方的目标可能被短暂判为可见；作为补偿靠逐次旋转采样在约 54 帧内覆盖 5° 网格。这是刻意的性能/精度取舍（贴身混战场景下 LOS 射线开销降约 20×）。
-
-常量在 `src/entity/character/ai/constants.ts`：
-
-| 常量 | 值 | 说明 |
-|------|-----|------|
-| `VISION_FAN_ANGLE` | `π × 1.5` | 视线扇形总角（270°） |
-| `VISION_FAN_HALF_ANGLE` | `3π / 4` | 半角（±135°） |
-| `VISION_FAN_RAY_COUNT` | `7` | 扫描射线数（稀疏） |
-| `VISION_FAN_RAY_STEP` | `π / 4` | 射线步长（270°/(7−1) = 45°） |
-| `VISION_FAN_RECAST_INTERVAL` | `6` | 重扫间隔（帧） |
-| `VISION_FAN_ROTATE_STEP` | `π / 36` | 每次重扫整扇旋转（5°） |
-
-edit 模式 debug 可视化（蓝色线条，`combat_vfx/hitbox_debug.ts`）：眼部高度处画全部 7 条扫描射线（与判定同源 castFan，**截断到遮挡点**），存在索敌目标时额外画到目标的连线。
+角色调试视图只显示水平侦测范围圆和 270° 两条边界，不发起绘图射线查询。
 
 ### 5.6 导航传感器（斜坡处理）
 
@@ -629,13 +602,13 @@ edit 模式 debug 可视化（蓝色线条，`combat_vfx/hitbox_debug.ts`）：�
 
 | 层级 | 文件 | 内容 |
 |------|------|------|
-| AI 入口 | `src/entity/character/ai/machine.ts` | `createAIMachine()`, `updateAI()`, `findNearestEnemy()`（含 270° 扇形门控与扫描射线遮挡） |
-| AI 常量 | `src/entity/character/ai/constants.ts` | `VISION_FAN_ANGLE` / `VISION_FAN_HALF_ANGLE` / `VISION_FAN_RAY_STEP` / `VISION_FAN_RAY_COUNT` |
+| AI 入口 | `src/entity/character/ai/machine.ts` | `createAIMachine()`, `updateAI()`, `findNearestEnemy()`（含 270° 点积门控与直接遮挡查询） |
+| AI 常量 | `src/entity/character/ai/constants.ts` | `AI_PERCEPTION_INTERVAL` / `AI_LOST_SIGHT_MEMORY` / `AI_TARGET_RELEASE_RANGE_FACTOR` / 水平视野点积阈值（垂直限制共用 src/character/constants.ts 的 TARGET_VERTICAL_TAN_SQ） |
 | AI 类型 | `src/entity/character/ai/types.ts` | `AIContext` 接口、`AttackDetectChecker` |
-| 视线检测 | `src/entity/character/ai/line_of_sight.ts` | `LineOfSightChecker`（`buildLineOfSight` + mesh / Rapier `LosRayCaster`；`hasLOS` + `castFan` 扇形扫描） |
+| 视线检测 | `src/entity/character/ai/line_of_sight.ts` | `LineOfSightChecker`（`buildLineOfSight` + mesh / Rapier `LosRayCaster`；直接 `hasLOS` / `hasLOSPrepared`） |
 | OBB 几何 | `src/entity/character/combat/obb.ts` | `yawOBB` / `obbFromTransform` / 15 轴 SAT `obbIntersect` |
 | 攻击检测箱 | `src/entity/character/combat/melee_executor.ts` | `attackDetectOBBFromJoint` / `testAttackDetect`（几何由武器 `detectBoxes` 数组驱动） |
-| Debug 可视化 | `src/entity/character/combat_vfx/hitbox_debug.ts` | 判定箱（红）/受击箱（青）/检测箱（橙）/射程圆环（橙，远程）/视线扇形（蓝） |
+| Debug 可视化 | `src/entity/character/combat_vfx/hitbox_debug.ts` | 判定箱（红）/受击箱（青）/检测箱（橙）/射程圆环（橙，远程）/视野边界与范围圆（蓝） |
 | 导航 FSM | `src/entity/character/ai/nav/machine.ts` | navigating/steering/jumping/stuck 子状态机（stuck 超时输出倒退逃逸脉冲） |
 | 导航传感器 | `src/entity/character/ai/nav/sensor.ts` | `buildNavSensor` + mesh / Rapier `NavRayCaster`：前方扇面 + 侧向扫描 + 坑洞探针（斜坡感知） |
 | 导航射线后端 | `src/entity/character/ai/nav/raycast.ts` | `NavRayCaster` 抽象 + mesh 后端（单测） |

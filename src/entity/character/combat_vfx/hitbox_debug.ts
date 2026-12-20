@@ -5,9 +5,8 @@ import {
 } from 'three'
 import {
     ATTACK_HIT_BOX_COLOR, ATTACK_HIT_BOX_INACTIVE_OPACITY, TARGET_HIT_BOX_COLOR,
-    ATTACK_DETECT_BOX_COLOR, VISION_FAN_COLOR,
+    ATTACK_DETECT_BOX_COLOR, VISION_DEBUG_COLOR,
 } from './constants.ts'
-import {VISION_FAN_RAY_COUNT} from '../ai/constants.ts'
 import type {WorldHurtBlock} from '../../../character/hurt_blocks.ts'
 
 /** 受击子块调试线框容量（人形 12 块，留余量） */
@@ -21,10 +20,9 @@ const ATTACK_DEBUG_CAPACITY = 12
 const _unitEdges = new EdgesGeometry(new BoxGeometry(1, 1, 1))
 const _targetBoxMat = new LineBasicMaterial({color: TARGET_HIT_BOX_COLOR})
 const _detectBoxMat = new LineBasicMaterial({color: ATTACK_DETECT_BOX_COLOR})
-const _visionMat = new LineBasicMaterial({color: VISION_FAN_COLOR})
+const _visionMat = new LineBasicMaterial({color: VISION_DEBUG_COLOR})
 
-/** 视线扇形调试线段顶点数：扇形扫描射线（步长 45°，共 VISION_FAN_RAY_COUNT 条）+ 目标连线 1 段，每段 2 顶点 */
-export const VISION_FAN_VERTEX_COUNT = (VISION_FAN_RAY_COUNT + 1) * 2
+const VISION_DEBUG_VERTEX_COUNT = 4
 
 /* 射程圆环单位几何：XZ 平面半径 1 的正多边形（实例经 scale 缩放到实际射程） */
 const RANGE_RING_SEGMENTS = 48
@@ -65,11 +63,11 @@ export interface AttackHitBoxes {
     readonly projectileBox: LineSegments
     /** 远程射程圆环（橙）：半径 = weapon.range，与圆形距离出招门控同源（仅远程） */
     readonly rangeRing: LineLoop
-    /** 视线检测调试线段（蓝）：扇形扫描射线（截断到遮挡点）+ 当前目标连线（每帧写入顶点） */
-    readonly visionFan: LineSegments
-    /** 视线扇形顶点缓冲（长度 = VISION_FAN_VERTEX_COUNT × 3，直接写入后调 markVisionDirty） */
+    /** 视线检测调试线段（蓝）：两条视野边界线（每帧写入顶点） */
+    readonly visionLines: LineSegments
+    readonly visionRangeRing: LineLoop
     readonly visionPositions: Float32Array
-    /** 标记视线扇形顶点已更新（提交 GPU） */
+    /** 标记视线调试线段顶点已更新（提交 GPU） */
     markVisionDirty: () => void
     /** 攻击箱命中窗口状态：激活时 100% 不透明，未激活时半透明（默认 50%） */
     setAttackActive: (active: boolean) => void
@@ -125,20 +123,23 @@ export const createAttackHitBoxes = (scene: Scene): AttackHitBoxes => {
     /* 射程圆环与检测箱同为「AI 出招触发区」语义，共用橙色材质 */
     const rangeRing = new LineLoop(_ringGeo, _detectBoxMat)
 
-    const visionPositions = new Float32Array(VISION_FAN_VERTEX_COUNT * 3)
+    const visionRangeRing = new LineLoop(_ringGeo, _visionMat)
+    const visionPositions = new Float32Array(VISION_DEBUG_VERTEX_COUNT * 3)
     const visionGeo = new BufferGeometry()
     const visionAttr = new BufferAttribute(visionPositions, 3)
     visionGeo.setAttribute('position', visionAttr)
-    const visionFan = new LineSegments(visionGeo, _visionMat)
+    const visionLines = new LineSegments(visionGeo, _visionMat)
     /* 顶点逐帧改写，禁用视锥剔除避免包围盒滞后误剔除 */
-    visionFan.frustumCulled = false
+    visionLines.frustumCulled = false
 
     targetBox.visible = false
     rangeRing.visible = false
-    visionFan.visible = false
+    visionLines.visible = false
+    visionRangeRing.visible = false
     scene.add(targetBox)
     scene.add(rangeRing)
-    scene.add(visionFan)
+    scene.add(visionLines)
+    scene.add(visionRangeRing)
 
     return {
         weaponBoxes,
@@ -148,7 +149,8 @@ export const createAttackHitBoxes = (scene: Scene): AttackHitBoxes => {
         detectBoxes,
         projectileBox,
         rangeRing,
-        visionFan,
+        visionLines,
+        visionRangeRing,
         visionPositions,
         markVisionDirty: () => { visionAttr.needsUpdate = true },
         setAttackActive: (active: boolean) => {
@@ -161,7 +163,8 @@ export const createAttackHitBoxes = (scene: Scene): AttackHitBoxes => {
             scene.remove(projectileBox)
             scene.remove(targetBox)
             scene.remove(rangeRing)
-            scene.remove(visionFan)
+            scene.remove(visionLines)
+            scene.remove(visionRangeRing)
             for (const box of hurtBoxes) scene.remove(box)
             visionGeo.dispose()
             attackMat.dispose()

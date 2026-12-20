@@ -40,6 +40,8 @@ export const createTestCharacterState = (options: TestCharacterStateOptions): Ch
         chaseLeashRadius: 20,
         aiBlockDuration: 0.4,
         aiBlockCooldown: 1.2,
+        lastSeenTarget: {x: 0, y: 0, z: 0},
+        lostSightTimer: 0,
     },
     timers: {
         isDying: false,

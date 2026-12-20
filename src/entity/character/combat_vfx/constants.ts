@@ -21,4 +21,4 @@ export const TARGET_HIT_BOX_COLOR = 0x22ddff
 /** 攻击检测箱调试线框颜色（橙色，区别于红色伤害判定箱） */
 export const ATTACK_DETECT_BOX_COLOR = 0xff9922
 /** 视线检测扇形调试线条颜色（蓝色） */
-export const VISION_FAN_COLOR = 0x3366ff
+export const VISION_DEBUG_COLOR = 0x3366ff

@@ -40,6 +40,23 @@ describe('角色调试可视化基本能力', () => {
         model.dispose()
     })
 
+    it('视线仅画范围圆和两条边界，关闭时立即隐藏全部几何', () => {
+        const scene = new Scene()
+        const model = bodyFormOf(undefined).createModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
+        const view = createCharacterDebugView(scene, model)
+        view.setVisible('vision', true)
+        view.syncVision(1, 2, 3, 0, 8)
+        const {visionLines, visionRangeRing} = view.hitBoxes
+        expect(visionLines.geometry.getAttribute('position').count).toBe(4)
+        expect(visionLines.visible).toBe(true)
+        expect(visionRangeRing.visible).toBe(true)
+        expect(visionRangeRing.scale.x).toBe(8)
+        view.setVisible('vision', false)
+        expect(visionLines.visible || visionRangeRing.visible).toBe(false)
+        view.dispose()
+        model.dispose()
+    })
+
     it('碰撞箱开关同步模型自带的可视化胶囊', () => {
         const scene = new Scene()
         const model = bodyFormOf(undefined).createModel({speed: 6, jumpHeight: 2, scale: 1}, 0)

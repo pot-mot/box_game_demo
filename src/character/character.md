@@ -9,6 +9,7 @@
 
 ## 陷阱
 
+- inTargetVolume 以观察者身体中心为原点，检查三维距离与垂直夹角（上下各 60°，含边界）。AI 取目标身体中心，玩家逐个检查实际锁定点。体形眼高仅用于遮挡查询，避免贴身时因眼高偏移丢失同高度目标。
 - **角色锁定点**：默认锁定点恒为身体最中心（`body.translation()`，不落数组），额外点 = 关节 id + **关节本地**偏移（`CharacterState.lockPoints`）。关节解析先 `updateWorldMatrix(true, false)` 再 `localToWorld`（动画刚写入 Group、`matrixWorld` 可能滞后），找不到关节的点跳过，锁定期间点被移除即自动解除。
 
 ## 韧性 / 倒地属性

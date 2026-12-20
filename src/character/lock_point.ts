@@ -1,3 +1,5 @@
+import {TARGET_VERTICAL_TAN_SQ} from './constants.ts'
+
 /**
  * 角色锁定点：除默认的身体中心点外，可额外配置若干绑定到骨架关节的锁定点。
  * 偏移量为关节本地坐标（随关节动画与角色朝向一起变换），锁定镜头对准命中的锁定点。
@@ -20,4 +22,10 @@ export const sanitizeLockPoints = (points: readonly LockPointConfig[] | undefine
         result.push({jointId: point.jointId, offset: [x, y, z]})
     }
     return result
+}
+
+/** 从身体中心计算俯仰角与空间距离，水平重合时只接受同高度。 */
+export const inTargetVolume = (horizontalSq: number, dy: number, radius: number): boolean => {
+    const verticalSq = dy * dy
+    return verticalSq <= horizontalSq * TARGET_VERTICAL_TAN_SQ && horizontalSq + verticalSq <= radius * radius
 }

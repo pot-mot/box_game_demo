@@ -1,21 +1,26 @@
 import {Vector3, type Object3D} from 'three'
 import type {AttackTendency, Faction} from '../../character/faction.ts'
-import type {LockPointConfig} from '../../character/lock_point.ts'
+import {inTargetVolume, type LockPointConfig} from '../../character/lock_point.ts'
+import type {CharacterConfig} from '../../character/types.ts'
 import {LOCK_ON_HALF_ANGLE, LOCK_ON_RADIUS, LOCK_ON_RELEASE_RADIUS} from './constants.ts'
+import type {LineOfSightChecker} from '../../entity/character/ai/line_of_sight.ts'
+import {formEyeHeight} from '../../entity/character/body_form/common/geometry.ts'
 
-/** 锁定候选：角色 + 该角色的某个锁定点（水平坐标） */
+/** 锁定候选：角色 + 该角色的某个锁定点（世界坐标） */
 export interface LockOnCandidate {
     readonly actorId: number
     /** 锁定点在角色锁定点序列中的下标（0 = 默认身体中心点） */
     readonly pointIndex: number
     readonly x: number
     readonly z: number
+    readonly y: number
 }
 
 /** 锁定所需的目标角色最小接口（避免直接依赖 CharacterEntity 全量类型） */
 export interface LockOnActor {
     readonly state: {
         readonly identity: {readonly id: number}
+        readonly config: CharacterConfig
         /** 额外锁定点（默认身体中心点不在数组内，运行时恒存在且下标为 0） */
         readonly lockPoints: readonly LockPointConfig[]
         readonly combat: {
@@ -29,12 +34,14 @@ export interface LockOnActor {
     }
     /** 外观模型根节点：按关节 id（Group.name）解析额外锁定点的世界坐标 */
     readonly appearanceGroup: Object3D
+    readonly mesh: Object3D
 }
 
 /** 锁定所需的角色系统最小接口（便于测试注入） */
 export interface LockOnCharacterSource {
     readonly getPlayerCharacter: () => LockOnActor | undefined
     readonly getAll: () => readonly LockOnActor[]
+    readonly getLineOfSight?: () => LineOfSightChecker | null
 }
 
 /** 锁定所需的相机最小接口（取水平朝向角） */
@@ -46,7 +53,7 @@ export interface LockOnCamera {
 export const wrapAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 /**
- * 从候选锁定点中挑选锁定对象：与玩家的水平距离 ≤ `LOCK_ON_RADIUS`、
+ * 从候选锁定点中挑选锁定对象：与玩家的三维距离 ≤ `LOCK_ON_RADIUS`、
  * 相对镜头水平朝向的偏角 ≤ `LOCK_ON_HALF_ANGLE`；取偏角最小者（偏角相同取更近者）。
  */
 export const selectLockOnTarget = (
@@ -54,6 +61,7 @@ export const selectLockOnTarget = (
     playerZ: number,
     viewYaw: number,
     candidates: readonly LockOnCandidate[],
+    playerY = 0,
 ): LockOnCandidate | undefined => {
     let best: LockOnCandidate | undefined
     let bestAngle = Number.POSITIVE_INFINITY
@@ -61,10 +69,12 @@ export const selectLockOnTarget = (
     for (const candidate of candidates) {
         const dx = candidate.x - playerX
         const dz = candidate.z - playerZ
-        const dist = Math.hypot(dx, dz)
-        if (dist > LOCK_ON_RADIUS) continue
+        const horizontalSq = dx * dx + dz * dz
+        const dy = candidate.y - playerY
+        if (!inTargetVolume(horizontalSq, dy, LOCK_ON_RADIUS)) continue
+        const dist = horizontalSq + dy * dy
         /* 与玩家重合的目标视为正前方，规避 atan2(0, 0) 的未定义方向 */
-        const angle = dist > 0.001 ? Math.abs(wrapAngle(Math.atan2(dx, dz) - viewYaw)) : 0
+        const angle = horizontalSq > 0.001 ** 2 ? Math.abs(wrapAngle(Math.atan2(dx, dz) - viewYaw)) : 0
         if (angle > LOCK_ON_HALF_ANGLE) continue
         if (angle < bestAngle || (angle === bestAngle && dist < bestDist)) {
             best = candidate
@@ -145,6 +155,9 @@ export const createPlayerLockOn = (
         const playerPos = player.body.translation()
         camera.getWorldDirection(viewDirection)
         const viewYaw = Math.atan2(viewDirection.x, viewDirection.z)
+        const los = characterSystem.getLineOfSight?.() ?? null
+        los?.collectBlockers()
+        const eyeY = playerPos.y + formEyeHeight(player.state.config)
         candidates.length = 0
         for (const other of characterSystem.getAll()) {
             if (other.state.identity.id === player.state.identity.id || other.state.combat.isDead) continue
@@ -152,10 +165,14 @@ export const createPlayerLockOn = (
             const pointCount = resolveLockPointPositions(other, pointPool)
             for (let index = 0; index < pointCount; index++) {
                 const point = pointPool[index]
-                candidates.push({actorId: other.state.identity.id, pointIndex: index, x: point.x, z: point.z})
+                const dx = point.x - playerPos.x
+                const dz = point.z - playerPos.z
+                if (!inTargetVolume(dx * dx + dz * dz, point.y - playerPos.y, LOCK_ON_RADIUS)) continue
+                if (los && !los.hasLOSPrepared(playerPos.x, eyeY, playerPos.z, point.x, point.y, point.z, other.mesh, player.mesh)) continue
+                candidates.push({actorId: other.state.identity.id, pointIndex: index, x: point.x, y: point.y, z: point.z})
             }
         }
-        const best = selectLockOnTarget(playerPos.x, playerPos.z, viewYaw, candidates)
+        const best = selectLockOnTarget(playerPos.x, playerPos.z, viewYaw, candidates, playerPos.y)
         if (best) {
             targetId = best.actorId
             targetPointIndex = best.pointIndex
@@ -195,6 +212,30 @@ export const createPlayerLockOn = (
             return undefined
         }
         aimPoint.copy(pointPool[targetPointIndex])
+        const player = characterSystem.getPlayerCharacter()
+        const los = characterSystem.getLineOfSight?.() ?? null
+        if (player !== undefined) {
+            los?.collectBlockers()
+            const playerPos = player.body.translation()
+            const eyeY = playerPos.y + formEyeHeight(player.state.config)
+            const visible = (index: number): boolean => {
+                if (index >= pointCount) return false
+                const point = pointPool[index]
+                const dx = point.x - playerPos.x
+                const dz = point.z - playerPos.z
+                if (!inTargetVolume(dx * dx + dz * dz, point.y - playerPos.y, LOCK_ON_RELEASE_RADIUS)) return false
+                return los === null || los.hasLOSPrepared(playerPos.x, eyeY, playerPos.z, point.x, point.y, point.z, target.mesh, player.mesh)
+            }
+            if (!visible(targetPointIndex)) {
+                let nextIndex = -1
+                for (let index = 0; index < pointCount; index++) {
+                    if (visible(index)) { nextIndex = index; break }
+                }
+                if (nextIndex < 0) { release(); return undefined }
+                targetPointIndex = nextIndex
+                aimPoint.copy(pointPool[nextIndex])
+            }
+        }
         return aimPoint
     }
 

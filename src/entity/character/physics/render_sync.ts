@@ -1,49 +1,29 @@
-import type {Object3D} from 'three'
 import {applyRenderPose, captureObjectRenderPose, resetObjectRenderPose} from '../../../physics/render_interpolation.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {DYING_DURATION} from '../../../character/state_machine/states/dying.ts'
-import type {LineOfSightChecker} from '../ai/line_of_sight.ts'
 import {COLLIDER_MESH_OPACITY, COLLIDER_MESH_OPACITY_UNSELECTED} from '../render/constants.ts'
 import {CHARACTER_DEBUG_VIEWS, type CharacterDebugView as CharacterDebugViewKind} from '../../../character/debug_views.ts'
 import {formEyeHeight} from '../body_form/common/geometry.ts'
 import {PROJECTILE_RADIUS} from '../projectile/constants.ts'
 import {targetHitBoxHalves} from '../combat/melee_executor.ts'
-import {VISION_FAN_RAY_COUNT} from '../ai/constants.ts'
-import type {DebugVisionTarget} from '../render/debug_view.ts'
 import {cleanupWireframe, createWireframe} from '../../common/render/index.ts'
 import {resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {holdModeOf} from './equipment_runtime.ts'
 import {originToCenterY} from './collider_desc.ts'
 import {characterRowText, factionBadgeColor} from './panel_labels.ts'
 import type {CharacterRegistry} from './character_registry.ts'
-import type {createAIBridge} from './ai_bridge.ts'
 import type {createColliderSync} from './collider_sync.ts'
 import type {createPlayerInput} from './player_input.ts'
 
-/* 视线扇形可视化 castFan 命中距离复用缓冲 */
-const _fanVizDists = new Float32Array(VISION_FAN_RAY_COUNT)
 /* 调试同步入参复用（逐角色顺序调用，避免每物理步分配对象） */
 const _debugHurtFallback = {x: 0, y: 0, z: 0, yaw: 0, halfX: 0, halfY: 0, halfZ: 0}
 const _debugAttackOptions = {ranged: false, offhandEnabled: true, projectileRadius: 0}
-
-/** 采样视线扇形遮挡距离：有 LOS 时截断到遮挡点，无 checker 时返回 undefined（完整半径） */
-const sampleVisionDistances = (
-    los: LineOfSightChecker | null,
-    x: number, eyeY: number, z: number,
-    yaw: number, len: number,
-    selfMesh: Object3D,
-): Float32Array | undefined => {
-    if (los === null) return undefined
-    los.castFan(x, eyeY, z, yaw, len, _fanVizDists, selfMesh)
-    return _fanVizDists
-}
 
 /** 真实位置、插值历史、选中状态、调试显示与列表文案。 */
 export const createRenderSync = (
     registry: Pick<CharacterRegistry,
         'characters' | 'aiMap' | 'charById' | 'appearanceModels' | 'facingAngles' | 'debugViews'
         | 'debugVisibility' | 'events' | 'panelInfos'>,
-    ai: Pick<ReturnType<typeof createAIBridge>, 'getLineOfSight'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks'>,
     input: Pick<ReturnType<typeof createPlayerInput>, 'getPlayerCharacter'>,
 ) => {
@@ -165,16 +145,6 @@ export const createRenderSync = (
         return name === 'strike' || name === 'release' || name === 'spin'
     }
 
-    /** 目标点（AI 战斗中）供视线扇形连线；无目标返回 undefined */
-    const visionTargetOf = (entity: CharacterEntity): DebugVisionTarget | undefined => {
-        const aiCtx = aiMap.get(entity.state.identity.id)
-        if (!aiCtx || aiCtx.activeFsm !== 'combat' || aiCtx.combatTargetId === undefined) return undefined
-        const target = charById.get(aiCtx.combatTargetId)
-        if (!target || target.state.combat.isDead) return undefined
-        const tp = target.body.translation()
-        return {x: tp.x, y: tp.y + formEyeHeight(target.state.config), z: tp.z}
-    }
-
     /** 是否有任一战斗 / 视线调试分类开启（全关时跳过逐角色同步，避免每帧分配） */
     const hasCombatDebug = (): boolean =>
         debugVisibility.attack || debugVisibility.hurt || debugVisibility.detect || debugVisibility.vision
@@ -232,14 +202,7 @@ export const createRenderSync = (
             x, y - originToCenterY(entity.state.config), z,
         )
         const eyeY = y + formEyeHeight(entity.state.config)
-        const showVision = view.isVisible('vision')
-        view.syncVision(
-            x, eyeY, z, yaw, weapon.detectionRange,
-            showVision
-                ? sampleVisionDistances(ai.getLineOfSight(), x, eyeY, z, yaw, weapon.detectionRange, entity.mesh)
-                : undefined,
-            showVision ? visionTargetOf(entity) : undefined,
-        )
+        if (view.isVisible('vision')) view.syncVision(x, eyeY, z, yaw, weapon.detectionRange)
     }
 
     /** 定位单个角色的调试线框（生成 / 瞬移 / 选中切换 / 开关变更时复用） */

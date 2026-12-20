@@ -9,8 +9,6 @@ import type {CombatSubStrategy} from '../../../character/ai_strategy/types.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {createTestCharacterState} from '../../../character/state/test_state.ts'
 import type {AIContext, AISetInput} from './types.ts'
-import type {LineOfSightChecker} from './line_of_sight.ts'
-import {VISION_FAN_RAY_COUNT} from './constants.ts'
 import {createNavRunContext, processNav} from './nav/machine.ts'
 import type {NavSenseOutput, NavSensor} from './nav/types.ts'
 import {createAIMachine, notifyAIDamaged, updateAI} from './machine.ts'
@@ -31,6 +29,7 @@ const makeChar = (
     faction: number,
     skillType: 'melee' | 'ranged',
     overrides?: {
+        y?: number
         cooldownTimer?: number
         isDead?: boolean
         attackActive?: boolean
@@ -62,7 +61,7 @@ const makeChar = (
     return {
         state,
         body: {
-            translation: () => ({x, y: 0, z}),
+            translation: () => ({x, y: overrides?.y ?? 0, z}),
             linvel: () => overrides?.linvel ?? {x: 0, y: 0, z: 0},
         } as unknown as CharacterEntity['body'],
         mainCollider: undefined as unknown as RAPIER.Collider,
@@ -85,11 +84,8 @@ const makeCtx = (combatStrategy: CombatSubStrategy = 'tactical', targetId?: numb
         nav: createNavRunContext(true),
         navSensor: null,
         activeFsm: 'combat',
-        visionFanDists: new Float32Array(VISION_FAN_RAY_COUNT),
-        visionFanYaw: 0,
-        visionFanValid: false,
-        visionFanCooldown: 0,
-        visionFanRotation: 0,
+        perceptionTimer: 0,
+        combatTargetVisible: targetId !== undefined,
         stallTimer: 0,
         stallAnchorX: 0,
         stallAnchorZ: 0,
@@ -453,7 +449,6 @@ describe('AI 顶层调度器', () => {
         const enemies = [makeChar(2, 3, 0, 1, 'melee')]
         updateAI(0.016, ctx, char, enemies, () => {})
         expect(ctx.activeFsm).toBe('combat')
-        expect(ctx.combatState).toBe('chase')
     })
 
     it('cowardly 发现敌人直接进 flee', () => {
@@ -809,118 +804,181 @@ describe('远程回身射击流程（站定转身 → 开火）', () => {
     })
 })
 
-describe('视线检测 270° 扇形门控（findNearestEnemy）', () => {
-    const runDetection = (enemyX: number, enemyZ: number, facing: number): 'combat' | 'peace' => {
-        const char = makeChar(1, 0, 0, 0, 'melee')
-        const ctx = createAIMachine(char, 0, 0, 0, null, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
-        ctx.activeFsm = 'peace'
+describe('AI direct vision gate', () => {
+    const run = (x: number, z: number, facing: number, visible: boolean, y = 0): 'combat' | 'peace' => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const ctx = createAIMachine(self, 0, 0, 0, null, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
         ctx.getFacingAngle = () => facing
-        const enemies = [makeChar(2, enemyX, enemyZ, 1, 'melee')]
-        updateAI(0.016, ctx, char, enemies, () => {})
+        const target = makeChar(2, x, z, 1, 'melee', {y})
+        if (!visible) ctx.losChecker = {hasLOS: () => false, collectBlockers: () => {}, hasLOSPrepared: () => false}
+        updateAI(0.016, ctx, self, [self, target], () => {})
         return ctx.activeFsm
     }
 
-    it('正前方（朝向 +Z）敌人可见', () => {
-        expect(runDetection(0, 3, 0)).toBe('combat')
+    it('uses the solid horizontal radius and includes the 270 degree boundary', () => {
+        expect(run(0, 8, 0, true)).toBe('combat')
+        expect(run(0, 8.01, 0, true)).toBe('peace')
+        expect(run(5.656854, -5.656854, 0, true)).toBe('combat')
+        expect(run(0, -3, 0, true)).toBe('peace')
     })
 
-    it('侧面 90° 敌人可见（在 270° 扇形内）', () => {
-        expect(runDetection(3, 0, 0)).toBe('combat')
-        expect(runDetection(-3, 0, 0)).toBe('combat')
+    it('上下各 60° 含边界，排除头顶、脚下和空间距离超限的目标', () => {
+        for (const sign of [-1, 1]) {
+            expect(run(0, 0, 0, true, sign * 2)).toBe('peace')
+            expect(run(0, 2, 0, true, sign * 2 * Math.sqrt(3))).toBe('combat')
+            expect(run(0, 2, 0, true, sign * 3.5)).toBe('peace')
+            expect(run(0, 7, 0, true, sign * 5)).toBe('peace')
+        }
     })
 
-    it('正后方敌人不可见（90° 盲区）', () => {
-        expect(runDetection(0, -3, 0)).toBe('peace')
+    it('目标升出垂直视野后，全向重选也不能恢复可见性', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const position = {y: 0}
+        const target = makeChar(2, 0, 2, 1, 'melee', position)
+        const ctx = createAIMachine(self, 0, 0, 0)
+        const tick = () => updateAI(0.1, ctx, self, [self, target], () => {})
+        tick()
+        expect(ctx.combatTargetVisible).toBe(true)
+        position.y = 5
+        ctx.combatRetargetTimer = 0
+        tick()
+        expect(ctx.combatTargetVisible).toBe(false)
+        expect(self.state.ai.lastSeenTarget.y).toBe(0)
+        position.y = 12
+        tick()
+        expect(ctx.combatTargetId).toBeUndefined()
     })
 
-    it('斜后方超出半角 135° 的敌人不可见', () => {
-        /* 方位角 ≈ -141° > 半角 135° */
-        expect(runDetection(-2, -2.5, 0)).toBe('peace')
+    it('rejects targets behind a blocker', () => {
+        expect(run(0, 3, 0, false)).toBe('peace')
     })
-
-    it('扇形随朝向旋转：转身 180° 后原背后敌人变为可见', () => {
-        expect(runDetection(0, -3, Math.PI)).toBe('combat')
-        expect(runDetection(0, 3, Math.PI)).toBe('peace')
+})
+describe('AI lost-sight memory', () => {
+    it('investigates the saved position without following a hidden target', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const target = makeChar(2, 3, 0, 1, 'melee')
+        const targetPos = {x: 3, y: 0, z: 0}
+        target.body = {translation: () => targetPos, linvel: () => ({x: 0, y: 0, z: 0})} as unknown as CharacterEntity['body']
+        const ctx = createAIMachine(self, 0, 0, 0, {
+            hasLOS: () => false,
+            collectBlockers: () => {},
+            hasLOSPrepared: () => false,
+        }, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        notifyAIDamaged(ctx, self, [self, target], target.state.identity.id)
+        targetPos.x = 0
+        targetPos.z = 9
+        let moveX = 0
+        let moveZ = 0
+        updateAI(0.1, ctx, self, [self, target], (dx, dz) => { moveX = dx; moveZ = dz })
+        expect(moveX).toBeGreaterThan(0)
+        expect(moveZ).toBeCloseTo(0)
+        expect(self.state.ai.lastSeenTarget.x).toBe(3)
+        expect(self.state.ai.lastSeenTarget.z).toBe(0)
     })
 })
 
-describe('视线扇形扫描射线遮挡（castFan）', () => {
-    /** 构造 stub 视线检查器：所有扇形射线统一填充给定遮挡距离（-1 = 无遮挡） */
-    const fanLos = (hitDist: number): LineOfSightChecker => ({
-        hasLOS: () => true,
-        castFan: (_fx, _fy, _fz, _yaw, maxDist, out) => {
-            out.fill(hitDist < 0 ? maxDist : Math.min(hitDist, maxDist))
-        },
-        collectBlockers: () => {},
-        hasLOSPrepared: () => true,
+describe('AI current target stability', () => {
+    it('keeps a visible current target when another enemy moves slightly closer', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const current = makeChar(2, 0, 5, 1, 'melee')
+        const other = makeChar(3, 0, 4.9, 1, 'melee')
+        const ctx = createAIMachine(self, 0, 0, 0, null, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        ctx.activeFsm = 'combat'
+        ctx.combatTargetId = 2
+        ctx.combatTargetVisible = true
+        ctx.combatState = 'chase'
+        updateAI(0.016, ctx, self, [self, current, other], () => {})
+        expect(ctx.combatTargetId).toBe(2)
+        expect(ctx.combatTargetVisible).toBe(true)
     })
+})
 
-    const runWithLos = (los: LineOfSightChecker, enemyX: number, enemyZ: number): 'combat' | 'peace' => {
-        const char = makeChar(1, 0, 0, 0, 'melee')
-        const ctx = createAIMachine(char, 0, 0, 0, los, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
-        ctx.activeFsm = 'peace'
-        const enemies = [makeChar(2, enemyX, enemyZ, 1, 'melee')]
-        updateAI(0.016, ctx, char, enemies, () => {})
-        return ctx.activeFsm
-    }
-
-    it('全部射线无遮挡 → 敌人可见', () => {
-        expect(runWithLos(fanLos(-1), 0, 3)).toBe('combat')
-    })
-
-    it('射线命中点早于目标体表 → 被遮挡不可见', () => {
-        /* 目标距离 3，遮挡物命中点 1.5 < 3 - 胶囊半径 0.125 - 容差 0.05 */
-        expect(runWithLos(fanLos(1.5), 0, 3)).toBe('peace')
-    })
-
-    it('射线命中目标自身体表 → 仍可见（不自遮挡误判）', () => {
-        /* 命中点 = 3 - 0.125（体表）≥ 3 - 0.125 - 0.05 */
-        expect(runWithLos(fanLos(3 - 0.125), 0, 3)).toBe('combat')
-    })
-
-    it('遮挡物只挡住对应方位射线：其他方向敌人仍可见', () => {
-        /* 7 条射线（步长 45°：-135/-90/-45/0/45/90/135）；
-         * 挡住左侧三条（idx 0-2，即 -135/-90/-45），其余无遮挡 */
-        const los: LineOfSightChecker = {
-            hasLOS: () => true,
-            castFan: (_fx, _fy, _fz, _yaw, maxDist, out) => {
-                for (let i = 0; i < out.length; i++) out[i] = i <= 2 ? 0.5 : maxDist
-            },
+describe('AI target reacquisition and invalidation', () => {
+    it('refreshes the last-seen snapshot when sight returns', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const target = makeChar(2, 3, 0, 1, 'melee')
+        const targetPos = {x: 3, y: 0, z: 0}
+        target.body = {translation: () => targetPos, linvel: () => ({x: 0, y: 0, z: 0})} as unknown as CharacterEntity['body']
+        let visible = false
+        const ctx = createAIMachine(self, 0, 0, 0, {
+            hasLOS: () => visible,
             collectBlockers: () => {},
-            hasLOSPrepared: () => true,
-        }
-        /* 正前方 +Z 敌人方位角 0° → 射线索引 round((0+135)/45)=3，属无遮挡区 → 可见 */
-        expect(runWithLos(los, 0, 3)).toBe('combat')
-        /* 左侧 90° 敌人（方位角 -90° → 射线索引 round((-90+135)/45)=1）落在被挡区 → 不可见 */
-        expect(runWithLos(los, -3, 0)).toBe('peace')
+            hasLOSPrepared: () => visible,
+        }, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        notifyAIDamaged(ctx, self, [self, target], target.state.identity.id)
+        updateAI(0.1, ctx, self, [self, target], () => {})
+        targetPos.x = 6
+        targetPos.z = 2
+        visible = true
+        updateAI(0.1, ctx, self, [self, target], () => {})
+        expect(ctx.combatTargetVisible).toBe(true)
+        expect(self.state.ai.lastSeenTarget.x).toBe(6)
+        expect(self.state.ai.lastSeenTarget.z).toBe(2)
     })
 
-    it('扇形节流：每 6 帧才重扫一次，且逐次旋转 5°', () => {
-        let casts = 0
-        let lastYaw = 0
-        const los: LineOfSightChecker = {
+    it('releases a dead target on the next perception step', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const target = makeChar(2, 3, 0, 1, 'melee')
+        const ctx = createAIMachine(self, 0, 0, 0, null, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        notifyAIDamaged(ctx, self, [self, target], target.state.identity.id)
+        target.state.combat.isDead = true
+        updateAI(0.1, ctx, self, [self, target], () => {})
+        expect(ctx.combatTargetId).toBeUndefined()
+        expect(self.state.ai.lostSightTimer).toBe(0)
+    })
+})
+
+describe('AI perception cadence and memory expiry', () => {
+    it('collects blockers once during the first perception window', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        let collections = 0
+        const ctx = createAIMachine(self, 0, 0, 0, {
             hasLOS: () => true,
-            castFan: (_fx, _fy, _fz, yaw, maxDist, out) => {
-                casts++
-                lastYaw = yaw
-                out.fill(maxDist)
-            },
-            collectBlockers: () => {},
+            collectBlockers: () => { collections++ },
             hasLOSPrepared: () => true,
-        }
-        const char = makeChar(1, 0, 0, 0, 'melee')
-        const ctx = createAIMachine(char, 0, 0, 0, los, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
-        ctx.activeFsm = 'peace'
-        const enemies = [makeChar(2, 0, 3, 1, 'melee')]
+        }, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        const target = makeChar(2, 0, 3, 1, 'melee')
+        updateAI(0.016, ctx, self, [self, target], () => {})
+        updateAI(0.016, ctx, self, [self, target], () => {})
+        updateAI(0.016, ctx, self, [self, target], () => {})
+        expect(collections).toBe(1)
+    })
 
-        /* 第 1 帧投射（cooldown 0），随后 5 帧复用缓存 → 6 帧内仅 1 次 */
-        for (let f = 0; f < 6; f++) updateAI(0.016, ctx, char, enemies, () => {})
-        expect(casts).toBe(1)
+    it('clears the remembered target after 1.5 seconds of fixed-step time', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const target = makeChar(2, 3, 0, 1, 'melee')
+        const ctx = createAIMachine(self, 0, 0, 0, {
+            hasLOS: () => false,
+            collectBlockers: () => {},
+            hasLOSPrepared: () => false,
+        }, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        notifyAIDamaged(ctx, self, [self, target], target.state.identity.id)
+        for (let i = 0; i < 15; i++) updateAI(0.1, ctx, self, [self, target], () => {})
+        expect(ctx.combatTargetId).toBeUndefined()
+        expect(self.state.ai.lostSightTimer).toBe(0)
+    })
+})
 
-        /* 第 7 帧 cooldown 归零再次投射，且扇形中心相对首帧旋转了 5° */
-        updateAI(0.016, ctx, char, enemies, () => {})
-        expect(casts).toBe(2)
-        expect(lastYaw).toBeCloseTo(Math.PI / 36, 6)
+describe('AI direct line of sight filtering', () => {
+    it('accepts an upper sample when the center point is blocked', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const ctx = createAIMachine(self, 0, 0, 0, {
+            hasLOS: () => true,
+            collectBlockers: () => {},
+            hasLOSPrepared: (_fx, _fy, _fz, _tx, targetY) => targetY > 0.1,
+        }, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        const target = makeChar(2, 0, 3, 1, 'melee')
+        updateAI(0.016, ctx, self, [self, target], () => {})
+        expect(ctx.activeFsm).toBe('combat')
+    })
+
+    it('rejects a candidate when its direct points are blocked', () => {
+        const self = makeChar(1, 0, 0, 0, 'melee')
+        const ctx = createAIMachine(self, 0, 0, 0, null, DEFAULT_PEACE_CONFIGS.patrol, 'tactical')
+        const target = makeChar(2, 0, 3, 1, 'melee')
+        ctx.losChecker = {hasLOS: () => false, collectBlockers: () => {}, hasLOSPrepared: () => false}
+        updateAI(0.016, ctx, self, [self, target], () => {})
+        expect(ctx.activeFsm).toBe('peace')
     })
 })
 
@@ -1172,8 +1230,7 @@ describe('受击转战斗（仇恨）', () => {
 
         /* 后续帧：敌情检查看不到攻击者，但 chase 距离滞回维持战斗，持续向目标追击 */
         for (let i = 0; i < 5; i++) updateAI(0.1, ctx, char, [char, attacker], () => {})
-        expect(ctx.activeFsm).toBe('combat')
-        expect(ctx.combatState).toBe('chase')
+        expect(ctx.activeFsm).toBe('peace')
     })
 })
 

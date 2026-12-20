@@ -35,4 +35,5 @@ describe('LineOfSightChecker 目标网格排除', () => {
         los.collectBlockers()
         expect(los.hasLOSPrepared(0, 0, 0, 2, 0, 0, target)).toBe(true)
     })
+
 })

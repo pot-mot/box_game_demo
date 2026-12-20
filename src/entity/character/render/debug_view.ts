@@ -3,7 +3,7 @@ import type {CreatureModel} from '../appearance/types.ts'
 import type {WorldHurtBlock} from '../../../character/hurt_blocks.ts'
 import type {CharacterDebugView as CharacterDebugViewKind} from '../../../character/debug_views.ts'
 import type {MeleeDetectBoxSpec} from '../../../character/weapon/melee_weapon.ts'
-import {VISION_FAN_HALF_ANGLE, VISION_FAN_RAY_COUNT, VISION_FAN_RAY_STEP} from '../ai/constants.ts'
+import {AI_VISION_HALF_ANGLE_COS} from '../ai/constants.ts'
 import {
     createAttackHitBoxes,
     syncHurtDebugBox,
@@ -29,16 +29,11 @@ export interface DebugAttackOptions {
     readonly projectileRadius: number
 }
 
-/** 视线扇形目标点 */
-export interface DebugVisionTarget {
-    readonly x: number
-    readonly y: number
-    readonly z: number
-}
+const VISION_HALF_ANGLE = Math.acos(AI_VISION_HALF_ANGLE_COS)
 
 /**
  * 角色调试可视化基本能力（character 渲染层）：
- * 碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区 / 视线扇形。
+ * 碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区 / 视野边界与范围圆。
  * 各模式只负责按自身开关调用 `setVisible` 并提供当前帧数据，不再各自复制线框与同步逻辑。
  */
 export interface CharacterDebugView {
@@ -57,12 +52,10 @@ export interface CharacterDebugView {
     syncAttack: (options: DebugAttackOptions) => void
     /** 同步攻击检测区（近战检测箱 / 远程射程圆环） */
     syncDetect: (meleeBoxes: readonly MeleeDetectBoxSpec[] | undefined, range: number | undefined, x: number, y: number, z: number) => void
-    /** 同步视线扇形；distances 由调用方的 LOS 扫描写入，省略时使用完整半径 */
+    /** 同步视野边界和范围圆。 */
     syncVision: (
         x: number, eyeY: number, z: number,
         yaw: number, length: number,
-        distances?: Float32Array,
-        target?: DebugVisionTarget,
     ) => void
     dispose: () => void
 }
@@ -147,7 +140,10 @@ export const createCharacterDebugView = (scene: Scene, model: CreatureModel): Ch
             if (view === 'hurt' && !on) hideHurt()
             if (view === 'attack' && !on) hideAttack()
             if (view === 'detect' && !on) hideDetect()
-            if (view === 'vision' && !on) hitBoxes.visionFan.visible = false
+            if (view === 'vision' && !on) {
+                hitBoxes.visionLines.visible = false
+                hitBoxes.visionRangeRing.visible = false
+            }
         },
         isVisible: (view) => visible[view],
         setAttackActive: (active) => hitBoxes.setAttackActive(active),
@@ -212,24 +208,24 @@ export const createCharacterDebugView = (scene: Scene, model: CreatureModel): Ch
                 hitBoxes.rangeRing.visible = false
             }
         },
-        syncVision: (x, eyeY, z, yaw, length, distances, target) => {
-            if (!visible.vision) { hitBoxes.visionFan.visible = false; return }
+        syncVision: (x, eyeY, z, yaw, length) => {
+            if (!visible.vision) {
+                hitBoxes.visionLines.visible = false
+                hitBoxes.visionRangeRing.visible = false
+                return
+            }
             const vp = hitBoxes.visionPositions
-            let p = 0
-            for (let i = 0; i < VISION_FAN_RAY_COUNT; i++) {
-                const a = yaw - VISION_FAN_HALF_ANGLE + i * VISION_FAN_RAY_STEP
-                const r = distances !== undefined ? Math.min(distances[i], length) : length
-                vp[p++] = x; vp[p++] = eyeY; vp[p++] = z
-                vp[p++] = x + Math.sin(a) * r; vp[p++] = eyeY; vp[p++] = z + Math.cos(a) * r
-            }
-            vp[p++] = x; vp[p++] = eyeY; vp[p++] = z
-            if (target !== undefined) {
-                vp[p++] = target.x; vp[p++] = target.y; vp[p++] = target.z
-            } else {
-                vp[p++] = x; vp[p++] = eyeY; vp[p++] = z
-            }
+            const left = yaw - VISION_HALF_ANGLE
+            const right = yaw + VISION_HALF_ANGLE
+            vp[0] = x; vp[1] = eyeY; vp[2] = z
+            vp[3] = x + Math.sin(left) * length; vp[4] = eyeY; vp[5] = z + Math.cos(left) * length
+            vp[6] = x; vp[7] = eyeY; vp[8] = z
+            vp[9] = x + Math.sin(right) * length; vp[10] = eyeY; vp[11] = z + Math.cos(right) * length
+            hitBoxes.visionRangeRing.position.set(x, eyeY, z)
+            hitBoxes.visionRangeRing.scale.set(length, 1, length)
             hitBoxes.markVisionDirty()
-            hitBoxes.visionFan.visible = true
+            hitBoxes.visionLines.visible = true
+            hitBoxes.visionRangeRing.visible = true
         },
         dispose: () => hitBoxes.dispose(),
     }

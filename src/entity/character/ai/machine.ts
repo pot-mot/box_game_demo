@@ -1,3 +1,4 @@
+import {inTargetVolume} from '../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import type {CombatSubStrategy} from '../../../character/ai_strategy/combat.ts'
 import {DEFAULT_COMBAT_CONFIGS} from '../../../character/ai_strategy/combat.ts'
@@ -7,8 +8,8 @@ import type {OriginSubStrategy} from '../../../character/ai_strategy/origin.ts'
 import {DEFAULT_ORIGIN_CONFIGS} from '../../../character/ai_strategy/origin.ts'
 import type {AIContext, AISetInput, AttackDetectChecker} from './types.ts'
 import type {LineOfSightChecker} from './line_of_sight.ts'
-import {VISION_FAN_HALF_ANGLE, VISION_FAN_RAY_COUNT, VISION_FAN_RAY_STEP, VISION_FAN_RECAST_INTERVAL, VISION_FAN_ROTATE_STEP, STALL_INPUT_EPS, STALL_CHECK_TRAVEL, STALL_TIMEOUT, COMBAT_REENTRY_COOLDOWN, COMBAT_STALL_MAX_RETRIES, COMBAT_STALL_DETOUR_DURATION, COMBAT_RETARGET_INTERVAL} from './constants.ts'
-import {formBodyRadius, formEyeHeight} from '../body_form/common/geometry.ts'
+import {AI_PERCEPTION_INTERVAL, AI_PERCEPTION_EPSILON, AI_LOST_SIGHT_MEMORY, AI_TARGET_RELEASE_RANGE_FACTOR, AI_VISION_HALF_ANGLE_COS, STALL_INPUT_EPS, STALL_CHECK_TRAVEL, STALL_TIMEOUT, COMBAT_REENTRY_COOLDOWN, COMBAT_STALL_MAX_RETRIES, COMBAT_STALL_DETOUR_DURATION, COMBAT_RETARGET_INTERVAL} from './constants.ts'
+import {formEyeHeight} from '../body_form/common/geometry.ts'
 import {initCombatContext, updateCombatFSM} from './combat/machine.ts'
 import {initPeaceContext, updatePeaceFSM} from './peace/machine.ts'
 import {updateOrigin} from './origin.ts'
@@ -17,87 +18,56 @@ import {shouldReactiveBlock} from './combat/shield_block.ts'
 import {rerollWaypoint} from './peace/states/patrol.ts'
 import {createNavRunContext} from './nav/machine.ts'
 
-/** 角度归一化到 (-π, π] */
-const normalizeAngle = (a: number): number => ((a + Math.PI) % (2 * Math.PI)) - Math.PI
-
-/** 检测最近敌人，返回角色 ID 和距离。
- * 三重门控：侦测半径 → 身前 270° 扇形（朝向两侧各 135°，正后方为盲区）
- * → 扇形扫描射线遮挡（每 10° 一条射线覆盖整个扇形，命中点早于目标体表则被遮挡）。
- * `ignoreFacing = true` 时跳过朝向扇形门控并改用直接视线射线（战斗期定时全向重选目标用，
- * 绕过朝向盲区，仍受侦测半径与视线遮挡约束）。 */
-const findNearestEnemy = (
-    ctx: AIContext,
-    character: CharacterEntity,
-    allCharacters: readonly CharacterEntity[],
-    ignoreFacing = false,
-): {id: number; dist: number} | undefined => {
+/** 保持和全向重选只放宽水平朝向限制，始终校验俯仰和空间距离。 */
+const canSeeEnemy = (ctx: AIContext, character: CharacterEntity, other: CharacterEntity, requireFacing: boolean, allowBeyondDetection = false): boolean => {
     const pos = character.body.translation()
-    /* 侦测半径取自装备武器（武器恒存在，无槽位概念） */
-    const detRange = character.state.combat.weapon.detectionRange
+    const op = other.body.translation()
+    const dx = op.x - pos.x
+    const dz = op.z - pos.z
+    const distSq = dx * dx + dz * dz
+    const range = character.state.combat.weapon.detectionRange
+    if (!inTargetVolume(distSq, op.y - pos.y, allowBeyondDetection ? range * AI_TARGET_RELEASE_RANGE_FACTOR : range)) return false
+    if (distSq > 1e-8 && requireFacing) {
+        const facing = ctx.getFacingAngle?.() ?? 0
+        const dot = (dx * Math.sin(facing) + dz * Math.cos(facing)) / Math.sqrt(distSq)
+        if (dot < AI_VISION_HALF_ANGLE_COS) return false
+    }
     const los = ctx.losChecker
-    const facing = ctx.getFacingAngle?.() ?? 0
-    /* 扫描射线起点取体形眼部高度（与 debug 可视化同源） */
+    if (los === null) return true
     const eyeY = pos.y + formEyeHeight(character.state.config)
+    if (los.hasLOSPrepared(pos.x, eyeY, pos.z, op.x, op.y, op.z, other.mesh, character.mesh)) return true
+    return los.hasLOSPrepared(pos.x, eyeY, pos.z, op.x, op.y + formEyeHeight(other.state.config), op.z, other.mesh, character.mesh)
+}
 
-    /* 扇形重扫节流：非全向模式下每帧递减，帧间复用缓存射线结果 */
-    if (!ignoreFacing) ctx.visionFanCooldown = Math.max(0, ctx.visionFanCooldown - 1)
-
-    let bestDist = Infinity
+const findNearestEnemy = (ctx: AIContext, character: CharacterEntity, allCharacters: readonly CharacterEntity[], ignoreFacing = false): {id: number; dist: number} | undefined => {
+    const pos = character.body.translation()
+    let bestDistSq = Infinity
     let bestId: number | undefined
-    let fanReady = false
-    /* 全向模式的遮挡网格懒收集（一次扫描只收集一次，逐候选复用） */
-    let blockersReady = false
-
     for (const other of allCharacters) {
         if (other.state.identity.id === character.state.identity.id || other.state.combat.isDead) continue
         if (!character.state.combat.attackTendency(character.state.combat.faction, other.state.combat.faction)) continue
-
         const op = other.body.translation()
         const dx = op.x - pos.x
         const dz = op.z - pos.z
-        const d = Math.hypot(dx, dz)
-        if (d >= detRange || d >= bestDist) continue
-
-        /* 扇形角度门控：目标方位角与朝向的归一化角差超出半角（身后盲区）则不可见 */
-        const bearing = Math.atan2(dx, dz)
-        if (d > 0.001 && !ignoreFacing) {
-            if (Math.abs(normalizeAngle(bearing - facing)) > VISION_FAN_HALF_ANGLE) continue
-        }
-
-        /* 视线遮挡：默认复用扇形扫描射线；全向模式改走直接视线射线（排除目标自身网格） */
-        if (los && d > 0.001) {
-            if (ignoreFacing) {
-                if (!blockersReady) { los.collectBlockers(); blockersReady = true }
-                const targetY = op.y + formEyeHeight(other.state.config)
-                if (!los.hasLOSPrepared(pos.x, eyeY, pos.z, op.x, targetY, op.z, other.mesh, character.mesh)) continue
-            } else {
-                /* 扇形射线遮挡：懒投射（有候选才投），按 RECAST_INTERVAL 节流 + 逐次旋转偏移。
-                 * 稀疏 7 条射线经多次重扫旋转可覆盖 45° 空隙；帧间复用缓存距离 */
-                if (!fanReady) {
-                    if (!ctx.visionFanValid || ctx.visionFanCooldown <= 0) {
-                        const fanYaw = facing + ctx.visionFanRotation
-                        los.castFan(pos.x, eyeY, pos.z, fanYaw, detRange, ctx.visionFanDists, character.mesh)
-                        ctx.visionFanYaw = fanYaw
-                        ctx.visionFanValid = true
-                        ctx.visionFanCooldown = VISION_FAN_RECAST_INTERVAL
-                        ctx.visionFanRotation = (ctx.visionFanRotation + VISION_FAN_ROTATE_STEP) % VISION_FAN_RAY_STEP
-                    }
-                    fanReady = true
-                }
-                /* 取最接近目标方位角的扫描射线（相对缓存扇形中心），命中点早于目标体表才判遮挡 */
-                const fanDiff = normalizeAngle(bearing - ctx.visionFanYaw)
-                const idx = Math.round((fanDiff + VISION_FAN_HALF_ANGLE) / VISION_FAN_RAY_STEP)
-                const clamped = Math.max(0, Math.min(VISION_FAN_RAY_COUNT - 1, idx))
-                const bodyRadius = formBodyRadius(other.state.config)
-                if (ctx.visionFanDists[clamped] < d - bodyRadius - 0.05) continue
-            }
-        }
-
-        bestDist = d
+        const dy = op.y - pos.y
+        const distSq = dx * dx + dy * dy + dz * dz
+        const range = character.state.combat.weapon.detectionRange
+        if (distSq > range * range || distSq >= bestDistSq) continue
+        if (!canSeeEnemy(ctx, character, other, !ignoreFacing)) continue
+        bestDistSq = distSq
         bestId = other.state.identity.id
     }
+    return bestId !== undefined ? {id: bestId, dist: Math.sqrt(bestDistSq)} : undefined
+}
 
-    return bestId !== undefined ? {id: bestId, dist: bestDist} : undefined
+const setCombatTarget = (ctx: AIContext, character: CharacterEntity, target: CharacterEntity, visible: boolean): void => {
+    ctx.combatTargetId = target.state.identity.id
+    ctx.combatTargetVisible = visible
+    const position = target.body.translation()
+    character.state.ai.lastSeenTarget.x = position.x
+    character.state.ai.lastSeenTarget.y = position.y
+    character.state.ai.lastSeenTarget.z = position.z
+    character.state.ai.lostSightTimer = AI_LOST_SIGHT_MEMORY
 }
 
 export const createAIMachine = (
@@ -126,12 +96,9 @@ export const createAIMachine = (
         navSensor: null,
         activeFsm: 'peace',
 
-        /* 视线扇形（节流 + 旋转采样）字段 */
-        visionFanDists: new Float32Array(VISION_FAN_RAY_COUNT),
-        visionFanYaw: 0,
-        visionFanValid: false,
-        visionFanCooldown: 0,
-        visionFanRotation: 0,
+        /* 感知节流与当前目标视线状态 */
+        perceptionTimer: 0,
+        combatTargetVisible: false,
 
         /* 静止检测（卡死自愈）字段 */
         stallTimer: 0,
@@ -319,7 +286,8 @@ export const notifyAIDamaged = (
     ctx.activeFsm = 'combat'
     ctx.combatState = 'chase'
     ctx.combatStateTime = 0
-    ctx.combatTargetId = sourceId
+    setCombatTarget(ctx, character, source, false)
+    ctx.perceptionTimer = 0
     /* 新一场战斗：重置卡死重试计数与残留绕行 / 风筝最近距离 */
     ctx.combatKiteMinDist = -1
     ctx.combatStallRetries = 0
@@ -357,7 +325,59 @@ export const updateAI = (
     ctx.combatReentryTimer = Math.max(0, ctx.combatReentryTimer - dt)
 
     /* ── 统一敌情检测 ── */
-    const enemy = findNearestEnemy(ctx, character, allCharacters)
+    if (ctx.combatTargetId !== undefined && !ctx.combatTargetVisible && character.state.ai.lostSightTimer > 0) {
+        character.state.ai.lostSightTimer = Math.max(0, character.state.ai.lostSightTimer - dt)
+        if (character.state.ai.lostSightTimer === 0) {
+            ctx.combatTargetId = undefined
+            ctx.combatKiteMinDist = -1
+            ctx.combatDetourTimer = 0
+        }
+    }
+    ctx.perceptionTimer = Math.max(0, ctx.perceptionTimer - dt)
+    let enemy: {id: number; dist: number} | undefined
+    if (ctx.perceptionTimer <= AI_PERCEPTION_EPSILON) {
+        ctx.perceptionTimer = AI_PERCEPTION_INTERVAL
+        ctx.losChecker?.collectBlockers()
+        const current = ctx.combatTargetId === undefined ? undefined : allCharacters.find(c => c.state.identity.id === ctx.combatTargetId)
+        let currentTargetVisible = false
+        if (ctx.combatTargetId !== undefined && (current === undefined || current.state.combat.isDead)) {
+            ctx.combatTargetId = undefined
+            ctx.combatTargetVisible = false
+            character.state.ai.lostSightTimer = 0
+            ctx.combatKiteMinDist = -1
+            ctx.combatDetourTimer = 0
+        }
+        if (current && !current.state.combat.isDead) {
+            const pos = character.body.translation()
+            const targetPos = current.body.translation()
+            const dx = targetPos.x - pos.x
+            const dz = targetPos.z - pos.z
+            const range = character.state.combat.weapon.detectionRange
+            const dy = targetPos.y - pos.y
+            const distSq = dx * dx + dy * dy + dz * dz
+            const visible = character.state.combat.attackTendency(character.state.combat.faction, current.state.combat.faction) && canSeeEnemy(ctx, character, current, false, true)
+            ctx.combatTargetVisible = visible
+            currentTargetVisible = visible
+            if (visible) setCombatTarget(ctx, character, current, true)
+            if (distSq > range * range * AI_TARGET_RELEASE_RANGE_FACTOR * AI_TARGET_RELEASE_RANGE_FACTOR || character.state.ai.lostSightTimer <= 0) {
+                ctx.combatTargetId = undefined
+                ctx.combatTargetVisible = false
+                currentTargetVisible = false
+                character.state.ai.lostSightTimer = 0
+                ctx.combatKiteMinDist = -1
+                ctx.combatDetourTimer = 0
+            }
+        }
+        if (!currentTargetVisible) enemy = findNearestEnemy(ctx, character, allCharacters)
+        if (enemy !== undefined && ctx.activeFsm === 'combat' && enemy.id !== ctx.combatTargetId) {
+            const enemyId = enemy.id
+            const seenTarget = allCharacters.find(c => c.state.identity.id === enemyId)
+            if (seenTarget !== undefined) setCombatTarget(ctx, character, seenTarget, true)
+            ctx.combatKiteMinDist = -1
+            ctx.combatDetourTimer = 0
+        }
+    }
+
 
     if (enemy) {
         /* 有敌人 → 切到战斗 FSM（重新接敌冷却期内不进入，配合卡死放弃形成强制游走窗口） */
@@ -365,7 +385,9 @@ export const updateAI = (
             ctx.activeFsm = 'combat'
             ctx.combatState = 'chase'
             ctx.combatStateTime = 0
-            ctx.combatTargetId = enemy.id
+            const enemyId = enemy.id
+            const seenTarget = allCharacters.find(c => c.state.identity.id === enemyId)
+            if (seenTarget !== undefined) setCombatTarget(ctx, character, seenTarget, true)
             /* 新一场战斗：重置卡死重试计数与残留绕行 */
             ctx.combatStallRetries = 0
             ctx.combatDetourTimer = 0
@@ -380,15 +402,17 @@ export const updateAI = (
         }
     }
 
-    /* 战斗期定时**全向**重选目标：远程 AI 朝向锁定战斗目标后，背后敌人落入视锥盲区，
+    /* 战斗期定时**全向**重选目标：保留当前可见目标，定时检查是否存在更近的可见敌人，
      * 因此独立于朝向门控周期性扫描最近敌人（仍受侦测半径与视线遮挡约束），避免被绕后。 */
     if (ctx.activeFsm === 'combat') {
         ctx.combatRetargetTimer = Math.max(0, ctx.combatRetargetTimer - dt)
         if (ctx.combatRetargetTimer <= 0) {
             ctx.combatRetargetTimer = COMBAT_RETARGET_INTERVAL
+            ctx.losChecker?.collectBlockers()
             const retarget = findNearestEnemy(ctx, character, allCharacters, true)
             if (retarget !== undefined && retarget.id !== ctx.combatTargetId) {
-                ctx.combatTargetId = retarget.id
+                const seenTarget = allCharacters.find(c => c.state.identity.id === retarget.id)
+                if (seenTarget !== undefined) setCombatTarget(ctx, character, seenTarget, true)
                 /* 换目标：清理旧目标的卡死绕行方向与风筝最近距离，避免沿用失效路线 / 进度基准 */
                 ctx.combatDetourTimer = 0
                 ctx.combatKiteMinDist = -1
@@ -421,7 +445,14 @@ export const updateAI = (
         pendingValid = true
     }
 
-    if (ctx.activeFsm === 'combat') {
+    if (ctx.activeFsm === 'combat' && ctx.combatTargetId !== undefined && !ctx.combatTargetVisible && character.state.ai.lostSightTimer > 0) {
+        const pos = character.body.translation()
+        const dx = character.state.ai.lastSeenTarget.x - pos.x
+        const dz = character.state.ai.lastSeenTarget.z - pos.z
+        const distance = Math.hypot(dx, dz)
+        if (distance > 0.4) setInput(dx / distance, dz / distance, false)
+        else setInput(0, 0, false)
+    } else if (ctx.activeFsm === 'combat') {
         /* 追击活动半径：被同速目标拖离行为原点过远时放弃，防止平行追到无限远 */
         if (ctx.combatState === 'chase') {
             const pos = character.body.translation()

@@ -38,6 +38,7 @@ export const createRangedExecutor = (
     scene: Scene,
     getWorldTargets?: () => readonly WorldDamageTarget[],
     getShieldOwner?: (colliderHandle: number) => number | undefined,
+    canRelease?: (entity: CharacterEntity, origin: RapVector3 | undefined) => boolean,
 ): SkillExecutor & {
     updateBullets: (dt: number, allCharacters: readonly CharacterEntity[]) => void
     getBulletCount: () => number
@@ -93,6 +94,7 @@ export const createRangedExecutor = (
         const muzzlePositioned = Math.abs(combat.muzzleX) + Math.abs(combat.muzzleY) + Math.abs(combat.muzzleZ) > 1e-6
         if (muzzlePositioned) v3Set(_origin, combat.muzzleX, combat.muzzleY, combat.muzzleZ)
         const origin = muzzlePositioned ? _origin : undefined
+        if (canRelease !== undefined && !canRelease(entity, origin)) return
 
         if (spreadCount > 1) {
             const halfSpread = (weapon.spreadAngle ?? 0) / 2

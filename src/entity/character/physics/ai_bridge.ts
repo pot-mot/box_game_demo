@@ -32,7 +32,9 @@ export const createAIBridge = (
 
     const setAIEnabled = (enabled: boolean): void => { aiEnabled = enabled }
 
-    let losChecker: LineOfSightChecker | null = null
+    const resolveBody = (mesh: Object3D | null): number | undefined =>
+        mesh === null ? undefined : meshBodyHandle.get(mesh)
+    let losChecker: LineOfSightChecker | null = createRapierLineOfSight(createRapierLosRayCaster(shared, resolveBody))
     let navSensor: NavSensor | null = null
 
     const setNavEnabled = (id: number, enabled: boolean): void => {
@@ -84,7 +86,7 @@ export const createAIBridge = (
                             tPos, targetHitBoxHalves(target.state.config), facingAngles.get(target.state.identity.id) ?? 0,
                         )
                     },
-                    /* 视线扇形门控用的实时朝向（findNearestEnemy 每帧读取） */
+                    /* 实时朝向用于 AI 点积视野门控 */
                     () => facingAngles.get(entity.state.identity.id) ?? 0,
                     entity.state.ai.originStrategy,
                     entity.state.ai.originInterval,
@@ -100,10 +102,6 @@ export const createAIBridge = (
         /* 视线 / 导航统一走 Rapier 碰撞体 BVH 射线查询：地形 / 建筑 trimesh 三角形再多也不拖慢
          * （旧实现用 three Raycaster 全量扫渲染 mesh，大网格场景会卡死）。
          * mesh → 刚体 handle 解析用于在查询中排除发射者自身 / 战斗目标。 */
-        const resolveBody = (mesh: Object3D | null): number | undefined =>
-            mesh === null ? undefined : meshBodyHandle.get(mesh)
-
-        losChecker = createRapierLineOfSight(createRapierLosRayCaster(shared, resolveBody))
         for (const ctx of aiMap.values()) {
             ctx.losChecker = losChecker
         }
