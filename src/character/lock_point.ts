@@ -24,7 +24,7 @@ export const sanitizeLockPoints = (points: readonly LockPointConfig[] | undefine
     return result
 }
 
-/** 从身体中心计算俯仰角与空间距离，水平重合时只接受同高度。 */
+/** AI 远程开火从身体中心检查俯仰角与空间距离，水平重合时只接受同高度。 */
 export const inTargetVolume = (horizontalSq: number, dy: number, radius: number): boolean => {
     const verticalSq = dy * dy
     return verticalSq <= horizontalSq * TARGET_VERTICAL_TAN_SQ && horizontalSq + verticalSq <= radius * radius

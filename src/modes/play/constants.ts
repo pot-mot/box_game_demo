@@ -1,7 +1,7 @@
 /** 锁定目标搜索半径（m，以玩家为圆心） */
 export const LOCK_ON_RADIUS = 10
-/** 锁定目标相对镜头水平朝向的最大偏角（±60°） */
-export const LOCK_ON_HALF_ANGLE = Math.PI / 3
+/** 开口 120° 的锁敌圆锥，半角 60° 的余弦。 */
+export const LOCK_ON_HALF_ANGLE_COS = 0.5
 /** 已锁定目标的脱锁半径（m，大于搜索半径形成迟滞，避免目标在边界反复脱锁/重锁） */
 export const LOCK_ON_RELEASE_RADIUS = 12
 /** 锁定标记白点直径（m，标记命中锁定点） */

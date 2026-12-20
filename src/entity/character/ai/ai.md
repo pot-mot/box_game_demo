@@ -49,7 +49,7 @@ AI 决策层（entity/character/ai/machine.ts）
 
 **工作流程**：
 
-1. 调用 `findNearestEnemy()` 检测敌人（存活敌对 + 三维距离 + 上下各 60° + 水平 270° 点积视野 + 直接遮挡查询）
+1. 调用 `findNearestEnemy()` 检测敌人（存活敌对 + 球形侦测距离 + 后方 90° 圆锥盲区 + 直接遮挡查询）
 2. 发现敌人 → 从 `peace` 切换到 `combat`，进入 `chase` 状态（`combatReentryTimer` 重新接敌冷却期内不进入，见 3.6）
 3. 无敌人且战斗 FSM 进入 `inactive` → 切换回 `peace`
 4. **怯懦角色**首次发现敌人且剩余 `attackBurstCount` 时，直接进入 `flee` 而非 `chase`
@@ -533,7 +533,7 @@ interface BoxSpawnEntry { preset: BoxPresetId; probability: number; /* ...尺寸
 
 `LineOfSightChecker` 提供直接线段查询：`hasLOS` 会收集当前遮挡物，`collectBlockers` + `hasLOSPrepared` 供一轮感知的多次查询复用同一份遮挡物。AI 每 `AI_PERCEPTION_INTERVAL = 0.1s` 执行一轮感知，首次立即执行；每轮先检查当前目标；它仍可见时跳过候选重扫，失视后才按距离查找替代目标，避免在密集战中反复抢锁。
 
-发现条件依次为：存活、敌对、排除自身、身体中心三维距离不超过侦测半径、俯仰角在 ±60° 内（含边界）、实时水平朝向点积不小于 `AI_VISION_HALF_ANGLE_COS`（覆盖 270° 并包含边界），最后从自身眼高向候选身体中心做遮挡查询；中心被挡时再查询体形定义的眼高点。视线查询排除自身和目标碰撞体，其余碰撞过滤沿用 Rapier 查询实现。保持锁定和定时全向重选只跳过水平朝向门控，仍执行三维距离、俯仰角和遮挡检查。
+发现条件依次为：存活、敌对、排除自身、身体中心三维距离不超过侦测半径、目标位于后方盲区之外。盲区以角色背向为轴，开口角 90°，目标方向与背向夹角小于 45° 时落入盲区，边界可见。夹角按三维偏移计算，正上方和正下方都可被发现。最后从自身眼高向候选身体中心做遮挡查询；中心被挡时再查询体形定义的眼高点。视线查询排除自身和目标碰撞体，其余碰撞过滤沿用 Rapier 查询实现。保持锁定和定时全向重选跳过朝向门控，仍检查三维距离与遮挡。
 
 当前目标失视后不使用其实时坐标：AI 将 `CharacterState.ai.lastSeenTarget` 数值快照作为调查点，`CharacterState.ai.lostSightTimer` 记录最多 1.5 秒的调查窗口；抵达后等待。重新可见会刷新快照，超时、目标死亡或失效、超过 1.3 倍侦测半径都会释放目标。直接可见目标在侦测半径至 1.3 倍之间可维持，避免边界抖动。失视期间跳过战斗 FSM，远程攻击发射的 release 阶段另在弹丸生成前做一次实际起点到目标中心的遮挡检查。
 
@@ -603,7 +603,7 @@ interface BoxSpawnEntry { preset: BoxPresetId; probability: number; /* ...尺寸
 | 层级 | 文件 | 内容 |
 |------|------|------|
 | AI 入口 | `src/entity/character/ai/machine.ts` | `createAIMachine()`, `updateAI()`, `findNearestEnemy()`（含 270° 点积门控与直接遮挡查询） |
-| AI 常量 | `src/entity/character/ai/constants.ts` | `AI_PERCEPTION_INTERVAL` / `AI_LOST_SIGHT_MEMORY` / `AI_TARGET_RELEASE_RANGE_FACTOR` / 水平视野点积阈值（垂直限制共用 src/character/constants.ts 的 TARGET_VERTICAL_TAN_SQ） |
+| AI 常量 | `src/entity/character/ai/constants.ts` | `AI_PERCEPTION_INTERVAL` / `AI_LOST_SIGHT_MEMORY` / `AI_TARGET_RELEASE_RANGE_FACTOR` / 后方圆锥盲区的三维点积阈值 |
 | AI 类型 | `src/entity/character/ai/types.ts` | `AIContext` 接口、`AttackDetectChecker` |
 | 视线检测 | `src/entity/character/ai/line_of_sight.ts` | `LineOfSightChecker`（`buildLineOfSight` + mesh / Rapier `LosRayCaster`；直接 `hasLOS` / `hasLOSPrepared`） |
 | OBB 几何 | `src/entity/character/combat/obb.ts` | `yawOBB` / `obbFromTransform` / 15 轴 SAT `obbIntersect` |

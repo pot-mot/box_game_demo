@@ -6,7 +6,7 @@ export const AI_PERCEPTION_EPSILON = 0.0001
 export const AI_LOST_SIGHT_MEMORY = 1.5
 /** 战斗目标允许离开侦测半径的倍率。 */
 export const AI_TARGET_RELEASE_RANGE_FACTOR = 1.3
-/** 270 度水平视野半角的余弦，边界点也视为可见。 */
+/** 前向与目标方向的余弦阈值，排除开口 90° 的后方盲区，边界可见。 */
 export const AI_VISION_HALF_ANGLE_COS = -Math.SQRT1_2
 
 export const STALL_INPUT_EPS = 0.001

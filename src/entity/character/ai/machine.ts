@@ -1,4 +1,3 @@
-import {inTargetVolume} from '../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import type {CombatSubStrategy} from '../../../character/ai_strategy/combat.ts'
 import {DEFAULT_COMBAT_CONFIGS} from '../../../character/ai_strategy/combat.ts'
@@ -18,19 +17,21 @@ import {shouldReactiveBlock} from './combat/shield_block.ts'
 import {rerollWaypoint} from './peace/states/patrol.ts'
 import {createNavRunContext} from './nav/machine.ts'
 
-/** 保持和全向重选只放宽水平朝向限制，始终校验俯仰和空间距离。 */
+/** 发现目标时检查后方盲区，保持和全向重选仍检查空间距离和遮挡。 */
 const canSeeEnemy = (ctx: AIContext, character: CharacterEntity, other: CharacterEntity, requireFacing: boolean, allowBeyondDetection = false): boolean => {
     const pos = character.body.translation()
     const op = other.body.translation()
     const dx = op.x - pos.x
     const dz = op.z - pos.z
-    const distSq = dx * dx + dz * dz
-    const range = character.state.combat.weapon.detectionRange
-    if (!inTargetVolume(distSq, op.y - pos.y, allowBeyondDetection ? range * AI_TARGET_RELEASE_RANGE_FACTOR : range)) return false
-    if (distSq > 1e-8 && requireFacing) {
+    const dy = op.y - pos.y
+    const distSq = dx * dx + dy * dy + dz * dz
+    const detectionRange = character.state.combat.weapon.detectionRange
+    const range = allowBeyondDetection ? detectionRange * AI_TARGET_RELEASE_RANGE_FACTOR : detectionRange
+    if (distSq > range * range) return false
+    if (requireFacing && distSq > 0) {
         const facing = ctx.getFacingAngle?.() ?? 0
         const dot = (dx * Math.sin(facing) + dz * Math.cos(facing)) / Math.sqrt(distSq)
-        if (dot < AI_VISION_HALF_ANGLE_COS) return false
+        if (dot < AI_VISION_HALF_ANGLE_COS - Number.EPSILON) return false
     }
     const los = ctx.losChecker
     if (los === null) return true

@@ -815,23 +815,25 @@ describe('AI direct vision gate', () => {
         return ctx.activeFsm
     }
 
-    it('uses the solid horizontal radius and includes the 270 degree boundary', () => {
+    it('包含球形侦测边界与后方盲区边界，盲区随角色朝向旋转', () => {
         expect(run(0, 8, 0, true)).toBe('combat')
         expect(run(0, 8.01, 0, true)).toBe('peace')
         expect(run(5.656854, -5.656854, 0, true)).toBe('combat')
         expect(run(0, -3, 0, true)).toBe('peace')
+        expect(run(3, 0, -Math.PI / 2, true)).toBe('peace')
     })
 
-    it('上下各 60° 含边界，排除头顶、脚下和空间距离超限的目标', () => {
+    it('可发现头顶与脚下的目标，斜后方目标按空间夹角进入或离开盲区', () => {
         for (const sign of [-1, 1]) {
-            expect(run(0, 0, 0, true, sign * 2)).toBe('peace')
-            expect(run(0, 2, 0, true, sign * 2 * Math.sqrt(3))).toBe('combat')
-            expect(run(0, 2, 0, true, sign * 3.5)).toBe('peace')
+            expect(run(0, 0, 0, true, sign * 8)).toBe('combat')
+            expect(run(0, -3, 0, true, sign * 2.9)).toBe('peace')
+            expect(run(0, -3, 0, true, sign * 3)).toBe('combat')
+            expect(run(0, -3, 0, true, sign * 3.1)).toBe('combat')
             expect(run(0, 7, 0, true, sign * 5)).toBe('peace')
         }
     })
 
-    it('目标升出垂直视野后，全向重选也不能恢复可见性', () => {
+    it('目标升高时维持视线，超出球形脱战范围后全向重选也无法恢复', () => {
         const self = makeChar(1, 0, 0, 0, 'melee')
         const position = {y: 0}
         const target = makeChar(2, 0, 2, 1, 'melee', position)
@@ -842,15 +844,17 @@ describe('AI direct vision gate', () => {
         position.y = 5
         ctx.combatRetargetTimer = 0
         tick()
-        expect(ctx.combatTargetVisible).toBe(false)
-        expect(self.state.ai.lastSeenTarget.y).toBe(0)
+        expect(ctx.combatTargetVisible).toBe(true)
+        expect(self.state.ai.lastSeenTarget.y).toBe(5)
         position.y = 12
+        ctx.combatRetargetTimer = 0
         tick()
         expect(ctx.combatTargetId).toBeUndefined()
     })
 
-    it('rejects targets behind a blocker', () => {
+    it('遮挡仍会挡住前方和正上方的目标', () => {
         expect(run(0, 3, 0, false)).toBe('peace')
+        expect(run(0, 0, 0, false, 3)).toBe('peace')
     })
 })
 describe('AI lost-sight memory', () => {
