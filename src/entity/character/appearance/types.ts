@@ -201,5 +201,7 @@ export interface AppearanceSystemOptions {
 
 /** 体形动画系统：世界主循环只调用 update */
 export interface AppearanceSystem {
+    /** 当前实际采样的步态相位，非移动动作不提供。 */
+    readonly supportProgress?: number
     update: (dt: number, model: CreatureModel, state: CharacterStateName, ctx: AnimationContext) => void
 }

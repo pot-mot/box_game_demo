@@ -13,6 +13,19 @@ export type ShowcaseLocale = {
     'showcase.module.appearance.desc': string
     'showcase.module.ai_terrain.title': string
     'showcase.module.ai_terrain.desc': string
+    'showcase.module.grounding.title': string
+    'showcase.module.grounding.desc': string
+    'showcase.grounding.form': string
+    'showcase.grounding.slope': string
+    'showcase.grounding.walk': string
+    'showcase.grounding.stance': string
+    'showcase.grounding.phase': string
+    'showcase.grounding.limb': string
+    'showcase.grounding.locked': string
+    'showcase.grounding.contact': string
+    'showcase.grounding.bones': string
+    'showcase.grounding.reset': string
+    'showcase.grounding.hint': string
     'showcase.module.terrain.title': string
     'showcase.module.terrain.desc': string
     'showcase.module.interactables.title': string
@@ -171,6 +184,19 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.module.appearance.desc': '种族肢体 / 全护甲套 / 龙狼马全套装备图鉴（非攻击动作可切换）',
     'showcase.module.ai_terrain.title': 'AI 与复杂地形',
     'showcase.module.ai_terrain.desc': '可配置阵营和角色，在起伏地形中观察寻路、跳跃和战斗',
+    'showcase.module.grounding.title': '角色贴地与碰撞',
+    'showcase.module.grounding.desc': '在斜坡上切换四种体形，调整步态支撑曲线并检查碰撞与锁脚',
+    'showcase.grounding.form': '体形',
+    'showcase.grounding.slope': '坡度',
+    'showcase.grounding.walk': '往返行走',
+    'showcase.grounding.stance': '支撑相占比',
+    'showcase.grounding.phase': '相位偏移',
+    'showcase.grounding.limb': '支撑肢体',
+    'showcase.grounding.locked': '锁定数',
+    'showcase.grounding.contact': '支撑点与法线',
+    'showcase.grounding.bones': '肢体骨架',
+    'showcase.grounding.reset': '恢复动作默认值',
+    'showcase.grounding.hint': '调整只用于本次预览。横轴为步态进度，纵轴为支撑权重。',
     'showcase.module.terrain.title': '复杂地形与建筑',
     'showcase.module.terrain.desc': 'FBM 起伏地形 + 全部建筑配方（可切换生成器 / 随机重建）',
     'showcase.module.interactables.title': '交互物',
@@ -326,6 +352,19 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.module.appearance.desc': 'Race limbs / full armor sets / full dragon-wolf-horse loadouts (switchable non-attack actions)',
     'showcase.module.ai_terrain.title': 'AI & Terrain',
     'showcase.module.ai_terrain.desc': 'Configure factions and characters to observe pathfinding, jumping, and combat on rolling terrain',
+    'showcase.module.grounding.title': 'Foot placement and collision',
+    'showcase.module.grounding.desc': 'Compare four forms on slopes, tune stance curves and inspect contacts',
+    'showcase.grounding.form': 'Body form',
+    'showcase.grounding.slope': 'Slope',
+    'showcase.grounding.walk': 'Walk back and forth',
+    'showcase.grounding.stance': 'Stance ratio',
+    'showcase.grounding.phase': 'Phase offset',
+    'showcase.grounding.limb': 'Support limb',
+    'showcase.grounding.locked': 'Locked contacts',
+    'showcase.grounding.contact': 'Contacts and normals',
+    'showcase.grounding.bones': 'Limb chains',
+    'showcase.grounding.reset': 'Restore motion defaults',
+    'showcase.grounding.hint': 'Preview only. Horizontal axis is gait progress, vertical axis is support weight.',
     'showcase.module.terrain.title': 'Terrain & Buildings',
     'showcase.module.terrain.desc': 'FBM rolling terrain + all building recipes (switch generator / reseed)',
     'showcase.module.interactables.title': 'Interactables',

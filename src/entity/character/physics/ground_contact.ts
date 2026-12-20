@@ -1,3 +1,4 @@
+import {bodyFormOf} from '../body_form/index.ts'
 import {Quaternion, Vector3} from 'three'
 import {resetBodyEnvironment} from '../../../physics/environment.ts'
 import {queryColliderContacts} from '../../../physics/contact_tracking.ts'
@@ -23,9 +24,19 @@ export const createGroundContact = (
     const _supportVec = new Vector3()
     /* 地面检测排除角色接触：否则对方竖直胶囊的近水平侧面法线会成为 groundNormal，
      * 瞬态坡面投影把水平速度转成垂直速度（翻滚撞人时表现为「跳到对方头顶」），也会误判为着地而站在对方身上 */
-    const buildGroundContacts = (entity: CharacterEntity): GroundContactLike[] =>
-        queryColliderContacts(world, entity.mainCollider, contactTracker.pairsInvolving(entity.mainCollider.handle))
-            .filter(c => collisionCategoryOf(c.otherCollisionGroups) !== 'character')
+    const buildGroundContacts = (entity: CharacterEntity): GroundContactLike[] => {
+        const layout = bodyFormOf(entity.state.config.bodyFormId).skeleton.colliderLayout
+        const contacts: GroundContactLike[] = []
+        for (let i = 0; i < entity.colliders.length; i++) {
+            const spec = layout[i]
+            if (i !== 0 && !(spec?.kind === 'capsule' && spec.groundSupport)) continue
+            const collider = entity.colliders[i]
+            for (const c of queryColliderContacts(world, collider, contactTracker.pairsInvolving(collider.handle))) {
+                if (collisionCategoryOf(c.otherCollisionGroups) !== 'character') contacts.push(c)
+            }
+        }
+        return contacts
+    }
 
     /**
      * 移动支撑携带（**步进前的位置携带**）：对「本帧真实接触支撑某个移动平台」的角色，按平台本帧

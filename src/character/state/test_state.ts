@@ -3,6 +3,7 @@ import type {CombatComponent} from '../combat/types.ts'
 import type {CharacterConfig, CharacterState} from './types.ts'
 import {createCharacterStateMachineData, type CharacterStateMachineData} from './types.ts'
 import {createStaminaState} from '../stamina/runtime.ts'
+import {createCharacterSupportState} from './support.ts'
 
 /** 测试专用：构造最小 CharacterState；生产代码必须走 `createCharacterState` */
 export interface TestCharacterStateOptions {
@@ -16,6 +17,7 @@ export interface TestCharacterStateOptions {
 }
 
 export const createTestCharacterState = (options: TestCharacterStateOptions): CharacterState => ({
+    support: createCharacterSupportState(0),
     identity: {id: options.id ?? 1, isPlayer: options.isPlayer ?? false, rowText: options.rowText ?? ''},
     config: options.config ?? {speed: 6, jumpHeight: 2, scale: 1},
     bodyState: options.bodyState ?? {},

@@ -94,3 +94,12 @@ describe('resolveGroundState', () => {
         expect(next.groundNormal).toEqual({x: 0, y: 0.6, z: 0.8})
     })
 })
+
+it('同法线的多组支撑优先保持原有载客平台', () => {
+    const a = groundedContact(1)
+    const b = {...a, bodyBHandle: BODY_C_HANDLE}
+    for (const contacts of [[a, b], [b, a]]) {
+        const prev = prevState({groundBodyHandle: BODY_C_HANDLE})
+        expect(resolveGroundState(contacts, BODY_A_HANDLE, prev, 1 / 60).groundBodyHandle).toBe(BODY_C_HANDLE)
+    }
+})

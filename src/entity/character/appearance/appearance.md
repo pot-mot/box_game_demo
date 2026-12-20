@@ -50,3 +50,7 @@
 - 非对称网格仅左撇子镜像；右撇子副手不缩放。
 - 共享层禁止 import `body_form/humanoid/` 或任何具体体形实现。
 - 材质与 CanvasTexture 必须经 builder 登记，随 `dispose` 释放。
+
+## 支撑进度与快照
+
+生产动画系统通过 `supportProgress` 提供当前实际采样的移动周期，人形持盾、攻击叠加行走时取下身步态进度。过渡前由姿态处理器还原基础关节，视觉修正不进入 `snapshotJoints`。末端、躯干使用与根一致的插值系数。

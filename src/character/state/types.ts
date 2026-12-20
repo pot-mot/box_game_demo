@@ -7,6 +7,7 @@ import type {CombatSubStrategy, OriginSubStrategy, PeaceSubStrategy} from '../ai
 import type {Handedness} from '../handedness.ts'
 import type {HoldMode} from '../weapon/hold_mode.ts'
 import type {CharacterStaminaState, StaminaConfig} from '../stamina/types.ts'
+import type {CharacterSupportState} from './support.ts'
 
 /**
  * 体形专属状态（不透明键值）：通用层只负责持久化与传递，
@@ -155,6 +156,7 @@ export interface CharacterStateInit {
 }
 
 export interface CharacterState {
+    support: CharacterSupportState
     readonly identity: {
         readonly id: number
         isPlayer: boolean

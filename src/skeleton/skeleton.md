@@ -6,7 +6,7 @@
 - **节点 IK 仅为编辑器工具**：`SkeletonJoint.ik?: {solver: 'ccd' | 'fabrik', chainDepth: number}`。
   配置在**末端节点**上，`resolveIkChain(end, chainDepth)` 向上回溯指定父级段数（默认 2）；
   `solveIkChain` 按 solver 分发到 CCD / FABRIK。**只有骨骼动画编辑器的 Gizmo 拖拽会调用求解器**；
-  生产动画系统写入骨架后不做任何 IK 求解（运行时无 IK，见根 `AGENTS.md` 高危红线）。
+  生产贴地通过独立的 `runtime_ik/` 数学求解器执行，不读取编辑器目标。
 - **骨骼动画组合**：生产运行时统一使用 `body_form/common/skeleton_animation/progress_composition.ts`：
   层级边权重、每关节权重、normal 归一化、additive、coverage/rest、progress 映射与事件。
   旧时间轴 `composition.ts` / `factory.ts` 已删除；编辑器仍可用 clip 预览，但不得作为运行时第二条通路。

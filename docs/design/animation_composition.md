@@ -28,7 +28,7 @@
 11. **叶子可烘焙** — 叶子允许是烘焙 clip。clip 自身的 `duration` 只用于 `progress → 采样时间` 的内部换算；对外只暴露 progress。clip 事件必须转换为 progress 阈值。
 12. **参数只读** — 水平/垂直速度、转向/角速度、瞄准方向、蓄力、持握模式、盾臂、武器类、惯用手等参数由 `character/state` 提供；动画与骨骼只读消费。运行时参数变化只重算进度/权重/采样，**禁止**重烘整身。
 13. **所有体形一致** — humanoid、wolf、horse、wyvern 使用同一组合模型；不存在「兽形只能用单 clip」的例外。
-14. **运行时无 IK** — 组合求值不得做 IK 求解。支撑手、贴地、看向目标等必须在离线阶段烘焙为叶子数据。
+14. **组合与环境适配分离** — 组合树输出基础姿态与支撑意图，持握仍离线烘焙。战斗身体适配及视觉 IK 经独立的[姿态处理阶段](character_grounding.md)执行。
 15. **零分配热路径** — 运行期求值必须预展开组合计划、复用数组/向量，禁止每帧创建 Map/对象字面量。
 16. **确定性** — 相同 `progress + params + 组合版本` 必须产出逐位一致的姿态与事件序列。
 
@@ -87,7 +87,7 @@ interface AnimationLeaf {
 3. 按关节归一化：`pose = Σ(contribution × effectiveWeight) / Σ(effectiveWeight)`。
 4. 无贡献关节回退 rest。
 5. 按确定顺序叠加 additive：`pose = pose ∘ delta × effectiveWeight`（旋转用四元数复合，位置相加）。
-6. 输出 `SkeletonPose`；不得在求值后做 IK。
+6. 输出 `SkeletonPose`；不得将视觉 IK 回写到组合或过渡快照。
 
 ## 5. 进度模型
 
@@ -129,7 +129,7 @@ interface AnimationLeaf {
 - 用播放倍速（`setSpeed` / `walkSpeedScale`）代替步态参数。
 - 在动作内部硬编码上下半身权重。
 - 用 rest 回填稀疏 clip 作为常规组合手段。
-- 运行时 IK 或 IK 目标聚合。
+- 在组合节点中执行 IK 或聚合环境目标。
 - 新增第二条动画数据通路、旁路播放器或按体形 id 分支。
 
 ## 9. 验证

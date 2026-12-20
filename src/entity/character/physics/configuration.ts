@@ -1,5 +1,4 @@
 import {Euler, Quaternion, Vector3} from 'three'
-import {resetObjectRenderPose} from '../../../physics/render_interpolation.ts'
 import {zeroWorldHurtBlock} from '../../../character/hurt_blocks.ts'
 import {refreshStaminaProfile} from '../../../character/stamina/runtime.ts'
 import {bodyFormOf, HUMANOID_BODY_FORM, weaponSelectableFor} from '../body_form/index.ts'
@@ -48,8 +47,8 @@ export const createCharacterConfiguration = (
     registry: Pick<CharacterRegistry,
         'scene' | 'charById' | 'characters' | 'appearanceModels' | 'appearanceSystems' | 'facingAngles'
         | 'debugViews' | 'materialEffects'>,
-    view: Pick<ReturnType<typeof createRenderSync>, 'refreshPlayerLabel' | 'placeDebugBoxes'>,
-    collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildBodyColliders' | 'rebuildEquipmentPhysics'>,
+    view: Pick<ReturnType<typeof createRenderSync>, 'refreshPlayerLabel' | 'placeDebugBoxes' | 'resetRenderState'>,
+    collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildBodyColliders' | 'rebuildEquipmentPhysics' | 'syncCollidersFromNodes'>,
     attacks: Pick<ReturnType<typeof createCombatStep>, 'onAttackEvent'>,
 ) => {
     const {
@@ -105,8 +104,8 @@ export const createCharacterConfiguration = (
         if (model) model.group.quaternion.copy(_facingQuat)
         view.placeDebugBoxes(entity, pos.x, pos.y + halfH, pos.z, yaw)
         /* 编辑态瞬移：重置插值历史，避免从旧位置插值滑行 */
-        resetObjectRenderPose(entity.mesh)
-        resetObjectRenderPose(entity.appearanceGroup)
+        view.resetRenderState(id)
+        if (model) collision.syncCollidersFromNodes(entity, model)
     }
 
     const getFacing = (id: number): number => {
@@ -126,6 +125,8 @@ export const createCharacterConfiguration = (
         entity.mesh.rotation.set(0, yaw, 0)
         const model = appearanceModels.get(id)
         if (model) model.group.rotation.set(0, yaw, 0)
+        view.resetRenderState(id)
+        if (model) collision.syncCollidersFromNodes(entity, model)
         const p = entity.body.translation()
         view.placeDebugBoxes(entity, p.x, p.y, p.z, yaw)
     }
@@ -180,6 +181,7 @@ export const createCharacterConfiguration = (
             /* 脚底原点锚定：先记录旧原点 Y，scale 变更后物理中心按新半高重定位（脚底不动） */
             const bodyPos = entity.body.translation()
             const originY = bodyPos.y - originToCenterY(entity.state.config)
+            view.resetRenderState(id)
             entity.state.config.scale = charCfg.scale
 
             const model = appearanceModels.get(entity.state.identity.id)
@@ -454,8 +456,7 @@ export const createCharacterConfiguration = (
 
         view.refreshPlayerLabel()
         /* 体形重建：新外观节点无插值历史，按重建后的真实位姿初始化 */
-        resetObjectRenderPose(entity.mesh)
-        resetObjectRenderPose(entity.appearanceGroup)
+        view.resetRenderState(id)
         return true
     }
 

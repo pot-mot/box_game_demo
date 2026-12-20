@@ -2,12 +2,14 @@ import type {SkeletonDefinition} from '../../../../../skeleton/anim/serializatio
 import type {ColliderSpec} from '../../common/types.ts'
 import {buildBoneEdges} from '../../common/creature_runtime/skeleton_bones.ts'
 
-/** 马碰撞布局（骨架唯一来源）：竖胶囊 + 桶状横胶囊 + 头颈盒。 */
+/** 马碰撞布局（骨架唯一来源）：前后蹄组胶囊、桶状横胶囊和头颈补形。 */
 export const HORSE_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
-    /* 主碰撞体 = 足底小胶囊；躯干横胶囊沿身体长轴，头部盒跟随颈部 */
-    {nodeId: 'groundCollider', kind: 'capsule', radius: 0.28, halfHeight: 0.02, offsetY: 0},
+    /* 前后蹄组共用左右支撑宽度，腹下保留横向通道 */
+    {nodeId: 'groundCollider', kind: 'capsule', radius: 0.18, halfHeight: 0.18, offsetY: 0},
+    {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.18, halfHeight: 0.18, offsetY: 0},
     {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.3, halfHeight: 0.4, offsetY: 0},
-    {nodeId: 'headCollider', kind: 'box', half: {x: 0.18, y: 0.26, z: 0.3}, offsetY: 0},
+    {nodeId: 'muzzleCollider', kind: 'box', half: {x: 0.14, y: 0.15, z: 0.29}, offsetY: 0},
+    {nodeId: 'headCollider', kind: 'box', half: {x: 0.15, y: 0.28, z: 0.16}, offsetY: 0},
 ]
 
 const I: readonly [number, number, number, number] = [0, 0, 0, 1]
@@ -18,13 +20,14 @@ const QX90: readonly [number, number, number, number] = [Math.SQRT1_2, 0, 0, Mat
  * 马（四足，颈长腿高）骨架：原点在脚底；原点高约 1.9。
  * `body` 为躯干根；向前自胸口竖起 `withers→neck→head`；向后 `tailA→tailB→tailC`。
  * 前肢：hip→knee→fetlock→foot；后肢：hip→knee→hock→foot（飞节反曲）。
- * `bodyCollider` 为物理碰撞节点（单位旋转：竖直胶囊从脚底到背部）。
+ * `bodyCollider` 沿躯干长轴，前后蹄组固定在根节点下。
  */
 export const buildHorseSkeleton = (): SkeletonDefinition => {
     const joints: SkeletonDefinition['joints'] = [
         {id: 'root', name: '根', position: [0, 0, 0], rotation: I},
         {id: 'body', name: '躯干', parentId: 'root', position: [0, 0.95, 0.05], rotation: I},
-        {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: [0, 0.27, 0.05], rotation: I},
+        {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: [0, 0.36, 0.47], rotation: I},
+        {id: 'rearGroundCollider', name: '后蹄组支撑碰撞体', parentId: 'root', position: [0, 0.36, -0.35], rotation: I},
         {id: 'bodyCollider', name: '桶状碰撞体（横胶囊·体长）', parentId: 'body', position: [0, 0, -0.1], rotation: QX90},
         {id: 'torsoCollider', name: '备用躯干碰撞节点', parentId: 'body', position: [0, 0, -0.1], rotation: QX90},
         {id: 'headCollider', name: '头颈碰撞体', parentId: 'neck', position: [0, -0.06, 0.11], rotation: I},
@@ -32,6 +35,7 @@ export const buildHorseSkeleton = (): SkeletonDefinition => {
         {id: 'withers', name: '颈根', parentId: 'body', position: [0, 0.3, 0.42], rotation: I},
         {id: 'neck', name: '颈', parentId: 'withers', position: [0, 0.31, 0.12], rotation: I},
         {id: 'head', name: '头', parentId: 'neck', position: [0, 0.27, 0.21], rotation: I},
+        {id: 'muzzleCollider', name: '吻部碰撞体', parentId: 'head', position: [0, -0.03, 0.24], rotation: I},
         {id: 'mouthMount', name: '口部挂点', parentId: 'head', position: [0, -0.05, 0.4], rotation: I},
         {id: 'earL', name: '左耳', parentId: 'head', position: [-0.1, 0.16, 0.02], rotation: I},
         {id: 'earR', name: '右耳', parentId: 'head', position: [0.1, 0.16, 0.02], rotation: I},

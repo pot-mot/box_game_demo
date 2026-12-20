@@ -1,3 +1,4 @@
+import {SUPPORT_CHAINS} from './skeleton/support.ts'
 import type {Group} from 'three'
 import type {BoxPartPalette} from '../../../../render/box_parts.ts'
 import {buildCharacterSkeletonDefinition, HUMANOID_COLLIDER_LAYOUT, HUMANOID_JOINT_NAME_KEYS} from './skeleton/skeleton.ts'
@@ -29,6 +30,7 @@ export const HUMANOID_BODY_FORM: BodyForm = {
     base: HUMANOID_BASE,
     createState: createHumanoidState,
     skeleton: {
+        support: SUPPORT_CHAINS,
         build: buildCharacterSkeletonDefinition,
         jointNameKeys: HUMANOID_JOINT_NAME_KEYS,
         colliderLayout: HUMANOID_COLLIDER_LAYOUT,

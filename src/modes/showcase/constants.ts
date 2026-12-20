@@ -378,3 +378,11 @@ export const BUILDING_GRID_SPACING = 18
 /** 地形 / 建筑展示相机默认距离（m）与目标高度（m） */
 export const TERRAIN_CAMERA_DISTANCE = 42
 export const TERRAIN_CAMERA_TARGET_Y = 3
+
+/** 贴地展示使用一块可倾斜平台，角色沿坡面等高线行走。 */
+export const GROUNDING_STAGE = {
+    width: 8, depth: 12, thickness: 0.24, height: 1.8, cameraDistance: 6,
+    color: 0x657278, contactColor: 0xffc54a, boneColor: 0x80f7ff,
+    speed: 1.3, limit: 2, spawnClearance: 0.1, normalLength: 0.28,
+    maxSlope: 20, defaultSlope: 8, sampleCount: 100, hudInterval: 0.1,
+} as const

@@ -1,3 +1,4 @@
+import {createPoseProcessing} from '../pose_processing/system.ts'
 import type {Object3D, Scene} from 'three'
 import type {SharedWorld} from '../../../physics/world.ts'
 import {type ContactTracker, createContactTracker} from '../../../physics/contact_tracking.ts'
@@ -53,6 +54,7 @@ export const createCharacterRegistry = (scene: Scene, shared: SharedWorld) => {
     const materialEffects = new Map<number, ReturnType<typeof createMaterialEffects>>()
 
     return {
+        processing: createPoseProcessing(shared),
         scene, shared, world, characters, aiMap, bodyCharMap, charById, meshBodyHandle, aiTargetDirs,
         appearanceModels, appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates,
         shields, debugViews, equipmentColliderSpecs, debugVisibility, events, panelInfos, contactTracker,

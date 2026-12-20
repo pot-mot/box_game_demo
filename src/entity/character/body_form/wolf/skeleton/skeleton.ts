@@ -2,11 +2,12 @@ import type {SkeletonDefinition} from '../../../../../skeleton/anim/serializatio
 import type {ColliderSpec} from '../../common/types.ts'
 import {buildBoneEdges} from '../../common/creature_runtime/skeleton_bones.ts'
 
-/** 狼碰撞布局（骨架唯一来源）：竖胶囊 + 躯干横胶囊 + 头部盒。 */
+/** 狼碰撞布局（骨架唯一来源）：前后足组胶囊、躯干横胶囊和头部盒。 */
 export const WOLF_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
-    /* 主碰撞体 = 足底小胶囊：保证四足落地；躯干 / 头使用贴合体形的横胶囊与盒 */
-    {nodeId: 'groundCollider', kind: 'capsule', radius: 0.16, halfHeight: 0.02, offsetY: 0},
-    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.22, halfHeight: 0.28, offsetY: 0},
+    /* 前后足组分别参与接地；躯干 / 头使用贴合体形的横胶囊与盒 */
+    {nodeId: 'groundCollider', kind: 'capsule', radius: 0.12, halfHeight: 0.02, offsetY: 0},
+    {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.12, halfHeight: 0.02, offsetY: 0},
+    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.2, halfHeight: 0.3, offsetY: 0},
     {nodeId: 'headCollider', kind: 'box', half: {x: 0.12, y: 0.13, z: 0.2}, offsetY: 0},
 ]
 
@@ -17,16 +18,17 @@ const QX90: readonly [number, number, number, number] = [Math.SQRT1_2, 0, 0, Mat
 /**
  * 狼（四足）骨架：原点在脚底；`body` 为躯干根，向前接 `neck→head→jaw`（口部武器挂点 `mouthMount`），
  * 向后接 `tailA→tailB→tailC`；四肢各三段（hip/knee/foot），耳部两节用于程序化抖动。
- * `bodyCollider` 为物理碰撞节点（**单位旋转**：竖直胶囊从脚底到背部，保证脚不沉地），不参与动画关键帧。
+ * `bodyCollider` 为物理碰撞节点（沿躯干长轴，接地由前后足组承担），不参与动画关键帧。
  */
 export const buildWolfSkeleton = (): SkeletonDefinition => {
     const joints: SkeletonDefinition['joints'] = [
         {id: 'root', name: '根', position: [0, 0, 0], rotation: I},
         {id: 'body', name: '躯干', parentId: 'root', position: [0, 0.45, 0.05], rotation: I},
-        {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: [0, 0.18, 0.05], rotation: I},
+        {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: [0, 0.14, 0.29], rotation: I},
+        {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: [0, 0.14, -0.13], rotation: I},
         {id: 'bodyCollider', name: '躯干碰撞体（横胶囊·体长）', parentId: 'body', position: [0, 0, 0], rotation: QX90},
         {id: 'torsoCollider', name: '备用躯干碰撞节点', parentId: 'body', position: [0, 0, -0.1], rotation: QX90},
-        {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: [0, 0.02, -0.09], rotation: I},
+        {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: [0, 0.04, 0.17], rotation: I},
 
         {id: 'neck', name: '颈', parentId: 'body', position: [0, 0.1, 0.3], rotation: I},
         {id: 'head', name: '头', parentId: 'neck', position: [0, 0.05, 0.16], rotation: I},

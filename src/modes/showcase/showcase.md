@@ -157,3 +157,7 @@ src/modes/showcase/
   - `src/entity/interactable/behaviors.test.ts` — 升降梯 `F` 停止 / 继续 / 端点反向、暂停不推进、信号清除暂停、提示随状态。
   - `src/modes/showcase/modules.test.ts` — 注册表与 `SHOWCASE_MODULE_IDS` 一一对应、标题/说明可本地化、id 唯一。
   - `src/modes/showcase/menu.test.ts` — 每个子模块渲染一张卡片、点击触发 `onSelect`、show/hide/dispose。
+
+## 角色贴地与碰撞
+
+`modules/grounding.ts` 复用生产角色世界和固定步进器，在独立斜面上切换四体形、坡度及往返行走。青线显示当前肢体链，黄线显示末端法线和局部锚点偏差。通过共享显示控制查看物理碰撞和战斗判定。`GroundingHud.vue` 按体形支撑链顺序选择肢体，调整支撑比例和相位，曲线与生产采样器共用。调整仅用于本场景预览，离开时释放，不修改作者文件或存档。

@@ -4,7 +4,7 @@
 
 - `index.ts`：碰撞体可视化胶囊（`createCharacterMesh` / `updateCharacterMesh`）与尺寸常量。
 - `debug_view.ts`：角色调试可视化基本能力 `createCharacterDebugView(scene, model)`，统一创建并同步：
-  - 碰撞箱（模型自带 `colliderMeshes`）；
+  - 碰撞箱（复用模型的 `colliderMeshes`，物理世界由 `render_sync.ts` 按真实 Rapier 位置与旋转反算局部变换，拾取胶囊透明以免重复）；
   - 攻击箱（当前武器 / 副手武器攻击箱 + 远程弹丸预览）；
   - 受击箱（受击子块，缺失时回退身体盒）；
   - 攻击检测区（橙色近战检测箱 / 远程射程圆环）；

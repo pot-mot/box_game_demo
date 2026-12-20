@@ -62,6 +62,11 @@ export const createColliderSync = (
     const _localColliderEuler = new Euler()
     const _localColliderScale = new Vector3(1, 1, 1)
 
+    const bodyToFacing = new Matrix4()
+    const inverseBody = new Quaternion()
+    const centerOffset = new Vector3()
+    const bodyPosition = new Vector3()
+    const bodyRotation = new Quaternion()
     const syncColliderFromNode = (
         collider: RAPIER.Collider | undefined,
         group: Object3D | undefined,
@@ -74,8 +79,10 @@ export const createColliderSync = (
         if (collider === undefined || group === undefined) return
         group.updateWorldMatrix(true, false)
         rootGroup.updateWorldMatrix(true, false)
+        /* 刚体锁定旋转；模型根的真实世界朝向必须烘入碰撞体相对变换。 */
         _rootInv.copy(rootGroup.matrixWorld).invert()
         _relMatrix.multiplyMatrices(_rootInv, group.matrixWorld)
+        _relMatrix.premultiply(bodyToFacing)
         if (localOffset !== undefined || localRotation !== undefined) {
             _localColliderEuler.set(localRotation?.x ?? 0, localRotation?.y ?? 0, localRotation?.z ?? 0, 'XYZ')
             _localColliderQuat.setFromEuler(_localColliderEuler)
@@ -89,16 +96,24 @@ export const createColliderSync = (
         _colliderPos.setFromMatrixPosition(_relMatrix)
         _colliderQuat.setFromRotationMatrix(_relMatrix)
         /* 模型根（脚底）→ 刚体中心：Y 平移 -centerY；模型根均匀缩放 scale 需还原到节点局部 */
-        collider.setTranslationWrtParent({
-            x: _colliderPos.x * scale,
-            y: _colliderPos.y * scale - centerY,
-            z: _colliderPos.z * scale,
-        })
-        collider.setRotationWrtParent({x: _colliderQuat.x, y: _colliderQuat.y, z: _colliderQuat.z, w: _colliderQuat.w})
+        _colliderPos.multiplyScalar(scale).addScaledVector(centerOffset, centerY)
+        collider.setTranslationWrtParent(_colliderPos)
+        collider.setRotationWrtParent(_colliderQuat)
+        // 相对变换在下一个物理步才传播。立即同步世界姿态，供本步查询和调试使用。
+        collider.setTranslation(_colliderPos.applyQuaternion(bodyRotation).add(bodyPosition))
+        collider.setRotation(_colliderQuat.premultiply(bodyRotation))
     }
 
     /** 用体形碰撞节点相对模型根的变换驱动全部碰撞体；缺省节点时保留静态拼接。 */
     const syncCollidersFromNodes = (entity: CharacterEntity, model: CreatureModel): void => {
+        // mesh 仅含游戏偏航，排除展示根的翻滚和倒地旋转。刚体初始旋转只抵消一次。
+        const rotation = entity.body.rotation()
+        const position = entity.body.translation()
+        bodyPosition.set(position.x, position.y, position.z)
+        bodyRotation.set(rotation.x, rotation.y, rotation.z, rotation.w)
+        inverseBody.copy(bodyRotation).invert()
+        centerOffset.set(0, -1, 0).applyQuaternion(inverseBody)
+        bodyToFacing.makeRotationFromQuaternion(inverseBody.multiply(entity.mesh.quaternion))
         const layout = bodyFormOf(entity.state.config.bodyFormId).skeleton.colliderLayout
         const scale = entity.state.config.scale
         const centerY = originToCenterY(entity.state.config)

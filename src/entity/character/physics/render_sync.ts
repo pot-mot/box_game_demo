@@ -1,3 +1,4 @@
+import {Quaternion} from 'three'
 import {applyRenderPose, captureObjectRenderPose, resetObjectRenderPose} from '../../../physics/render_interpolation.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {DYING_DURATION} from '../../../character/state_machine/states/dying.ts'
@@ -22,7 +23,7 @@ const _debugAttackOptions = {ranged: false, offhandEnabled: true, projectileRadi
 /** 真实位置、插值历史、选中状态、调试显示与列表文案。 */
 export const createRenderSync = (
     registry: Pick<CharacterRegistry,
-        'characters' | 'aiMap' | 'charById' | 'appearanceModels' | 'facingAngles' | 'debugViews'
+        'processing' | 'characters' | 'aiMap' | 'charById' | 'appearanceModels' | 'facingAngles' | 'debugViews'
         | 'debugVisibility' | 'events' | 'panelInfos'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks'>,
     input: Pick<ReturnType<typeof createPlayerInput>, 'getPlayerCharacter'>,
@@ -60,11 +61,12 @@ export const createRenderSync = (
     const syncTrueTransforms = (): void => {
         for (const entity of characters) {
             if (entity.state.combat.isDead) continue
+            registry.processing.get(entity)?.restoreGameplay()
             const pos = entity.body.translation()
             /* 实体原点在脚底：物理中心回退半高得到原点 Y */
             const originY = pos.y - originToCenterY(entity.state.config)
             entity.mesh.position.set(pos.x, originY, pos.z)
-            /* 碰撞箱可视化随身体朝向旋转（物理碰撞体为竖直胶囊，旋转对称不受影响） */
+            /* 物理补形使用纯偏航，避免混入展示根的翻滚旋转 */
             entity.mesh.rotation.set(0, facingAngles.get(entity.state.identity.id) ?? 0, 0)
             entity.appearanceGroup.position.set(pos.x, originY, pos.z)
         }
@@ -79,10 +81,30 @@ export const createRenderSync = (
         }
     }
 
+    const parentRotation = new Quaternion()
+    /** 真实物理形状按刚体世界姿态显示，抵消父关节上的视觉修正。 */
+    const syncColliderDebug = (entity: CharacterEntity): void => {
+        const id = entity.state.identity.id
+        if (!debugViews.get(id)?.isVisible('collision')) return
+        const meshes = appearanceModels.get(id)?.colliderMeshes
+        if (!meshes) return
+        for (let i = 0; i < meshes.length; i++) {
+            const mesh = meshes[i]
+            const collider = entity.colliders[i]
+            if (!mesh.parent || !collider) continue
+            const p = collider.translation()
+            const q = collider.rotation()
+            mesh.parent.worldToLocal(mesh.position.set(p.x, p.y, p.z))
+            mesh.parent.getWorldQuaternion(parentRotation)
+            mesh.quaternion.set(q.x, q.y, q.z, q.w).premultiply(parentRotation.invert())
+        }
+    }
+
     /** 渲染帧：按 alpha 写插值后的可视变换（无历史时回退真实变换） */
     const syncPositions = (alpha = 1): void => {
         for (const entity of characters) {
             if (entity.state.combat.isDead) continue
+            registry.processing.get(entity)?.render(alpha)
             if (!applyRenderPose(entity.mesh, alpha)) {
                 const pos = entity.body.translation()
                 const originY = pos.y - originToCenterY(entity.state.config)
@@ -93,13 +115,14 @@ export const createRenderSync = (
                 /* 无插值历史（首帧 / 编辑暂停 / 体形重建）：位置跟随 mesh，姿态保留 update 写入的真实值 */
                 entity.appearanceGroup.position.copy(entity.mesh.position)
             }
+            syncColliderDebug(entity)
             if (entity.state.timers.isDying) {
                 /* 死亡渐隐以选中态不透明度为基线：未选中角色基线为 0（全程不可见，
                  * 避免覆写选中态透明度导致胶囊在死亡时冒出）；选中角色自胶囊固有透明度渐隐 */
                 const fade = 1 - entity.state.timers.dyingTimer / DYING_DURATION
                 const selected = entity.state.identity.id === selectedId
                 const collision = debugViews.get(entity.state.identity.id)?.isVisible('collision') === true
-                const base = collision
+                const base = collision && !appearanceModels.get(entity.state.identity.id)?.colliderMeshes.length
                     ? (selected ? COLLIDER_MESH_OPACITY : COLLIDER_MESH_OPACITY_UNSELECTED)
                     : 0
                 const mat = entity.mesh.material
@@ -156,7 +179,7 @@ export const createRenderSync = (
         const collision = view?.isVisible('collision') === true
         entity.mesh.visible = collision || entity.wireframe !== undefined
         const selected = entity.state.identity.id === selectedId
-        const opacity = collision
+        const opacity = collision && !appearanceModels.get(entity.state.identity.id)?.colliderMeshes.length
             ? (selected ? COLLIDER_MESH_OPACITY : COLLIDER_MESH_OPACITY_UNSELECTED)
             : 0
         const mat = entity.mesh.material
@@ -218,6 +241,7 @@ export const createRenderSync = (
         const inScope = !debugFocusedOnly || id === selectedId
         for (const kind of CHARACTER_DEBUG_VIEWS) view?.setVisible(kind, inScope && debugVisibility[kind])
         applyCollisionVisual(entity)
+        syncColliderDebug(entity)
     }
 
     const refreshSelectionVisibility = (): void => {
@@ -244,6 +268,7 @@ export const createRenderSync = (
     const resetRenderState = (id: number): void => {
         const entity = charById.get(id)
         if (entity === undefined) return
+        registry.processing.reset(entity)
         resetObjectRenderPose(entity.mesh)
         resetObjectRenderPose(entity.appearanceGroup)
     }

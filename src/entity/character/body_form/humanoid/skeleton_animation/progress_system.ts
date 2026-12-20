@@ -1,3 +1,4 @@
+import {ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 import type {BoneEventRecord} from '../../../../../skeleton/anim/types.ts'
 import {isAttackState} from '../../../../../character/state_machine/types.ts'
 import type {AppearanceSystem, AppearanceSystemOptions, CreatureModel} from '../../../appearance/types.ts'
@@ -43,8 +44,10 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
     let blendT = 0
     let lastProgress = 0
     let lastHolding = false
+    let supportProgress: number | undefined
 
     return {
+        get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
             if (bridge === undefined || currentModel !== model) {
                 bridge = createCharacterSkeletonBridge(model, buildCharacterSkeletonDefinition())
@@ -53,6 +56,9 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 blendFrom = null
             }
             const frame = resolveHumanoidFrame(state, ctx)
+            supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
+                : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= ENGAGED_WALK_MIN_SPEED
+                    && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined
             if (frame.key !== currentKey) {
                 blendFrom = currentKey === undefined ? null : snapshotJoints(model)
                 blendT = 0

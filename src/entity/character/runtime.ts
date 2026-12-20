@@ -4,6 +4,7 @@ import type {CharacterEntity, CharacterState} from '../../character/types.ts'
 import type {CharacterStateInit} from '../../character/state/types.ts'
 import type {CharacterStateMachine} from '../../character/state_machine/types.ts'
 import {createStaminaState} from '../../character/stamina/runtime.ts'
+import {createCharacterSupportState} from '../../character/state/support.ts'
 
 /** 引擎句柄：只存运行时对象，不进入 CharacterState */
 export interface CharacterRuntimeHandles {
@@ -42,6 +43,7 @@ export type {CharacterStateInit}
 
 /** 由生成参数构造唯一权威 state；物理/交互/动画初值集中在此，避免散落默认值 */
 export const createCharacterState = (init: CharacterStateInit): CharacterState => ({
+    support: createCharacterSupportState(0),
     identity: {
         id: init.id,
         isPlayer: init.isPlayer,

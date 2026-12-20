@@ -1,3 +1,4 @@
+import {SUPPORT_CHAINS} from './skeleton/support.ts'
 import type {Group} from 'three'
 import type {BodyAppearance, BodyForm} from '../../body_form/common/types.ts'
 import {createCreatureAppearance, createCreatureModel} from '../common/creature_runtime/model.ts'
@@ -26,6 +27,7 @@ export const HORSE_BODY_FORM: BodyForm = {
     base: HORSE_BASE,
     createState: createHorseState,
     skeleton: {
+        support: SUPPORT_CHAINS,
         build: buildHorseSkeleton,
         colliderLayout: HORSE_COLLIDER_LAYOUT,
         hurtProfile: HORSE_HURT_BLOCKS,

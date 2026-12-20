@@ -53,7 +53,7 @@ export const createCharacterLifecycle = (
         | 'previousFacingAngles' | 'smoothedTurnRates' | 'shields' | 'debugViews' | 'equipmentColliderSpecs'
         | 'events' | 'panelInfos' | 'materialEffects'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'getSelectedId' | 'forgetSelection' | 'select' | 'refreshPlayerLabel' | 'placeDebugBoxes' | 'applyDebugVisibility'>,
-    collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildEquipmentPhysics'>,
+    collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildEquipmentPhysics' | 'syncCollidersFromNodes'>,
     attacks: Pick<ReturnType<typeof createCombatStep>, 'onAttackEvent' | 'endAttack'>,
 ) => {
     const {
@@ -409,7 +409,10 @@ export const createCharacterLifecycle = (
         }
         entity.state.combat.maxHealth = saveConfig.maxHealth
         entity.state.combat.health = opts?.health ?? saveConfig.maxHealth
-        if (quat) entity.body.setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w }, true)
+        if (quat) {
+            entity.body.setRotation(quat, true)
+            if (model) collision.syncCollidersFromNodes(entity, model)
+        }
         /* spawnEntity 之后 maxHealth/health 才被覆盖，需再次刷新列表行 */
         view.refreshPlayerLabel()
         return {id: entity.state.identity.id}

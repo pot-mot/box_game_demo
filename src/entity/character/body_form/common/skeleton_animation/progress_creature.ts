@@ -322,10 +322,12 @@ export const createCreatureProgressSystem = (
     let blendT = 0
     let lastProgress = 0
     let lastHolding = false
+    let supportProgress: number | undefined
     let walkElapsed = 0
     let walkState: CharacterStateName | undefined
 
     return {
+        get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
             const isWalk = (walkStatesOf(config) as readonly CharacterStateName[]).includes(state)
             if (isWalk) {
@@ -343,6 +345,8 @@ export const createCreatureProgressSystem = (
                 blendFrom = null
             }
             const frame = resolveCreatureFrame(state, ctx, config, isWalk ? walkElapsed : undefined)
+            supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
+                : undefined
             if (frame.key !== currentKey) {
                 blendFrom = currentKey === undefined ? null : snapshotJoints(model)
                 blendT = 0

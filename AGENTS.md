@@ -105,7 +105,7 @@
 
 这些规则漏了会引发跨模块、难定位的故障，故始终在场；细节见对应模块文档。
 
-- **运行时无 IK（最高级标准）** — 生产动画一律使用离线预烘焙的关节轨道（支撑手烘焙 `pnpm bake:support-hands`、基础状态预组合、攻击段作者数据），动画系统写入骨架后**不得**再做任何 IK 求解、IK 目标聚合或读取节点 `ik.target`。`ik.ts` 的求解器只服务骨骼动画编辑器的 Gizmo 拖拽；`JointIkConfig` 只保留 `solver` / `chainDepth`。新增「手部贴附 / 脚部贴地 / 看向目标」等需求时必须在烘焙阶段生成 clip，禁止在运行时临时求解。见 [`src/skeleton/skeleton.md`](src/skeleton/skeleton.md)。
+- **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图，双手持握继续离线烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。编辑器节点 IK 和生产任务分离。见 [贴地设计](docs/design/character_grounding.md)。
 - **每帧瞬态施力 / 单一步进器** — Rapier `addForce` 不在 `step` 后自动清除。任何自建 `SharedWorld` 必须逐物理子步 `clearAllForces`；**独立持世界一律经 `physics/fixed_step.ts` 的 `createFixedStepStepper`**，严禁手写 `world.step` / `eventBus.drain` 子步循环（曾因漏清力导致角色跳跃后无限升空）。见 [`src/physics/physics.md`](src/physics/physics.md)。
 - **地面接触法线** — 必须经 `physics/contact_tracking.ts` 的 `queryColliderContacts` 取，禁止直接用 `Collider.contactCollider`（同时接触地面与箱/交互物会返回被污染法线）。
 - **角色主碰撞体是胶囊（禁用平底 cuboid 触地）**；补形碰撞体可用横胶囊 / 悬空盒（平底 cuboid 跨 trimesh 棱线会被幽灵法线卡死）；地形一律 `RAPIER.ColliderDesc.trimesh`；**heightfield 与 `FIX_INTERNAL_EDGES` 禁用**。
@@ -129,7 +129,7 @@ src/
 ├── i18n/                        # 国际化（强类型文案表 MainLocale + 领域片段 locales/）
 ├── character/                   # 角色领域模型：state / ai_strategy / interaction / weapon / combat / armor / state_machine / handedness
 ├── entity/
-│   ├── character/               # 角色实体（body_form/common + 体形分包 / appearance / combat / projectile / physics / ai / combat_vfx / ui）
+│   ├── character/               # 角色实体（body_form/common + 体形分包 / appearance / pose_processing / combat / projectile / physics / ai / combat_vfx / ui）
 │   ├── skeleton/                # 通用骨架实体与编辑可视化（人形无关，预设外部注入）
 │   ├── interactable/            # 交互物实体系统（行为 + 信号联动 + 可破坏 + 网格 + 编辑面板）
 │   ├── item/                    # 掉落物实体（固定传感器，装配层注入真实物品模型，固定步漂浮与自转，拾取经交互）
@@ -199,6 +199,8 @@ src/
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |
 | AI 行为原点策略（设计记录，已实现） | [`docs/design/ai_origin_strategy.md`](docs/design/ai_origin_strategy.md) | 调整原点策略 / 追击半径设计前 |
 | 箱庭重构 + 生成对齐（设计，未实现） | [`docs/design/diorama.md`](docs/design/diorama.md) | 移除建筑箱庭 / 实现组合式箱庭 / 调整生成对齐前 |
+| 姿态处理 | [`src/entity/character/pose_processing/pose_processing.md`](src/entity/character/pose_processing/pose_processing.md) | 支撑意图、关节求解、锁脚、视觉分级 |
+| 角色贴地、运行时 IK 与非人形碰撞（实施中） | [`docs/design/character_grounding.md`](docs/design/character_grounding.md) | 调整姿态分层、支撑肢体、碰撞布局与运行时 IK 规范前 |
 | 固定物理步 + 渲染插值 + 相机去平滑（设计记录，已实现） | [`docs/design/fixed_step_interpolation.md`](docs/design/fixed_step_interpolation.md) | 调整物理步进 / 角色位移抖动 / 相机跟随前 |
 
 > 文档状态标记：`当前实现`（默认，描述现状）/ `设计记录`（可能未实现）。已完成的执行计划与旧设计不再保留在活跃索引中。

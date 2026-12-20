@@ -5,6 +5,8 @@
 
 ## 约定
 
+- 人形双脚在水平偏移超过 12 cm（原始比例）时渐进松开。行走支撑期较长，允许旧锚点完全释放后在当前位置重新踩实。
+
 - **自包含**：状态、骨架、受击块、模型、装配、姿态、动画系统、基础/攻击 clip、支撑手烘焙、护甲/肢体网格、
   装备模组均在本目录。
 - **模型工厂**：`createCharacterModel(config, faction, plan)` 必须显式接收 `BodyForm`；
@@ -24,7 +26,7 @@
   编译器禁止补恒等轨道。
 - **支撑手离线烘焙**：攻击与基础状态的左肩/左肘轨来自 `clips/generated/`；生成器 `scripts/bake_support_hands.mjs`，
   命令 `pnpm bake:support-hands`。基础与攻击支撑手都作为独立组合层参与求值。
-  生产运行动画只采样预烘焙 clip，**无运行时 IK**（节点 IK 仅服务骨骼编辑器 Gizmo）。
+  基础动画使用预烘焙 clip，地面适配在组合外执行，节点 IK 仅服务骨骼编辑器 Gizmo。
 - **falling 参数化**：腿部不再按速度档烘焙，由 `horizontalSpeed` / `verticalSpeed` 在进度组合中实时求值。
 - **跑步 / 飞行**：`sprinting` 为更大步幅与摆臂的循环步态；`flying` 为双臂侧后掠、双腿下垂的悬停轮廓。两者均纳入 `HUMANOID_CLIP_STATE_META` 与 `BASE_POSE_SAMPLERS`，并随展示模式动作下拉提供。
 - **默认武器**：`defaultWeaponLoadout = {main_hand: 'unarmed', off_hand: 'unarmed'}`，新建人形双手均填充空手；武器下拉中空手固定排在近战首位，副手下拉不允许空槽。

@@ -32,7 +32,7 @@ interface NormalVote {
     y: number
     z: number
     count: number
-    /** 首个贡献该法线簇的对方刚体 handle（供移动平台携带判定） */
+    /** 该法线簇优先保留原有支撑，其次选最小刚体 handle（供移动平台携带判定） */
     handle: number
 }
 
@@ -67,6 +67,9 @@ export const resolveGroundState = (
             group.y += ny
             group.z += nz
             group.count++
+            if (otherHandle === prev.groundBodyHandle || (group.handle !== prev.groundBodyHandle && otherHandle < group.handle)) {
+                group.handle = otherHandle
+            }
         } else {
             groups.push({x: nx, y: ny, z: nz, count: 1, handle: otherHandle})
         }

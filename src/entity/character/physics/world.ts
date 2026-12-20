@@ -199,6 +199,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         ground.separateCharacters()
         player.finishStep()
         attacks.updateBullets(dt)
+        registry.processing.finish(characters, player.getPlayerCharacter())
 
         for (let i = characters.length - 1; i >= 0; i--) {
             if (characters[i].state.combat.isDead) life.remove(characters[i].state.identity.id)

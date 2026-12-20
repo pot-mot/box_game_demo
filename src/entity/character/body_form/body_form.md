@@ -56,7 +56,7 @@
   模型只负责生命周期与换装，不再生成统一占位色块。
 - `skeleton_animation/progress_creature.ts`：`defineCreatureProgressAnimation(config)` / `createCreatureProgressSystem(config)`
   （基础 / 攻击 clip 作为进度组合叶子；行走 / 游泳按 `walkSpeedScale(horizontalSpeed)`；攻击 hitbox 事件；
-  转向 / 瞄准 additive 层；falling 垂直速度收腿；播放后 `model.updateDeform()`；**不执行运行时 IK**）。
+  转向 / 瞄准 additive 层；falling 垂直速度收腿；播放后 `model.updateDeform()`；基础组合不求 IK，地形修正在独立姿态阶段执行）。
 - `skeleton_animation/form_animation.ts`：编辑器 clip 预览类型与 `FormAnimation` 接口；运行时不再使用 clip player。
 - `skeleton_animation/authored_attack.ts`：跨体形作者攻击数据格式与编译器（`AuthoredAttackClip`）。
 - **循环动画接缝**：`idle` / `walking` / `sprinting` / `swimming` / `floating` / `flying` / `falling` / `blocking` 等
@@ -81,7 +81,7 @@
 - `base`：`size` / `centerOffsetY` / `eyeHeight` / `baseHealth` / `baseDefense` / `baseAttack` /
   `baseMoveSpeedMultiplier` / `basePoise` / `animation`。读取尺寸 / 眼高一律走 `base`（或 `common/geometry.ts` 派生函数）。
 - `createState`：由 `body_form/<form>/state/runtime.ts` 提供，构造该体形的具体 `CharacterState`；生产生成只走此入口。
-- `skeleton`：`build` / `jointNameKeys?` / `colliderLayout` / `hurtProfile`。
+- `skeleton`：`build` / `jointNameKeys?` / `support?` / `colliderLayout` / `hurtProfile`。
 - `equipmentModules`：由槽位 + 单件装备批量化生成；单件 `mounts` 的关节必须是槽位白名单子集。
 - `weapons`：该体形拥有的全部武器；`weaponSelectableFor(form, weapon) = weapon.formId === form.id`。
 - `defaultWeaponLoadout`：每个武器槽 `bodyPart → 天然默认武器 id`；缺失 / 非法槽位加载时回填。
@@ -159,7 +159,9 @@
 
 ## 四足 / 双足生物碰撞布局
 
-- 主碰撞体（`colliderLayout[0]`）是**足底小胶囊**，保证四足 / 双足稳定落地。
+- 主碰撞体（`colliderLayout[0]`）是**足底小胶囊**，保证稳定落地；狼和马以前后各一组胶囊形成固定支撑跨度，腹下保留通道。
 - 躯干使用沿身体长轴的横胶囊或盒，头部使用随颈 / 头关节的盒；节点分别挂在 `body` / `neck` / `head`，随动画姿态贴合。
 - `groundCollider` 节点挂在 `root`，只负责地面接触；不随躯干俯仰摆动。
-- 调试碰撞可视化按 `ColliderSpec.kind` 使用胶囊或盒几何，角度由骨骼节点旋转驱动。
+- 调试碰撞可视化按 `ColliderSpec.kind` 使用胶囊或盒几何，运行时调试显示读取 Rapier 世界变换，骨骼编辑预览沿用节点姿态。
+
+- `skeleton/support.ts` 声明从近端到接触端的连续链、局部接触偏移、弯曲方向、行走/奔跑相位偏移和支撑比例。可按链配置松脚距离 `holdDistance` 和长支撑期重新落脚开关 `replant`。新体形通过 `skeleton.support` 注册，无声明时跳过肢体求解。飞龙的翼根、尾根补形随游戏骨架，翼爪参与对角支撑；天然武器命中挂点占用的链让出支撑控制。

@@ -113,7 +113,7 @@ const applyRootPose = (entity: CharacterEntity, model: CreatureModel, newAngle: 
 /** 推进动画与根姿态，再同步碰撞、挂点和调试图形。 */
 export const createPoseStep = (
     registry: Pick<CharacterRegistry,
-        'charById' | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails'
+        'processing' | 'charById' | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails'
         | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
@@ -342,6 +342,7 @@ export const createPoseStep = (
         }
         facingAngles.set(entity.state.identity.id, newAngle)
         applyRootPose(entity, model, newAngle)
+        registry.processing.get(entity)?.updateBody(dt, appearanceSystems.get(entity.state.identity.id)?.supportProgress)
 
         /* 受击子块世界化（动画 + 根姿态之后；命中检定读取 entity.hurtBlocks） */
         collision.refreshHurtBlocks(entity, model)
@@ -369,6 +370,7 @@ export const createPoseStep = (
         if (!model || !sys) return
         const state = entity.stateMachine.currentState
         const segment = state === 'attacking' || state === 'air_attacking' ? entity.state.combat.activeSegment : undefined
+        registry.processing.prepare(entity, model)
         const trailActive = advanceAnimation(entity, dt, model, sys, segment)
         updateFacingAndMounts(entity, dt, model, aiCtx, segment !== undefined)
 

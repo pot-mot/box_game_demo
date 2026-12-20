@@ -38,12 +38,12 @@
 
 `world.test.ts` 通过公开接口验证跨步输入、删除回调与选中状态、缩放和体形切换后的物理与渲染同步。`clear_bullets.test.ts` 同时创建两套场景与物理世界，验证后建世界不会接管原世界的攻击、弹丸或清理操作。
 
-## 碰撞箱（两半胶囊）与受击子块
+## 碰撞箱与受击子块
 
 体形与装备扩展碰撞体统一使用零摩擦并按较小值合并（`Min`）。默认平均规则会引入墙面摩擦，使持续顶墙的角色在空中下落变慢。此设置也适用于地面和斜坡，移动平台仍由 `applySupportCarry` 携带角色。
 
-- 角色物理碰撞体由**体形骨架**（`BodyForm.skeleton.colliderLayout`）声明：人形 = 上/下半身两个半胶囊（竖直拼接等价原单胶囊），均 density 0、类别 `character`。实体持有 `colliders: RAPIER.Collider[]`（`mainCollider = colliders[0]`，地面/分离沿用首个）；改 scale 或换体形时按 `skeleton.colliderLayout` 重建。
-- 每帧在动画 + 根姿态之后，`syncCollidersFromNodes(entity, model)` 用碰撞节点 `lowerBodyCollider` / `upperBodyCollider` **相对模型根**的变换（`inv(rootWorld)·nodeWorld`，排除模型根朝向/姿势，静止与竖直拼接等价、随动画联动、不与翻滚/倒地耦合）写 `collider.setTranslationWrtParent/setRotationWrtParent`；俯卧游泳时由 `pose_step.ts` 让两节点前倾 → 碰撞箱俯卧；该前倾只对 `uprightRoot !== false` 的竖直体形施加，俯卧体形（狼 / 马 / 飞龙）跳过。
+- 角色物理碰撞体由**体形骨架**（`BodyForm.skeleton.colliderLayout`）声明：人形 = 上/下半身两个半胶囊（竖直拼接等价原单胶囊），均 density 0、类别 `character`。实体持有 `colliders: RAPIER.Collider[]`（`mainCollider = colliders[0]`，接地汇总首个及 `groundSupport` 胶囊，角色分离按角色对去重）；改 scale 或换体形时按 `skeleton.colliderLayout` 重建。
+- 每帧在动画 + 根姿态之后，`syncCollidersFromNodes(entity, model)` 用碰撞节点 `lowerBodyCollider` / `upperBodyCollider` **相对模型根**的变换（`inv(rootWorld)·nodeWorld`，排除展示根姿势，再施加游戏偏航并抵消刚体已有旋转，静止与竖直拼接等价、随动画联动、不与翻滚/倒地耦合）写 `collider.setTranslationWrtParent/setRotationWrtParent`；俯卧游泳时由 `pose_step.ts` 让两节点前倾 → 碰撞箱俯卧；该前倾只对 `uprightRoot !== false` 的竖直体形施加，俯卧体形（狼 / 马 / 飞龙）跳过。
 - **受击子块**（纯数学，不建物理体）：`refreshHurtBlocks` 按 `BodyForm.skeleton.hurtProfile`（人形 12 块）只用关节矩阵 + 骨架声明的 `shape.half` / `offsetLocal` 世界化到 `entity.hurtBlocks`；**不读取 appearance 部件几何**，保证外观不能反向影响判定。供近战 OBB / 远程点 / 爆炸球检定（见 [`../../combat/combat.md`](../../../character/combat/combat.md)）。
 - 区域（area）重叠采样取刚体全部碰撞体的世界 AABB 并集（兼容多碰撞体）。
 
@@ -61,3 +61,7 @@
 - **编辑模式 / 非固定插值路径必须避开旧插值历史**：角色 `add()` / `setBodyForm()` / `setTransform()` 会初始化 `render_interpolation` 历史，若编辑执行时只调用 `syncPositions()` 而不 `captureRenderState()`，模型会停在初始化位姿，而刚体与骨骼继续运动（表现为失重 / 模型停住 / 闪现）。正确时序：物理步后 `syncTrueTransforms()` → `characterSystem.update(dt)` → `captureRenderState()` → `syncPositions()`（见 `src/main.ts` 编辑模式分支）。
 - **移动平台载客走「物理接触 + 步进前位置携带」**：移动平台（闸门/升降梯/未来载具）用 `setTranslation` **瞬移**（**禁止 `setNextKinematicTranslation`**：多子步下运动学体会把整帧位移压进首个子步，顶到乘客产生冲量 → 抖动），并每帧按位置/四元数差分得到速度注册进 `SharedWorld.movingSupports`（静止写 0）；`checkGround` 记录**真实接触**的支撑刚体 handle（郊狼宽限不赋值），在 `world.step` **之前**由 `applySupportCarry(dt)` 按平台位移/`ω·dt` 平移乘客位姿（**位置携带，不叠加速度**），对**所有被支撑角色（含 AI）**生效。**禁止**用 `config.size` 几何 / `PlayerAccess` 判定是否站在平台上。
 - 地面接触法线必须经 `physics/contact_tracking.ts` 的 `queryColliderContacts` 取，禁止直接用 `Collider.contactCollider`（详见 `src/physics/physics.md`）。
+
+## 运行时支撑
+
+`pose_step.ts` 在动画前恢复基础姿态，完成朝向后求身体适配，再同步碰撞、受击块和枪口。盾牌、攻击和弹丸使用游戏姿态。`world.ts` 在角色分离、弹丸之后求视觉肢体并还原游戏姿态。渲染插值只读取前后两步的可视关节，传送、换形和缩放时销毁历史。详见[姿态处理](../pose_processing/pose_processing.md)。
