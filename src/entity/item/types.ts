@@ -1,17 +1,27 @@
-import type {Mesh} from 'three'
+import type {Group, Vector3} from 'three'
+import type {ItemDef} from '../../inventory/items.ts'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {EntityInfoSource} from '../common/types/entity_info.ts'
 import type {InteractionTarget} from '../../character/interaction/types.ts'
 
-/** 掉落物实例（固定 body + sensor，漂浮小立方体） */
+/** 由模式装配层提供居中的可见模型，掉落物系统不直接引用其他实体。 */
+export type ItemModelFactory = (def: ItemDef) => {
+    readonly group: Group
+    readonly size: Vector3
+    readonly dispose: () => void
+}
+
+/** 掉落物实例（固定传感器与独立可视模型） */
 export interface DroppedItemEntity {
     id: number
     defId: string
     count: number
-    mesh: Mesh
+    mesh: Group
+    readonly disposeModel: () => void
+    readonly lift: number
     body: RAPIER.RigidBody
-    /** 自转相位（只在物理步内累加，避免被渲染插值写回污染） */
-    spin: number
+    /** 动画时间（只在物理步内累加，避免被渲染插值写回污染） */
+    elapsed: number
     rowText: string
 }
 
@@ -25,7 +35,7 @@ export interface SavableItemEntry {
 
 /** 掉落物实体系统公开接口 */
 export interface ItemEntityContext extends EntityInfoSource {
-    drop: (defId: string, count: number, x: number, y: number, z: number) => {id: number}
+    drop: (defId: string, count: number, x: number, y: number, z: number) => {id: number} | undefined
     getAll: () => readonly DroppedItemEntity[]
     getById: (id: number) => DroppedItemEntity | undefined
     collectInteractionTargets: (actorX: number, actorY: number, actorZ: number, out: InteractionTarget[]) => number

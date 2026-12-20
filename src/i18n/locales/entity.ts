@@ -159,6 +159,7 @@ export type EntityLocale = {
     'interact.prompt.elevator_stop': string
     'interact.prompt.elevator_run': string
     'interact.prompt.pickup': (name: string) => string
+    'interact.prompt.pickup_full': (name: string) => string
 
     /* ── 建筑材质 / 道具 / 配方 ── */
     'material.rock': string
@@ -351,6 +352,7 @@ export const entityZh: EntityLocale = {
     'interact.prompt.elevator_up': '上升',
     'interact.prompt.elevator_stop': '停止',
     'interact.prompt.elevator_run': '运行',
+    'interact.prompt.pickup_full': (name) => `背包空间不足，重试拾取 ${name}`,
     'interact.prompt.pickup': (name) => `拾取 ${name}`,
 
     /* ── 建筑材质 / 道具 / 配方 ── */
@@ -544,6 +546,7 @@ export const entityEn: EntityLocale = {
     'interact.prompt.elevator_up': 'Ascend',
     'interact.prompt.elevator_stop': 'Stop',
     'interact.prompt.elevator_run': 'Run',
+    'interact.prompt.pickup_full': (name) => `Inventory full. Retry picking up ${name}`,
     'interact.prompt.pickup': (name) => `Pick up ${name}`,
 
     /* ── Building materials / props / recipes ── */

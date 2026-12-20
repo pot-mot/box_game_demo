@@ -9,6 +9,7 @@ const props = defineProps<{
     readonly forms: readonly {id: string; nameKey: StringLocaleKey}[]
     readonly formId: Ref<string>
     readonly onChangeForm: (id: string) => void
+    readonly onScatter: () => void
     readonly onRefreshItems: () => void
     readonly settings: ShowcaseInventorySettings
     readonly onApply: (next: ShowcaseInventorySettings) => void
@@ -54,6 +55,9 @@ const runAction = (event: MouseEvent, action: () => void) => {
         <div class="sch-inv-actions">
             <button type="button" class="dc-btn" @click="runAction($event, props.onRefreshItems)">
                 {{ t('showcase.inventory.refresh') }}
+            </button>
+            <button type="button" class="dc-btn" @click="runAction($event, props.onScatter)">
+                {{ t('showcase.inventory.scatter') }}
             </button>
             <select class="dc-select" :aria-label="t('character.body_form')" :value="props.formId.value" @change="changeForm">
                 <option v-for="form in props.forms" :key="form.id" :value="form.id">{{ t(form.nameKey) }}</option>

@@ -1,17 +1,16 @@
+import type {Camera} from 'three'
+import {bindItemPickup, dropInventoryItem} from './world_items.ts'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
 import type {ItemEntityContext} from '../../entity/item/types.ts'
 import type {InteractableContext, InteractableEntity} from '../../entity/interactable/types.ts'
 import type {BuildingGeneratorContext} from '../../entity/building_generator/types/index.ts'
 import type {EquipSlot, InventoryState} from '../../inventory/types.ts'
 import {
-    addItem,
     equipStack,
     canEquipStack,
-    findStack,
     inventoryFromSave,
     inventoryToSave,
     moveStack,
-    removeAt,
     tryUnequipSlot,
     inventoryEquipment,
 } from '../../inventory/index.ts'
@@ -27,7 +26,6 @@ import type {PlaySaveData} from './save.ts'
 export interface HakoniwaSystems {
     updater: (dt: number) => void
     getSaveData: () => PlaySaveData
-    tryPickup: (defId: string, count: number) => boolean
     /** 打开箱子：自动收集箱内存放的物品定义 */
     openChest: (e: InteractableEntity) => void
     /** 交互传送点：解锁并打开地图 / 传送选点 */
@@ -47,6 +45,7 @@ export const setupHakoniwa = (
     interactables: InteractableContext,
     building: BuildingGeneratorContext,
     saved: PlaySaveData | undefined,
+    camera: Camera,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
     const knownTeleports = new Set<string>(saved?.knownTeleports ?? [])
@@ -70,7 +69,7 @@ export const setupHakoniwa = (
         canEquip: (id, slot) => canEquipStack(inventory, id, slot, equipContext()),
         onEquip: (id, slot) => equipStack(inventory, id, slot, equipContext()),
         onUnequip: (slot) => tryUnequipSlot(inventory, slot),
-        onDrop: (instanceId) => dropToWorld(instanceId),
+        onDrop: id => dropInventoryItem(inventory, id, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities),
         onEquipmentChanged: () => applyEquipment(),
     })
 
@@ -94,32 +93,15 @@ export const setupHakoniwa = (
         preview?.setEquipment(player)
     }
 
-    const dropToWorld = (instanceId: string): void => {
-        const stack = findStack(inventory, instanceId)
-        if (stack === undefined) return
-        const player = characterSystem.getPlayerCharacter()
-        const pos = player?.body.translation()
-        const facing = player !== undefined ? characterSystem.getFacing(player.state.identity.id) : 0
-        const rad = facing * Math.PI / 180
-        const x = (pos?.x ?? 0) + Math.sin(rad) * 1.2
-        const z = (pos?.z ?? 0) + Math.cos(rad) * 1.2
-        const y = (pos?.y ?? 0) - 0.4
-        itemEntities.drop(stack.defId, stack.count, x, y, z)
-        removeAt(inventory, instanceId)
-        panel.refresh()
-    }
-
-    const tryPickup = (defId: string, count: number): boolean => {
-        const result = addItem(inventory, defId, count)
-        if (result.ok) panel.refresh()
-        return result.ok
-    }
-
     /* 双栏容器（箱子）面板：玩家背包 ↔ 箱子，拖拽存取 */
     const containerPanel: ContainerPanel = createContainerPanel({
         getPlayerInventory: () => inventory,
         /* 转移只涉及有格位的物品，装备映射不受影响，无需重算角色装备 */
         onChanged: () => panel.refresh(),
+    })
+    bindItemPickup(itemEntities, () => inventory, () => {
+        panel.refresh()
+        containerPanel.refresh()
     })
     const openChest = (e: InteractableEntity): void => {
         panel.setVisible(false)
@@ -219,7 +201,6 @@ export const setupHakoniwa = (
     return {
         updater,
         getSaveData,
-        tryPickup,
         openChest,
         onTeleport,
         teleportToNearestSavePoint,

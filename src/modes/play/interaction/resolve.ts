@@ -4,11 +4,9 @@ import {
     type InteractionTarget,
 } from '../../../character/interaction/types.ts'
 
-/**
- * 从候选交互目标中择优：距离不超过 `maxDistance`，且相对镜头前方的水平偏角余弦不低于 `minCos`，
- * 取水平距离最近者。纯函数，便于单测。
- */
-export const pickInteraction = (
+/** 范围决定列表成员，镜头朝向仅用于推荐默认目标。 */
+export const collectInteractions = (
+    eligible: InteractionTarget[],
     targets: readonly InteractionTarget[],
     actorX: number,
     actorY: number,
@@ -18,9 +16,10 @@ export const pickInteraction = (
     maxDistance = INTERACTION_MAX_DISTANCE,
     minCos = INTERACTION_MAX_ANGLE_COS,
 ): InteractionTarget | undefined => {
+    eligible.length = 0
     const dirLen = Math.hypot(dirX, dirZ)
-    let best: InteractionTarget | undefined
-    let bestDist = Number.POSITIVE_INFINITY
+    let preferred: InteractionTarget | undefined
+    let closest = Infinity
     for (const t of targets) {
         const dx = t.x - actorX
         const dy = t.y - actorY
@@ -28,14 +27,15 @@ export const pickInteraction = (
         const dist = Math.hypot(dx, dz)
         if (dist > maxDistance) continue
         if (Math.abs(dy) > maxDistance) continue
-        if (dirLen > 0.0001 && dist > 0.0001) {
-            const cos = (dx / dist) * (dirX / dirLen) + (dz / dist) * (dirZ / dirLen)
-            if (cos < minCos) continue
-        }
-        if (dist < bestDist) {
-            bestDist = dist
-            best = t
+        eligible.push(t)
+        if (dist < closest && dx * dirX + dz * dirZ >= minCos * dist * dirLen) {
+            preferred = t
+            closest = dist
         }
     }
-    return best
+    if (eligible.length > 1) {
+        const distance = (t: InteractionTarget) => (t.x - actorX) ** 2 + (t.z - actorZ) ** 2
+        eligible.sort((a, b) => distance(a) - distance(b))
+    }
+    return preferred ?? eligible[0]
 }

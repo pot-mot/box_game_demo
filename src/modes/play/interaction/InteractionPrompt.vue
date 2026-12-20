@@ -1,31 +1,58 @@
 <script setup lang="ts">
-import type {Ref} from 'vue'
+import {ref, watchPostEffect, type Ref} from 'vue'
+import {useI18n} from '../../../i18n/vue.ts'
 
 const props = defineProps<{
-    readonly text: Ref<string | undefined>
+    readonly rows: Ref<readonly {key: string; text: string}[]>
+    readonly active: Ref<string | undefined>
+    readonly hint: Ref<string>
+    readonly actionKey: Ref<string>
 }>()
+const {t} = useI18n()
+const list = ref<HTMLElement>()
+watchPostEffect(() => {
+    if (props.rows.value.length) list.value?.querySelector('.is-active')?.scrollIntoView?.({block: 'nearest'})
+})
 </script>
 
 <template>
-    <div
-        v-show="props.text.value !== undefined"
-        class="dc-panel interaction-prompt"
-    >
-        {{ props.text.value ?? '' }}
+    <div v-show="props.rows.value.length" class="dc-panel interaction-prompt">
+        <div ref="list" class="dc-scroll interaction-prompt__list" role="listbox">
+            <div v-for="row in props.rows.value" :key="row.key" role="option"
+                :aria-selected="row.key === props.active.value" :class="{'is-active': row.key === props.active.value}">
+                {{ row.key === props.active.value ? t({key: 'play.prompt.interact', args: [row.text, props.actionKey.value]}) : row.text }}
+            </div>
+        </div>
+        <div v-if="props.hint.value" class="dc-dim">{{ props.hint.value }}</div>
     </div>
 </template>
 
 <style scoped>
+.interaction-prompt__list {
+    max-height: 35vh;
+}
+
+.interaction-prompt__list > div {
+    padding: var(--dc-space-1) var(--dc-space-2);
+}
+
+.is-active {
+    background: var(--dc-bg-3);
+    color: var(--dc-gold-bright);
+    font-weight: 700;
+}
+
 .interaction-prompt {
     position: fixed;
     left: 50%;
     bottom: 18%;
     transform: translateX(-50%);
-    padding: 6px 14px;
+    padding: var(--dc-space-2) var(--dc-space-3);
     font-size: var(--dc-fs-14);
     pointer-events: none;
     user-select: none;
-    white-space: nowrap;
+    max-width: 90vw;
+    overflow-wrap: anywhere;
     z-index: 40;
 }
 </style>

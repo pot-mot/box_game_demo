@@ -25,7 +25,7 @@ export interface InventoryPanel {
     setVisible: (visible: boolean) => void
     isVisible: () => boolean
     refresh: () => void
-    setAnchors: (anchors: SlotAnchors) => void
+    setAnchors: (anchors: SlotAnchors, initial: SlotAnchors) => void
     attachPreview: (canvas: HTMLCanvasElement) => void
     destroy: () => void
 }
@@ -35,6 +35,7 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
     const version = ref(0)
 
     const anchors = shallowRef<SlotAnchors>(new Map())
+    const layoutAnchors = shallowRef<SlotAnchors>(new Map())
 
     const setVisible = (v: boolean): void => {
         visible.value = v
@@ -47,6 +48,7 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
         version,
         onRequestClose: () => setVisible(false),
         anchors,
+        layoutAnchors,
     })
     const host = handle.host.querySelector<HTMLElement>('.inv-panel__preview-host')
     if (!host) throw new Error('装备预览挂载点缺失')
@@ -56,7 +58,10 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
         setVisible,
         isVisible: () => visible.value,
         refresh: () => { version.value += 1 },
-        setAnchors: value => { anchors.value = value },
+        setAnchors: (value, initial) => {
+            layoutAnchors.value = initial
+            anchors.value = value
+        },
         attachPreview: canvas => host.prepend(canvas),
         destroy: () => {
             handle.unmount()

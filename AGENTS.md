@@ -94,7 +94,7 @@
 3. **单 RAF 循环** — 所有帧驱动逻辑集中在 `main.ts` 的 `tick()` 中，禁止自行启动 RAF。渲染帧只负责按累加器决定本帧执行几个 **固定 1/60 物理步**（`physics/fixed_step.ts` 的 `createFixedStepClock`，不追赶、超限丢欠账）；play / 展示模式的状态机 / 计时器 / 动画在物理步内按 `FIXED_TIME_STEP` 推进，渲染帧再按 `alpha` 做**滞后一拍插值**（`physics/render_interpolation.ts`）；编辑模式 Execute 保持原有变速步进语义。子系统 updater 分为每渲染帧（输入 / 相机 / HUD）与每物理步（游戏逻辑）两类。
 4. **常量集中** — 各分包的 magic number 必须提取到对应的 `constants.ts`，禁止散落在函数体内。
 5. **状态机驱动角色** — `entity/character/physics/world.ts` 保留物理步编排，play / 展示模式在 `syncTrueTransforms()` 写入真实位置后按固定步推进，角色顿帧只缩放角色逻辑的 `dt`。`stateMachine.update(dt, entity)`（编辑模式由 `tick` 按渲染 delta 调用）→ 状态直接操作 `entity.body`（`setLinvel` 等）→ 动画与碰撞同步 → 渲染帧 `syncPositions(alpha)` 写插值后的可视变换。输入注入链路：`input/` 注册表动作抽象（`getInputRegistry()`）→ `modes/control/player_control.ts` 的 `move()` 每渲染帧读取动作并调用 `characterSystem.setPlayerMove()`（跳跃 / 翻滚边沿锁存到物理步消费）→ `physics/player_input.ts` 与 `physics/ai_bridge.ts` 分别将玩家和 AI 意图转成 `stateMachine.setInput()`，不直接调 move/jump。详见 [`src/character/state_machine/state_machine.md`](src/character/state_machine/state_machine.md)。
-6. **两套操作方案** — 所有具备操作能力的模式只归入 `modes/control/` 的两套共享方案（玩家主控 `createPlayerControl` / 纯摄像机 `createCameraControl`），新增模式不得另写相机/移动逻辑。展示模式的可操控角色与游玩模式共用 `setupPlayPlayer`。详见 [`src/modes/control/control.md`](src/modes/control/control.md)。
+6. **两套操作方案** — 所有具备操作能力的模式只归入 `modes/control/` 的两套共享方案（玩家主控 `createPlayerControl` / 纯摄像机 `createCameraControl`），新增模式不得另写相机/移动逻辑。展示模式的可操控角色与游玩模式共用 `setupPlayPlayer` 和多目标交互选择，范围内交互物与掉落物统一列出，仅激活选中目标；背包展示与游玩模式共用实体丢弃和拾取。详见 [`src/modes/control/control.md`](src/modes/control/control.md)。
 7. **惯用手 canonical 右撇子** — 骨架与全部动作数据（含存档姿势）恒定表示右撇子（主手 = 解剖右 = `-X`、副手/支撑手 = 解剖左 = `+X`）；左撇子（`CharacterConfig.handedness = 'left'`）只是**取用时镜像**视图：clip 经 `skeleton/anim/mirror.ts` 的 `mirrorClip` 派生（缓存键含 handedness，逐帧零开销）、武器/护甲/肢体挂点与网格（`scale.x=-1`）随 `mainHandSide`/`offHandSide` 切换、支撑手烘焙侧换到相反侧。**禁止**新增左撇子专有动作数据或按「屏幕左右」写死关节映射。见 [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) 与 [`src/entity/character/appearance/appearance.md`](src/entity/character/appearance/appearance.md)。
 8. **body_form 五子包** — 每个体形拥有 `state/`（静态 `base` + 具体 `CharacterState` 实现 + 装备槽/bodyState/动画状态时长）、`skeleton/`（唯一关节/碰撞/受击节点）、`skeleton_animation/`（动画组合/模组/叶子烘焙）、`appearance/`（mesh/材质/外观/装备外观）、`equipment/`（limb/armor/weapon 模组）。静态体形定义统一叫 `BodyForm.base`（原 `state`）；运行时角色数据只存在于 `CharacterState`。`skeleton` 与 `State` 分别是骨架/碰撞/受击与数值/运行数据的**唯一真源**：碰撞/受击箱以骨架数据为基础，只允许装备通过声明式数组**扩展**（禁止读取 appearance 几何）；装备不增删骨骼节点、不修改动画；动画不能增删骨骼节点；父级可经 `connectJoint` 显式重连（禁止自环 / 后代挂到祖先）。
 9. **武器按体形分包** — 每个武器**只属于一种体形**（`WeaponModelConfig.formId`），数据声明在 `body_form/<form>/equipment/weapons.ts`（只复用 `appearance/weapon_mesh.ts` 的网格生成器）；体形 `BodyForm.weapons` 暴露其武器表，`body_form/index.ts` 装配时经 `catalog.ts` 的 `registerFormWeapons` 注册。**禁止**跨体形直接复用武器条目；切体形一律按新体形 `defaultWeaponLoadout` 回填全部武器槽。天然武器同样是装备槽中的近战武器，可写入角色装备存档。见 [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) 与 [`src/entity/character/body_form/body_form.md`](src/entity/character/body_form/body_form.md)。
@@ -123,7 +123,7 @@
 src/
 ├── types/                       # 通用类型定义
 ├── physics/                     # 共享物理世界（rapier3d-compat）
-├── render/                      # Three.js 渲染（materials/ 为基础表面材质库）
+├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库）
 ├── input/                       # 输入注册表（键盘 + 鼠标动作抽象、绑定、操作设置面板）
 ├── i18n/                        # 国际化（强类型文案表 MainLocale + 领域片段 locales/）
 ├── character/                   # 角色领域模型：state / ai_strategy / interaction / weapon / combat / armor / state_machine / handedness
@@ -131,11 +131,11 @@ src/
 │   ├── character/               # 角色实体（body_form/common + 体形分包 / appearance / combat / projectile / physics / ai / combat_vfx / ui）
 │   ├── skeleton/                # 通用骨架实体与编辑可视化（人形无关，预设外部注入）
 │   ├── interactable/            # 交互物实体系统（行为 + 信号联动 + 可破坏 + 网格 + 编辑面板）
-│   ├── item/                    # 掉落物实体（sensor body 漂浮小立方体，拾取经交互）
+│   ├── item/                    # 掉落物实体（固定传感器，装配层注入真实物品模型，固定步漂浮与自转，拾取经交互）
 │   ├── building_generator/      # 建筑生成器（体素 / 结构原语 / 分块面剔除渲染 / 距离卸载 / trimesh 物理）
 │   ├── common/                  # entity 共享契约与工具（EntityInfoSource / PanelContext / 事件发射器 / 线框 / mesh_builder / 碎裂几何），不依赖任何具体 entity
 │   ├── box/ fragment/ area/ terrain/   # 统一箱子（可组合特性）/ 碎片 / 区域（几何+材质+物理场）/ Trimesh 地形
-├── inventory/                   # 背包与物品领域模型（items 目录显式开放堆叠 / grid 旋转占格与 UI 裁剪共用 / 装备预检与实际装配共用判定 / 存档转换）
+├── inventory/                   # 背包与物品领域模型（items 目录显式开放堆叠 / 容器转移优先合并同类堆，放不下的余数留在原位 / 详情按钮与拖拽共用旋转规则，grid 旋转占格与 UI 裁剪共用 / 装备预检与实际装配共用判定（含主副手选择） / 存档转换）
 ├── modes/                       # control / bone_edit / edit / play / showcase
 ├── ui/                          # 面板（相机HUD、属性面板、列表侧栏、设置）
 ├── save_load/                   # 存档序列化 / 反序列化
@@ -185,7 +185,7 @@ src/
 | entity 共享层 | [`src/entity/common/common.md`](src/entity/common/common.md) | 跨 entity 共享契约、跨包依赖规则 |
 | 区域 | [`src/entity/area/area.md`](src/entity/area/area.md) | 几何/视觉材质/物理场、角色环境通道 |
 | 地形 | [`src/entity/terrain/terrain.md`](src/entity/terrain/terrain.md) | Trimesh 地形、雕刻 |
-| 背包 | [`src/inventory/inventory.md`](src/inventory/inventory.md) | 游玩与展示共用的背包/装备 UI、三维物品缩略图与持久化 |
+| 背包 | [`src/inventory/inventory.md`](src/inventory/inventory.md) | 游玩与展示共用的背包/装备 UI、三维物品缩略图、主循环驱动的详情悬停旋转与持久化 |
 | 操作方案 | [`src/modes/control/control.md`](src/modes/control/control.md) | 相机/移动、翻滚/加速 |
 | 游玩模式 | [`src/modes/play/play.md`](src/modes/play/play.md) | 第三人称、锁定、箱庭子系统 |
 | 编辑模式 | [`src/modes/edit/edit.md`](src/modes/edit/edit.md) | 指针、执行面板、雕刻 |

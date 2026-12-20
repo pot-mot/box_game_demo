@@ -13,15 +13,16 @@ export const setupRefractionPass = (
     /** 注册不渲染进折射背景纹理的对象（如变换 Gizmo，避免水面上残影镜像） */
     excludeFromBackground: (obj: Object3D) => void
 } => {
-    const backgroundRT = new WebGLRenderTarget(window.innerWidth, window.innerHeight)
+    const canvas = renderer.domElement
+    const backgroundRT = new WebGLRenderTarget(canvas.width, canvas.height)
     /** 折射背景渲染时需临时隐藏的对象 */
     const excludedObjects: Object3D[] = []
 
-    window.addEventListener('resize', () => {
-        backgroundRT.setSize(window.innerWidth, window.innerHeight)
-    })
-
     const renderFrame = (waterMeshes: Mesh[]): void => {
+        // 折射采样与绘图缓冲区使用相同的像素坐标。
+        if (backgroundRT.width !== canvas.width || backgroundRT.height !== canvas.height) {
+            backgroundRT.setSize(canvas.width, canvas.height)
+        }
         for (const m of waterMeshes) m.visible = false
         /** 仅记录当前可见的排除对象（隐藏态对象无需恢复） */
         const shown = excludedObjects.filter(o => o.visible)
@@ -35,7 +36,7 @@ export const setupRefractionPass = (
             const mat = m.material
             if (mat.uniforms.uRefractionTex) {
                 mat.uniforms.uRefractionTex.value = backgroundRT.texture
-                mat.uniforms.uViewportSize.value.set(window.innerWidth, window.innerHeight)
+                mat.uniforms.uViewportSize.value.set(canvas.width, canvas.height)
             }
         }
         for (const obj of shown) obj.visible = true

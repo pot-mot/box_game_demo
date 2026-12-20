@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import {computed, ref, watch, type Ref, type ShallowRef} from 'vue'
-import type {InventoryState} from '../../../inventory/types.ts'
+import {computed, onBeforeUnmount, ref, watch, type Ref, type ShallowRef} from 'vue'
+import type {InventoryState, Placement} from '../../../inventory/types.ts'
 import GridPiece from '../inventory_ui/GridPiece.vue'
 import {useGridDrag} from '../inventory_ui/drag.ts'
-import {moveStack, transferStack} from '../../../inventory/index.ts'
+import {findStack, moveStack, transferStack} from '../../../inventory/index.ts'
 import {useI18n} from '../../../i18n/vue.ts'
+import ItemDetail from '../inventory_ui/ItemDetail.vue'
+import {CONTAINER_DETAIL_DELAY_MS} from '../inventory_ui/constants.ts'
 import InventoryGrid from '../inventory_ui/InventoryGrid.vue'
 import type {ContainerPanelCallbacks} from './panel.ts'
 
-type PaneSide = 'player' | 'chest'
+const sides = ['player', 'chest'] as const
+type PaneSide = typeof sides[number]
 
 const props = defineProps<{
     readonly cb: ContainerPanelCallbacks
@@ -21,8 +24,22 @@ const props = defineProps<{
 
 const {t} = useI18n()
 
-const playerGridRef = ref<HTMLDivElement | null>(null)
-const chestGridRef = ref<HTMLDivElement | null>(null)
+const grids: Record<PaneSide, HTMLElement | null> = {player: null, chest: null}
+const setGrid = (side: PaneSide, el: unknown): void => {
+    grids[side] = el instanceof HTMLElement ? el : null
+}
+const selected = ref<{side: PaneSide; id: string}>()
+const quantity = ref<number | string>(1)
+const full = ref(false)
+let pending: number | undefined
+const clearSelection = (): void => {
+    window.clearTimeout(pending)
+    selected.value = undefined
+    full.value = false
+}
+onBeforeUnmount(clearSelection)
+watch([props.visible, props.chest, props.version], clearSelection)
+watch(quantity, () => { full.value = false })
 
 const titleText = computed(() =>
     props.titleId.value === undefined
@@ -30,32 +47,61 @@ const titleText = computed(() =>
         : t({key: 'play.container.named', args: [String(props.titleId.value)]}),
 )
 
-const playerInventory = computed(() => {
-    void props.version.value
-    return props.cb.getPlayerInventory()
-})
-
 const invOf = (side: PaneSide): InventoryState | undefined =>
     side === 'player' ? props.cb.getPlayerInventory() : props.chest.value
+
+const selectedStack = computed(() => {
+    const choice = selected.value
+    if (!choice) return undefined
+    const inv = invOf(choice.side)
+    return inv && findStack(inv, choice.id)
+})
+const validQuantity = computed(() => typeof quantity.value === 'number' && Number.isSafeInteger(quantity.value)
+    && quantity.value > 0 && quantity.value <= (selectedStack.value?.count ?? 0))
 
 const sync = (): void => {
     props.cb.onChanged?.()
     props.version.value += 1
 }
 
-const quickTransfer = (instanceId: string, from: PaneSide): void => {
+const transfer = (instanceId: string, from: PaneSide, count?: number): void => {
+    window.clearTimeout(pending)
     const src = invOf(from)
     const dst = invOf(from === 'player' ? 'chest' : 'player')
     if (src === undefined || dst === undefined) return
-    if (transferStack(src, dst, instanceId)) sync()
+    const stack = findStack(src, instanceId)
+    if (!stack) return
+    if (transferStack(src, dst, instanceId, count)) {
+        clearSelection()
+        sync()
+    } else {
+        selected.value = {side: from, id: instanceId}
+        full.value = true
+    }
+}
+
+const rotateSelected = (placement: Placement): boolean => {
+    const choice = selected.value
+    if (!choice) return false
+    const inv = invOf(choice.side)
+    if (!inv || !moveStack(inv, choice.id, placement)) return false
+    sync()
+    return true
+}
+
+const moveSelected = (): void => {
+    if (!selected.value || !validQuantity.value || typeof quantity.value !== 'number') return
+    transfer(selected.value.id, selected.value.side, quantity.value)
 }
 
 const {dragGhost, startDrag: drag, endDrag} = useGridDrag(props.visible)
 watch(props.chest, endDrag)
 const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void => {
     ev.stopPropagation()
-    const player = {inventory: playerInventory.value, host: playerGridRef.value}
-    const chest = {inventory: props.chest.value, host: chestGridRef.value}
+    if (ev.button !== 0) return
+    clearSelection()
+    const player = {inventory: props.cb.getPlayerInventory(), host: grids.player}
+    const chest = {inventory: props.chest.value, host: grids.chest}
     const source = from === 'player' ? player : chest
     const src = source.inventory
     if (!src) return
@@ -64,46 +110,53 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
             ? moveStack(src, instanceId, placement)
             : transferStack(src, target, instanceId, placement)
         if (changed) sync()
+    }, () => {
+        const stack = findStack(src, instanceId)
+        if (!stack) return
+        quantity.value = stack.count
+        pending = window.setTimeout(() => {
+            selected.value = {side: from, id: instanceId}
+        }, CONTAINER_DETAIL_DELAY_MS)
     })
 }
 </script>
 
 <template>
-    <div v-show="props.visible.value" class="dc-panel container-panel">
+    <div v-show="props.visible.value" class="dc-panel container-panel" @pointerdown="clearSelection">
         <div class="dc-panel__title">
             {{ titleText }}
         </div>
         <div class="container-panel__body">
-            <section class="container-panel__col" data-side="player" :aria-label="t('play.container.player')">
+            <section v-for="side in sides" :key="side" class="container-panel__col" :data-side="side"
+                :aria-label="t(`play.container.${side}`)">
                 <div class="dc-text-info container-panel__col-head">
-                    {{ t('play.container.player') }}
+                    {{ t(`play.container.${side}`) }}
                 </div>
                 <div class="container-panel__viewport dc-scroll">
-                    <div ref="playerGridRef" class="container-panel__grid-wrap">
+                    <div :ref="el => setGrid(side, el)" class="container-panel__grid-wrap">
                         <InventoryGrid
-                            :inventory="playerInventory"
+                            v-if="props.chest.value"
+                            :inventory="side === 'player' ? props.cb.getPlayerInventory() : props.chest.value"
                             :version="props.version.value"
-                            :on-item-pointer-down="(ev, id) => startDrag(ev, id, 'player')"
-                            :on-item-double-click="(id) => quickTransfer(id, 'player')"
+                            :selected-id="selected?.side === side ? selected.id : undefined"
+                            :on-item-pointer-down="(ev, id) => startDrag(ev, id, side)"
+                            :on-item-double-click="id => transfer(id, side)"
                         />
                     </div>
                 </div>
-            </section>
-            <section class="container-panel__col" data-side="chest" :aria-label="t('play.container.chest')">
-                <div class="dc-text-info container-panel__col-head">
-                    {{ t('play.container.chest') }}
-                </div>
-                <div class="container-panel__viewport dc-scroll">
-                    <div ref="chestGridRef" class="container-panel__grid-wrap">
-                        <InventoryGrid
-                            v-if="props.chest.value !== undefined"
-                            :inventory="props.chest.value"
-                            :version="props.version.value"
-                            :on-item-pointer-down="(ev, id) => startDrag(ev, id, 'chest')"
-                            :on-item-double-click="(id) => quickTransfer(id, 'chest')"
-                        />
-                    </div>
-                </div>
+                <ItemDetail v-if="selected?.side === side && selectedStack" :def-id="selectedStack.defId"
+                    :key="selectedStack.instanceId" :placement="selectedStack.grid" :on-rotate="rotateSelected"
+                    :count="selectedStack.count" @close="clearSelection">
+                    <label v-if="selectedStack.count > 1" class="container-panel__quantity">
+                        {{ t('play.container.quantity') }}
+                        <input v-model.number="quantity" class="dc-input" type="number" min="1"
+                            :max="selectedStack.count" step="1" required @keydown.enter.prevent="moveSelected">
+                    </label>
+                    <button type="button" class="dc-btn dc-btn--primary" :disabled="!validQuantity" @click="moveSelected">
+                        {{ t('play.container.moveOut') }}
+                    </button>
+                    <span v-if="full" class="dc-text-warning" role="alert">{{ t('play.container.full') }}</span>
+                </ItemDetail>
             </section>
         </div>
         <div class="dc-dim container-panel__hint">
@@ -148,8 +201,20 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
     flex-wrap: nowrap;
 }
 
+.container-panel__quantity {
+    display: flex;
+    align-items: center;
+    gap: var(--dc-space-2);
+}
+
+.container-panel__quantity input {
+    width: 5em;
+}
+
 .container-panel__col {
-    min-width: 0;
+    position: relative;
+    min-width: min(15rem, 40vw);
+    min-height: min(16rem, 50vh);
     display: flex;
     flex-direction: column;
 }

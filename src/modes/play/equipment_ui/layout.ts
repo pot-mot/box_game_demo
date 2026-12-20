@@ -2,7 +2,7 @@ import {Vector3, type Camera} from 'three'
 import {equipSlotKey, type EquipSlotDef, type EquipSlotKey} from '../../../character/equipment/types.ts'
 import {mainHandSide, offHandSide, type Handedness} from '../../../character/handedness.ts'
 import type {FormModel} from '../../../entity/character/appearance/types.ts'
-import {PREVIEW_HEIGHT, PREVIEW_WIDTH, SLOT_WIDTH} from './constants.ts'
+import {PREVIEW_HEIGHT, PREVIEW_WIDTH, SLOT_MAX_HEIGHT, SLOT_WIDTH} from './constants.ts'
 
 export interface SlotAnchor {
     readonly x: number
@@ -52,6 +52,7 @@ export const layoutSlots = (slots: readonly EquipSlotDef[], anchors: SlotAnchors
         return side.map((entry, index) => ({
             ...entry,
             x: left ? SLOT_WIDTH : PREVIEW_WIDTH - SLOT_WIDTH,
+            height: Math.min(SLOT_MAX_HEIGHT, PREVIEW_HEIGHT / side.length),
             y: (index + 0.5) * PREVIEW_HEIGHT / side.length,
         }))
     })

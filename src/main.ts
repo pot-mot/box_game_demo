@@ -22,8 +22,10 @@ import {setupAreas} from './entity/area/physics/world.ts'
 import {setupTerrain} from './entity/terrain/common/physics/world.ts'
 import {setupBuildingGenerator} from './entity/building_generator/world.ts'
 import {setupInteractables} from './entity/interactable/index.ts'
+import {createItemModel} from './modes/play/inventory_ui/silhouette.ts'
 import {setupItemEntities} from './entity/item/index.ts'
 import {setupHakoniwa} from './modes/play/hakoniwa.ts'
+import {updateItemPreview} from './modes/play/inventory_ui/item_view.ts'
 import type {PlaySaveData} from './modes/play/save.ts'
 import {setupCharacterEntities} from './entity/character/physics/world.ts'
 import type {CharacterEntitySystem} from './entity/character/physics/world.ts'
@@ -77,7 +79,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     const input = createInputRegistry()
 
     // --- 渲染系统 ---
-    const {scene, camera, renderer} = createRenderContext(app)
+    const viewportEvents = new AbortController()
+    const {scene, camera, renderer} = createRenderContext(app, viewportEvents.signal)
     const {renderFrame, excludeFromBackground} = setupRefractionPass(scene, camera, renderer)
 
     // --- 无限地面网格 ---
@@ -100,7 +103,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     const allTerrainSources: TerrainContext[] = [terrainSource]
     const building = setupBuildingGenerator(scene, shared)
     const interactables = setupInteractables(scene, shared)
-    const itemEntities = setupItemEntities(scene, shared)
+    const itemEntities = setupItemEntities(scene, shared, createItemModel)
     const characterSystem: CharacterEntitySystem = setupCharacterEntities(scene, shared)
     const boxes = setupBoxes(scene, shared, {fragmentCtx: fragments, velocitySnapshots, physicsEnv})
     const areas = setupAreas(scene, physicsEnv)
@@ -186,6 +189,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             onExit: () => {
                 showcaseExited = true
                 /* 销毁本次装配的渲染器与画布，避免重现启动屏/再次进入模式时叠加残留 */
+                viewportEvents.abort()
                 renderer.domElement.remove()
                 renderer.dispose()
                 showStartup()
@@ -197,7 +201,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay) : undefined
+    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
     interactables.setHooks({
         onSavePoint: () => {
             const state = collectWorldState(systemsByType, allTerrainSources, mode, camera.position, camera.rotation)
@@ -210,7 +214,6 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         onTeleport: (e) => hakoniwa?.onTeleport(e),
     })
     characterSystem.registerWorldDamageTargets(interactables.collectBreakableTargets)
-    itemEntities.setPickupHandler((defId, count) => hakoniwa?.tryPickup(defId, count) ?? false)
 
     if (mode === 'edit') {
         /* edit 模式主动触发当前选中的交互物 */
@@ -478,6 +481,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 renderFrame(waterMeshes)
             }
 
+            updateItemPreview(delta)
             cameraInfoUpdate()
             input.getUpdater()()
         } catch (e) {

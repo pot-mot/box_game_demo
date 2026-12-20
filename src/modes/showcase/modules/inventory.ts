@@ -1,5 +1,9 @@
+import {Vector3} from 'three'
 import type {ShowcaseModule} from '../module.ts'
 import {setupShowcaseStage} from '../scene.ts'
+import {createItemModel} from '../../play/inventory_ui/silhouette.ts'
+import {setupItemEntities, type ItemEntityContext} from '../../../entity/item/index.ts'
+import {bindItemPickup, dropInventoryItem} from '../../play/world_items.ts'
 import {setupShowcasePlayer} from '../player.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
@@ -19,7 +23,6 @@ import {
     canEquipStack,
     slotAccepts,
     moveStack,
-    removeAt,
     tryUnequipSlot,
     inventoryEquipment,
 } from '../../../inventory/index.ts'
@@ -30,6 +33,7 @@ import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import InventoryHud from './InventoryHud.vue'
 import {
+    SCATTER_ARC, SCATTER_COUNT, SCATTER_JITTER, SCATTER_RADIUS,
     INVENTORY_CAMERA_DISTANCE,
     INVENTORY_CHEST_Z,
     PLAYER_JUMP_HEIGHT,
@@ -52,6 +56,24 @@ export const visibleSlots = (form: BodyForm, hideLimbs: boolean) =>
     hideLimbs ? form.equipSlots.filter(slot => slot.kind !== 'limb') : form.equipSlots
 
 const slotsOf = (form: BodyForm, hideLimbs: boolean) => visibleSlots(form, hideLimbs).map(s => equipSlotKey(s.kind, s.bodyPart))
+
+export const scatterItems = (
+    items: Pick<ItemEntityContext, 'drop'>, form: BodyForm, hideLimbs: boolean,
+    origin: {readonly x: number; readonly y: number; readonly z: number}, yaw: number,
+): number[] => {
+    const slots = slotsOf(form, hideLimbs)
+    const pool = ITEM_DEFS.filter(def => !def.equipKind || slots.some(slot => slotAccepts(def, slot, form.id)))
+    const ids: number[] = []
+    for (let i = 0; i < SCATTER_COUNT; i++) {
+        const def = pool[Math.floor(Math.random() * pool.length)]
+        const angle = yaw + SCATTER_ARC * ((i + 0.5) / SCATTER_COUNT - 0.5)
+        const radius = SCATTER_RADIUS + Math.random() * SCATTER_JITTER
+        const count = 1 + Math.floor(Math.random() * Math.min(SHOWCASE_INVENTORY_STACK, def.maxStack))
+        const dropped = items.drop(def.id, count, origin.x - Math.sin(angle) * radius, origin.y, origin.z - Math.cos(angle) * radius)
+        if (dropped) ids.push(dropped.id)
+    }
+    return ids
+}
 
 export const createShowcaseInventory = (
     form = HUMANOID_BODY_FORM,
@@ -125,6 +147,7 @@ export const inventoryModule: ShowcaseModule = {
         /* 玩家主控方案：WASD 交给玩家，相机第三人称跟随（鼠标环绕） */
         const stage = setupShowcaseStage(host.renderer)
         const shared = createSharedWorld()
+        const items = setupItemEntities(stage.scene, shared, createItemModel)
         const interactables: InteractableContext = setupInteractables(stage.scene, shared)
         const characterSystem: CharacterEntitySystem = setupCharacterEntities(stage.scene, shared)
 
@@ -163,7 +186,7 @@ export const inventoryModule: ShowcaseModule = {
             canEquip: (id, slot) => canEquipStack(inventory, id, slot, context()),
             onEquip: (id, slot) => equipStack(inventory, id, slot, context()),
             onUnequip: (slot) => tryUnequipSlot(inventory, slot),
-            onDrop: (instanceId) => { removeAt(inventory, instanceId) },
+            onDrop: id => dropInventoryItem(inventory, id, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items),
             onEquipmentChanged: () => applyEquipment(),
         })
         const preview: EquipmentPreview = createEquipmentPreview(panel.setAnchors)
@@ -188,7 +211,20 @@ export const inventoryModule: ShowcaseModule = {
         }
 
         /* —— HUD（左上）：标题 / 操作说明 / 最近交互提示 / 状态 —— */
-        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INVENTORY_CAMERA_DISTANCE)
+        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INVENTORY_CAMERA_DISTANCE, items)
+        bindItemPickup(items, () => inventory, () => {
+            panel.refresh()
+            containerPanel.refresh()
+        })
+        let scattered: number[] = []
+        const scatter = (): void => {
+            const current = characterSystem.getPlayerCharacter()
+            if (!current) return
+            for (const id of scattered) items.remove(id)
+            const forward = stage.camera.getWorldDirection(new Vector3())
+            scattered = scatterItems(items, form, settings.hideLimbs, current.mesh.position, Math.atan2(-forward.x, -forward.z))
+        }
+        scatter()
         const statusKey = ref<StringLocaleKey>('showcase.inventory.hint')
         const setStatus = (key: StringLocaleKey): void => {
             statusKey.value = key
@@ -208,7 +244,9 @@ export const inventoryModule: ShowcaseModule = {
                     next.hideLimbs !== settings.hideLimbs
                 const changeChest = next.chestWidth !== settings.chestWidth || next.chestHeight !== settings.chestHeight
                 const chestOpen = containerPanel.isVisible()
+                const refreshGround = next.hideLimbs !== settings.hideLimbs
                 settings = next
+                if (refreshGround) scatter()
                 if (changeBag) {
                     bags.clear()
                     replaceBag(createShowcaseInventory(form, true, settings))
@@ -224,8 +262,10 @@ export const inventoryModule: ShowcaseModule = {
                 if (!characterSystem.setBodyForm(playerId, id)) return
                 form = BODY_FORMS[id]
                 formId.value = form.id
+                scatter()
                 replaceBag(bags.get(id) ?? createShowcaseInventory(form, false, settings))
             },
+            onScatter: scatter,
             onRefreshItems: () => replaceBag(createShowcaseInventory(form, true, settings)),
             moduleKey: player.moduleKey,
             statusKey,
@@ -272,6 +312,8 @@ export const inventoryModule: ShowcaseModule = {
                 containerPanel.destroy()
                 preview.dispose()
                 /* 箱子随场景释放；显式移除以便释放其网格 / 刚体 */
+                for (const item of [...items.getAll()]) items.remove(item.id)
+                items.panel.destroy()
                 interactables.remove(chest.id)
                 hudHandle.unmount()
                 stage.dispose()

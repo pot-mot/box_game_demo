@@ -8,6 +8,7 @@ import {createShowcaseInventory} from '../../showcase/modules/inventory.ts'
 import {BODY_FORMS, HUMANOID_BODY_FORM} from '../../../entity/character/body_form/index.ts'
 import {INVENTORY_CELL_PX as CELL, addItem, canEquipStack, createInventory, equipStack, findItemDef, inventoryEquipment, ITEM_DEFS, moveStack, shapeInfo, transferStack, tryUnequipSlot, removeAt} from '../../../inventory/index.ts'
 import {layoutSlots} from '../equipment_ui/layout.ts'
+import {PREVIEW_HEIGHT} from '../equipment_ui/constants.ts'
 import {createItemModel} from './silhouette.ts'
 import {footprint} from './footprint.ts'
 
@@ -57,9 +58,19 @@ it('所有体形的同部位槽位分开，全部目录剪影可用', () => {
     for (const form of Object.values(BODY_FORMS)) {
         const entries = layoutSlots(form.equipSlots, new Map())
         expect(new Set(entries.map(e => [e.x, e.y].join())).size).toBe(form.equipSlots.length)
+        for (const left of [true, false]) {
+            let bottom = 0
+            for (const entry of entries.filter(entry => entry.left === left)) {
+                expect(entry.y - entry.height / 2).toBeGreaterThanOrEqual(bottom - Number.EPSILON * PREVIEW_HEIGHT)
+                bottom = entry.y + entry.height / 2
+            }
+            expect(bottom).toBeLessThanOrEqual(PREVIEW_HEIGHT)
+        }
     }
     for (const def of ITEM_DEFS) {
         const model = createItemModel(def)
+        expect(model.size.x, def.id).toBeGreaterThan(0)
+        expect(model.size.y, def.id).toBeGreaterThan(0)
         const bounds = new Box3().setFromObject(model.group, true)
         expect(bounds.isEmpty(), def.id).toBe(false)
         expect(bounds.max.x, def.id).toBeGreaterThan(bounds.min.x)
@@ -127,8 +138,17 @@ it('拖动时禁用不匹配的槽，不改变装备，单击才打开详情', a
         panel.setVisible(true)
         await nextTick()
         const item = document.querySelector<HTMLElement>(`[data-instance-id="${id}"]`)!
+        expect(item.querySelector('.item-silhouette.is-rotatable')).toBeNull()
         const head = document.querySelector<HTMLButtonElement>('[data-slot="armor:head"]')!
         const hand = document.querySelector<HTMLButtonElement>('[data-slot="weapon:main_hand"]')!
+        const initial = new Map([['weapon:main_hand', {x: 100, y: 120}]] as const)
+        panel.setAnchors(initial, initial)
+        await nextTick()
+        const position = hand.style.cssText
+        panel.setAnchors(new Map([['weapon:main_hand', {x: 400, y: 460}]]), initial)
+        await nextTick()
+        expect(hand.style.cssText).toBe(position)
+        expect(document.querySelector('.inv-panel__links line')?.getAttribute('x2')).toBe('400')
         const pointer = (event: string, x = 0) => item.dispatchEvent(new PointerEvent(event, {bubbles: true, clientX: x}))
         pointer('pointerdown')
         await nextTick()
@@ -143,9 +163,42 @@ it('拖动时禁用不匹配的槽，不改变装备，单击才打开详情', a
         pointer('pointerdown')
         pointer('pointerup')
         await nextTick()
-        expect(document.querySelectorAll('.inv-panel__detail dt').length).toBeGreaterThan(3)
+        expect(document.querySelectorAll('.inv-panel__grid-wrap .inv-panel__detail dt').length).toBeGreaterThan(3)
+        expect(document.querySelector('.inv-panel__detail .is-rotatable')?.getAttribute('data-model')).toBe('weapon_long_sword')
         expect(document.querySelector('.inv-panel__detail-title')?.textContent).not.toContain('×1')
         expect(document.querySelector('.inv-panel__stats')?.textContent).not.toContain(translate('play.inventory.limit'))
+        const rotate = () => document.querySelector<HTMLButtonElement>('[data-action="rotate"]')
+        const before = inv.stacks[0].grid!
+        rotate()!.click()
+        await nextTick()
+        expect(inv.stacks[0].grid).toEqual({...before, rot: 1})
+        expect(document.querySelector('.inv-panel__detail')).toBeNull()
+        pointer('pointerdown')
+        pointer('pointerup')
+        await nextTick()
+        const handAction = (slot: string) => document.querySelector<HTMLButtonElement>(`[data-equip-slot="weapon:${slot}"]`)!
+        expect(handAction('main_hand').disabled).toBe(false)
+        handAction('off_hand').click()
+        await nextTick()
+        expect(inv.equipment).toEqual({'weapon:off_hand': id})
+        expect(document.querySelector('.inv-panel__detail')).toBeNull()
+        const offhand = document.querySelector<HTMLButtonElement>('[data-slot="weapon:off_hand"]')!
+        expect(offhand.querySelector('.inv-panel__slot-label + .inv-panel__slot-model + .inv-panel__slot-name')).not.toBeNull()
+        expect(offhand.querySelector('.item-silhouette')?.getAttribute('data-model')).toBe('weapon_long_sword')
+        expect(offhand.querySelector('.is-rotatable')).toBeNull()
+        offhand.click()
+        await nextTick()
+        expect(document.querySelector('.inv-panel__detail .is-rotatable')?.getAttribute('data-model')).toBe('weapon_long_sword')
+        expect(inv.equipment).toEqual({'weapon:off_hand': id})
+        expect(document.querySelector('.inv-panel__stats dd')?.textContent).toBe(translate('equip_slot.off_hand'))
+        expect(handAction('off_hand')).toBeNull()
+        expect(rotate()).toBeNull()
+        handAction('main_hand').click()
+        await nextTick()
+        expect(inv.equipment).toEqual({'weapon:main_hand': id})
+        expect(offhand.querySelector('canvas')).toBeNull()
+        expect(hand.querySelector('[data-model="weapon_long_sword"]')).not.toBeNull()
+        expect(inv.stacks).toHaveLength(1)
     } finally {
         panel.destroy()
     }
@@ -204,7 +257,14 @@ it('没有连续空格时提示卸装失败，腾出空间后重试成功并清�
         await nextTick()
         const button = document.querySelector<HTMLButtonElement>('[data-slot="weapon:main_hand"]')!
         const alert = () => document.querySelector('.inv-panel [role="alert"]')
+        const unequip = () => document.querySelector<HTMLButtonElement>('[data-action="unequip"]')!
         button.click()
+        await nextTick()
+        expect(alert()).toBeNull()
+        expect(changes).toBe(0)
+        expect(inv.equipment['weapon:main_hand']).toBe(sword)
+        expect(document.querySelector('.inv-panel__detail .dc-btn--danger')).toBeNull()
+        unequip().click()
         await nextTick()
         expect(alert()?.textContent).toContain(translate('play.inventory.unequip_full'))
         expect(inv.equipment['weapon:main_hand']).toBe(sword)
@@ -215,6 +275,9 @@ it('没有连续空格时提示卸装失败，腾出空间后重试成功并清�
         expect(alert()).toBeNull()
         button.click()
         await nextTick()
+        unequip().click()
+        await nextTick()
+        expect(document.querySelector('.inv-panel__detail')).toBeNull()
         expect(inv.equipment['weapon:main_hand']).toBeUndefined()
         expect(inv.stacks[0].grid).toBeDefined()
         expect(changes).toBe(1)

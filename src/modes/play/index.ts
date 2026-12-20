@@ -47,7 +47,7 @@ export const setupPlayPlayer = (
         readonly hudBottomRight?: boolean
     } = {},
 ): PlayModeController & {readonly orbit: FocusController} => {
-    const interaction = setupPlayInteraction(camera, characterSystem)
+    const interaction = setupPlayInteraction(camera, characterSystem, renderer.domElement)
     /* 相机跟随目标取身体中心（mesh 原点在脚底，直接用 mesh.position 会导致相机压低） */
     const cameraTarget = new Vector3()
     const lockOn = createPlayerLockOn(characterSystem, camera)

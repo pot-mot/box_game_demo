@@ -140,6 +140,8 @@ type CoreLocale = {
     'input.action.cycle_spawn_down': string
     'input.action.delete_entity': string
     'input.action.close_panel': string
+    'input.action.interaction_prev': string,
+    'input.action.interaction_next': string,
     'input.action.interact': string
     'input.action.open_inventory': string
     'input.action.open_equipment': string

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import {computed, ref, watch, type ShallowRef, type Ref} from 'vue'
-import type {EquipSlot} from '../../../inventory/types.ts'
+import type {EquipSlot, Placement} from '../../../inventory/types.ts'
 import {layoutSlots, type SlotAnchors} from '../equipment_ui/layout.ts'
 import {PREVIEW_WIDTH, PREVIEW_HEIGHT, SLOT_WIDTH} from '../equipment_ui/constants.ts'
-import {itemDetailRows} from './detail.ts'
+import ItemDetail from './ItemDetail.vue'
+import ItemSilhouette from './ItemSilhouette.vue'
 import {useGridDrag} from './drag.ts'
 import GridPiece from './GridPiece.vue'
 import {equipSlotKey} from '../../../character/equipment/types.ts'
-import {ITEM_CATEGORY_LABELS, findItemDef, itemDisplayDescription, itemDisplayName, itemStackLabel} from '../../../inventory/items.ts'
-import {findStack} from '../../../inventory/inventory.ts'
+import {ITEM_CATEGORY_LABELS, findItemDef, itemDisplayName} from '../../../inventory/items.ts'
+import {findStack, slotAccepts} from '../../../inventory/inventory.ts'
 import {useI18n} from '../../../i18n/vue.ts'
 import type {InventoryPanelCallbacks} from './panel.ts'
 import InventoryGrid from './InventoryGrid.vue'
@@ -19,6 +20,7 @@ const props = defineProps<{
     readonly version: Ref<number>
     readonly onRequestClose: () => void
     readonly anchors: ShallowRef<SlotAnchors>
+    readonly layoutAnchors: ShallowRef<SlotAnchors>
 }>()
 
 const {locale, t} = useI18n()
@@ -26,7 +28,7 @@ const {locale, t} = useI18n()
 const selectedId = ref<string | undefined>(undefined)
 const gridWrapRef = ref<HTMLDivElement | null>(null)
 const unequipBlocked = ref(false)
-watch([props.visible, props.version], () => { unequipBlocked.value = false })
+watch([props.visible, props.version, selectedId], () => { unequipBlocked.value = false })
 const hoverSlot = ref<EquipSlot>()
 const bump = (): void => {
     props.version.value += 1
@@ -50,7 +52,7 @@ const slotEntries = computed(() => {
     void props.version.value
     void locale.value
     const inv = props.cb.getInventory()
-    return layoutSlots(props.cb.getSlots(), props.anchors.value).map(entry => {
+    return layoutSlots(props.cb.getSlots(), props.layoutAnchors.value).map(entry => {
         const {def: slotDef, slot} = entry
         const id = inv.equipment[slot]
         const stack = id !== undefined ? findStack(inv, id) : undefined
@@ -59,9 +61,13 @@ const slotEntries = computed(() => {
         const label = `${t(ITEM_CATEGORY_LABELS[slotDef.kind])} · ${slotLabel}`
         const item = def === undefined ? '—' : itemDisplayName(def)
         const disabled = draggingId.value !== undefined && !props.cb.canEquip(draggingId.value, slot)
-        return {...entry, id, label, item, disabled, text: `${label}: ${item}`}
+        return {...entry, id, itemDef: def, label, slotLabel, item, disabled, text: `${label}: ${item}`}
     })
 })
+
+const slotLinks = computed(() => slotEntries.value.map(entry => ({
+    ...entry, point: props.anchors.value.get(entry.slot),
+})))
 
 const selectedDetail = computed(() => {
     void props.version.value
@@ -73,15 +79,18 @@ const selectedDetail = computed(() => {
     if (stack === undefined) return undefined
     const def = findItemDef(stack.defId)
     if (def === undefined) return undefined
-    const equipped = Object.values(inv.equipment).includes(stack.instanceId)
+    const equipped = slotEntries.value.find(entry => entry.id === id)
+    const hands = slotEntries.value
+        .filter(entry => entry.id !== id && (entry.slot === 'weapon:main_hand' || entry.slot === 'weapon:off_hand')
+            && slotAccepts(def, entry.slot, undefined))
+        .map(entry => ({slot: entry.slot, label: entry.slotLabel, disabled: !props.cb.canEquip(id, entry.slot)}))
     const preferred = def.equipKind && def.equipSlot ? equipSlotKey(def.equipKind, def.equipSlot) : undefined
-    const possible = slotEntries.value.filter(entry => props.cb.canEquip(id, entry.slot))
+    const possible = equipped || hands.length ? [] : slotEntries.value.filter(entry => props.cb.canEquip(id, entry.slot))
     return {
-        rows: itemDetailRows(def),
+        stack,
         instanceId: stack.instanceId,
-        title: itemStackLabel(itemDisplayName(def), stack.count),
-        desc: itemDisplayDescription(def),
         equipped,
+        hands,
         equipSlot: possible.find(entry => entry.slot === preferred)?.slot ?? possible[0]?.slot,
     }
 })
@@ -98,11 +107,20 @@ const onItemPointerDown = (ev: PointerEvent, instanceId: string): void => {
     })
 }
 
-const onSlotClick = (slot: EquipSlot, equippedId: string | undefined): void => {
-    if (equippedId === undefined) return
-    const result = props.cb.onUnequip(slot)
+const rotateSelected = (placement: Placement): boolean => {
+    const id = selectedId.value
+    if (!id || !props.cb.onMove(id, placement)) return false
+    bump()
+    return true
+}
+
+const onUnequipSelected = (): void => {
+    const equipped = selectedDetail.value?.equipped
+    if (!equipped) return
+    const result = props.cb.onUnequip(equipped.slot)
     unequipBlocked.value = result === 'full'
     if (result === 'ok') {
+        selectedId.value = undefined
         props.cb.onEquipmentChanged()
         bump()
     }
@@ -118,10 +136,11 @@ const onSlotPointerUp = (ev: PointerEvent, slot: EquipSlot): void => {
     bump()
 }
 
-const onEquipSelected = (): void => {
+const onEquipSelected = (slot: EquipSlot | undefined): void => {
     const d = selectedDetail.value
-    if (d === undefined || d.equipSlot === undefined) return
-    if (props.cb.onEquip(d.instanceId, d.equipSlot)) {
+    if (!d || !slot || !props.cb.canEquip(d.instanceId, slot)) return
+    if (props.cb.onEquip(d.instanceId, slot)) {
+        selectedId.value = undefined
         props.cb.onEquipmentChanged()
         bump()
     }
@@ -129,9 +148,8 @@ const onEquipSelected = (): void => {
 
 const onDropSelected = (): void => {
     const d = selectedDetail.value
-    if (d === undefined) return
+    if (!d || d.equipped) return
     props.cb.onDrop(d.instanceId)
-    if (d.equipped) props.cb.onEquipmentChanged()
     selectedId.value = undefined
     bump()
 }
@@ -160,7 +178,7 @@ const onCloseClick = (e: MouseEvent): void => {
                 <div class="inv-panel__preview-host" :style="{width: `${PREVIEW_WIDTH}px`, height: `${PREVIEW_HEIGHT}px`}">
                     <div class="inv-panel__slots-layer">
                         <svg class="inv-panel__links" aria-hidden="true">
-                            <template v-for="entry in slotEntries" :key="entry.slot">
+                            <template v-for="entry in slotLinks" :key="entry.slot">
                                 <g v-if="entry.point" :class="{'is-highlighted': !entry.disabled && hoverSlot === entry.slot, 'is-muted': entry.disabled}">
                                     <line :x1="entry.x" :y1="entry.y" :x2="entry.point.x" :y2="entry.point.y" />
                                     <circle :cx="entry.point.x" :cy="entry.point.y" r="3" />
@@ -179,15 +197,21 @@ const onCloseClick = (e: MouseEvent): void => {
                             :disabled="entry.disabled"
                             class="inv-panel__slot"
                             :class="{'is-filled': entry.id !== undefined}"
-                            :style="{left: entry.left ? 0 : `${entry.x}px`, top: `${entry.y}px`, width: `${SLOT_WIDTH}px`}"
+                            :style="{
+                                left: entry.left ? 0 : `${entry.x}px`, top: `${entry.y}px`,
+                                width: `${SLOT_WIDTH}px`, height: `calc(${entry.height}px - var(--dc-space-1))`,
+                            }"
                             @pointerenter="hoverSlot = entry.slot"
                             @pointerleave="hoverSlot = undefined"
                             @focus="hoverSlot = entry.slot"
                             @blur="hoverSlot = undefined"
-                            @click="onSlotClick(entry.slot, entry.id)"
+                            @click="selectedId = entry.id"
                             @pointerup="onSlotPointerUp($event, entry.slot)"
                         >
                             <span class="inv-panel__slot-label">{{ entry.label }}</span>
+                            <span class="inv-panel__slot-model">
+                                <ItemSilhouette v-if="entry.itemDef" :def="entry.itemDef" />
+                            </span>
                             <span class="inv-panel__slot-name">{{ entry.item }}</span>
                         </button>
                     </div>
@@ -200,45 +224,42 @@ const onCloseClick = (e: MouseEvent): void => {
                     :selected-id="selectedId"
                     :on-item-pointer-down="onItemPointerDown"
                 />
+                <ItemDetail v-if="selectedDetail" :def-id="selectedDetail.stack.defId"
+                    :key="selectedDetail.instanceId" :placement="selectedDetail.stack.grid" :on-rotate="rotateSelected"
+                    :count="selectedDetail.stack.count" :equipped-slot="selectedDetail.equipped?.slotLabel"
+                    @close="selectedId = undefined">
+                    <button v-if="selectedDetail.equipped" type="button" class="dc-btn dc-btn--primary"
+                        data-action="unequip" @click="onUnequipSelected">
+                        {{ t('play.inventory.unequip') }}
+                    </button>
+                    <template v-if="selectedDetail.hands.length">
+                        <button v-for="hand in selectedDetail.hands" :key="hand.slot"
+                            type="button" class="dc-btn dc-btn--primary" :data-equip-slot="hand.slot"
+                            :disabled="hand.disabled" @click="onEquipSelected(hand.slot)">
+                            {{ t({key: 'play.inventory.equip_hand', args: [hand.label]}) }}
+                        </button>
+                    </template>
+                    <button
+                        v-else-if="!selectedDetail.equipped"
+                        type="button"
+                        class="dc-btn dc-btn--primary"
+                        :disabled="selectedDetail.equipSlot === undefined"
+                        @click="onEquipSelected(selectedDetail.equipSlot)"
+                    >
+                        {{ t('play.inventory.equip') }}
+                    </button>
+                    <button
+                        v-if="!selectedDetail.equipped"
+                        type="button"
+                        class="dc-btn dc-btn--danger"
+                        @pointerdown.stop
+                        @click="onDropSelected"
+                    >
+                        {{ t('play.inventory.drop') }}
+                    </button>
+                </ItemDetail>
             </div>
         </div>
-        <section v-if="selectedDetail" class="dc-panel dc-scroll inv-panel__detail"
-            role="dialog" :aria-label="selectedDetail.title" @pointerdown.stop @keydown.esc="selectedId = undefined">
-            <button type="button" class="dc-btn inv-panel__close" @click="selectedId = undefined">
-                {{ t('play.container.close') }}
-            </button>
-            <div class="inv-panel__detail-title">
-                {{ selectedDetail.title }}
-            </div>
-            <div class="dc-dim">
-                {{ selectedDetail.desc }}
-            </div>
-            <dl class="inv-panel__stats">
-                <div v-for="row in selectedDetail.rows" :key="row.label">
-                    <dt>{{ row.label }}</dt>
-                    <dd>{{ row.value }}</dd>
-                </div>
-            </dl>
-            <div class="inv-panel__detail-actions">
-                <button
-                    type="button"
-                    class="dc-btn dc-btn--primary"
-                    :disabled="selectedDetail.equipped || selectedDetail.equipSlot === undefined"
-                    @pointerdown.stop
-                    @click="onEquipSelected"
-                >
-                    {{ selectedDetail.equipped ? t('play.inventory.equipped') : t('play.inventory.equip') }}
-                </button>
-                <button
-                    type="button"
-                    class="dc-btn dc-btn--danger"
-                    @pointerdown.stop
-                    @click="onDropSelected"
-                >
-                    {{ t('play.inventory.drop') }}
-                </button>
-            </div>
-        </section>
         <button
             type="button"
             class="dc-btn inv-panel__close"
@@ -286,6 +307,9 @@ const onCloseClick = (e: MouseEvent): void => {
     border: 1px solid var(--dc-border);
     background: var(--dc-bg-0);
     margin-block: auto;
+    flex-shrink: 0;
+    min-width: min(16rem, 80vw);
+    min-height: min(16rem, 60vh);
 }
 
 .inv-panel__right {
@@ -323,6 +347,8 @@ const onCloseClick = (e: MouseEvent): void => {
 
 .inv-panel__slot {
     position: absolute;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     transform: translateY(-50%);
     pointer-events: auto;
     cursor: pointer;
@@ -334,7 +360,12 @@ const onCloseClick = (e: MouseEvent): void => {
     font: inherit;
     font-size: var(--dc-fs-12);
     color: var(--dc-text-dim);
-    line-height: 1.4;
+    line-height: 1.2;
+}
+
+.inv-panel__slot-model {
+    min-width: 0;
+    min-height: 0;
 }
 
 .inv-panel__slot.is-filled {
@@ -379,57 +410,6 @@ const onCloseClick = (e: MouseEvent): void => {
     flex-wrap: wrap;
     gap: var(--dc-space-2);
     padding-inline-end: 6em;
-}
-
-.inv-panel__detail {
-    position: absolute;
-    z-index: 1;
-    /* 宽屏紧贴背包右侧，窄屏靠视口右沿，避免详情窗越界。 */
-    right: max(calc(-22rem - var(--dc-space-3)), calc(50% - 50vw + var(--dc-space-3)));
-    top: 50%;
-    transform: translateY(-50%);
-    width: min(22rem, 90%);
-    max-height: min(100%, 90vh);
-    box-sizing: border-box;
-    overflow: auto;
-    padding: var(--dc-space-4);
-    background: var(--dc-bg-1);
-}
-
-.inv-panel__detail-title {
-    font-size: var(--dc-fs-16);
-    color: var(--dc-gold);
-    font-weight: 700;
-    padding-inline-end: 5em;
-    margin-bottom: var(--dc-space-3);
-}
-
-.inv-panel__stats {
-    margin: var(--dc-space-3) 0;
-}
-
-.inv-panel__stats > div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--dc-space-3);
-    border-bottom: 1px solid var(--dc-border);
-    padding-block: var(--dc-space-1);
-}
-
-.inv-panel__stats dt {
-    color: var(--dc-text-dim);
-}
-
-.inv-panel__stats dd {
-    margin: 0;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.inv-panel__detail-actions {
-    display: flex;
-    gap: var(--dc-space-2);
-    margin-top: var(--dc-space-2);
 }
 
 .inv-panel__close {

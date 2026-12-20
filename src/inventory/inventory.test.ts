@@ -33,18 +33,57 @@ describe('背包增删与堆叠', () => {
         expect(restored.stacks[0]).toMatchObject({instanceId: 'old', count: limit})
     })
 
-    it('合并后仍无空间时不改变已有数量，也不消耗来源', () => {
+    it('拾取仍要求整批容纳，双击转移则补满目标并原位保留余数', () => {
         const bag = createInventory(1, 1)
         const chest = createInventory()
         addItem(bag, 'material_stone', 63)
         const id = addItem(chest, 'material_stone', 2).instanceId!
-        expect(transferStack(chest, bag, id)).toBe(false)
+        expect(addItem(bag, 'material_stone', 2).ok).toBe(false)
         expect(bag.stacks[0].count).toBe(63)
-        expect(chest.stacks[0].count).toBe(2)
+        const grid = chest.stacks[0].grid
+        expect(transferStack(chest, bag, id)).toBe(true)
+        expect(bag.stacks[0].count).toBe(64)
+        expect(chest.stacks[0]).toMatchObject({instanceId: id, count: 1, grid})
+        expect(transferStack(chest, bag, id)).toBe(false)
         removeAt(bag, bag.stacks[0].instanceId, 1)
         expect(transferStack(chest, bag, id)).toBe(true)
         expect(bag.stacks[0].count).toBe(64)
         expect(chest.stacks).toHaveLength(0)
+    })
+
+    it('拖入指定同类堆时优先补该堆，再补其他堆，余数自动寻找空位', () => {
+        const bag = createInventory()
+        const chest = createInventory(3, 1)
+        addItem(chest, 'material_stone', 126)
+        removeAt(chest, chest.stacks[0].instanceId, 3)
+        const target = chest.stacks[1].grid!
+        const first = addItem(bag, 'material_stone', 3).instanceId!
+        expect(transferStack(bag, chest, first, target)).toBe(true)
+        expect(chest.stacks.map(s => s.count)).toEqual([62, 64])
+        const second = addItem(bag, 'material_stone', 7).instanceId!
+        expect(transferStack(bag, chest, second, target)).toBe(true)
+        expect(chest.stacks.map(s => s.count)).toEqual([64, 64, 5])
+        expect(chest.stacks[2]).toMatchObject({instanceId: second, grid: {x: 2, y: 0}})
+        expect(bag.stacks).toHaveLength(0)
+    })
+
+    it('拆堆拒绝非法数量，成功后保留源实例并为新堆分配独立标识', () => {
+        const bag = createInventory()
+        const chest = createInventory(1, 1)
+        const id = addItem(bag, 'material_stone', 5).instanceId!
+        addItem(chest, 'material_stone', 63)
+        for (const count of [0, -1, 1.5, NaN, Infinity, 6]) {
+            expect(transferStack(bag, chest, id, count)).toBe(false)
+            expect(bag.stacks[0].count).toBe(5)
+            expect(chest.stacks[0].count).toBe(63)
+        }
+        expect(transferStack(bag, chest, id, 2)).toBe(true)
+        expect(chest.stacks[0].count).toBe(64)
+        const other = createInventory()
+        expect(transferStack(bag, other, id, 3)).toBe(true)
+        expect(bag.stacks[0]).toMatchObject({instanceId: id, count: 1})
+        expect(other.stacks[0].instanceId).not.toBe(id)
+        expect(other.stacks[0].count).toBe(3)
     })
 
     it('武器不可堆叠，逐件占格', () => {

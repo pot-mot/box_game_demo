@@ -27,6 +27,7 @@ type Canvas2dStub = Pick<
     | 'scale'
     | 'setTransform'
     | 'clearRect'
+    | 'drawImage'
     | 'fillRect'
     | 'strokeRect'
     | 'beginPath'
@@ -59,6 +60,7 @@ const createCanvas2dStub = (): Canvas2dStub => ({
     scale: (): void => {},
     setTransform: (): void => {},
     clearRect: (): void => {},
+    drawImage: (): void => {},
     fillRect: (): void => {},
     strokeRect: (): void => {},
     beginPath: (): void => {},

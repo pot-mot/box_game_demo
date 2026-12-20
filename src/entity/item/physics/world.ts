@@ -1,27 +1,26 @@
-import {BoxGeometry, Mesh, type Scene} from 'three'
+import {Mesh, type Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../../physics/world.ts'
 import {ITEM_COLLISION_GROUP, ITEM_COLLISION_MASK} from '../../../physics/constants.ts'
 import {categoryCollisionGroups} from '../../../physics/collision_category.ts'
 import {createColliderForBody} from '../../../physics/rapier_utils.ts'
-import {applyRenderPose, captureObjectRenderPose} from '../../../physics/render_interpolation.ts'
+import {applyRenderPose, captureObjectRenderPose, resetObjectRenderPose} from '../../../physics/render_interpolation.ts'
 import type {EntityPanelInfo} from '../../common/types/entity_info.ts'
 import {createEmitter, type SourceEventMap} from '../../common/types/event_emitter.ts'
 import type {EntityType} from '../../constants.ts'
-import {getSurfaceMaterial} from '../../../render/materials/index.ts'
 import type {InteractionTarget} from '../../../character/interaction/types.ts'
 import {INTERACTION_MAX_DISTANCE} from '../../../character/interaction/types.ts'
 import {findItemDef, itemDisplayName, itemStackLabel, savedStackCount} from '../../../inventory/items.ts'
 import {translate} from '../../../i18n/index.ts'
-import type {DroppedItemEntity, ItemEntityContext, SavableItemEntry} from '../types.ts'
+import type {DroppedItemEntity, ItemEntityContext, ItemModelFactory, SavableItemEntry} from '../types.ts'
+import {FLOAT_AMPLITUDE, FLOAT_HEIGHT, FLOAT_SPEED, FLOOR_CLEARANCE, PICKUP_WARNING_DURATION, SPIN_SPEED} from '../constants.ts'
 import {createItemPanel} from '../ui/panel.ts'
 
 const TYPE: EntityType = 'item'
 const BADGE_LABEL = 'V'
 const BADGE_COLOR = '#e9c46a'
-const FLOAT_HEIGHT = 0.35
 
-export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntityContext => {
+export const setupItemEntities = (scene: Scene, shared: SharedWorld, createModel: ItemModelFactory): ItemEntityContext => {
     const {world} = shared
     const items: DroppedItemEntity[] = []
     const byId = new Map<number, DroppedItemEntity>()
@@ -29,6 +28,8 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
     const sourceEvents = createEmitter<SourceEventMap>()
     let nextId = 1
     let selectedId: number | undefined
+    let blockedId: number | undefined
+    let warningTime = 0
     let pickupHandler: (defId: string, count: number) => boolean = () => false
 
     const rebuildPanelInfo = (): void => {
@@ -49,13 +50,17 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
         }
     }
 
-    const add = (defId: string, count: number, x: number, y: number, z: number): DroppedItemEntity => {
-        const id = nextId++
+    const add = (defId: string, count: number, x: number, y: number, z: number): DroppedItemEntity | undefined => {
         const def = findItemDef(defId)
-        const [w, h, d] = def?.dropSize ?? [0.25, 0.25, 0.25]
-        const geometry = new BoxGeometry(w, h, d)
-        const mesh = new Mesh(geometry, getSurfaceMaterial(def?.category === 'weapon' ? 'rusty_iron' : 'wood'))
-        mesh.position.set(x, y + FLOAT_HEIGHT, z)
+        if (!def) return undefined
+        const id = nextId++
+        const [w, h, d] = def.dropSize
+        const {group: mesh, size, dispose} = createModel(def)
+        const scale = Math.max(w, h, d) / Math.max(size.x, size.y, size.z)
+        mesh.scale.setScalar(scale)
+        // 长武器也要在浮动最低点离地；传感器和存档坐标不随模型变化。
+        const lift = Math.max(0, size.y * scale / 2 + FLOAT_AMPLITUDE + FLOOR_CLEARANCE - FLOAT_HEIGHT)
+        mesh.position.set(x, y + FLOAT_HEIGHT + lift, z)
         scene.add(mesh)
 
         const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y + FLOAT_HEIGHT, z))
@@ -70,8 +75,10 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
             count,
             mesh,
             body,
-            spin: 0,
-            rowText: `#${id} ${itemStackLabel(def === undefined ? defId : itemDisplayName(def), count)}`,
+            elapsed: 0,
+            lift,
+            disposeModel: dispose,
+            rowText: `#${id} ${itemStackLabel(itemDisplayName(def), count)}`,
         }
         items.push(e)
         byId.set(id, e)
@@ -87,7 +94,7 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
         sourceEvents.emit('delete', id, wasSelected)
         if (wasSelected) select(undefined)
         scene.remove(e.mesh)
-        e.mesh.geometry.dispose()
+        e.disposeModel()
         world.removeRigidBody(e.body)
         items.splice(idx, 1)
         byId.delete(id)
@@ -109,7 +116,8 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
     const setTransform = (id: number, pos: {x: number; y: number; z: number}, _rotDeg: {x: number; y: number; z: number}): void => {
         const e = byId.get(id)
         if (e === undefined) return
-        e.mesh.position.set(pos.x, pos.y + FLOAT_HEIGHT, pos.z)
+        e.mesh.position.set(pos.x, pos.y + FLOAT_HEIGHT + e.lift, pos.z)
+        resetObjectRenderPose(e.mesh)
         e.body.setTranslation({x: pos.x, y: pos.y + FLOAT_HEIGHT, z: pos.z}, true)
     }
 
@@ -118,18 +126,23 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
         for (const e of items) captureObjectRenderPose(e.mesh)
     }
 
-    const syncPositions = (alpha = 1): void => {
+    const syncPositions = (alpha?: number): void => {
+        // 编辑模式直接保留 preSync 写入的姿态，不能回放移动物品时的旧插值历史。
+        if (alpha === undefined) return
         for (const e of items) applyRenderPose(e.mesh, alpha)
-        rebuildPanelInfo()
     }
 
     const preSync = (dt: number, _time: number): void => {
+        if (blockedId !== undefined) {
+            warningTime -= dt
+            if (warningTime <= 0) blockedId = undefined
+        }
         for (const e of items) {
-            /* 自转相位独立累加：渲染插值会写回 mesh 旋转，直接 += 会被插值结果污染 */
-            e.spin += dt * 1.5
-            e.mesh.rotation.y = e.spin
+            e.elapsed += dt
+            // 四元数插值写回欧拉角后，X/Z 可能同时为 π，必须重设全部轴。
+            e.mesh.rotation.set(0, e.elapsed * SPIN_SPEED, 0)
             const t = e.body.translation()
-            e.mesh.position.set(t.x, t.y + Math.sin(performance.now() * 0.002) * 0.05, t.z)
+            e.mesh.position.set(t.x, t.y + e.lift + Math.sin(e.elapsed * FLOAT_SPEED) * FLOAT_AMPLITUDE, t.z)
         }
     }
 
@@ -141,12 +154,18 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
             const dy = t.y - actorY
             const dz = t.z - actorZ
             const dist = Math.hypot(dx, dz)
-            if (dist > INTERACTION_MAX_DISTANCE || Math.abs(dy) > INTERACTION_MAX_DISTANCE) continue
+            if (dist > INTERACTION_MAX_DISTANCE || Math.abs(dy) > INTERACTION_MAX_DISTANCE) {
+                if (blockedId === e.id) blockedId = undefined
+                continue
+            }
             const def = findItemDef(e.defId)
             out.push({
                 key: `item:${e.id}`,
                 kind: 'item',
-                prompt: translate({key: 'interact.prompt.pickup', args: [def === undefined ? e.defId : itemDisplayName(def)]}),
+                prompt: translate({
+                    key: blockedId === e.id ? 'interact.prompt.pickup_full' : 'interact.prompt.pickup',
+                    args: [itemStackLabel(def === undefined ? e.defId : itemDisplayName(def), e.count)],
+                }),
                 x: t.x,
                 y: t.y,
                 z: t.z,
@@ -163,7 +182,12 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
         if (!Number.isFinite(id)) return false
         const e = byId.get(id)
         if (e === undefined) return false
-        if (!pickupHandler(e.defId, e.count)) return true /* 背包已满：消费本次交互但不移除实体 */
+        if (!pickupHandler(e.defId, e.count)) {
+            blockedId = id
+            warningTime = PICKUP_WARNING_DURATION
+            return true
+        }
+        blockedId = undefined
         remove(id)
         return true
     }
@@ -186,7 +210,7 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
         type: TYPE,
         events: sourceEvents,
         panelInfo,
-        drop: (defId, count, x, y, z) => ({id: add(defId, count, x, y, z).id}),
+        drop: add,
         getAll: () => items,
         getById: (id: number) => byId.get(id),
         collectInteractionTargets,
@@ -198,7 +222,13 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
         remove,
         select,
         getSelectedId,
-        getMeshes: () => items.map(e => e.mesh),
+        getMeshes: () => {
+            const meshes: Mesh[] = []
+            for (const item of items) item.mesh.traverseVisible(node => {
+                if (node instanceof Mesh) meshes.push(node)
+            })
+            return meshes
+        },
         getEntityList: () => items.map(e => ({id: e.id, mesh: e.mesh})),
         syncPositions,
         captureRenderState,

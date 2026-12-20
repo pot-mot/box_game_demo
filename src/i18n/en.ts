@@ -132,6 +132,8 @@ export const localeEn: MainLocale = {
     'input.action.cycle_spawn_down': 'Next Spawn Type',
     'input.action.delete_entity': 'Delete Entity',
     'input.action.close_panel': 'Close Panel',
+    'input.action.interaction_prev': 'Previous interaction target',
+    'input.action.interaction_next': 'Next interaction target',
     'input.action.interact': 'Interact',
     'input.action.open_inventory': 'Open Inventory',
     'input.action.open_equipment': 'Open Equipment',

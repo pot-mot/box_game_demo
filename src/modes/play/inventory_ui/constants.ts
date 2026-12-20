@@ -52,7 +52,8 @@ export const blockPreviewOf = (def: ItemDef): {base: number; grid: number} | und
 export const ITEM_IMAGE_SIZE = 224
 export const ITEM_CAMERA_Z = 12
 export const ITEM_YAW = Math.PI / 7
-export const ITEM_HOVER_ANGLE = Math.PI / 3
+/** 详情悬停时每秒转动的弧度。 */
+export const ITEM_TURN_SPEED = Math.PI / 2
 export const ITEM_BLOCK_TILT = Math.PI / 6
 export const ITEM_BLOCK_BODY = {width: 1, height: 1, depth: 1, mass: 1, friction: 0.5}
 export const ITEM_DISPLAY_SIZE = 0.6
@@ -70,3 +71,5 @@ export const STONE_SHAPE = [0.5, 0.35, 0.42, 6, 4] as const
 
 /** 区分点击与拖动的指针移动阈值。 */
 export const ITEM_DRAG_THRESHOLD = 5
+/** 给双击整堆转移留出时间，避免详情遮住第二次点击。 */
+export const CONTAINER_DETAIL_DELAY_MS = 260

@@ -12,3 +12,6 @@ export const HIT_SHAKE_DURATION = 0.15
 
 /** 近战命中相机震动：最大位移幅度（m，随剩余时间线性衰减） */
 export const HIT_SHAKE_AMPLITUDE = 0.05
+
+/** 丢弃物品与玩家的水平距离。 */
+export const DROP_DISTANCE = 1.2

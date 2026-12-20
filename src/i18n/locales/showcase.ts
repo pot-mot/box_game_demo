@@ -129,6 +129,7 @@ export type ShowcaseLocale = {
     'showcase.inventory.hint': string
     'showcase.inventory.open': string
     'showcase.inventory.refresh': string
+    'showcase.inventory.scatter': string
     'showcase.inventory.settings': string
     'showcase.inventory.hide_limbs': string
     'showcase.inventory.bag_size': string
@@ -267,9 +268,10 @@ export const showcaseZh: ShowcaseLocale = {
 
     /* ── 背包与格子交互 ── */
     'showcase.inventory.controls': 'WASD 移动 · 空格跳跃 · 双击空格飞行 · Shift 翻滚或冲刺 · 左右键轻重击 · Ctrl 切换攻击模组',
-    'showcase.inventory.hint': '按 Tab 开关背包；走近箱子按 F 打开容器存取物品',
+    'showcase.inventory.hint': '按 Tab 开关背包，靠近物品或箱子按交互键拾取或开箱',
     'showcase.inventory.open': '打开背包',
     'showcase.inventory.refresh': '刷新背包',
+    'showcase.inventory.scatter': '刷新散落物',
     'showcase.inventory.settings': '配置',
     'showcase.inventory.hide_limbs': '隐藏肢体槽位并停止生成肢体物品',
     'showcase.inventory.bag_size': '背包尺寸',
@@ -408,9 +410,10 @@ export const showcaseEn: ShowcaseLocale = {
 
     /* ── Inventory grid ── */
     'showcase.inventory.controls': 'WASD move · Space jump · Double-tap Space to fly · Shift roll or sprint · Left/right click to attack · Ctrl cycle attack module',
-    'showcase.inventory.hint': 'Press Tab to toggle the inventory; walk to the chest and press F to open the container',
+    'showcase.inventory.hint': 'Press Tab for inventory. Interact nearby to pick up items or open the chest.',
     'showcase.inventory.open': 'Open inventory',
     'showcase.inventory.refresh': 'Refresh inventory',
+    'showcase.inventory.scatter': 'Refresh ground items',
     'showcase.inventory.settings': 'Settings',
     'showcase.inventory.hide_limbs': 'Hide limb slots and exclude limb items',
     'showcase.inventory.bag_size': 'Inventory size',

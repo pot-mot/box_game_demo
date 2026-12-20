@@ -80,7 +80,7 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
         <div class="sch-cat-detail">
             <template v-if="selectedDef !== undefined">
                 <div class="sch-cat-head">
-                    <ItemSilhouette :def="selectedDef" class="sch-cat-profile" />
+                    <ItemSilhouette :def="selectedDef" class="sch-cat-profile" rotatable />
                     <div class="sch-cat-name">
                         {{ itemDisplayName(selectedDef) }}
                     </div>

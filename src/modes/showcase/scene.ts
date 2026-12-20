@@ -1,6 +1,7 @@
 import {Scene, PerspectiveCamera, AmbientLight, DirectionalLight, Color} from 'three'
 import type {WebGLRenderer} from 'three'
 import {setupInfiniteGrid} from '../../render/grid.ts'
+import {bindViewport} from '../../render/setup.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
 import {createCameraControl, type CameraControl} from '../control/camera_control.ts'
 import {CAMERA_FAR, CAMERA_FOV, CAMERA_NEAR, SCENE_BACKGROUND} from './constants.ts'
@@ -29,7 +30,7 @@ export const setupShowcaseStage = (renderer: WebGLRenderer): ShowcaseStage => {
     const scene = new Scene()
     scene.background = new Color(SCENE_BACKGROUND)
 
-    const camera = new PerspectiveCamera(CAMERA_FOV, window.innerWidth / window.innerHeight, CAMERA_NEAR, CAMERA_FAR)
+    const camera = new PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR)
     /* 提升展示场景清晰度（共享渲染器默认 DPR=1；退出时渲染器随宿主销毁，不影响其他模式） */
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
@@ -48,11 +49,7 @@ export const setupShowcaseStage = (renderer: WebGLRenderer): ShowcaseStage => {
     /* 所有监听由 AbortController 统一管理，dispose 一次释放 */
     const events = new AbortController()
 
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight
-        camera.updateProjectionMatrix()
-        renderer.setSize(window.innerWidth, window.innerHeight)
-    }, {signal: events.signal})
+    bindViewport(camera, events.signal)
 
     const dispose = (): void => {
         events.abort()

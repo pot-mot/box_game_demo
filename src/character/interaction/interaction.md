@@ -1,6 +1,6 @@
 # 交互系统（character/interaction/）
 
-交互系统是箱庭游玩的基础：玩家按 `F` 对最近的可交互物执行一次交互动作（含骨骼动画），edit 模式可主动触发。
+交互系统是箱庭游玩的基础：玩家按 `F` 对所选可交互目标（优先镜头前方最近项）执行一次交互动作（含骨骼动画），edit 模式可主动触发。
 
 ## 约定
 
@@ -53,7 +53,7 @@ export const INTERACTION_DURATION = 0.9
 export const INTERACTION_ACTIVATE_TIME = 0.45
 /** 候选交互最大距离（米），超出不显示提示 */
 export const INTERACTION_MAX_DISTANCE = 2.4
-/** 候选交互的最大镜头偏角余弦阈值（约 70°） */
+/** 默认优先选择镜头前方约 70° 内的目标，不限制列表。 */
 export const INTERACTION_MAX_ANGLE_COS = 0.34
 ```
 
@@ -142,50 +142,10 @@ interacting: {duration: INTERACTION_DURATION, loop: false}
 
 ## 5. 交互目标解析（play）
 
-新增 `src/modes/play/interaction/`：
-
-### 5.1 `resolve.ts`
-
-```ts
-export interface ResolvedInteraction {
-    target: InteractionTarget
-    activate: () => void
-}
-```
-
-- 维护 `providers: InteractionProvider[]` 与 `activators: Map<string, () => void>`。
-- `resolveInteraction(actor, cameraDir)`：
-  1. 对每个 provider 调用 `collectInteractionTargets` 收集候选（复用数组避免分配）；
-  2. 过滤 `score <= INTERACTION_MAX_DISTANCE`；
-  3. 按「距离 + 镜头偏角」排序取最优（复用 `lock_on.ts` 的评分思路）；
-  4. 返回该目标的 `activate` 回调。
-- provider 由 `main.ts` 在装配时注册（交互物 / 掉落物系统各自实现 `InteractionProvider`）。
-
-### 5.2 `prompt.ts`
-
-- 屏幕中下方的固定 DOM 提示条：「`[F]` + 提示文案」。
-- 每帧 `update(target | undefined)` 脏检查，无目标时 `display:none`。
-- 面板销毁时移除 DOM。
-
-### 5.3 `index.ts`
-
-```ts
-export interface PlayInteractionController {
-    update: (dt: number, actor: CharacterEntity | undefined, camera: PerspectiveCamera) => void
-    registerProvider: (provider: InteractionProvider) => void
-    registerActivator: (key: string, activate: () => void) => void
-    dispose: () => void
-}
-```
-
-每帧流程：
-
-1. 若上一帧进入 `interacting`，则递增本地 `activationTimer`；当 `>= INTERACTION_ACTIVATE_TIME` 且未触发时调用当前 `pendingActivate()`（由 `interactables.activate` 提供），随后置 `fired`。
-2. 解析当前目标并刷新提示：交互进行中时保持显示原目标提示，否则显示解析结果。
-3. 若玩家按 `F` 且存在目标：调用 `characterSystem.setPlayerInteract(true, target.x, target.z)`，记录 `pendingTarget`、`activationTimer = 0`、`fired = false`。
-4. 若玩家离开 `interacting`：清理 `pendingTarget`。
-
-> 状态机负责拒绝非法时机的交互（如翻滚/攻击中），play 侧只在观察到真实进入 `interacting` 后计时触发效果。
+- `resolve.ts` 仅按水平距离和高差筛选，保留侧后方目标，复用候选列表，按水平距离升序排列。
+- `prompt.ts` 在屏幕中下方展示可用目标，当前项高亮，交互动作和切换操作显示实际绑定。无候选时隐藏。
+- `index.ts` 默认选择镜头前方最近项，没有前方候选时选全列表最近项；多项时滚轮或 interaction_prev / interaction_next 循环选择，所选目标按唯一键保持，离开范围后重新计算默认项。交互按下时锁存该目标，后续切换不影响已发起的动作。
+- 渲染帧调用 sampleInput，首个固定步消费输入。状态机接受并进入 interacting 后按固定步计时，在 INTERACTION_ACTIVATE_TIME 只调用所选目标对应的提供者，开箱等交互与拾取独立执行。
 
 ## 6. edit 主动触发
 
@@ -194,12 +154,10 @@ export interface PlayInteractionController {
 
 ## 7. 装配接线
 
-- `main.ts`：在实体系统初始化区新增 `const interactables = setupInteractables(scene, shared, ...)`，加入 `systems` 与 `bodyProviders`，并在 `setupPlayMode(...)` 参数中传入。
-- `setupPlayMode` 新增参数：`systems: EntityInfoSource[]`、`building: BuildingGeneratorContext`、`interactables: InteractableContext`。
-- `playMode.updater` 顺序追加：`interaction.update(dt, player, camera)`（在 `characterSystem.update` 之后、相机更新之前或之后均可，以提示与激活为准）。
+游玩模式由 main.ts 注册交互物与掉落物。展示模式由 setupShowcasePlayer 注册交互物，背包展示额外注册掉落物。退出舞台时销毁提示和滚轮监听。
 
 ## 8. 测试
 
 - `src/character/state_machine/interacting.test.ts`：交互脉冲进入 `interacting`，`INTERACTION_DURATION` 后回到 idle/walking；无目标时不进入。
-- `src/modes/play/interaction/resolve.test.ts`：距离/角度过滤、最优目标选取、空 provider 返回 undefined。
+- `src/modes/play/interaction/resolve.test.ts`：距离过滤、镜头方向优先级、空 provider 返回 undefined。
 - 更新受影响的既有快照/穷尽测试（`CHARACTER_STATES` 相关）。

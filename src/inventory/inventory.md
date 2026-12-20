@@ -43,7 +43,7 @@ export const findItemDef = (id: string | undefined): ItemDef | undefined
 
 - 物品默认单件。目录的 ItemSpec 只允许普通材料和标准方块显式指定 64，消耗品按各自 maxStack 声明（恢复药为 20）。其余类别以及未声明上限的物品一律上限 1。单件省略数量后缀，不可堆叠物品不显示堆叠上限。
 - `ITEM_DEFS` 覆盖**全部武器模型**（近战 6 + 远程 9）、**全部护甲预设**、**龙吐息三件物品**、**全部方块实体**；`items.test.ts` 对照武器 / 护甲目录与 `ENTITY_TYPE_VALUES` 锁定完整性——新增武器 / 护甲 / 吐息 / 方块须同步补条目。本地化名复用 `weapon.*` / `armor.*` / `breath.*` 名称键，描述共用 `item.weapon_generic.desc` / `item.armor_generic.desc`。
-- **物品图标**：每件物品的 `icon` 登记于 `src/ui/icons/sprite.ts` 的 `ICON_NAMES`（命名 `item-*`）；`items.test.ts` 校验图标均已登记，同类物品允许复用图标。背包、容器、拖拽和图鉴共用 ItemSilhouette 的三维缩略图。武器、护甲、肢体与吐息取自实际模型，箱子使用实体网格与预设色，区域方块使用预设配色网格材质，钥匙、恢复药与石块使用独立道具模型。
+- **物品图标**：每件物品的 `icon` 登记于 `src/ui/icons/sprite.ts` 的 `ICON_NAMES`（命名 `item-*`）；`items.test.ts` 校验图标均已登记，同类物品允许复用图标。背包、容器、装备槽、拖拽和图鉴共用 ItemSilhouette 的三维缩略图。详情顶部统一使用固定视野展示模型，只有详情剪影响应悬停旋转。装备槽自上而下显示槽位名、静态剪影和装备名，各栏按槽位数量分配高度。同一体形按初始投影固定槽位，旋转和缩放只更新引线端点。武器、护甲、肢体与吐息取自实际模型，箱子使用实体网格与预设色，区域方块使用预设配色网格材质，钥匙、恢复药与石块使用独立道具模型。
 - `grid.ts` 纯函数（带单测）：`rotatedShape` / `canPlace` / `findPlacement` / `buildOccupancy`（`rot` = 0..3 顺时针 90°）。
 
 ## 背包实例与操作（`types.ts` / `inventory.ts`）
@@ -69,30 +69,30 @@ export const addItem / removeAt / moveStack / equipStack / unequipSlot / equippe
 
 ## 掉落与拾取（`entity/item/`）
 
-- `setupItemEntities(scene, shared): ItemEntityContext`，提供 `drop` / `getSave` / `loadSave` / `registerInteractionProvider`。
-- 网格按 `ItemDef.dropSize` 生成小立方体（共享表面材质：武器 `rusty_iron`、其余 `wood`），以 `FLOAT_HEIGHT` 漂浮；每帧小幅自转。
-- 物理：**fixed body + cuboid collider，`setSensor(true)` 且 `categoryCollisionGroups(ITEM_COLLISION_GROUP = 32, ITEM_COLLISION_MASK = 0, 'item')`（掩码 0，不参与物理）**；类别位 `item = 1 << 13`。拾取**不经碰撞**，而是 `InteractionProvider` 提示「拾取」→ `addItem`，失败提示「背包已满」，成功移除实体；角色走近即可拾取。
+- `setupItemEntities(scene, shared, createItemModel): ItemEntityContext`，提供 `drop` / `getSave` / `loadSave` / `registerInteractionProvider`。
+- 与详情共用真实物品模型，按 `ItemDef.dropSize` 的最长边等比缩放。固定步推进漂浮、自转，实体传感器保持静止。
+- 物理：**fixed body + cuboid collider，`setSensor(true)` 且 `categoryCollisionGroups(ITEM_COLLISION_GROUP = 32, ITEM_COLLISION_MASK = 0, 'item')`（掩码 0，不参与物理）**；类别位 `item = 1 << 13`。拾取**不经碰撞**，而是 `InteractionProvider` 提示「拾取」→ `addItem`，失败提示「背包已满」，成功移除实体；走近后选择目标并按交互键拾取。游玩和背包展示共用 world_items.ts，丢弃时在角色沿镜头水平方向的前方生成整堆实体，再从背包移除，拾取后刷新背包和已打开的容器。
 
 ## 背包 UI（`modes/play/inventory_ui/`）
 
 - `open_inventory`（默认 `KeyB`）切换显隐，打开时释放鼠标；面板工厂 `createInventoryPanel(cb) → {refresh,setVisible,destroy,toggle,…}`，脏检查刷新，退出时销毁并移除注入样式。
 - 游玩与展示共用 bindInventoryTab，页面主体、游戏画布和背包按钮聚焦时响应 Tab，长按不重复切换，表单控件保留焦点导航。展示模式的刷新和体形选择只在场景 HUD 提供。
 - 网格按 shapeInfo 旋转后的占格生成裁剪路径与外沿，空角不绘制也不拦截指针。名称保留在悬停提示和选中详情中。
-- 左侧显示角色和装备槽，右侧显示物品栏。单击打开右侧独立详情窗，按目录数据逐行显示适用部位、伤害、防御、体力修正和占格等属性。拖动或旋转不会打开详情。
+- 左侧显示角色和装备槽，右侧显示物品栏。单击在物品网格上方打开共享详情窗（ItemDetail.vue），按目录数据逐行显示适用部位、伤害、防御、体力修正和占格等属性。拖动或旋转不会打开详情。
 - 拖动时用 canEquipStack 预检各槽，体形、部位不符或旧装备无法放回时，槽位和引线变灰。预检和提交共用 planEquip，预检不修改背包。
-- 背包和箱子经 drag.ts 共用抓取点、R 旋转、合法性反馈。指定位置被占或越界则原地保留，仅双击快速转移可自动寻位。
+- 背包和箱子经 drag.ts 共用抓取点、R 旋转、合法性反馈。网格物品详情提供「旋转」，以占格外框左上角为基准顺时针转 90°，经 moveStack 校验。成功后关闭详情，重叠或越界时保留原位置与朝向并提示，已装备物品不显示该按钮。跨栏拖到同类可堆叠物品时优先合并，其他被占用或越界的位置仍不可放置。
 - 丢弃：转成玩家前方掉落物并从背包移除。
 
 ## 容器（箱子）
 
-- `chest` 交互物持有独立 `InventoryState`（`InteractableEntity.container`，6×4）；开箱时收起普通背包和详情，打开**双栏容器面板**（`modes/play/container_ui/panel.ts`）复用 `inventory_ui/grid_render.ts`，支持栏内拖拽、跨栏拖拽、双击快速转移、`R` 旋转。
+- `chest` 交互物持有独立 `InventoryState`（`InteractableEntity.container`，6×4）；开箱时收起普通背包和详情，打开**双栏容器面板**（`modes/play/container_ui/panel.ts`）复用 `inventory_ui/grid_render.ts`，单击任一栏物品时详情覆盖来源栏，支持栏内拖拽、跨栏拖拽、双击快速转移、`R` 旋转。
 - 左栏固定为玩家背包，右栏固定为当前箱子。两栏独立滚动，拖拽只接受可见网格内的落点，换箱时取消拖动。
-- 跨栏走 `transferStack(from, to, instanceId, placement?)`：指定格位保留实例与数量，双击先合并同类堆叠，余量沿用原实例 id。成功转移时解除源装备映射。箱子内容随交互物存档（`InteractableSaveEntry.container`）。
+- 跨栏走 `transferStack(from, to, instanceId, placementOrCount?)`：空格落点保留指定位置与朝向，同类落点先补指定堆，再补其余同类堆。双击或按数量移出也先合并再自动寻位。整堆转移时余量沿用原实例 id，拆堆时源实例保留，新堆获得独立 id。数量须为 1 到当前堆数之间的整数，无空位时只转移能合并的部分，余数保留来源实例、位置和朝向。完全无法转入时返回 false。箱子内容随交互物存档（`InteractableSaveEntry.container`）。
 
 ## 装备 UI 与角色同步
 
-- 游玩与展示共用 inventoryEquipment，按实际 kind:bodyPart 映射构建角色装备，默认槽仅用于快捷装备。点击已装备槽卸下。tryUnequipSlot 区分无可用格位与无效槽位，只有空间不足时才在面板标题旁提示，保留原装备。背包变化或关闭时清除提示。
-- 首次打开时创建独立预览，使用角色已解析的武器、惯用手、护甲及肢体。layout.ts 将挂点投影到画布，左右分栏按高度排序，旋转与缩放时同步刷新引线。
+- 游玩与展示共用 inventoryEquipment，按实际 kind:bodyPart 映射构建角色装备。点击已装备槽打开详情并标明当前部位，点击「卸下」才放回背包。人形武器按可用槽位分别提供主手、副手操作，已装备时可换手，目标槽替换预检失败时禁用。其他装备仍按适用槽位快捷装备。tryUnequipSlot 区分无可用格位与无效槽位，只有空间不足时才在面板标题旁提示，保留原装备。切换选中项、背包变化或关闭时清除提示。
+- 首次打开及切换体形时缩放为 1，滚轮严格限制在 0.5–1.5。按初始视角下可见顶点的宽高构图，限制人形高度并充分利用两栏之间的宽度。首次打开时创建独立预览，使用角色已解析的武器、惯用手、护甲及肢体。layout.ts 将挂点投影到画布，左右分栏按高度排序，旋转与缩放时同步刷新引线。
 - 背包实例与装备槽一一对应，旧档重复映射仅保留首个有效槽。
 
 ## 存档

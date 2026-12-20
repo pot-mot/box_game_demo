@@ -327,7 +327,12 @@ export const SHOWCASE_INVENTORY_WIDTH = 12
 export const SHOWCASE_INVENTORY_HEIGHT = 10
 
 /** 演示箱子摆放 Z 坐标（X = 0，玩家自 +Z 面向 -Z 走向它） */
-export const INVENTORY_CHEST_Z = 0
+export const INVENTORY_CHEST_Z = 1.3
+/** 随机散落物按扇区分布，避免集中在同一点。 */
+export const SCATTER_COUNT = 6
+export const SCATTER_RADIUS = 1.2
+export const SCATTER_ARC = Math.PI * 0.7
+export const SCATTER_JITTER = 0.25
 
 /** 背包模块相机默认距离（m） */
 export const INVENTORY_CAMERA_DISTANCE = 10

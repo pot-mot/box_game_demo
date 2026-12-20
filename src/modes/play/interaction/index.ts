@@ -3,7 +3,7 @@ import type {InteractionProvider, InteractionTarget} from '../../../character/in
 import {INTERACTION_ACTIVATE_TIME} from '../../../character/interaction/types.ts'
 import type {CharacterStateName} from '../../../character/state_machine/types.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
-import {pickInteraction} from './resolve.ts'
+import {collectInteractions} from './resolve.ts'
 import {createInteractionPrompt} from './prompt.ts'
 
 /** 交互控制器所需的最小角色视图（便于单测注入，不依赖完整实体系统） */
@@ -33,30 +33,50 @@ export interface PlayInteractionController {
 export const setupPlayInteraction = (
     camera: PerspectiveCamera,
     characterSystem: PlayInteractionCharacterSource,
+    canvas?: HTMLElement,
 ): PlayInteractionController => {
     const input = getInputRegistry()
     const prompt = createInteractionPrompt()
     const providers: InteractionProvider[] = []
     const candidates: InteractionTarget[] = []
+    const owners = new Map<string, InteractionProvider>()
     const forward = new Vector3()
-
+    const eligible: InteractionTarget[] = []
     let currentTarget: InteractionTarget | undefined
-    let pendingKey: string | undefined
+    let selectedKey: string | undefined
+    const cycle = (step: number): void => {
+        if (eligible.length < 2) return
+        const index = eligible.findIndex(t => t.key === currentTarget?.key)
+        currentTarget = eligible[(index + step + eligible.length) % eligible.length]
+        selectedKey = currentTarget.key
+    }
+    const onWheel = (e: WheelEvent): void => {
+        if (eligible.length < 2 || !e.deltaY || e.ctrlKey) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        cycle(Math.sign(e.deltaY))
+        prompt.update(eligible, currentTarget)
+    }
+    canvas?.addEventListener('wheel', onWheel, {capture: true, passive: false})
+
+    let pending: {key: string; provider: InteractionProvider} | undefined
     let awaitingEntry = false
     let activationTimer = 0
     let fired = false
     /** 交互按下边沿锁存：渲染帧采样、首个物理步消费 */
-    let interactLatched = false
+    let interactLatched: InteractionTarget | undefined
 
     /** 每渲染帧：捕获边沿 + 解析目标 + 更新提示（不推进计时） */
     const sampleInput = (): void => {
         const player = characterSystem.getPlayerCharacter()
         if (player === undefined) {
             currentTarget = undefined
-            pendingKey = undefined
+            pending = undefined
             awaitingEntry = false
-            interactLatched = false
-            prompt.update(undefined)
+            interactLatched = undefined
+            selectedKey = undefined
+            eligible.length = 0
+            prompt.update(eligible, undefined)
             return
         }
 
@@ -65,23 +85,36 @@ export const setupPlayInteraction = (
         forward.y = 0
 
         candidates.length = 0
-        for (const provider of providers) provider.collectInteractionTargets(pos.x, pos.y, pos.z, candidates)
-        currentTarget = pickInteraction(candidates, pos.x, pos.y, pos.z, forward.x, forward.z)
+        owners.clear()
+        for (const provider of providers) {
+            const start = candidates.length
+            provider.collectInteractionTargets(pos.x, pos.y, pos.z, candidates)
+            for (let i = start; i < candidates.length; i++) owners.set(candidates[i].key, provider)
+        }
+        const preferred = collectInteractions(eligible, candidates, pos.x, pos.y, pos.z, forward.x, forward.z)
+        const selected = selectedKey === undefined ? undefined : eligible.find(t => t.key === selectedKey)
+        if (!selected) selectedKey = undefined
+        currentTarget = selected ?? preferred
+        if (input.wasActionPressed('interaction_prev') && input.isActionActive('interaction_prev')) cycle(-1)
+        if (input.wasActionPressed('interaction_next') && input.isActionActive('interaction_next')) cycle(1)
 
-        if (input.wasActionPressed('interact') && input.isActionActive('interact')) interactLatched = true
-        prompt.update(currentTarget)
+        if (input.wasActionPressed('interact') && input.isActionActive('interact') &&
+            !awaitingEntry && player.stateMachine.currentState !== 'interacting') {
+            interactLatched = currentTarget
+        }
+        prompt.update(eligible, currentTarget)
     }
 
     /** 每物理步：交互计时与激活 */
     const fixedUpdate = (dt: number): void => {
         const player = characterSystem.getPlayerCharacter()
         if (player === undefined) {
-            interactLatched = false
+            interactLatched = undefined
             return
         }
 
         const justPressed = interactLatched
-        interactLatched = false
+        interactLatched = undefined
 
         if (player.stateMachine.currentState === 'interacting') {
             if (awaitingEntry) {
@@ -92,22 +125,22 @@ export const setupPlayInteraction = (
             activationTimer += dt
             if (!fired && activationTimer >= INTERACTION_ACTIVATE_TIME) {
                 fired = true
-                if (pendingKey !== undefined) {
-                    for (const provider of providers) {
-                        if (provider.activateInteraction?.(pendingKey) === true) break
-                    }
-                }
+                // 按键时选中的目标只交给它自己的提供者，不能由其他系统代为消费。
+                pending?.provider.activateInteraction?.(pending.key)
+                pending = undefined
             }
         } else if (awaitingEntry && !justPressed) {
             /* 状态机未接受交互（翻滚 / 攻击 / 空中等）：丢弃挂起的激活 */
             awaitingEntry = false
-            pendingKey = undefined
+            pending = undefined
         }
 
-        if (justPressed && currentTarget !== undefined) {
-            pendingKey = currentTarget.key
+        if (justPressed && eligible.some(t => t.key === justPressed.key)) {
+            const provider = owners.get(justPressed.key)
+            if (!provider) return
+            pending = {key: justPressed.key, provider}
             awaitingEntry = true
-            characterSystem.setPlayerInteract(true, currentTarget.x, currentTarget.z)
+            characterSystem.setPlayerInteract(true, justPressed.x, justPressed.z)
         }
     }
 
@@ -116,8 +149,10 @@ export const setupPlayInteraction = (
     }
     const getCurrentTarget = (): InteractionTarget | undefined => currentTarget
     const dispose = (): void => {
+        canvas?.removeEventListener('wheel', onWheel, true)
         prompt.dispose()
         providers.length = 0
+        owners.clear()
     }
 
     return {sampleInput, fixedUpdate, registerProvider, getCurrentTarget, dispose}

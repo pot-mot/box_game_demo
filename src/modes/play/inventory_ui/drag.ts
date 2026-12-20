@@ -1,9 +1,12 @@
 import {ITEM_DRAG_THRESHOLD} from './constants.ts'
 import {onBeforeUnmount, shallowRef, watch, type Ref} from 'vue'
-import {buildOccupancy, canPlace, shapeInfo} from '../../../inventory/grid.ts'
-import {findStack} from '../../../inventory/inventory.ts'
+import {buildOccupancy, canPlace, findPlacement, shapeInfo} from '../../../inventory/grid.ts'
+import {findStack, mergeTargetAt} from '../../../inventory/inventory.ts'
 import {findItemDef, type ItemDef} from '../../../inventory/items.ts'
 import {INVENTORY_CELL_PX as CELL, PLACEMENT_ROTATIONS, type InventoryState, type Placement} from '../../../inventory/types.ts'
+
+export const nextRotation = (rot: Placement['rot']): Placement['rot'] =>
+    PLACEMENT_ROTATIONS[(rot + 1) % PLACEMENT_ROTATIONS.length]
 
 interface GridTarget {
     readonly host: HTMLElement | null
@@ -51,13 +54,19 @@ export const useGridDrag = (visible: Ref<boolean>) => {
         let last = ev
         const grids = targets.flatMap(({inventory, host}) => {
             if (inventory === undefined || host === null) return []
-            return [{inventory, host, occ: buildOccupancy(inventory, inventory === source.inventory ? instanceId : undefined)}]
+            const same = inventory === source.inventory
+            const occ = buildOccupancy(inventory, same ? instanceId : undefined)
+            const canMerge = !same && def.maxStack > 1 && (
+                inventory.stacks.some(s => s.grid && s.defId === def.id && s.count < def.maxStack)
+                || findPlacement(occ, inventory.width, inventory.height, def.shape) !== undefined
+            )
+            return [{inventory, host, occ, canMerge}]
         })
         const update = (e: PointerEvent) => {
             last = e
             const left = e.clientX - offsetX
             const top = e.clientY - offsetY
-            for (const {host, inventory, occ} of grids) {
+            for (const {host, inventory, occ, canMerge} of grids) {
                 // 两栏独立滚动时，裁掉的网格可能延伸到相邻栏，不能接收落点。
                 const viewport = host.closest('.dc-scroll')?.getBoundingClientRect()
                 if (viewport && (e.clientX < viewport.left || e.clientX >= viewport.right ||
@@ -67,9 +76,11 @@ export const useGridDrag = (visible: Ref<boolean>) => {
                 const oy = bounds.top + host.clientTop
                 if (e.clientX < ox || e.clientX >= ox + inventory.width * CELL ||
                     e.clientY < oy || e.clientY >= oy + inventory.height * CELL) continue
-                const x = Math.round((left - ox) / CELL)
-                const y = Math.round((top - oy) / CELL)
-                const valid = canPlace(occ, inventory.width, inventory.height, info, x, y)
+                const merge = inventory !== source.inventory && mergeTargetAt(inventory, def,
+                    Math.floor((e.clientX - ox) / CELL), Math.floor((e.clientY - oy) / CELL))?.grid
+                const x = merge ? merge.x : Math.round((left - ox) / CELL)
+                const y = merge ? merge.y : Math.round((top - oy) / CELL)
+                const valid = merge ? canMerge : canPlace(occ, inventory.width, inventory.height, info, x, y)
                 dragGhost.value = {
                     instanceId, def, rot, valid,
                     style: {left: `${ox + x * CELL}px`, top: `${oy + y * CELL}px`},
@@ -94,7 +105,7 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             const nextX = info.h * CELL - offsetY
             offsetY = offsetX
             offsetX = nextX
-            rot = PLACEMENT_ROTATIONS[(rot + 1) % PLACEMENT_ROTATIONS.length]
+            rot = nextRotation(rot)
             info = shapeInfo(def.shape, rot)
             update(last)
         }, {signal})

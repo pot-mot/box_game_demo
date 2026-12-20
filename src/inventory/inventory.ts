@@ -27,6 +27,25 @@ export interface AddItemResult {
     reason?: 'full' | 'unknown'
 }
 
+const planMerges = (stacks: readonly ItemStack[], def: ItemDef, count: number) => {
+    let remaining = count
+    // 只记录可合并数量，由调用方决定是否允许部分转移。
+    const merges: {stack: ItemStack; moved: number}[] = []
+    if (def.maxStack > 1) {
+        for (const stack of stacks) {
+            if (stack.defId !== def.id || stack.grid === undefined) continue
+            const space = def.maxStack - stack.count
+            if (space <= 0) continue
+            const moved = Math.min(space, remaining)
+            merges.push({stack, moved})
+            remaining -= moved
+            if (remaining <= 0) break
+        }
+    }
+
+    return {merges, remaining}
+}
+
 /**
  * 添加物品：可堆叠物品优先合并到既有未满堆叠（且未被装备），剩余按形状寻找格位。
  * 空间不足时回滚本次已加入的堆叠，保证「要么全进、要么不进」（拾取语义）。
@@ -39,21 +58,11 @@ export const addItem = (
 ): AddItemResult => {
     const def = findItemDef(defId)
     if (def === undefined) return {ok: false, reason: 'unknown'}
-    let remaining = Number.isSafeInteger(count) && count > 0 ? count : 1
+    const amount = Number.isSafeInteger(count) && count > 0 ? count : 1
     const initialLength = inv.stacks.length
-    // 只记录可合并数量，确认所有新堆都放得下后再提交。
-    const merges: {stack: ItemStack; moved: number}[] = []
-    if (def.maxStack > 1) {
-        for (const stack of inv.stacks) {
-            if (stack.defId !== defId || stack.grid === undefined) continue
-            const space = def.maxStack - stack.count
-            if (space <= 0) continue
-            const moved = Math.min(space, remaining)
-            merges.push({stack, moved})
-            remaining -= moved
-            if (remaining <= 0) break
-        }
-    }
+    const plan = planMerges(inv.stacks, def, amount)
+    const {merges} = plan
+    let remaining = plan.remaining
 
     while (remaining > 0) {
         const chunk = Math.min(remaining, def.maxStack)
@@ -242,15 +251,16 @@ export const equippedStacks = (inv: InventoryState): ReadonlyArray<{slot: EquipS
     return out
 }
 
-/**
- * 跨容器移动物品（背包 ↔ 箱子），指定格位非法时拒绝，快速转移先合并，剩余部分保留实例 id。
- * 若源物品处于装备状态（无格位），先解除其装备映射（等价于卸下后再存入）。
- */
+/** 只有同种可堆叠物品的跨栏落点可以覆盖已有堆，满堆仍可将余数自动寻位。 */
+export const mergeTargetAt = (to: InventoryState, def: ItemDef, x: number, y: number): ItemStack | undefined =>
+    def.maxStack > 1 ? to.stacks.find(s => s.defId === def.id && s.grid?.x === x && s.grid.y === y) : undefined
+
+/** 跨栏转移，优先补满指定堆，再补其他同类堆。余数无处放置时只扣除已转入数量。 */
 export const transferStack = (
     from: InventoryState,
     to: InventoryState,
     instanceId: string,
-    placement?: Placement,
+    placementOrCount?: Placement | number,
 ): boolean => {
     if (findStack(to, instanceId) !== undefined) return false
     const stack = findStack(from, instanceId)
@@ -258,15 +268,33 @@ export const transferStack = (
     const def = findItemDef(stack.defId)
     if (def === undefined) return false
 
-    if (placement === undefined) {
-        if (!addItem(to, stack.defId, stack.count, () => instanceId).ok) return false
+    const count = typeof placementOrCount === 'number' ? placementOrCount : stack.count
+    if (!Number.isSafeInteger(count) || count < 1 || count > stack.count || count > def.maxStack) return false
+    const placement = typeof placementOrCount === 'object' ? placementOrCount : undefined
+    const target = placement && mergeTargetAt(to, def, placement.x, placement.y)
+    if (placement && !target) {
+        // 拖到空格时尊重指定位置和朝向，异类占用或越界不自动改放。
+        const info = shapeInfo(def.shape, placement.rot)
+        if (!canPlace(buildOccupancy(to), to.width, to.height, info, placement.x, placement.y)) return false
+        to.stacks.push({instanceId, defId: stack.defId, count, grid: placement})
         return removeAt(from, instanceId)
     }
-    const info = shapeInfo(def.shape, placement.rot)
-    if (!canPlace(buildOccupancy(to), to.width, to.height, info, placement.x, placement.y)) return false
-    removeAt(from, instanceId)
-    to.stacks.push({instanceId, defId: stack.defId, count: stack.count, grid: placement})
-    return true
+
+    const ordered = target ? [target, ...to.stacks.filter(s => s !== target)] : to.stacks
+    const {merges, remaining} = planMerges(ordered, def, count)
+    let moved = count - remaining
+    if (remaining > 0) {
+        // 来源最多一堆，补满目标后至多再占用一个新格位。
+        const grid = findPlacement(buildOccupancy(to), to.width, to.height, def.shape)
+        if (grid) {
+            const id = count === stack.count ? instanceId : createInstanceId()
+            to.stacks.push({instanceId: id, defId: stack.defId, count: remaining, grid})
+            moved += remaining
+        }
+    }
+    if (moved === 0) return false
+    for (const merge of merges) merge.stack.count += merge.moved
+    return removeAt(from, instanceId, moved)
 }
 
 const clampInt = (v: number, min: number, max: number): number =>

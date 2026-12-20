@@ -2,6 +2,8 @@
 
 ## 约定
 
+- 玩家交互目标切换动作 interaction_prev / interaction_next 默认绑定 ArrowUp / ArrowDown，可独立改键。与编辑模式生成类型切换分属不同模式，旧键位缺项由注册表补齐。
+
 - 默认绑定由 `constants.ts` 的 `DEFAULT_BINDINGS` 定义；鼠标按模式生效由 `MOUSE_ACTIONS_BY_MODE` 决定（编辑：旋转视角 / 生成物体；游玩：旋转视角 / 轻击 / 重击 / 锁定目标；展示：旋转视角 / 平移视角 / 聚焦）。
 - 新增输入动作（如 `interact` / `open_inventory` / `open_equipment` / `open_map`）必须同步 `INPUT_ACTIONS` / `ACTION_LABELS` / `ACTION_GROUPS` / `DEFAULT_BINDINGS` / `registry.test.ts` 的 `EXPECTED_DEFAULTS`（类型穷尽会编译报错）。
 

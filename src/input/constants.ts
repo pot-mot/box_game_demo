@@ -22,6 +22,8 @@ export const DEFAULT_BINDINGS: BindingsMap = {
     close_panel: [['Escape']],
     /* 箱庭：F 交互 / B 背包 / E 装备 / M 地图 */
     interact: [['KeyF']],
+    interaction_prev: [['ArrowUp']],
+    interaction_next: [['ArrowDown']],
     open_inventory: [['KeyB']],
     open_equipment: [['KeyE']],
     open_map: [['KeyM']],

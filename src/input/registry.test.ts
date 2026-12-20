@@ -20,6 +20,8 @@ const EXPECTED_DEFAULTS: Record<InputAction, readonly (readonly string[])[]> = {
     delete_entity: [['Delete']],
     close_panel: [['Escape']],
     interact: [['KeyF']],
+    interaction_prev: [['ArrowUp']],
+    interaction_next: [['ArrowDown']],
     open_inventory: [['KeyB']],
     open_equipment: [['KeyE']],
     open_map: [['KeyM']],

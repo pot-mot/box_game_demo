@@ -1,4 +1,4 @@
-import {AmbientLight, Box3, DirectionalLight, Mesh, OrthographicCamera, Scene, Vector3, WebGLRenderer} from 'three'
+import {AmbientLight, Box3, DirectionalLight, Matrix4, Mesh, type Object3D, OrthographicCamera, Scene, Vector3, WebGLRenderer} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM_ID} from '../../../entity/character/body_form/index.ts'
 import {humanoidBodyStateOf} from '../../../entity/character/body_form/humanoid/state/body_state.ts'
 import {applyEquipmentVisuals, holdModeOf} from '../../../entity/character/physics/equipment_runtime.ts'
@@ -7,7 +7,8 @@ import type {CharacterEntity} from '../../../character/types.ts'
 import {DEFAULT_HANDEDNESS, type Handedness} from '../../../character/handedness.ts'
 import {projectSlots, type SlotAnchors} from './layout.ts'
 import {
-    PREVIEW_CAMERA_DISTANCE, PREVIEW_CREATURE_YAW, PREVIEW_HUMANOID_YAW, PREVIEW_FRAME_MARGIN, PREVIEW_HEIGHT, PREVIEW_LIGHT,
+    PREVIEW_CAMERA_DISTANCE, PREVIEW_CREATURE_YAW, PREVIEW_HUMANOID_YAW, PREVIEW_INITIAL_ZOOM,
+    PREVIEW_HEIGHT_FILL, PREVIEW_WIDTH_FILL, PREVIEW_HEIGHT, PREVIEW_LIGHT,
     PREVIEW_MAX_ZOOM, PREVIEW_MIN_ZOOM, PREVIEW_TURN_SPEED, PREVIEW_WIDTH, PREVIEW_ZOOM_STEP, SLOT_WIDTH,
 } from './constants.ts'
 
@@ -17,8 +18,38 @@ export interface EquipmentPreview {
     dispose: () => void
 }
 
+export const previewZoom = (zoom: number, wheelDelta: number): number =>
+    Math.max(PREVIEW_MIN_ZOOM, Math.min(PREVIEW_MAX_ZOOM, zoom - Math.sign(wheelDelta) * PREVIEW_ZOOM_STEP))
+
+/** 只在体形初始化时按初始观察方向测量可见顶点，避免纵深和隐藏碰撞体挤占画幅。 */
+export const framePreview = (root: Object3D, yaw: number, camera: OrthographicCamera, center: Vector3): void => {
+    root.updateMatrixWorld(true)
+    const view = new Matrix4().makeRotationY(-yaw)
+    const transform = new Matrix4()
+    const point = new Vector3()
+    const bounds = new Box3()
+    root.traverseVisible(node => {
+        if (!(node instanceof Mesh)) return
+        transform.multiplyMatrices(view, node.matrixWorld)
+        const positions = node.geometry.getAttribute('position')
+        for (let i = 0; i < positions.count; i++) {
+            bounds.expandByPoint(point.fromBufferAttribute(positions, i).applyMatrix4(transform))
+        }
+    })
+    bounds.getCenter(center).applyMatrix4(view.invert())
+    const size = bounds.getSize(point)
+    const scale = Math.max(size.y / (PREVIEW_HEIGHT * PREVIEW_HEIGHT_FILL),
+        size.x / ((PREVIEW_WIDTH - 2 * SLOT_WIDTH) * PREVIEW_WIDTH_FILL))
+    camera.zoom = PREVIEW_INITIAL_ZOOM
+    camera.right = scale * PREVIEW_WIDTH / 2
+    camera.left = -camera.right
+    camera.top = scale * PREVIEW_HEIGHT / 2
+    camera.bottom = -camera.top
+    camera.updateProjectionMatrix()
+}
+
 /** 使用角色已解析的装备状态，模型与投影在同一次按需渲染中更新。 */
-export const createEquipmentPreview = (onProject: (anchors: SlotAnchors) => void): EquipmentPreview => {
+export const createEquipmentPreview = (onProject: (anchors: SlotAnchors, initial: SlotAnchors) => void): EquipmentPreview => {
     const renderer = new WebGLRenderer({alpha: true, antialias: true})
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
@@ -35,6 +66,7 @@ export const createEquipmentPreview = (onProject: (anchors: SlotAnchors) => void
     let model: FormModel | undefined
     let form = bodyFormOf(undefined)
     let hand: Handedness = DEFAULT_HANDEDNESS
+    let initial: SlotAnchors | undefined
     let yaw = 0
     const center = new Vector3()
     const render = (): void => {
@@ -43,7 +75,10 @@ export const createEquipmentPreview = (onProject: (anchors: SlotAnchors) => void
         camera.lookAt(center)
         camera.updateProjectionMatrix()
         renderer.render(scene, camera)
-        onProject(projectSlots(form.equipSlots, model, camera, hand))
+        const anchors = projectSlots(form.equipSlots, model, camera, hand)
+        // 首次构图决定槽位分栏和顺序，后续视角变化仅移动连线端点。
+        initial ??= anchors
+        onProject(anchors, initial)
     }
 
     const events = new AbortController()
@@ -56,7 +91,7 @@ export const createEquipmentPreview = (onProject: (anchors: SlotAnchors) => void
     }, {signal})
     canvas.addEventListener('wheel', e => {
         e.preventDefault()
-        camera.zoom = Math.max(PREVIEW_MIN_ZOOM, Math.min(PREVIEW_MAX_ZOOM, camera.zoom - Math.sign(e.deltaY) * PREVIEW_ZOOM_STEP))
+        camera.zoom = previewZoom(camera.zoom, e.deltaY)
         render()
     }, {passive: false, signal})
 
@@ -66,26 +101,13 @@ export const createEquipmentPreview = (onProject: (anchors: SlotAnchors) => void
         if (!model || next !== form) {
             model?.group.removeFromParent()
             model?.dispose()
+            initial = undefined
             form = next
             model = form.createModel({...config, scale: 1}, combat.faction)
             scene.add(model.group)
             for (const mesh of model.colliderMeshes) mesh.visible = false
             yaw = form.id === HUMANOID_BODY_FORM_ID ? PREVIEW_HUMANOID_YAW : PREVIEW_CREATURE_YAW
-            camera.zoom = 1
-            // 只按裸模可见几何构图，换装不会改变角色在画面中的大小。
-            model.group.updateMatrixWorld(true)
-            const bounds = new Box3()
-            model.group.traverseVisible(node => {
-                if (node instanceof Mesh) bounds.expandByObject(node)
-            })
-            bounds.getCenter(center)
-            const size = bounds.getSize(new Vector3())
-            const scale = PREVIEW_FRAME_MARGIN * Math.max(size.y / PREVIEW_HEIGHT,
-                Math.max(size.x, size.z) / (PREVIEW_WIDTH - 2 * SLOT_WIDTH))
-            camera.right = scale * PREVIEW_WIDTH / 2
-            camera.left = -camera.right
-            camera.top = scale * PREVIEW_HEIGHT / 2
-            camera.bottom = -camera.top
+            framePreview(model.group, yaw, camera, center)
         }
         hand = humanoidBodyStateOf(bodyState).handedness
         model.setHandedness?.(hand)

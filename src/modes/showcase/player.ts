@@ -5,6 +5,7 @@ import type {InteractableContext} from '../../entity/interactable'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {createFixedStepStepper, type SteppableSystem} from '../../physics/fixed_step.ts'
 import type {SharedWorld} from '../../physics/world.ts'
+import type {ItemEntityContext} from '../../entity/item/types.ts'
 import {setupPlayPlayer} from '../play'
 import type {ShowcaseStage} from './scene.ts'
 
@@ -16,6 +17,7 @@ export const setupShowcasePlayer = (
     characterSystem: CharacterEntitySystem,
     interactables: InteractableContext,
     initialDistance: number,
+    items?: ItemEntityContext,
 ) => {
     characterSystem.registerWorldDamageTargets(interactables.collectBreakableTargets)
     const player = setupPlayPlayer(stage.scene, stage.camera, renderer, characterSystem, {
@@ -25,6 +27,7 @@ export const setupShowcasePlayer = (
         hudBottomRight: true,
     })
     player.registerInteractionProvider(interactables)
+    if (items) player.registerInteractionProvider(items)
     player.renderUpdate(0)
 
     /* 固定子步物理（镜像 main.ts，清力内聚于运行器）：世界步进 → 各系统 preSync / 游戏逻辑 / 插值。
@@ -35,7 +38,9 @@ export const setupShowcasePlayer = (
         captureRenderState: interactables.captureRenderState,
         syncPositions: interactables.syncPositions,
     }
-    const step = createFixedStepStepper(shared, [interactableRender, characterSystem], {
+    const systems: SteppableSystem[] = [interactableRender, characterSystem]
+    if (items) systems.push(items)
+    const step = createFixedStepStepper(shared, systems, {
         beforeStep: (dt) => {
             interactables.update(dt)
             characterSystem.applySupportCarry(dt)

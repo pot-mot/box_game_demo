@@ -110,7 +110,7 @@ const propModel = (def: ItemDef): ItemModel => {
 }
 
 /** 按实际可见顶点居中，排除武器命中标记及隐藏碰撞体。 */
-export const createItemModel = (def: ItemDef): ItemModel => {
+export const createItemModel = (def: ItemDef): ItemModel & {readonly size: Vector3} => {
     const {group, dispose} = equipmentModel(def) ?? propModel(def)
     const wrapper = new Group()
     wrapper.add(group)
@@ -121,5 +121,5 @@ export const createItemModel = (def: ItemDef): ItemModel => {
         if (node instanceof Mesh) bounds.expandByObject(node, true)
     })
     group.position.sub(bounds.getCenter(center))
-    return {group: wrapper, dispose}
+    return {group: wrapper, size: bounds.getSize(new Vector3()), dispose}
 }

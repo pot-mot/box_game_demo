@@ -132,6 +132,8 @@ export const localeZhCn: MainLocale = {
     'input.action.cycle_spawn_down': '下一个生成类型',
     'input.action.delete_entity': '删除实体',
     'input.action.close_panel': '关闭面板',
+    'input.action.interaction_prev': '上一个交互目标',
+    'input.action.interaction_next': '下一个交互目标',
     'input.action.interact': '交互',
     'input.action.open_inventory': '打开背包',
     'input.action.open_equipment': '打开装备',

@@ -1,4 +1,9 @@
 import {expect, it, vi} from 'vitest'
+import {nextTick} from 'vue'
+import {translate} from '../i18n/index.ts'
+import {setupItemEntities} from '../entity/item'
+import {createItemModel} from '../modes/play/inventory_ui/silhouette.ts'
+import {INVENTORY_CHEST_Z, PLAYER_SPAWN_Z, SCATTER_RADIUS} from '../modes/showcase/constants.ts'
 import {PerspectiveCamera, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createInputRegistry} from '../input/registry.ts'
@@ -6,7 +11,7 @@ import {setupShowcasePlayer} from '../modes/showcase/player.ts'
 import {createSharedWorld} from '../physics/world.ts'
 import {FIXED_TIME_STEP} from '../physics/constants.ts'
 import {setupCharacterEntities} from '../entity/character/physics/world.ts'
-import {defaultInteractableConfig, setupInteractables} from '../entity/interactable'
+import {defaultInteractableConfig, INTERACTABLE_KINDS, setupInteractables} from '../entity/interactable'
 
 it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退出时释放输入与状态条', async () => {
     await RAPIER.init()
@@ -30,14 +35,20 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
             speed: 3.5, jumpHeight: 2, scale: 1, isPlayer: true, flightEnabled: true,
             equipment: {weapon: {main_hand: 'short_sword'}, armor: {}, limb: {}},
             tendency: {tendencyId: 'hostileExceptSelf'}, faction: 0, maxHealth: 100,
-        }, 0, 0.6, 1.4)
+        }, 0, 0.6, PLAYER_SPAWN_Z)
         system.markPlayer(id)
-        objects.add(defaultInteractableConfig('chest'), 0, 0, 0, 0)
+        objects.add(defaultInteractableConfig('chest'), 0, 0, INVENTORY_CHEST_Z, 0)
+        const items = setupItemEntities(scene, shared, createItemModel)
+        items.drop('material_stone', 3, 0, 0, PLAYER_SPAWN_Z - SCATTER_RADIUS)
+        const pickup = vi.fn(() => true)
+        items.setPickupHandler(pickup)
+        const activateObject = vi.spyOn(objects, 'activateInteraction')
+        const activateItem = vi.spyOn(items, 'activateInteraction')
         const opened = vi.fn()
         objects.setHooks({onOpenChest: opened})
         const controller = setupShowcasePlayer(
             {scene, camera: new PerspectiveCamera(), signal: events.signal},
-            {domElement: canvas}, shared, system, objects, 10,
+            {domElement: canvas}, shared, system, objects, 10, items,
         )
         const tick = (frames = 1) => {
             for (let i = 0; i < frames; i++) {
@@ -56,9 +67,25 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
         press('ControlLeft')
         expect(state.combat.attackModule).not.toBe(first)
         expect(controller.moduleKey.value).toBe(state.combat.attackModules.get(state.combat.attackModule)?.def.nameKey)
+        await nextTick()
+        const options = () => document.querySelectorAll('.interaction-prompt [role="option"]')
+        expect(options()).toHaveLength(2)
+        expect(options()[1].textContent).toContain(translate('interact.prompt.chest_open'))
+        press('ArrowDown')
+        await nextTick()
+        expect(options()[1].getAttribute('aria-selected')).toBe('true')
         press('KeyF')
         tick(60)
         expect(opened).toHaveBeenCalledOnce()
+        expect(activateItem).not.toHaveBeenCalled()
+        canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: -1, cancelable: true}))
+        press('KeyF')
+        tick(60)
+        expect(pickup).toHaveBeenCalledWith('material_stone', 3)
+        expect(activateObject).toHaveBeenCalledOnce()
+        expect(items.getAll()).toHaveLength(0)
+        await nextTick()
+        expect(options()).toHaveLength(1)
         const cancelled = vi.spyOn(system, 'cancelPlayerAttackHold')
         canvas.dispatchEvent(new MouseEvent('mousedown', {button: 0}))
         const focused = new MouseEvent('mouseup', {button: 0, cancelable: true})
@@ -73,6 +100,13 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
         }
         expect(attack.mock.calls).toEqual([['light'], ['heavy']])
         expect(document.querySelector('#player-hud')).not.toBeNull()
+        // 镜头侧后方也应纳入范围；可破坏物仅通过攻击触发。
+        for (const kind of INTERACTABLE_KINDS) {
+            if (kind !== 'chest') objects.add(defaultInteractableConfig(kind), 0, 0, PLAYER_SPAWN_Z + 2, 0)
+        }
+        tick()
+        await nextTick()
+        expect(options()).toHaveLength(INTERACTABLE_KINDS.length - 1)
         events.abort()
         expect(document.querySelector('#player-hud')).toBeNull()
         canvas.dispatchEvent(new MouseEvent('mousedown', {button: 0}))

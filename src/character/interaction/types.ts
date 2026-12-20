@@ -23,7 +23,7 @@ export interface InteractionTarget {
 export interface InteractionProvider {
     /** 收集候选交互目标；out 复用数组，返回收集个数 */
     collectInteractionTargets: (actorX: number, actorY: number, actorZ: number, out: InteractionTarget[]) => number
-    /** 激活目标（键由本提供者产出）；返回是否消费（命中后 play 侧停止询问后续提供者） */
+    /** 仅激活本提供者产出的目标；返回是否消费。 */
     activateInteraction?: (key: string) => boolean
 }
 
@@ -33,5 +33,5 @@ export const INTERACTION_DURATION = 0.9
 export const INTERACTION_ACTIVATE_TIME = 0.45
 /** 候选交互最大距离（米），超出不显示提示 */
 export const INTERACTION_MAX_DISTANCE = 2.4
-/** 候选交互的最大镜头偏角余弦阈值（约 70°） */
+/** 默认优先选择镜头前方约 70° 内的目标，不限制列表。 */
 export const INTERACTION_MAX_ANGLE_COS = 0.34

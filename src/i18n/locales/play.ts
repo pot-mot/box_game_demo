@@ -40,18 +40,26 @@ export type PlayLocale = {
     'play.inventory.size': string
     'play.inventory.projectile': string
     'play.inventory.equip': string
+    'play.inventory.rotate': string
+    'play.inventory.rotation_blocked': string
+    'play.inventory.equip_hand': (hand: string) => string
+    'play.inventory.unequip': string
     'play.inventory.equipped': string
     'play.inventory.drop': string
     'play.container.title': string
     'play.container.player': string
     'play.container.chest': string
     'play.container.hint': string
+    'play.container.quantity': string
+    'play.container.moveOut': string
+    'play.container.full': string
     'play.container.close': string
     'play.container.named': (id: string) => string
     'play.map.title': string
     'play.map.hint': string
     'play.hotbar.roll': string
-    'play.prompt.interact': (text: string) => string
+    'play.prompt.interact': (text: string, key: string) => string
+    'play.prompt.switch': (prev: string, next: string) => string
 }
 
 export const playZh: PlayLocale = {
@@ -92,18 +100,26 @@ export const playZh: PlayLocale = {
     'play.inventory.size': '掉落尺寸',
     'play.inventory.projectile': '弹速',
     'play.inventory.equip': '装备',
+    'play.inventory.rotate': '旋转',
+    'play.inventory.rotation_blocked': '原位旋转空间不足，请先移动物品。',
+    'play.inventory.equip_hand': (hand) => `装备到${hand}`,
+    'play.inventory.unequip': '卸下',
     'play.inventory.equipped': '已装备',
     'play.inventory.drop': '丢弃',
     'play.container.title': '箱子',
     'play.container.player': '背包',
     'play.container.chest': '箱子',
-    'play.container.hint': '拖拽物品在背包与箱子间存取；双击快速转移；拖拽中按 R 旋转',
+    'play.container.hint': '单击指定数量，双击快速转移，拖到同类物品上合并，拖拽时按 R 旋转',
+    'play.container.quantity': '移出数量',
+    'play.container.moveOut': '移出',
+    'play.container.full': '目标空间不足，请先腾出空间。',
     'play.container.close': '关闭',
     'play.container.named': (id) => `箱子 #${id}`,
     'play.map.title': '地图',
     'play.map.hint': '点击已解锁的传送点进行传送',
     'play.hotbar.roll': '翻滚',
-    'play.prompt.interact': (text) => `[F] ${text}`,
+    'play.prompt.switch': (prev, next) => `滚轮或 ${prev} / ${next} 切换目标`,
+    'play.prompt.interact': (text, key) => `[${key}] ${text}`,
 }
 
 export const playEn: PlayLocale = {
@@ -144,16 +160,24 @@ export const playEn: PlayLocale = {
     'play.inventory.size': 'Drop size',
     'play.inventory.projectile': 'Projectile speed',
     'play.inventory.equip': 'Equip',
+    'play.inventory.rotate': 'Rotate',
+    'play.inventory.rotation_blocked': 'Not enough room to rotate here. Move the item first.',
+    'play.inventory.equip_hand': (hand) => `Equip to ${hand}`,
+    'play.inventory.unequip': 'Unequip',
     'play.inventory.equipped': 'Equipped',
     'play.inventory.drop': 'Drop',
     'play.container.title': 'Chest',
     'play.container.player': 'Inventory',
     'play.container.chest': 'Chest',
-    'play.container.hint': 'Drag items between inventory and chest; double-click to transfer; press R while dragging to rotate',
+    'play.container.hint': 'Click to choose quantity, double-click to transfer, drag onto a matching stack to merge, or press R while dragging to rotate',
+    'play.container.quantity': 'Quantity',
+    'play.container.moveOut': 'Move out',
+    'play.container.full': 'Free up space in the destination first.',
     'play.container.close': 'Close',
     'play.container.named': (id) => `Chest #${id}`,
     'play.map.title': 'Map',
     'play.map.hint': 'Click an unlocked teleport point to travel',
     'play.hotbar.roll': 'Roll',
-    'play.prompt.interact': (text) => `[F] ${text}`,
+    'play.prompt.switch': (prev, next) => `Scroll or press ${prev} / ${next} to switch targets`,
+    'play.prompt.interact': (text, key) => `[${key}] ${text}`,
 }
