@@ -23,7 +23,7 @@ export interface ItemDef {
     readonly id: string
     readonly name: string
     readonly category: ItemCategory
-    /** 背包 / 图鉴呈现图标（`ui/icons` sprite 中的图标名，逐物品专属） */
+    /** 目录兼容图标（`ui/icons` sprite 中的图标名，逐物品专属） */
     readonly icon: IconName
     /** 俄罗斯方块形状：每行一个字符串，'#' 为占格；行数=高，最长行=宽 */
     readonly shape: readonly string[]
@@ -42,7 +42,7 @@ export const findItemDef = (id: string | undefined): ItemDef | undefined
 ```
 
 - `ITEM_DEFS` 覆盖**全部武器模型**（近战 6 + 远程 9）、**全部护甲预设**、**龙吐息三件物品**、**全部方块实体**；`items.test.ts` 对照武器 / 护甲目录与 `ENTITY_TYPE_VALUES` 锁定完整性——新增武器 / 护甲 / 吐息 / 方块须同步补条目。本地化名复用 `weapon.*` / `armor.*` / `breath.*` 名称键，描述共用 `item.weapon_generic.desc` / `item.armor_generic.desc`。
-- **物品图标**：每件物品的 `icon` 登记于 `src/ui/icons/sprite.ts` 的 `ICON_NAMES`（命名 `item-*`）；`items.test.ts` 校验图标均已登记，同类物品允许复用图标。背包网格（`modes/play/inventory_ui/grid_render.ts`）与图鉴（`modes/showcase/modules/catalog.ts`）据此呈现。
+- **物品图标**：每件物品的 `icon` 登记于 `src/ui/icons/sprite.ts` 的 `ICON_NAMES`（命名 `item-*`）；`items.test.ts` 校验图标均已登记，同类物品允许复用图标。背包、容器和图鉴以 ItemSilhouette 呈现模型投影，按物品缓存 SVG 路径，无独立模型的道具使用实心轮廓。
 - `grid.ts` 纯函数（带单测）：`rotatedShape` / `canPlace` / `findPlacement` / `buildOccupancy`（`rot` = 0..3 顺时针 90°）。
 
 ## 背包实例与操作（`types.ts` / `inventory.ts`）
@@ -75,8 +75,8 @@ export const addItem / removeAt / moveStack / equipStack / unequipSlot / equippe
 ## 背包 UI（`modes/play/inventory_ui/`）
 
 - `open_inventory`（默认 `KeyB`）切换显隐，打开时释放鼠标；面板工厂 `createInventoryPanel(host) → {update,setVisible,destroy,open}`，脏检查刷新，退出时销毁并移除注入样式。
-- `width×height` 格子网格，物品绝对定位覆盖占用格（尺寸 = 形状包围盒 × 格宽）；物品图标（`ItemDef.icon`）居中呈现，底部为名称、右上角为堆叠数量；网格渲染与双栏容器面板共用 `grid_render.ts` 的 `renderInventoryGrid`。
-- 拖拽移动（`pointerdown` 拎起、`pointerup` 落位，实时 `canPlace` 校验高亮）、拖拽中按 `R` 旋转、右键/双击装备、悬停细节卡（名称/描述/数量/装备/丢弃）。
+- 网格按 shapeInfo 旋转后的占格生成裁剪路径与外沿，空角不绘制也不拦截指针。名称保留在悬停提示和选中详情中。
+- 背包和箱子经 drag.ts 共用抓取点、R 旋转、合法性反馈。指定位置被占或越界则原地保留，仅双击快速转移可自动寻位。
 - 丢弃：转成玩家前方掉落物并从背包移除。
 
 ## 容器（箱子）
@@ -84,17 +84,11 @@ export const addItem / removeAt / moveStack / equipStack / unequipSlot / equippe
 - `chest` 交互物持有独立 `InventoryState`（`InteractableEntity.container`，6×4）；打开**双栏容器面板**（`modes/play/container_ui/panel.ts`）复用 `inventory_ui/grid_render.ts`，支持栏内拖拽、跨栏拖拽、双击快速转移、`R` 旋转。
 - 跨栏走 `transferStack(from, to, instanceId, placement?)`：保留实例 id 与数量，源物品若为装备态先解除映射。箱子内容随交互物存档（`InteractableSaveEntry.container`）。
 
-## 装备 UI（`modes/play/equipment_ui/`）
+## 装备 UI 与角色同步
 
-- 与背包共用大面板：`open_inventory`（B）开背包，`open_equipment`（默认 E）开并聚焦装备视图，面板内可切标签。装备槽由 `getSlots()` 返回的 `BodyForm.equipSlots` 驱动，按 `bodyPart` 锚点环绕模型画布；`main_hand` / `off_hand` 不再是全局硬编码槽。
-- 预览 `createEquipmentPreview(): {canvas, setEquipment, render, dispose}`：独立 `WebGLRenderer(alpha:true)` + 独立场景/相机/灯光，**惰性创建**；`createCharacterModel(config, 0)` 后 `equipWeapon` / `equipArmor(resolveArmorLoadout(loadout))`，默认静止姿态。拖拽旋转 / 滚轮缩放后按需 `render()`，**不启动额外 RAF**。
-- 槽交互：`equipStack` 按槽位键 + 物品类别 + 体形校验，拖入装备、拖回网格卸下、点击槽查看并卸下；装备后立即 `applyEquipment` 同步数值与外观并刷新预览。`attackModule` 属于 `bodyState`，由角色属性面板维护；武器槽缺失时回填天然默认，不在背包面板硬编码。
-- 唯一数据源 `InventoryState`；每次变更后重算并 `applyEquipment` + `preview.setEquipment`。
-
-## 与角色装备 / 战斗互通（`modes/play/equipment.ts`）
-
-- `applyEquipment`（`modes/play/hakoniwa.ts`）：遍历 `inventory.equipment` 构建 `EquipmentState`，主武器槽 → `updateCharacterConfig({weaponId})` + `equipment`，副手 → `newOffhand`，护甲 / 肢体随 `equipment` 同步到 `setCombatEquipment` + 外观装配；空武器槽回退体形 `defaultWeaponLoadout`。
-- 角色存档以 `equipment`（limb / weapon / armor）+ `bodyState` 为准；`inventory.equipment` 记录实例 id，加载后按当前体形槽表校正（v18 起槽位键为 `kind:bodyPart`）。
+- 游玩与展示共用 inventoryEquipment，按实际 kind:bodyPart 映射构建角色装备，默认槽仅用于快捷装备。点击已装备槽卸下。
+- 首次打开时创建独立预览，使用角色已解析的武器、惯用手、护甲及肢体。layout.ts 将挂点投影到画布，左右分栏按高度排序，旋转与缩放时同步刷新引线。
+- 背包实例与装备槽一一对应，旧档重复映射仅保留首个有效槽。
 
 ## 存档
 

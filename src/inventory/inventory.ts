@@ -1,6 +1,6 @@
 import type {EquipSlot, InventorySaveData, InventoryState, ItemStack, Placement, PlacementRot} from './types.ts'
 import {INVENTORY_DEFAULT_HEIGHT, INVENTORY_DEFAULT_WIDTH} from './types.ts'
-import {parseEquipSlotKey} from '../character/equipment/types.ts'
+import {EMPTY_EQUIPMENT_STATE, equipSlotKey, parseEquipSlotKey, withEquipmentAt, type EquipmentState, type EquipSlotDef} from '../character/equipment/types.ts'
 import {findWeaponPreset} from '../character/weapon/catalog.ts'
 import {breathModuleOf} from '../character/weapon/breath_module.ts'
 import {findArmorPreset, findLimbPreset} from '../character/armor/catalog.ts'
@@ -76,6 +76,14 @@ export const addItem = (
     return {ok: true, instanceId: added[added.length - 1]}
 }
 
+const clearEquipmentSlot = (inv: InventoryState, instanceId: string): void => {
+    for (const [key, id] of Object.entries(inv.equipment)) {
+        if (id !== instanceId) continue
+        const slot = parseEquipSlotKey(key)
+        if (slot !== undefined) delete inv.equipment[equipSlotKey(slot.kind, slot.bodyPart)]
+    }
+}
+
 /** 移除实例（数量缺省为全部）；装备映射同步清理 */
 export const removeAt = (inv: InventoryState, instanceId: string, count?: number): boolean => {
     const idx = inv.stacks.findIndex(s => s.instanceId === instanceId)
@@ -85,9 +93,7 @@ export const removeAt = (inv: InventoryState, instanceId: string, count?: number
         stack.count -= count
         return true
     }
-    for (const slot of Object.keys(inv.equipment) as EquipSlot[]) {
-        if (inv.equipment[slot] === instanceId) delete inv.equipment[slot]
-    }
+    clearEquipmentSlot(inv, instanceId)
     inv.stacks.splice(idx, 1)
     return true
 }
@@ -95,7 +101,7 @@ export const removeAt = (inv: InventoryState, instanceId: string, count?: number
 /** 移动背包内物品到指定格位（校验形状与占用） */
 export const moveStack = (inv: InventoryState, instanceId: string, placement: Placement): boolean => {
     const stack = findStack(inv, instanceId)
-    if (stack === undefined) return false
+    if (stack?.grid === undefined) return false
     const def = findItemDef(stack.defId)
     if (def === undefined) return false
     const info = shapeInfo(def.shape, placement.rot)
@@ -140,6 +146,18 @@ const slotAccepts = (def: ItemDef, slot: EquipSlot, bodyFormId: string | undefin
 export const equipItemIdOf = (def: ItemDef): string | undefined =>
     def.weaponId ?? def.armorId ?? def.limbId ?? def.breathModuleId
 
+/** 以实际放入的槽位为准，物品默认槽只用于快捷装备。 */
+export const inventoryEquipment = (inv: InventoryState, slots: readonly EquipSlotDef[]): EquipmentState => {
+    let state = EMPTY_EQUIPMENT_STATE
+    for (const {kind, bodyPart} of slots) {
+        const id = inv.equipment[equipSlotKey(kind, bodyPart)]
+        if (id === undefined) continue
+        const def = findItemDef(findStack(inv, id)?.defId)
+        if (def !== undefined) state = withEquipmentAt(state, kind, bodyPart, equipItemIdOf(def))
+    }
+    return state
+}
+
 /** 装备上下文：当前体形 id 与体形声明的槽位键（由 body_form 提供） */
 export interface EquipContext {
     readonly bodyFormId?: string
@@ -171,6 +189,7 @@ export const equipStack = (
         }
     }
 
+    clearEquipmentSlot(inv, instanceId)
     stack.grid = undefined
     inv.equipment[slot] = instanceId
     return true
@@ -207,7 +226,7 @@ export const equippedStacks = (inv: InventoryState): ReadonlyArray<{slot: EquipS
 }
 
 /**
- * 跨容器移动物品（背包 ↔ 箱子），保留实例 id 与数量：优先尝试指定格位，否则自动寻位。
+ * 跨容器移动物品（背包 ↔ 箱子），保留实例 id 与数量：指定格位非法时拒绝，未指定时自动寻位。
  * 若源物品处于装备状态（无格位），先解除其装备映射（等价于卸下后再存入）。
  */
 export const transferStack = (
@@ -216,6 +235,7 @@ export const transferStack = (
     instanceId: string,
     placement?: Placement,
 ): boolean => {
+    if (findStack(to, instanceId) !== undefined) return false
     const stack = findStack(from, instanceId)
     if (stack === undefined) return false
     const def = findItemDef(stack.defId)
@@ -224,16 +244,13 @@ export const transferStack = (
     let target = placement
     if (target !== undefined) {
         const info = shapeInfo(def.shape, target.rot)
-        if (!canPlace(buildOccupancy(to), to.width, to.height, info, target.x, target.y)) target = undefined
+        if (!canPlace(buildOccupancy(to), to.width, to.height, info, target.x, target.y)) return false
     }
     if (target === undefined) {
         target = findPlacement(buildOccupancy(to), to.width, to.height, def.shape)
     }
     if (target === undefined) return false
 
-    for (const slot of Object.keys(from.equipment) as EquipSlot[]) {
-        if (from.equipment[slot] === instanceId) delete from.equipment[slot]
-    }
     removeAt(from, instanceId)
     to.stacks.push({instanceId, defId: stack.defId, count: stack.count, grid: target})
     return true
@@ -287,6 +304,7 @@ export const inventoryFromSave = (data: InventorySaveData | undefined, context: 
         if (stack === undefined) continue
         const def = findItemDef(stack.defId)
         if (def === undefined || !slotAccepts(def, slot, context.bodyFormId, context.allowedSlots)) continue
+        if (Object.values(inv.equipment).includes(id)) continue
         inv.equipment[slot] = id
         stack.grid = undefined
     }

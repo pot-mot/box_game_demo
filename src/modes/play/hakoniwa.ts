@@ -13,15 +13,14 @@ import {
     moveStack,
     removeAt,
     unequipSlot,
-    equipItemIdOf,
+    inventoryEquipment,
 } from '../../inventory/index.ts'
 import {getInputRegistry} from '../../input/registry.ts'
-import {equipSlotKey, withEquipmentAt, type EquipmentState} from '../../character/equipment/types.ts'
-import type {EquipSlotDef} from '../../character/equipment/types.ts'
+import {equipSlotKey, type EquipSlotDef} from '../../character/equipment/types.ts'
 import {bodyFormOf} from '../../entity/character/body_form/index.ts'
 import {createInventoryPanel, type InventoryPanel} from './inventory_ui/panel.ts'
 import {createContainerPanel, type ContainerPanel} from './container_ui/panel.ts'
-import {createEquipmentPreview, type EquipPreviewData} from './equipment_ui/preview.ts'
+import {createEquipmentPreview} from './equipment_ui/preview.ts'
 import {createMapPanel, type MapMarker} from './map_ui/panel.ts'
 import type {PlaySaveData} from './save.ts'
 
@@ -50,7 +49,6 @@ export const setupHakoniwa = (
     saved: PlaySaveData | undefined,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
-    const inventory: InventoryState = inventoryFromSave(saved?.inventory)
     const knownTeleports = new Set<string>(saved?.knownTeleports ?? [])
 
     const playerForm = (): ReturnType<typeof bodyFormOf> | undefined => {
@@ -64,6 +62,7 @@ export const setupHakoniwa = (
         return {bodyFormId: form?.id, allowedSlots: slotKeys()}
     }
 
+    const inventory: InventoryState = inventoryFromSave(saved?.inventory, playerForm() ? equipContext() : {})
     const panel: InventoryPanel = createInventoryPanel({
         getInventory: () => inventory,
         getSlots: () => allowedSlots(),
@@ -91,68 +90,21 @@ export const setupHakoniwa = (
     /* 模型展示预览 + 环绕式装备槽（挂到背包面板右侧；首次打开背包时惰性创建，避免额外 WebGL 上下文） */
     let preview: ReturnType<typeof createEquipmentPreview> | undefined
     const ensurePreview = (): void => {
-        if (preview !== undefined) return
-        preview = createEquipmentPreview()
-        panel.attachPreview(preview.canvas)
-        preview.setEquipment(previewData())
-        preview.render()
-    }
-
-    const previewData = (): EquipPreviewData => {
-        const armor: Partial<Record<string, string>> = {}
-        for (const [key, instanceId] of Object.entries(inventory.equipment)) {
-            if (instanceId === undefined || !key.startsWith('armor:')) continue
-            const def = findItemDef(findStack(inventory, instanceId)?.defId ?? '')
-            if (def?.armorId !== undefined) armor[key.slice('armor:'.length)] = def.armorId
+        if (!preview) {
+            preview = createEquipmentPreview(panel.setAnchors)
+            panel.attachPreview(preview.canvas)
         }
-        return {
-            bodyFormId: playerForm()?.id,
-            mainWeaponId: equippedDef('weapon:main_hand')?.weaponId,
-            offhandWeaponId: equippedDef('weapon:off_hand')?.weaponId,
-            armor,
-        }
+        const player = characterSystem.getPlayerCharacter()
+        if (player) preview.setEquipment(player)
     }
 
-    const refreshPreview = (): void => {
-        if (preview === undefined) return
-        preview.setEquipment(previewData())
-        preview.render()
-    }
-
-    /** 把背包装备映射同步到角色：按当前体形槽位构建装备状态并应用 */
     const applyEquipment = (): void => {
         const player = characterSystem.getPlayerCharacter()
-        const form = playerForm()
-        if (player === undefined || form === undefined) return
-        let state: EquipmentState = {limb: {}, weapon: {}, armor: {}}
-        for (const instanceId of Object.values(inventory.equipment)) {
-            if (instanceId === undefined) continue
-            const def = findItemDef(findStack(inventory, instanceId)?.defId ?? '')
-            if (def === undefined || def.equipKind === undefined || def.equipSlot === undefined) continue
-            const slot = equipSlotKey(def.equipKind, def.equipSlot)
-            if (!slotKeys().includes(slot)) continue
-            const itemId = equipItemIdOf(def)
-            if (itemId === undefined) continue
-            state = withEquipmentAt(state, def.equipKind, def.equipSlot, itemId)
-        }
-        const primarySlot = form.equipSlots.find(candidate => candidate.kind === 'weapon' && candidate.bodyPart === 'main_hand')
-            ?? form.equipSlots.find(candidate => candidate.kind === 'weapon')
-        const mainWeaponId = (primarySlot !== undefined ? state.weapon[primarySlot.bodyPart] : undefined) ?? Object.values(form.defaultWeaponLoadout)[0] ?? form.weapons[0]?.id ?? ''
-        const offWeaponId = state.weapon.off_hand
-        characterSystem.updateCharacterConfig(
-            player.state.identity.id,
-            {},
-            {weaponId: mainWeaponId},
-            undefined, undefined, undefined, undefined,
-            {equipment: state},
-            offWeaponId !== undefined ? {weaponId: offWeaponId} : null,
-        )
-        refreshPreview()
-    }
-
-    const equippedDef = (slot: EquipSlot) => {
-        const id = inventory.equipment[slot]
-        return id === undefined ? undefined : findItemDef(findStack(inventory, id)?.defId ?? '')
+        if (!player) return
+        const equipment = inventoryEquipment(inventory, allowedSlots())
+        characterSystem.updateCharacterConfig(player.state.identity.id, {}, undefined, undefined,
+            undefined, undefined, undefined, {equipment})
+        preview?.setEquipment(player)
     }
 
     const dropToWorld = (instanceId: string): void => {
@@ -187,7 +139,7 @@ export const setupHakoniwa = (
     }
 
     const openInventory = (): void => {
-        ensurePreview()
+        if (!panel.isVisible()) ensurePreview()
         panel.toggle()
     }
     input.onActionDown('open_inventory', openInventory)
@@ -264,9 +216,8 @@ export const setupHakoniwa = (
         map.update(t.x, t.z, characterSystem.getFacing(player.state.identity.id) * Math.PI / 180)
     }
 
-    /* 存档恢复了背包装备时同步到角色与预览；否则仅刷新预览（不覆盖存档中的武器配置） */
+    /* 存档恢复了背包装备时同步到角色；无映射时保留原配置（不覆盖存档中的武器配置） */
     if (Object.keys(inventory.equipment).length > 0) applyEquipment()
-    else refreshPreview()
 
     const getSaveData = (): PlaySaveData => ({
         inventory: inventoryToSave(inventory),

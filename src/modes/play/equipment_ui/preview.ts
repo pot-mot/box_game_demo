@@ -1,114 +1,113 @@
-import {AmbientLight, DirectionalLight, PerspectiveCamera, Scene, Vector3, WebGLRenderer} from 'three'
-import {bodyFormOf} from '../../../entity/character/body_form/index.ts'
+import {AmbientLight, Box3, DirectionalLight, Mesh, OrthographicCamera, Scene, Vector3, WebGLRenderer} from 'three'
+import {bodyFormOf, HUMANOID_BODY_FORM_ID} from '../../../entity/character/body_form/index.ts'
+import {humanoidBodyStateOf} from '../../../entity/character/body_form/humanoid/state/body_state.ts'
+import {applyEquipmentVisuals, holdModeOf} from '../../../entity/character/physics/equipment_runtime.ts'
 import type {FormModel} from '../../../entity/character/appearance/types.ts'
-import {weaponPresetOrDefault} from '../../../character/weapon/catalog.ts'
-import {resolveArmorLoadout} from '../../../character/armor/catalog.ts'
-import type {ArmorLoadout} from '../../../character/armor/types.ts'
-
-export interface EquipPreviewData {
-    /** 预览体形（缺省 humanoid） */
-    bodyFormId?: string
-    mainWeaponId?: string
-    offhandWeaponId?: string
-    armor: Partial<Record<string, string>>
-}
+import type {CharacterEntity} from '../../../character/types.ts'
+import {DEFAULT_HANDEDNESS, type Handedness} from '../../../character/handedness.ts'
+import {projectSlots, type SlotAnchors} from './layout.ts'
+import {
+    PREVIEW_CAMERA_DISTANCE, PREVIEW_CREATURE_YAW, PREVIEW_HUMANOID_YAW, PREVIEW_FRAME_MARGIN, PREVIEW_HEIGHT, PREVIEW_LIGHT,
+    PREVIEW_MAX_ZOOM, PREVIEW_MIN_ZOOM, PREVIEW_TURN_SPEED, PREVIEW_WIDTH, PREVIEW_ZOOM_STEP, SLOT_WIDTH,
+} from './constants.ts'
 
 export interface EquipmentPreview {
     readonly canvas: HTMLCanvasElement
-    setEquipment: (data: EquipPreviewData) => void
-    render: () => void
+    setEquipment: (player: CharacterEntity) => void
     dispose: () => void
 }
 
-/** 独立小场景静态展示玩家模型（拖拽旋转 / 滚轮缩放，按需渲染，不启动额外 RAF） */
-export const createEquipmentPreview = (): EquipmentPreview => {
+/** 使用角色已解析的装备状态，模型与投影在同一次按需渲染中更新。 */
+export const createEquipmentPreview = (onProject: (anchors: SlotAnchors) => void): EquipmentPreview => {
     const renderer = new WebGLRenderer({alpha: true, antialias: true})
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(240, 300)
+    renderer.setSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
     const canvas = renderer.domElement
-    canvas.style.cssText = 'display:block;border-radius:var(--dc-radius-lg);background:color-mix(in srgb, var(--dc-bg-0) 25%, transparent)'
-
+    canvas.style.touchAction = 'none'
     const scene = new Scene()
-    scene.add(new AmbientLight(0xffffff, 0.7))
-    const dirLight = new DirectionalLight(0xffffff, 1.1)
-    dirLight.position.set(3, 6, 4)
-    scene.add(dirLight)
-    const fill = new DirectionalLight(0xffffff, 0.3)
+    scene.add(new AmbientLight(PREVIEW_LIGHT.color, PREVIEW_LIGHT.ambient))
+    const key = new DirectionalLight(PREVIEW_LIGHT.color, PREVIEW_LIGHT.key)
+    key.position.set(3, 6, 4)
+    const fill = new DirectionalLight(PREVIEW_LIGHT.color, PREVIEW_LIGHT.fill)
     fill.position.set(-3, 2, -4)
-    scene.add(fill)
-
-    const camera = new PerspectiveCamera(35, 240 / 300, 0.1, 50)
-    camera.position.set(0, 1.15, 3.1)
-    camera.lookAt(new Vector3(0, 0.95, 0))
-
-    let model: FormModel = bodyFormOf(undefined).createModel({speed: 3, jumpHeight: 2, scale: 1}, 0)
-    let modelFormId = bodyFormOf(undefined).id
-    scene.add(model.group)
-    /* 装备预览不展示物理碰撞箱（半胶囊可视化） */
-    const hideColliders = (): void => { for (const m of model.colliderMeshes) m.visible = false }
-    hideColliders()
-
+    scene.add(key, fill)
+    const camera = new OrthographicCamera()
+    let model: FormModel | undefined
+    let form = bodyFormOf(undefined)
+    let hand: Handedness = DEFAULT_HANDEDNESS
     let yaw = 0
-    let distance = 3.1
-    let dragging = false
-
-    const applyCamera = (): void => {
-        camera.position.set(Math.sin(yaw) * distance, 1.15, Math.cos(yaw) * distance)
-        camera.lookAt(new Vector3(0, 0.95, 0))
+    const center = new Vector3()
+    const render = (): void => {
+        if (!model) return
+        camera.position.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(PREVIEW_CAMERA_DISTANCE).add(center)
+        camera.lookAt(center)
+        camera.updateProjectionMatrix()
+        renderer.render(scene, camera)
+        onProject(projectSlots(form.equipSlots, model, camera, hand))
     }
 
-    canvas.addEventListener('pointerdown', (e) => {
-        dragging = true
-        canvas.setPointerCapture(e.pointerId)
-    })
-    canvas.addEventListener('pointerup', (e) => {
-        dragging = false
-        canvas.releasePointerCapture(e.pointerId)
-    })
-    canvas.addEventListener('pointermove', (e) => {
-        if (!dragging) return
-        yaw += e.movementX * 0.01
-        applyCamera()
+    const events = new AbortController()
+    const {signal} = events
+    canvas.addEventListener('pointerdown', e => canvas.setPointerCapture(e.pointerId), {signal})
+    canvas.addEventListener('pointermove', e => {
+        if (!canvas.hasPointerCapture(e.pointerId)) return
+        yaw += e.movementX * PREVIEW_TURN_SPEED
         render()
-    })
-    canvas.addEventListener('wheel', (e) => {
+    }, {signal})
+    canvas.addEventListener('wheel', e => {
         e.preventDefault()
-        distance = Math.max(1.6, Math.min(6, distance + Math.sign(e.deltaY) * 0.25))
-        applyCamera()
+        camera.zoom = Math.max(PREVIEW_MIN_ZOOM, Math.min(PREVIEW_MAX_ZOOM, camera.zoom - Math.sign(e.deltaY) * PREVIEW_ZOOM_STEP))
         render()
-    }, {passive: false})
+    }, {passive: false, signal})
 
-    const setEquipment = (data: EquipPreviewData): void => {
-        const form = bodyFormOf(data.bodyFormId)
-        if (form.id !== modelFormId) {
-            scene.remove(model.group)
-            model.dispose()
-            model = form.createModel({speed: 3, jumpHeight: 2, scale: 1}, 0)
-            modelFormId = form.id
+    const setEquipment = (player: CharacterEntity): void => {
+        const {config, combat, bodyState} = player.state
+        const next = bodyFormOf(config.bodyFormId)
+        if (!model || next !== form) {
+            model?.group.removeFromParent()
+            model?.dispose()
+            form = next
+            model = form.createModel({...config, scale: 1}, combat.faction)
             scene.add(model.group)
-            hideColliders()
+            for (const mesh of model.colliderMeshes) mesh.visible = false
+            yaw = form.id === HUMANOID_BODY_FORM_ID ? PREVIEW_HUMANOID_YAW : PREVIEW_CREATURE_YAW
+            camera.zoom = 1
+            // 只按裸模可见几何构图，换装不会改变角色在画面中的大小。
+            model.group.updateMatrixWorld(true)
+            const bounds = new Box3()
+            model.group.traverseVisible(node => {
+                if (node instanceof Mesh) bounds.expandByObject(node)
+            })
+            bounds.getCenter(center)
+            const size = bounds.getSize(new Vector3())
+            const scale = PREVIEW_FRAME_MARGIN * Math.max(size.y / PREVIEW_HEIGHT,
+                Math.max(size.x, size.z) / (PREVIEW_WIDTH - 2 * SLOT_WIDTH))
+            camera.right = scale * PREVIEW_WIDTH / 2
+            camera.left = -camera.right
+            camera.top = scale * PREVIEW_HEIGHT / 2
+            camera.bottom = -camera.top
         }
-        const main = weaponPresetOrDefault(data.mainWeaponId).mesh
-        const offhand = data.offhandWeaponId !== undefined ? weaponPresetOrDefault(data.offhandWeaponId).mesh : undefined
-        model.equipWeapon({main, ...(offhand !== undefined ? {offhand} : {})})
-        const loadout: Partial<Record<'head' | 'chest' | 'arms' | 'legs', string>> = {}
-        for (const slot of ['head', 'chest', 'arms', 'legs'] as const) {
-            const id = data.armor[slot]
-            if (id !== undefined) loadout[slot] = id
-        }
-        model.equipArmor?.(resolveArmorLoadout(loadout as ArmorLoadout))
+        hand = humanoidBodyStateOf(bodyState).handedness
+        model.setHandedness?.(hand)
+        applyEquipmentVisuals(model, player)
+        const weapon = combat.weapon
+        model.equipWeapon({
+            main: weapon.mesh,
+            mainMountJointId: weapon.mountJointId,
+            mainMountRotation: weapon.mountRotation,
+            mainMounts: weapon.mounts,
+            offhand: weapon.type === 'melee' ? combat.offhand?.weapon.mesh : undefined,
+            offhandStowed: holdModeOf(player) === 'two_handed',
+        })
+        render()
     }
-
-    const render = (): void => renderer.render(scene, camera)
-
-    applyCamera()
-    render()
 
     return {
         canvas,
         setEquipment,
-        render,
         dispose: () => {
+            events.abort()
+            model?.dispose()
             renderer.dispose()
             canvas.remove()
         },

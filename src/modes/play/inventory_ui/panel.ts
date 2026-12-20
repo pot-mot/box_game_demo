@@ -1,4 +1,5 @@
-import {ref} from 'vue'
+import type {SlotAnchors} from '../equipment_ui/layout.ts'
+import {ref, shallowRef} from 'vue'
 import type {EquipSlot, InventoryState, Placement} from '../../../inventory/types.ts'
 import type {EquipSlotDef} from '../../../character/equipment/types.ts'
 import {mountVue} from '../../../ui/mount.ts'
@@ -22,10 +23,8 @@ export interface InventoryPanel {
     setVisible: (visible: boolean) => void
     isVisible: () => boolean
     refresh: () => void
-    /** 挂载模型预览画布（P4），置于环绕槽位之下 */
+    setAnchors: (anchors: SlotAnchors) => void
     attachPreview: (canvas: HTMLCanvasElement) => void
-    /** 供 P4 预览画布挂载点（右侧容器） */
-    readonly rightColumn: HTMLElement
     destroy: () => void
 }
 
@@ -33,9 +32,7 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
     const visible = ref(false)
     const version = ref(0)
 
-    let rightColumnEl: HTMLElement | undefined
-    let previewHostEl: HTMLElement | undefined
-    let slotsLayerEl: HTMLElement | undefined
+    const anchors = shallowRef<SlotAnchors>(new Map())
 
     const setVisible = (v: boolean): void => {
         visible.value = v
@@ -47,31 +44,18 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
         visible,
         version,
         onRequestClose: () => setVisible(false),
-        onRegisterHosts: (hosts: {readonly rightColumn: HTMLElement; readonly previewHost: HTMLElement; readonly slotsLayer: HTMLElement}) => {
-            rightColumnEl = hosts.rightColumn
-            previewHostEl = hosts.previewHost
-            slotsLayerEl = hosts.slotsLayer
-        },
+        anchors,
     })
-
-    /* 直接通过 DOM 结构解析宿主（Vue 挂载同步完成，无需等待 onMounted 外部回调） */
-    const panelEl = handle.host.querySelector<HTMLElement>('.dc-panel')!
-    const bodyEl = panelEl.children[1] as HTMLElement
-    rightColumnEl = rightColumnEl ?? (bodyEl.children[1] as HTMLElement)
-    previewHostEl = previewHostEl ?? (rightColumnEl.children[0] as HTMLElement)
-    slotsLayerEl = slotsLayerEl ?? (previewHostEl.children[0] as HTMLElement)
+    const host = handle.host.querySelector<HTMLElement>('.inv-panel__preview-host')
+    if (!host) throw new Error('装备预览挂载点缺失')
 
     return {
         toggle: () => setVisible(!visible.value),
         setVisible,
         isVisible: () => visible.value,
         refresh: () => { version.value += 1 },
-        attachPreview: (canvas: HTMLCanvasElement) => {
-            if (previewHostEl !== undefined && slotsLayerEl !== undefined) {
-                previewHostEl.insertBefore(canvas, slotsLayerEl)
-            }
-        },
-        rightColumn: rightColumnEl,
+        setAnchors: value => { anchors.value = value },
+        attachPreview: canvas => host.prepend(canvas),
         destroy: () => {
             handle.unmount()
         },

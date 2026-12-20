@@ -24,6 +24,7 @@ export {
     moveStack,
     equipStack,
     equipItemIdOf,
+    inventoryEquipment,
     unequipSlot,
     equippedStacks,
     transferStack,

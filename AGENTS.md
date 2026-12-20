@@ -135,7 +135,7 @@ src/
 │   ├── building_generator/      # 建筑生成器（体素 / 结构原语 / 分块面剔除渲染 / 距离卸载 / trimesh 物理）
 │   ├── common/                  # entity 共享契约与工具（EntityInfoSource / PanelContext / 事件发射器 / 线框 / mesh_builder / 碎裂几何），不依赖任何具体 entity
 │   ├── box/ fragment/ area/ terrain/   # 统一箱子（可组合特性）/ 碎片 / 区域（几何+材质+物理场）/ Trimesh 地形
-├── inventory/                   # 背包与物品领域模型（items 目录 / grid 俄罗斯方块布局 / 增删装备 / 存档转换）
+├── inventory/                   # 背包与物品领域模型（items 目录 / grid 旋转占格与 UI 裁剪共用 / 按实际槽位装配 / 存档转换）
 ├── modes/                       # control / bone_edit / edit / play / showcase
 ├── ui/                          # 面板（相机HUD、属性面板、列表侧栏、设置）
 ├── save_load/                   # 存档序列化 / 反序列化

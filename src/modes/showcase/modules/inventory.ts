@@ -12,12 +12,12 @@ import type {InteractableContext, InteractableEntity} from '../../../entity/inte
 import type {InteractionTarget} from '../../../character/interaction/types.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 import {HUMANOID_BODY_FORM} from '../../../entity/character/body_form/index.ts'
-import {equipSlotKey, withEquipmentAt, type EquipmentState} from '../../../character/equipment/types.ts'
+import {equipSlotKey} from '../../../character/equipment/types.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../../input/types.ts'
 import {createInventoryPanel, type InventoryPanel} from '../../play/inventory_ui/panel.ts'
 import {createContainerPanel, type ContainerPanel} from '../../play/container_ui/panel.ts'
-import {createEquipmentPreview, type EquipmentPreview, type EquipPreviewData} from '../../play/equipment_ui/preview.ts'
+import {createEquipmentPreview, type EquipmentPreview} from '../../play/equipment_ui/preview.ts'
 import {
     addItem,
     createInventory,
@@ -27,7 +27,7 @@ import {
     moveStack,
     removeAt,
     unequipSlot,
-    equipItemIdOf,
+    inventoryEquipment,
 } from '../../../inventory/index.ts'
 import {ITEM_DEFS} from '../../../inventory/items.ts'
 import type {EquipSlot, InventoryState} from '../../../inventory/types.ts'
@@ -45,6 +45,25 @@ import {
     SHOWCASE_INVENTORY_WIDTH,
     SHOWCASE_INVENTORY_HEIGHT,
 } from '../constants.ts'
+
+export const createShowcaseInventory = (): InventoryState => {
+    /* —— 演示背包：铺满全物品（消耗品 / 材料按堆叠数量） —— */
+    const inventory: InventoryState = createInventory(SHOWCASE_INVENTORY_WIDTH, SHOWCASE_INVENTORY_HEIGHT)
+    for (const def of ITEM_DEFS) {
+        addItem(inventory, def.id, def.maxStack > 1 ? 5 : 1)
+    }
+    /* 预装一套装备（主手短剑 + 铁制四槽），使预览 / 玩家初始即有内容 */
+    const equipDef = (defId: string, slot: EquipSlot): void => {
+        const stack = inventory.stacks.find(s => s.defId === defId)
+        if (stack !== undefined) equipStack(inventory, stack.instanceId, slot)
+    }
+    equipDef('weapon_short_sword', 'weapon:main_hand')
+    equipDef('armor_iron_helmet', 'armor:head')
+    equipDef('armor_iron_plate', 'armor:chest')
+    equipDef('armor_iron_bracers', 'armor:arms')
+    equipDef('armor_iron_greaves', 'armor:legs')
+    return inventory
+}
 
 /** 简化玩家配置（无 AI、无锁定点，仅用于演示背包 / 开箱交互） */
 const PLAYER_CONFIG: CharacterSaveConfig = {
@@ -92,69 +111,14 @@ export const inventoryModule: ShowcaseModule = {
         /* —— 演示箱子：置于玩家前方地面（原点在底面，玩家自 +Z 面向 -Z 走向它） —— */
         const chest = interactables.add(defaultInteractableConfig('chest'), 0, 0, INVENTORY_CHEST_Z, 0)
 
-        /* —— 演示背包：铺满全物品（消耗品 / 材料按堆叠数量） —— */
-        const inventory: InventoryState = createInventory(SHOWCASE_INVENTORY_WIDTH, SHOWCASE_INVENTORY_HEIGHT)
-        for (const def of ITEM_DEFS) {
-            addItem(inventory, def.id, def.maxStack > 1 ? 5 : 1)
-        }
-        /* 预装一套装备（主手短剑 + 铁制四槽），使预览 / 玩家初始即有内容 */
-        const equipDef = (defId: string, slot: EquipSlot): void => {
-            const stack = inventory.stacks.find(s => s.defId === defId)
-            if (stack !== undefined) equipStack(inventory, stack.instanceId, slot)
-        }
-        equipDef('weapon_short_sword', 'weapon:main_hand')
-        equipDef('armor_iron_helmet', 'armor:head')
-        equipDef('armor_iron_plate', 'armor:chest')
-        equipDef('armor_iron_bracers', 'armor:arms')
-        equipDef('armor_iron_greaves', 'armor:legs')
-
-        const equippedDef = (slot: EquipSlot) => {
-            const id = inventory.equipment[slot]
-            return id === undefined ? undefined : findItemDef(findStack(inventory, id)?.defId ?? '')
-        }
-        const previewData = (): EquipPreviewData => {
-            const armor: Partial<Record<string, string>> = {}
-            for (const [key, instanceId] of Object.entries(inventory.equipment)) {
-                if (instanceId === undefined || !key.startsWith('armor:')) continue
-                const def = findItemDef(findStack(inventory, instanceId)?.defId ?? '')
-                if (def?.armorId !== undefined) armor[key.slice('armor:'.length)] = def.armorId
-            }
-            return {
-                bodyFormId: 'humanoid',
-                mainWeaponId: equippedDef('weapon:main_hand')?.weaponId,
-                offhandWeaponId: equippedDef('weapon:off_hand')?.weaponId,
-                armor,
-            }
-        }
-
-        const preview: EquipmentPreview = createEquipmentPreview()
-
-        /** 把装备映射同步到场景内玩家（主手 / 副手武器 + 分层装备）与预览小窗 */
+        const inventory = createShowcaseInventory()
         const applyEquipment = (): void => {
             const player = characterSystem.getPlayerCharacter()
-            if (player !== undefined) {
-                let state: EquipmentState = {limb: {}, weapon: {}, armor: {}}
-                for (const instanceId of Object.values(inventory.equipment)) {
-                    if (instanceId === undefined) continue
-                    const def = findItemDef(findStack(inventory, instanceId)?.defId ?? '')
-                    if (def === undefined || def.equipKind === undefined || def.equipSlot === undefined) continue
-                    const itemId = equipItemIdOf(def)
-                    if (itemId === undefined) continue
-                    state = withEquipmentAt(state, def.equipKind, def.equipSlot, itemId)
-                }
-                const mainWeaponId = state.weapon.main_hand ?? Object.values(HUMANOID_BODY_FORM.defaultWeaponLoadout)[0] ?? 'unarmed'
-                const offWeaponId = state.weapon.off_hand
-                characterSystem.updateCharacterConfig(
-                    playerId,
-                    {},
-                    {weaponId: mainWeaponId},
-                    undefined, undefined, undefined, undefined,
-                    {equipment: state},
-                    offWeaponId !== undefined ? {weaponId: offWeaponId} : null,
-                )
-            }
-            preview.setEquipment(previewData())
-            preview.render()
+            if (!player) return
+            const equipment = inventoryEquipment(inventory, HUMANOID_BODY_FORM.equipSlots)
+            characterSystem.updateCharacterConfig(playerId, {}, undefined, undefined,
+                undefined, undefined, undefined, {equipment})
+            preview.setEquipment(player)
         }
 
         /* —— 背包面板（初始显示，`Tab` / 装备键可开关） —— */
@@ -174,6 +138,7 @@ export const inventoryModule: ShowcaseModule = {
             onDrop: (instanceId) => { removeAt(inventory, instanceId) },
             onEquipmentChanged: () => applyEquipment(),
         })
+        const preview: EquipmentPreview = createEquipmentPreview(panel.setAnchors)
         panel.attachPreview(preview.canvas)
 
         /* —— 双栏容器面板（打开箱子）：玩家背包 ↔ 箱子，拖拽 / 双击存取 —— */

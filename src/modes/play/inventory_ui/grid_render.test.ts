@@ -7,7 +7,7 @@ describe('背包网格渲染', () => {
         document.body.innerHTML = ''
     })
 
-    it('每个物品渲染专属图标 svg（背包 / 容器共用）', () => {
+    it('每个物品渲染实心剪影（背包 / 容器共用）', () => {
         const inv = createInventory()
         addItem(inv, 'weapon_short_sword', 1)
         addItem(inv, 'material_stone', 3)
@@ -16,10 +16,11 @@ describe('背包网格渲染', () => {
 
         renderInventoryGrid(host, {getInventory: () => inv, onItemPointerDown: () => {}})
 
-        const icons = Array.from(host.querySelectorAll('svg.dc-icon'))
-        const hrefs = icons.map(icon => icon.querySelector('use')?.getAttribute('href'))
-        expect(hrefs).toContain('#dc-icon-item-short-sword')
-        expect(hrefs).toContain('#dc-icon-item-stone')
+        const paths = Array.from(host.querySelectorAll('.item-silhouette path'), path => path.getAttribute('d'))
+        expect(paths).toHaveLength(2)
+        expect(paths[0]).toBeTruthy()
+        expect(paths[1]).not.toBe(paths[0])
+        expect(host.querySelector('use')).toBeNull()
     })
 
     it('堆叠数量大于 1 时显示数量角标', () => {
