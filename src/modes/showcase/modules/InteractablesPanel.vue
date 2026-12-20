@@ -10,7 +10,7 @@ export interface InteractableShowcaseRow {
 
 const props = defineProps<{
     readonly rows: ShallowRef<readonly InteractableShowcaseRow[]>
-    readonly prompt: Ref<string>
+    readonly moduleKey: Ref<StringLocaleKey>
     readonly statusKey: Ref<StringLocaleKey>
     readonly onActivate: (id: number) => void
     readonly onKill: () => void
@@ -44,7 +44,7 @@ const blurTarget = (e: MouseEvent): void => {
             </div>
         </div>
         <div class="sch-it-prompt">
-            {{ props.prompt.value }}
+            {{ t('character.attack_module') }} · {{ t(props.moduleKey.value) }}
         </div>
         <div class="sch-it-status">
             {{ t(props.statusKey.value) }}

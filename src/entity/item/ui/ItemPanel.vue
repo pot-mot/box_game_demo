@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, type Ref} from 'vue'
 import type {ItemEntityContext} from '../types.ts'
-import {findItemDef, itemDisplayDescription, itemDisplayName} from '../../../inventory/items.ts'
+import {findItemDef, itemDisplayDescription, itemDisplayName, itemStackLabel} from '../../../inventory/items.ts'
 import {useI18n} from '../../../i18n/vue.ts'
 import EntityPanelShell from '../../../ui/components/EntityPanelShell.vue'
 import ActionRow from '../../../ui/components/ActionRow.vue'
@@ -20,7 +20,7 @@ const infoText = computed(() => {
     const e = id === undefined ? undefined : props.ctx.getById(id)
     if (e === undefined) return ''
     const def = findItemDef(e.defId)
-    return `${def === undefined ? e.defId : itemDisplayName(def)} ×${e.count}\n${def === undefined ? '' : itemDisplayDescription(def)}`
+    return `${itemStackLabel(def === undefined ? e.defId : itemDisplayName(def), e.count)}\n${def === undefined ? '' : itemDisplayDescription(def)}`
 })
 
 const handleDelete = (): void => {

@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {ref, watchPostEffect} from 'vue'
 import type {ItemDef} from '../../../inventory/items.ts'
-import {itemSilhouette} from './silhouette.ts'
+import {bindItemView} from './item_view.ts'
 
 const props = defineProps<{readonly def: ItemDef}>()
-const profile = computed(() => itemSilhouette(props.def))
+const canvas = ref<HTMLCanvasElement>()
+watchPostEffect(onCleanup => {
+    if (canvas.value) onCleanup(bindItemView(canvas.value, props.def))
+})
 </script>
 
 <template>
-    <svg class="item-silhouette" :viewBox="profile.viewBox" aria-hidden="true">
-        <path :d="profile.path" fill="currentColor" />
-    </svg>
+    <canvas ref="canvas" class="item-silhouette" :data-model="def.id" aria-hidden="true" />
 </template>
 
 <style scoped>
 .item-silhouette {
     display: block;
+    object-fit: contain;
     width: 100%;
     height: 100%;
     pointer-events: none;

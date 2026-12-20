@@ -1,71 +1,108 @@
 import type {ShowcaseModule} from '../module.ts'
-import {Vector3} from 'three'
 import {setupShowcaseStage} from '../scene.ts'
-import {createPlayerControl} from '../../control/player_control.ts'
+import {setupShowcasePlayer} from '../player.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
-import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
-import type {SteppableSystem} from '../../../physics/fixed_step.ts'
-import {setupCharacterEntities} from '../../../entity/character/physics/world.ts'
-import type {CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
+import {setupCharacterEntities, type CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
 import {setupInteractables, defaultInteractableConfig} from '../../../entity/interactable/index.ts'
 import type {InteractableContext, InteractableEntity} from '../../../entity/interactable/index.ts'
-import type {InteractionTarget} from '../../../character/interaction/types.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
-import {HUMANOID_BODY_FORM} from '../../../entity/character/body_form/index.ts'
+import {BODY_FORMS, HUMANOID_BODY_FORM, type BodyForm} from '../../../entity/character/body_form/index.ts'
 import {equipSlotKey} from '../../../character/equipment/types.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
-import {MOUSE_ACTIONS_BY_MODE} from '../../../input/types.ts'
-import {createInventoryPanel, type InventoryPanel} from '../../play/inventory_ui/panel.ts'
+import {bindInventoryTab, createInventoryPanel, type InventoryPanel} from '../../play/inventory_ui/panel.ts'
 import {createContainerPanel, type ContainerPanel} from '../../play/container_ui/panel.ts'
 import {createEquipmentPreview, type EquipmentPreview} from '../../play/equipment_ui/preview.ts'
 import {
     addItem,
     createInventory,
     equipStack,
-    findItemDef,
-    findStack,
+    canEquipStack,
+    slotAccepts,
     moveStack,
     removeAt,
-    unequipSlot,
+    tryUnequipSlot,
     inventoryEquipment,
 } from '../../../inventory/index.ts'
 import {ITEM_DEFS} from '../../../inventory/items.ts'
 import type {EquipSlot, InventoryState} from '../../../inventory/types.ts'
-import {ref} from 'vue'
+import {ref, watch} from 'vue'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import InventoryHud from './InventoryHud.vue'
 import {
     INVENTORY_CAMERA_DISTANCE,
-    INVENTORY_CAMERA_TARGET_Y,
     INVENTORY_CHEST_Z,
     PLAYER_JUMP_HEIGHT,
     PLAYER_SPAWN_Z,
     PLAYER_SPEED,
+    SHOWCASE_INVENTORY_STACK,
     SHOWCASE_INVENTORY_WIDTH,
     SHOWCASE_INVENTORY_HEIGHT,
 } from '../constants.ts'
 
-export const createShowcaseInventory = (): InventoryState => {
-    /* —— 演示背包：铺满全物品（消耗品 / 材料按堆叠数量） —— */
-    const inventory: InventoryState = createInventory(SHOWCASE_INVENTORY_WIDTH, SHOWCASE_INVENTORY_HEIGHT)
-    for (const def of ITEM_DEFS) {
-        addItem(inventory, def.id, def.maxStack > 1 ? 5 : 1)
+export interface ShowcaseInventorySettings {
+    readonly hideLimbs: boolean
+    readonly width: number
+    readonly height: number
+    readonly chestWidth: number
+    readonly chestHeight: number
+}
+
+export const visibleSlots = (form: BodyForm, hideLimbs: boolean) =>
+    hideLimbs ? form.equipSlots.filter(slot => slot.kind !== 'limb') : form.equipSlots
+
+const slotsOf = (form: BodyForm, hideLimbs: boolean) => visibleSlots(form, hideLimbs).map(s => equipSlotKey(s.kind, s.bodyPart))
+
+export const createShowcaseInventory = (
+    form = HUMANOID_BODY_FORM,
+    shuffle = false,
+    options: Pick<ShowcaseInventorySettings, 'width' | 'height' | 'hideLimbs'> = {
+        width: SHOWCASE_INVENTORY_WIDTH, height: SHOWCASE_INVENTORY_HEIGHT, hideLimbs: false,
+    },
+): InventoryState => {
+    const inventory = createInventory(options.width, options.height)
+    const slots = slotsOf(form, options.hideLimbs)
+    // 先给预装物品分配格位，装配后这些空格可用于卸装。
+    const initial = new Map<string, EquipSlot>()
+    if (form.id === HUMANOID_BODY_FORM.id) {
+        initial.set('weapon_short_sword', 'weapon:main_hand')
+        initial.set('armor_iron_helmet', 'armor:head')
+        initial.set('armor_iron_plate', 'armor:chest')
+        initial.set('armor_iron_bracers', 'armor:arms')
+        initial.set('armor_iron_greaves', 'armor:legs')
     }
-    /* 预装一套装备（主手短剑 + 铁制四槽），使预览 / 玩家初始即有内容 */
-    const equipDef = (defId: string, slot: EquipSlot): void => {
-        const stack = inventory.stacks.find(s => s.defId === defId)
-        if (stack !== undefined) equipStack(inventory, stack.instanceId, slot)
+    for (const id of initial.keys()) addItem(inventory, id, 1)
+    const items = ITEM_DEFS.filter(def => !initial.has(def.id) &&
+        (!def.equipKind || slots.some(slot => slotAccepts(def, slot, form.id))))
+    if (shuffle) {
+        for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            ;[items[i], items[j]] = [items[j], items[i]]
+        }
+    } else {
+        items.sort((a, b) => Number(!!a.equipKind) - Number(!!b.equipKind))
     }
-    equipDef('weapon_short_sword', 'weapon:main_hand')
-    equipDef('armor_iron_helmet', 'armor:head')
-    equipDef('armor_iron_plate', 'armor:chest')
-    equipDef('armor_iron_bracers', 'armor:arms')
-    equipDef('armor_iron_greaves', 'armor:legs')
+    const fill = () => {
+        for (const def of items) addItem(inventory, def.id, Math.min(def.maxStack, SHOWCASE_INVENTORY_STACK))
+    }
+    fill()
+    for (const [id, slot] of initial) {
+        const stack = inventory.stacks.find(s => s.defId === id)
+        if (stack) equipStack(inventory, stack.instanceId, slot, {bodyFormId: form.id, allowedSlots: slots})
+    }
+    // 极小背包可能被预装物品占满，装备后至少留一件可操作的物品。
+    if (!inventory.stacks.some(stack => stack.grid)) fill()
     return inventory
 }
 
-/** 简化玩家配置（无 AI、无锁定点，仅用于演示背包 / 开箱交互） */
+export const resizeShowcaseChest = (source: InventoryState, width: number, height: number): InventoryState => {
+    if (width >= source.width && height >= source.height) return {...source, width, height}
+    const resized = createInventory(width, height)
+    for (const stack of source.stacks) addItem(resized, stack.defId, stack.count, () => stack.instanceId)
+    return resized
+}
+
+/** 由游玩模式玩家控制器接管，允许体验飞行。 */
 const PLAYER_CONFIG: CharacterSaveConfig = {
     speed: PLAYER_SPEED,
     jumpHeight: PLAYER_JUMP_HEIGHT,
@@ -75,22 +112,11 @@ const PLAYER_CONFIG: CharacterSaveConfig = {
     faction: 0,
     maxHealth: 100,
     isPlayer: true,
+    flightEnabled: true,
     navEnabled: false,
 }
 
-/**
- * 背包与物品格子交互子模块。
- *
- * 内容：复用 play 模式的俄罗斯方块背包面板（`modes/play/inventory_ui`）、双栏容器面板
- * （`modes/play/container_ui`）与装备模型预览（`modes/play/equipment_ui`），注入一份演示背包
- * （全武器 / 全护甲 + 消耗品 / 材料 / 钥匙），支持拖拽移动、`R` 旋转、拖到环绕装备槽装备、
- * 点装备槽卸下、丢弃——装备变化即时同步到面板预览与**场景内玩家模型**。
- *
- * 同时提供**简化版玩家**（`WASD` 移动 / 空格跳跃 / `Shift` 翻滚 / `F` 交互 / `Tab` 开关背包）与一个
- * 地面箱子：走到箱子旁按 `F` 打开双栏容器面板（玩家背包 ↔ 箱子，可拖拽存取），相机跟随玩家
- * （鼠标拖拽环绕观察）。使用生产同一套 `CharacterEntitySystem` + `InteractableContext` 与物理固定子步，
- * 起到背包 / 装备 / 开箱交互的人员测试效果。
- */
+/** 背包展示复用游玩模式的玩家能力与面板，配置只影响本次展示。 */
 export const inventoryModule: ShowcaseModule = {
     id: 'inventory',
     title: 'showcase.module.inventory.title',
@@ -101,21 +127,29 @@ export const inventoryModule: ShowcaseModule = {
         const shared = createSharedWorld()
         const interactables: InteractableContext = setupInteractables(stage.scene, shared)
         const characterSystem: CharacterEntitySystem = setupCharacterEntities(stage.scene, shared)
-        const systems: SteppableSystem[] = [characterSystem]
 
-        /* —— 简化玩家：出生在箱子前方，隐藏碰撞胶囊 —— */
+        /* —— 玩家：出生在箱子前方，隐藏碰撞胶囊 —— */
         const playerId = characterSystem.add(PLAYER_CONFIG, 0, 0.6, PLAYER_SPAWN_Z).id
         characterSystem.markPlayer(playerId)
         characterSystem.setCollisionVisible(false)
 
         /* —— 演示箱子：置于玩家前方地面（原点在底面，玩家自 +Z 面向 -Z 走向它） —— */
-        const chest = interactables.add(defaultInteractableConfig('chest'), 0, 0, INVENTORY_CHEST_Z, 0)
+        const {id: chestId} = interactables.add(defaultInteractableConfig('chest'), 0, 0, INVENTORY_CHEST_Z, 0)
+        const chest = interactables.getById(chestId)
+        if (!chest) throw new Error('展示箱子创建失败')
 
-        const inventory = createShowcaseInventory()
+        let settings: ShowcaseInventorySettings = {
+            hideLimbs: false, width: SHOWCASE_INVENTORY_WIDTH, height: SHOWCASE_INVENTORY_HEIGHT,
+            chestWidth: chest.container.width, chestHeight: chest.container.height,
+        }
+        let form = HUMANOID_BODY_FORM
+        let inventory = createShowcaseInventory(form)
+        const bags = new Map([[form.id, inventory]])
+        const context = () => ({bodyFormId: form.id, allowedSlots: slotsOf(form, settings.hideLimbs)})
         const applyEquipment = (): void => {
             const player = characterSystem.getPlayerCharacter()
             if (!player) return
-            const equipment = inventoryEquipment(inventory, HUMANOID_BODY_FORM.equipSlots)
+            const equipment = inventoryEquipment(inventory, form.equipSlots)
             characterSystem.updateCharacterConfig(playerId, {}, undefined, undefined,
                 undefined, undefined, undefined, {equipment})
             preview.setEquipment(player)
@@ -124,17 +158,11 @@ export const inventoryModule: ShowcaseModule = {
         /* —— 背包面板（初始显示，`Tab` / 装备键可开关） —— */
         const panel: InventoryPanel = createInventoryPanel({
             getInventory: () => inventory,
-            getSlots: () => HUMANOID_BODY_FORM.equipSlots,
+            getSlots: () => visibleSlots(form, settings.hideLimbs),
             onMove: (instanceId, placement) => moveStack(inventory, instanceId, placement),
-            onEquip: (instanceId, slot) => {
-                if (slot === undefined) {
-                    const def = findItemDef(findStack(inventory, instanceId)?.defId ?? '')
-                    if (def === undefined || def.equipKind === undefined || def.equipSlot === undefined) return false
-                    return equipStack(inventory, instanceId, equipSlotKey(def.equipKind, def.equipSlot), {bodyFormId: 'humanoid', allowedSlots: HUMANOID_BODY_FORM.equipSlots.map(s => equipSlotKey(s.kind, s.bodyPart))})
-                }
-                return equipStack(inventory, instanceId, slot, {bodyFormId: 'humanoid', allowedSlots: HUMANOID_BODY_FORM.equipSlots.map(s => equipSlotKey(s.kind, s.bodyPart))})
-            },
-            onUnequip: (slot) => unequipSlot(inventory, slot),
+            canEquip: (id, slot) => canEquipStack(inventory, id, slot, context()),
+            onEquip: (id, slot) => equipStack(inventory, id, slot, context()),
+            onUnequip: (slot) => tryUnequipSlot(inventory, slot),
             onDrop: (instanceId) => { removeAt(inventory, instanceId) },
             onEquipmentChanged: () => applyEquipment(),
         })
@@ -153,31 +181,58 @@ export const inventoryModule: ShowcaseModule = {
                 panel.setVisible(false)
             } else {
                 containerPanel.close()
+                const current = characterSystem.getPlayerCharacter()
+                if (current) preview.setEquipment(current)
                 panel.setVisible(true)
             }
         }
 
         /* —— HUD（左上）：标题 / 操作说明 / 最近交互提示 / 状态 —— */
-        const promptText = ref('')
+        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INVENTORY_CAMERA_DISTANCE)
         const statusKey = ref<StringLocaleKey>('showcase.inventory.hint')
         const setStatus = (key: StringLocaleKey): void => {
             statusKey.value = key
         }
+        const formId = ref(form.id)
+        const replaceBag = (next: InventoryState): void => {
+            containerPanel.close()
+            inventory = next
+            bags.set(form.id, inventory)
+            applyEquipment()
+            panel.refresh()
+        }
         const hudHandle = mountVue(InventoryHud, {
-            prompt: promptText,
+            settings,
+            onApply: (next: ShowcaseInventorySettings) => {
+                const changeBag = next.width !== settings.width || next.height !== settings.height ||
+                    next.hideLimbs !== settings.hideLimbs
+                const changeChest = next.chestWidth !== settings.chestWidth || next.chestHeight !== settings.chestHeight
+                const chestOpen = containerPanel.isVisible()
+                settings = next
+                if (changeBag) {
+                    bags.clear()
+                    replaceBag(createShowcaseInventory(form, true, settings))
+                }
+                if (changeChest) {
+                    chest.container = resizeShowcaseChest(chest.container, next.chestWidth, next.chestHeight)
+                }
+                if (chestOpen) containerPanel.open(chest.container, chest.id)
+            },
+            forms: Object.values(BODY_FORMS),
+            formId,
+            onChangeForm: (id: string) => {
+                if (!characterSystem.setBodyForm(playerId, id)) return
+                form = BODY_FORMS[id]
+                formId.value = form.id
+                replaceBag(bags.get(id) ?? createShowcaseInventory(form, false, settings))
+            },
+            onRefreshItems: () => replaceBag(createShowcaseInventory(form, true, settings)),
+            moduleKey: player.moduleKey,
             statusKey,
             onToggleInventory: toggleInventory,
         })
 
-        /* Tab 开关背包：输入注册表已拦截游戏画面内 Tab 的默认焦点切换；此处仅在焦点位于
-         * 游戏画面（body）时响应，避免设置面板 / 表单内的 Tab 导航被误触发 */
-        const events = new AbortController()
-        window.addEventListener('keydown', (e: KeyboardEvent) => {
-            if (e.code !== 'Tab' || e.repeat) return
-            if (document.activeElement !== document.body) return
-            e.preventDefault()
-            toggleInventory()
-        }, {signal: events.signal})
+        const unbindTab = bindInventoryTab(toggleInventory)
 
         /* —— 领域钩子：打开箱子 → 双栏容器面板（与背包面板互斥显示） —— */
         interactables.setHooks({
@@ -188,68 +243,18 @@ export const inventoryModule: ShowcaseModule = {
             },
         })
 
-        /* 玩家主控相机（跟随玩家，固定观察高度；Shift = 翻滚） */
-        const followPoint = new Vector3(0, INVENTORY_CAMERA_TARGET_Y, PLAYER_SPAWN_Z)
-        const playerControl = createPlayerControl(stage.camera, host.renderer.domElement, {
-            getTarget: () => followPoint,
-            move: (dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift) =>
-                characterSystem.setPlayerMove(dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift),
-            pointerActions: MOUSE_ACTIONS_BY_MODE.showcase,
-            initialYaw: 0,
-            initialDistance: INVENTORY_CAMERA_DISTANCE,
-            signal: stage.signal,
-        })
-        playerControl.update(0)
-
-        /* —— 玩家输入：开关背包 / 交互（移动 / 翻滚 / 跳跃由 playerControl.move 处理） —— */
         const input = getInputRegistry()
-        const interactionOut: InteractionTarget[] = []
-        const applyInteraction = (): void => {
-            /* 背包开关（边沿触发）：与 play 模式一致，`open_inventory` / `open_equipment` 共用 */
-            if (input.wasActionPressed('open_inventory') || input.wasActionPressed('open_equipment')) {
-                toggleInventory()
-            }
-            const player = characterSystem.getPlayerCharacter()
-            if (player === undefined) return
-            /* 交互：收集最近可交互目标（生产解析），显示提示，按键触发 */
-            const t = player.body.translation()
-            interactionOut.length = 0
-            interactables.collectInteractionTargets(t.x, t.y, t.z, interactionOut)
-            let best: InteractionTarget | undefined
-            for (const target of interactionOut) {
-                if (best === undefined || target.score < best.score) best = target
-            }
-            promptText.value = best?.prompt ?? ''
-            if (input.wasActionPressed('interact') && best !== undefined) {
-                interactables.activateInteraction(best.key)
-            }
-        }
-
-        /* 固定子步物理（镜像 main.ts，清力内聚于运行器）：世界步进 → 各系统 preSync / 游戏逻辑 / 插值。
-         * 陷阱：漏清力会让角色坡面反重力力残留、跳跃后持续升空。 */
-        /* 交互物只在渲染层参与插值：其 update 必须在 world.step 之前（平台瞬移） */
-        const interactableRender: SteppableSystem = {
-            captureRenderState: interactables.captureRenderState,
-            syncPositions: interactables.syncPositions,
-        }
-        const step = createFixedStepStepper(shared, [...systems, interactableRender], {
-            beforeStep: (dt) => {
-                interactables.update(dt)
-                characterSystem.applySupportCarry(dt)
-            },
+        const stopWatching = watch(player.moduleKey, () => {
+            const current = characterSystem.getPlayerCharacter()
+            if (panel.isVisible() && current) preview.setEquipment(current)
         })
 
         const updater = (dt: number): void => {
             /* 输入采样与交互脉冲须早于固定步（角色状态机在步内消费） */
-            playerControl.move()
-            applyInteraction()
-            step(dt, performance.now())
-            /* 相机跟随玩家渲染插值位置（固定观察高度） */
-            const p = characterSystem.getPlayerRenderPosition()
-            if (p !== undefined) {
-                followPoint.set(p.x, INVENTORY_CAMERA_TARGET_Y, p.z)
+            if (input.wasActionPressed('open_inventory') || input.wasActionPressed('open_equipment')) {
+                toggleInventory()
             }
-            playerControl.update(dt)
+            player.update(dt)
             stage.followGrid()
             host.renderer.render(stage.scene, stage.camera)
         }
@@ -261,7 +266,8 @@ export const inventoryModule: ShowcaseModule = {
         return {
             updater,
             dispose: () => {
-                events.abort()
+                stopWatching()
+                unbindTab()
                 panel.destroy()
                 containerPanel.destroy()
                 preview.dispose()

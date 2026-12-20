@@ -1,3 +1,4 @@
+import {ITEM_DRAG_THRESHOLD} from './constants.ts'
 import {onBeforeUnmount, shallowRef, watch, type Ref} from 'vue'
 import {buildOccupancy, canPlace, shapeInfo} from '../../../inventory/grid.ts'
 import {findStack} from '../../../inventory/inventory.ts'
@@ -35,6 +36,7 @@ export const useGridDrag = (visible: Ref<boolean>) => {
         source: GridTarget,
         targets: readonly GridTarget[],
         commit: (target: InventoryState, placement: Placement) => void,
+        select?: () => void,
     ): void => {
         if (ev.button !== 0 || source.inventory === undefined || source.host === null) return
         const stack = findStack(source.inventory, instanceId)
@@ -56,6 +58,10 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             const left = e.clientX - offsetX
             const top = e.clientY - offsetY
             for (const {host, inventory, occ} of grids) {
+                // 两栏独立滚动时，裁掉的网格可能延伸到相邻栏，不能接收落点。
+                const viewport = host.closest('.dc-scroll')?.getBoundingClientRect()
+                if (viewport && (e.clientX < viewport.left || e.clientX >= viewport.right ||
+                    e.clientY < viewport.top || e.clientY >= viewport.bottom)) continue
                 const bounds = host.getBoundingClientRect()
                 const ox = bounds.left + host.clientLeft
                 const oy = bounds.top + host.clientTop
@@ -75,12 +81,16 @@ export const useGridDrag = (visible: Ref<boolean>) => {
 
         events = new AbortController()
         const {signal} = events
+        let clicked = select !== undefined
         update(ev)
         window.addEventListener('pointermove', e => {
-            if (e.pointerId === ev.pointerId) update(e)
+            if (e.pointerId !== ev.pointerId) return
+            if (Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) >= ITEM_DRAG_THRESHOLD) clicked = false
+            update(e)
         }, {signal})
         window.addEventListener('keydown', e => {
             if (e.code !== 'KeyR' || e.repeat) return
+            clicked = false
             const nextX = info.h * CELL - offsetY
             offsetY = offsetX
             offsetX = nextX
@@ -92,7 +102,8 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             if (e.pointerId !== ev.pointerId) return
             const drop = update(e)
             endDrag()
-            if (drop) commit(drop.inventory, drop.placement)
+            if (clicked && Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) < ITEM_DRAG_THRESHOLD) select?.()
+            else if (drop) commit(drop.inventory, drop.placement)
         }, {signal})
         window.addEventListener('pointercancel', endDrag, {signal})
         window.addEventListener('blur', endDrag, {signal})

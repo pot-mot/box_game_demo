@@ -12,6 +12,16 @@ import {ICON_NAMES} from '../ui/icons/sprite.ts'
 const BLOCK_ENTITY_TYPES = ['box', 'area'] as const
 
 describe('物品目录完整性', () => {
+    it('仅允许标准方块、材料和显式配置的消耗品堆叠', () => {
+        for (const def of ITEM_DEFS) {
+            if (def.category === 'block' || def.category === 'material') {
+                expect(def.maxStack, def.id).toBe(64)
+            } else if (def.category !== 'consumable') {
+                expect(def.maxStack, def.id).toBe(1)
+            }
+        }
+    })
+
     it('物品 id 唯一', () => {
         const ids = ITEM_DEFS.map(def => def.id)
         expect(new Set(ids).size).toBe(ids.length)

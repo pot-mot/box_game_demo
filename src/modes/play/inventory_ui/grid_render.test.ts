@@ -7,7 +7,7 @@ describe('背包网格渲染', () => {
         document.body.innerHTML = ''
     })
 
-    it('每个物品渲染实心剪影（背包 / 容器共用）', () => {
+    it('每个物品渲染模型画布（背包 / 容器共用）', () => {
         const inv = createInventory()
         addItem(inv, 'weapon_short_sword', 1)
         addItem(inv, 'material_stone', 3)
@@ -16,11 +16,13 @@ describe('背包网格渲染', () => {
 
         renderInventoryGrid(host, {getInventory: () => inv, onItemPointerDown: () => {}})
 
-        const paths = Array.from(host.querySelectorAll('.item-silhouette path'), path => path.getAttribute('d'))
-        expect(paths).toHaveLength(2)
-        expect(paths[0]).toBeTruthy()
-        expect(paths[1]).not.toBe(paths[0])
+        const views = host.querySelectorAll('canvas.item-silhouette')
+        expect(Array.from(views, view => view.getAttribute('data-model'))).toEqual(['weapon_short_sword', 'material_stone'])
         expect(host.querySelector('use')).toBeNull()
+        const weapon = host.querySelector<HTMLElement>('[data-item="weapon_short_sword"]')
+        expect(weapon?.title).not.toContain('×1')
+        expect(weapon?.querySelector('.inv-grid__count')).toBeNull()
+        expect(host.querySelector<HTMLElement>('[data-item="material_stone"]')?.title).toContain('×3')
     })
 
     it('堆叠数量大于 1 时显示数量角标', () => {

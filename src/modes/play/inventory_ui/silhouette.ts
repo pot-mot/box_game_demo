@@ -1,105 +1,125 @@
-import {Mesh, Vector3, type Object3D} from 'three'
+import {Box3, Group, LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector3, type Object3D} from 'three'
+import {createBoxMesh} from '../../../entity/box/render/index.ts'
+import {boxPresetConfig} from '../../../entity/box/presets.ts'
+import {createMeshBuilder} from '../../../entity/common/render/mesh_builder.ts'
+import {buildProjectileVisual} from '../../../entity/character/projectile/mesh.ts'
+import {coloredGridTexture} from '../../../render/texture.ts'
 import {findArmorPreset, findLimbPreset} from '../../../character/armor/catalog.ts'
 import {EMPTY_EQUIPMENT_STATE, withEquipmentAt} from '../../../character/equipment/types.ts'
+import {breathModuleOf} from '../../../character/weapon/breath_module.ts'
 import {findWeaponPreset} from '../../../character/weapon/catalog.ts'
 import {createWeaponMesh, isShieldMeshId} from '../../../entity/character/appearance/weapon_mesh.ts'
 import {bodyFormOf} from '../../../entity/character/body_form/index.ts'
 import type {ItemDef} from '../../../inventory/items.ts'
-import {SILHOUETTE_UNITS, STATIC_PROFILES} from './constants.ts'
+import {CATEGORY_COLORS, blockPreviewOf, ITEM_BLOCK_BODY, ITEM_BLOCK_TILT, ITEM_YAW, KEY_SHAPE, FLASK_SHAPE, STONE_SHAPE} from './constants.ts'
 
-interface Profile {
-    readonly path: string
-    readonly viewBox: string
+export interface ItemModel {
+    readonly group: Group
+    readonly dispose: () => void
 }
 
-const cache = new Map<string, Profile>()
-
-/** 同向三角形在 SVG 非零环绕规则下取并集，保留模型凹口和孔洞。只缓存路径，不持有网格。 */
-const projectMeshes = (root: Object3D, include: (mesh: Mesh) => boolean): Profile | undefined => {
-    root.updateMatrixWorld(true)
-    const point = new Vector3()
-    let left = Infinity
-    let right = -Infinity
-    let top = Infinity
-    let bottom = -Infinity
-    const faces: string[] = []
-    root.traverseVisible(mesh => {
-        if (!(mesh instanceof Mesh) || !include(mesh)) return
-        const positions = mesh.geometry.getAttribute('position')
-        const index = mesh.geometry.index
-        const vertices = Array.from({length: positions.count}, (_, i) => {
-            point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld)
-            const x = Math.round(point.x * SILHOUETTE_UNITS)
-            const y = Math.round(-point.y * SILHOUETTE_UNITS)
-            left = Math.min(left, x)
-            right = Math.max(right, x)
-            top = Math.min(top, y)
-            bottom = Math.max(bottom, y)
-            return {x, y}
-        })
-        const vertex = (i: number) => vertices[index?.getX(i) ?? i]
-        for (let i = 0; i < (index?.count ?? positions.count); i += 3) {
-            const a = vertex(i)
-            const b = vertex(i + 1)
-            const c = vertex(i + 2)
-            if ((b.x - a.x) * (c.y - a.y) >= (b.y - a.y) * (c.x - a.x)) continue
-            faces.push(`M${a.x} ${a.y}L${b.x} ${b.y} ${c.x} ${c.y}Z`)
-        }
+/** 复制所选部件的世界变换，几何与材质仍由原模型统一释放。 */
+const extractParts = (root: Object3D, include: (mesh: Mesh) => boolean): Group => {
+    const group = new Group()
+    root.traverseVisible(node => {
+        if (!(node instanceof Mesh) || !include(node)) return
+        const part = node.clone(false)
+        node.matrixWorld.decompose(part.position, part.quaternion, part.scale)
+        group.add(part)
     })
-    if (!faces.length) return undefined
-    return {path: faces.join(''), viewBox: `${left} ${top} ${right - left} ${bottom - top}`}
+    return group
 }
 
-const equipmentProfile = (def: ItemDef): Profile | undefined => {
+const equipmentModel = (def: ItemDef): ItemModel | undefined => {
+    const breath = breathModuleOf(def.breathModuleId)
+    if (breath) {
+        const visual = buildProjectileVisual(breath.projectile, breath.mesh)
+        visual.group.rotation.y = Math.PI / 2
+        return visual
+    }
     const weapon = def.weaponId === undefined ? undefined : findWeaponPreset(def.weaponId)
-    if (weapon?.mesh !== undefined) {
+    if (weapon?.mesh && weapon.mesh.id !== 'none') {
         const {group, cleanup} = createWeaponMesh(weapon.mesh)
-        try {
-            // 去掉握姿，按武器宽面投影。弓的长轴沿局部 Z。
-            const id = weapon.mesh.id
-            group.rotation.set(0, Math.PI / 2, 0)
-            if (isShieldMeshId(id)) group.rotation.set(Math.PI / 2, 0, 0)
-            if (id === 'crossbow') group.rotation.set(0, 0, 0)
-            if (id === 'bow') group.rotateX(Math.PI / 2)
-            return projectMeshes(group, () => true)
-        } finally {
-            cleanup()
-        }
+        const id = weapon.mesh.id
+        group.rotation.set(0, Math.PI / 2, 0)
+        if (isShieldMeshId(id)) group.rotation.set(Math.PI / 2, 0, 0)
+        if (id === 'crossbow') group.rotation.set(0, 0, 0)
+        if (id === 'bow') group.rotateX(Math.PI / 2)
+        return {group, dispose: cleanup}
     }
     const piece = findArmorPreset(def.armorId) ?? findLimbPreset(def.limbId)
     if (piece === undefined || def.equipKind === undefined) return undefined
     const form = bodyFormOf(piece.allowedBodyFormIds?.[0])
     const model = form.createModel({speed: 0, jumpHeight: 0, scale: 1}, 0)
-    try {
-        // 只取本次装配新增的网格，染色肢体改取原有的挂载关节。
-        const base = new Set<Object3D>()
-        model.group.traverse(node => base.add(node))
-        model.equipEquipmentState?.(withEquipmentAt(EMPTY_EQUIPMENT_STATE, def.equipKind, piece.slot, piece.id))
-        // 成对护具只取单侧，避免两臂间的留白挤压剪影。
-        const single = form.id === 'humanoid' && (piece.slot === 'arms' || piece.slot === 'legs')
-        const root = single ? model.jointGroups.get(piece.slot === 'arms' ? 'rightArmShoulder' : 'rightLegHip') : undefined
-        model.group.rotation.y = Math.PI / 7
-        model.group.updateMatrixWorld(true)
-        const profile = projectMeshes(root ?? model.group, mesh => !base.has(mesh))
-        if (profile !== undefined) return profile
+    // 只取本次装配新增的网格，染色肢体改取原有的挂载关节。
+    const base = new Set<Object3D>()
+    model.group.traverse(node => base.add(node))
+    model.equipEquipmentState?.(withEquipmentAt(EMPTY_EQUIPMENT_STATE, def.equipKind, piece.slot, piece.id))
+    // 成对护具只取单侧，避免两臂间的留白挤压剪影。
+    const single = form.id === 'humanoid' && (piece.slot === 'arms' || piece.slot === 'legs')
+    const root = single ? model.jointGroups.get(piece.slot === 'arms' ? 'rightArmShoulder' : 'rightLegHip') : undefined
+    model.group.rotation.y = ITEM_YAW
+    model.group.updateMatrixWorld(true)
+    let group = extractParts(root ?? model.group, mesh => !base.has(mesh))
+    if (!group.children.length) {
         const slot = form.equipSlots.find(s => s.kind === def.equipKind && s.bodyPart === piece.slot)
         const joint = slot && model.jointGroups.get(slot.mountJointIds[0])
-        if (joint) return projectMeshes(joint, mesh => !model.colliderMeshes.includes(mesh))
-    } finally {
-        model.dispose()
+        if (joint) group = extractParts(joint, mesh => !model.colliderMeshes.includes(mesh))
     }
+    if (group.children.length) return {group, dispose: model.dispose}
+    model.dispose()
 }
 
-/** 同体形染色肢体共用外形，方块与没有独立装备网格的道具使用实心轮廓。 */
-export const itemSilhouette = (def: ItemDef): Profile => {
-    const key = def.category === 'limb' && def.equipBodyFormId !== 'humanoid'
-        ? `${def.equipBodyFormId}:${def.equipSlot}` : def.id
-    const cached = cache.get(key)
-    if (cached !== undefined) return cached
-    const profile = equipmentProfile(def) ?? {
-        path: STATIC_PROFILES[def.id] ?? STATIC_PROFILES.block,
-        viewBox: '0 0 100 100',
+/** 实体箱子保留表面纹理，叠加特性徽章色。区域使用图鉴的独立网格材质，无需场景折射缓冲。 */
+const propModel = (def: ItemDef): ItemModel => {
+    const block = blockPreviewOf(def)
+    if (def.boxPreset && block) {
+        const {mesh} = createBoxMesh(boxPresetConfig(def.boxPreset, ITEM_BLOCK_BODY))
+        if (mesh.material instanceof MeshStandardMaterial) mesh.material.color.setHex(block.base)
+        const group = new Group()
+        group.add(mesh)
+        group.rotation.set(ITEM_BLOCK_TILT, ITEM_YAW, 0)
+        return {group, dispose: () => mesh.traverse(node => {
+            if (!(node instanceof Mesh || node instanceof LineSegments)) return
+            node.geometry.dispose()
+            if (Array.isArray(node.material)) node.material.forEach(m => m.dispose())
+            else node.material.dispose()
+        })}
     }
-    cache.set(key, profile)
-    return profile
+    const b = createMeshBuilder()
+    const mat = b.material(CATEGORY_COLORS[def.category])
+    if (block) {
+        mat.map = coloredGridTexture(block.base, block.grid)
+        b.add(b.box(1, 1, 1), mat, 0, 0, 0)
+        b.group.rotation.set(ITEM_BLOCK_TILT, ITEM_YAW, 0)
+    } else if (def.category === 'key') {
+        const ring = new TorusGeometry(...KEY_SHAPE.ring)
+        b.trackGeometry(ring)
+        b.add(ring, mat, 0, KEY_SHAPE.ringY, 0)
+        b.add(b.box(...KEY_SHAPE.shaft), mat, 0, KEY_SHAPE.shaftY, 0)
+        for (const y of KEY_SHAPE.teethY) b.add(b.box(...KEY_SHAPE.tooth), mat, KEY_SHAPE.toothX, y, 0)
+        b.group.rotation.z = -ITEM_YAW
+    } else if (def.category === 'consumable') {
+        b.add(b.sphere(...FLASK_SHAPE.body), mat, 0, 0, 0)
+        b.add(b.cylinder(...FLASK_SHAPE.neck), mat, 0, FLASK_SHAPE.neckY, 0)
+        b.add(b.cylinder(...FLASK_SHAPE.lid), b.materialById('wood'), 0, FLASK_SHAPE.lidY, 0)
+    } else {
+        b.add(b.ellipsoid(...STONE_SHAPE), mat, 0, 0, 0, ITEM_YAW)
+    }
+    return {group: b.group, dispose: b.dispose}
+}
+
+/** 按实际可见顶点居中，排除武器命中标记及隐藏碰撞体。 */
+export const createItemModel = (def: ItemDef): ItemModel => {
+    const {group, dispose} = equipmentModel(def) ?? propModel(def)
+    const wrapper = new Group()
+    wrapper.add(group)
+    group.updateMatrixWorld(true)
+    const center = new Vector3()
+    const bounds = new Box3()
+    group.traverseVisible(node => {
+        if (node instanceof Mesh) bounds.expandByObject(node, true)
+    })
+    group.position.sub(bounds.getCenter(center))
+    return {group: wrapper, dispose}
 }

@@ -3,23 +3,18 @@ import {Vector3} from 'three'
 import type {Object3D} from 'three'
 import {setupShowcaseStage} from '../scene.ts'
 import {setupClickFocus} from '../focus.ts'
-import {createPlayerControl} from '../../control/player_control.ts'
+import {setupShowcasePlayer} from '../player.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
-import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
-import type {SteppableSystem} from '../../../physics/fixed_step.ts'
 import {setupCharacterEntities} from '../../../entity/character/physics/world.ts'
 import type {CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
 import {setupInteractables, defaultInteractableConfig, INTERACTABLE_LABELS} from '../../../entity/interactable/index.ts'
 import type {InteractableContext, InteractableKind} from '../../../entity/interactable/index.ts'
-import type {InteractionTarget} from '../../../character/interaction/types.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
-import {getInputRegistry, isTextEntryTarget} from '../../../input/registry.ts'
-import {MOUSE_ACTIONS_BY_MODE} from '../../../input/types.ts'
+import {isTextEntryTarget} from '../../../input/registry.ts'
 import {
     INTERACTABLE_SPACING,
     INTERACTABLE_ROW_Z,
     INTERACTABLE_CAMERA_DISTANCE,
-    INTERACTABLE_CAMERA_TARGET_Y,
     INTERACTABLE_RESPAWN_DELAY,
     PLAYER_SPEED,
     PLAYER_JUMP_HEIGHT,
@@ -51,7 +46,7 @@ const CHANNEL_OF: Partial<Record<InteractableKind, string>> = {
     gate: 'showcase_gate',
 }
 
-/** 简化玩家角色配置（无 AI、无锁定点，仅用于演示交互） */
+/** 玩家角色配置（无 AI、无锁定点，仅用于演示交互） */
 const PLAYER_CONFIG: CharacterSaveConfig = {
     speed: PLAYER_SPEED,
     jumpHeight: PLAYER_JUMP_HEIGHT,
@@ -61,6 +56,7 @@ const PLAYER_CONFIG: CharacterSaveConfig = {
     faction: 0,
     maxHealth: 100,
     isPlayer: true,
+    flightEnabled: true,
     navEnabled: false,
 }
 
@@ -71,7 +67,7 @@ const KILL_KEY = 'KeyK'
  * 交互物交互效果子模块。
  *
  * 内容：摆放 7 类交互物（存档点 / **两个传送点** / 开关 / 单开门 / 双开门 / 升降闸门 / 升降梯），
- * **开关只联动闸门**。提供**简化版玩家**（`WASD` 移动 / 空格跳跃 / `Shift` 翻滚 / `F` 交互 / `K` 击杀）——走到交互物旁
+ * **开关只联动闸门**。提供**游玩模式玩家**（`WASD` 移动 / 空格跳跃 / `Shift` 翻滚 / `F` 交互 / `K` 击杀）——走到交互物旁
  * 按 `F` 触发最近交互物（面板显示最近交互提示），相机**跟随玩家**（鼠标拖拽环绕观察），点击交互物可聚焦并显示呼吸环。
  *
  * 使用生产同一套 `InteractableContext` + `CharacterEntitySystem`（行为 / 动画 / 信号 / 破坏判定 / 状态机 / 物理），
@@ -87,29 +83,16 @@ export const interactablesModule: ShowcaseModule = {
         const shared = createSharedWorld()
         const interactables: InteractableContext = setupInteractables(stage.scene, shared)
         const characterSystem: CharacterEntitySystem = setupCharacterEntities(stage.scene, shared)
-        const systems: SteppableSystem[] = [characterSystem]
 
-        /* —— 简化玩家：出生在交互物行前方，隐藏碰撞胶囊 —— */
+        /* —— 玩家：出生在交互物行前方，隐藏碰撞胶囊 —— */
         let playerId = characterSystem.add(PLAYER_CONFIG, 0, 0.6, PLAYER_SPAWN_Z).id
         characterSystem.markPlayer(playerId)
         characterSystem.setCollisionVisible(false)
 
-        /* 玩家主控相机（跟随玩家，固定观察高度；Shift = 翻滚） */
-        const followPoint = new Vector3(0, INTERACTABLE_CAMERA_TARGET_Y, PLAYER_SPAWN_Z)
-        const playerControl = createPlayerControl(stage.camera, host.renderer.domElement, {
-            getTarget: () => followPoint,
-            move: (dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift) =>
-                characterSystem.setPlayerMove(dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift),
-            pointerActions: MOUSE_ACTIONS_BY_MODE.showcase,
-            initialYaw: 0,
-            initialDistance: INTERACTABLE_CAMERA_DISTANCE,
-            signal: stage.signal,
-        })
-        playerControl.update(0)
+        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INTERACTABLE_CAMERA_DISTANCE)
 
         /* —— 面板（左侧）：逐交互物激活按钮 + 击杀 / 重置 + 提示与事件状态 —— */
         const rowsRef = shallowRef<readonly InteractableShowcaseRow[]>([])
-        const promptText = ref('')
         const statusKey = ref<StringLocaleKey>('showcase.interact.hint')
         const setStatus = (key: StringLocaleKey): void => {
             statusKey.value = key
@@ -169,11 +152,10 @@ export const interactablesModule: ShowcaseModule = {
             playerId = characterSystem.add(PLAYER_CONFIG, respawnPos.x, respawnPos.y, respawnPos.z).id
             characterSystem.markPlayer(playerId)
             characterSystem.setCollisionVisible(false)
-            followPoint.set(respawnPos.x, INTERACTABLE_CAMERA_TARGET_Y, respawnPos.z)
         }
         const panelHandle = mountVue(InteractablesPanel, {
             rows: rowsRef,
-            prompt: promptText,
+            moduleKey: player.moduleKey,
             statusKey,
             onActivate: (id: number) => { interactables.activate(id) },
             onKill: killPlayer,
@@ -198,7 +180,7 @@ export const interactablesModule: ShowcaseModule = {
             scene: stage.scene,
             camera: stage.camera,
             domElement: host.renderer.domElement,
-            orbit: playerControl,
+            orbit: player.orbit,
             getObjects: () => interactables.getMeshes(),
             resolve: hit => {
                 const all = interactables.getAll()
@@ -225,55 +207,12 @@ export const interactablesModule: ShowcaseModule = {
             onFocus: () => {},
         })
 
-        /* —— 玩家交互输入（移动 / 翻滚 / 跳跃由 playerControl.move 处理） —— */
-        const input = getInputRegistry()
-        const interactionOut: InteractionTarget[] = []
-        const applyInteraction = (): void => {
-            const player = characterSystem.getPlayerCharacter()
-            if (player === undefined) return
-            /* 交互：收集最近可交互目标（生产解析），显示提示，按键触发 */
-            const t = player.body.translation()
-            interactionOut.length = 0
-            interactables.collectInteractionTargets(t.x, t.y, t.z, interactionOut)
-            let best: InteractionTarget | undefined
-            for (const target of interactionOut) {
-                if (best === undefined || target.score < best.score) best = target
-            }
-            promptText.value = best?.prompt ?? ''
-            if (input.wasActionPressed('interact') && best !== undefined) {
-                interactables.activateInteraction(best.key)
-            }
-        }
-
-        /* 固定子步物理（镜像 main.ts，清力内聚于运行器）：移动平台先瞬移到位、乘客步进**前**对齐，
-         * 再世界步进。陷阱：漏清力会让角色坡面反重力力残留、跳跃后持续升空。 */
-        /* 交互物只在渲染层参与插值：其 update 必须在 world.step 之前（平台瞬移 + 乘客携带） */
-        const interactableRender: SteppableSystem = {
-            captureRenderState: interactables.captureRenderState,
-            syncPositions: interactables.syncPositions,
-        }
-        const step = createFixedStepStepper(shared, [...systems, interactableRender], {
-            beforeStep: (dt) => {
-                interactables.update(dt)
-                characterSystem.applySupportCarry(dt)
-            },
-        })
-
         const updater = (dt: number): void => {
-            /* 输入采样与交互脉冲须早于固定步（角色状态机在步内消费） */
-            playerControl.move()
-            applyInteraction()
-            step(dt, performance.now())
-            /* 相机跟随玩家渲染插值位置（固定观察高度） */
-            const p = characterSystem.getPlayerRenderPosition()
-            if (p !== undefined) {
-                followPoint.set(p.x, INTERACTABLE_CAMERA_TARGET_Y, p.z)
-            }
+            player.update(dt)
             if (respawnTimer > 0) {
                 respawnTimer -= dt
                 if (respawnTimer <= 0) respawnPlayer()
             }
-            playerControl.update(dt)
             stage.followGrid()
             focus.update(dt)
             host.renderer.render(stage.scene, stage.camera)

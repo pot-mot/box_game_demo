@@ -1,9 +1,14 @@
+import {Box3, Color, Mesh, MeshStandardMaterial} from 'three'
+import {nextTick} from 'vue'
+import {itemDetailRows} from './detail.ts'
+import {bindInventoryTab, createInventoryPanel} from './panel.ts'
+import {translate} from '../../../i18n/index.ts'
 import {expect, it} from 'vitest'
 import {createShowcaseInventory} from '../../showcase/modules/inventory.ts'
 import {BODY_FORMS, HUMANOID_BODY_FORM} from '../../../entity/character/body_form/index.ts'
-import {INVENTORY_CELL_PX as CELL, addItem, createInventory, equipStack, findItemDef, inventoryEquipment, ITEM_DEFS, moveStack, shapeInfo, transferStack} from '../../../inventory/index.ts'
+import {INVENTORY_CELL_PX as CELL, addItem, canEquipStack, createInventory, equipStack, findItemDef, inventoryEquipment, ITEM_DEFS, moveStack, shapeInfo, transferStack, tryUnequipSlot, removeAt} from '../../../inventory/index.ts'
 import {layoutSlots} from '../equipment_ui/layout.ts'
-import {itemSilhouette} from './silhouette.ts'
+import {createItemModel} from './silhouette.ts'
 import {footprint} from './footprint.ts'
 
 it('展示背包的每一占格只属于一个实例，旋转和缺角匹配显示', () => {
@@ -54,6 +59,167 @@ it('所有体形的同部位槽位分开，全部目录剪影可用', () => {
         expect(new Set(entries.map(e => [e.x, e.y].join())).size).toBe(form.equipSlots.length)
     }
     for (const def of ITEM_DEFS) {
-        expect(itemSilhouette(def).path, def.id).toMatch(/^M/)
+        const model = createItemModel(def)
+        const bounds = new Box3().setFromObject(model.group, true)
+        expect(bounds.isEmpty(), def.id).toBe(false)
+        expect(bounds.max.x, def.id).toBeGreaterThan(bounds.min.x)
+        model.dispose()
+    }
+})
+
+it('模型保留武器分色、同槽不同染色和箱体特性颜色', () => {
+    const colors = (id: string) => {
+        const model = createItemModel(findItemDef(id)!)
+        const result = new Set<string>()
+        model.group.traverseVisible(node => {
+            if (!(node instanceof Mesh)) return
+            const materials = Array.isArray(node.material) ? node.material : [node.material]
+            for (const mat of materials) {
+                if (mat instanceof MeshStandardMaterial && mat.color instanceof Color) result.add(mat.color.getHexString())
+            }
+        })
+        model.dispose()
+        return result
+    }
+    expect(colors('weapon_short_sword').size).toBeGreaterThan(1)
+    expect(colors('limb_wolf_blue_head')).not.toEqual(colors('limb_wolf_red_head'))
+    expect(colors('block_burning')).not.toEqual(colors('block_magnet'))
+})
+
+
+it('不同体形刷新后保留适用装备，人形预装不受排列顺序影响', () => {
+    for (const form of Object.values(BODY_FORMS)) {
+        for (const shuffle of [false, true]) {
+            const inv = createShowcaseInventory(form, shuffle)
+            if (form === HUMANOID_BODY_FORM) expect(Object.keys(inv.equipment)).toHaveLength(5)
+            const wearable = inv.stacks.filter(stack => findItemDef(stack.defId)?.equipKind)
+            expect(wearable.length).toBeGreaterThan(0)
+            for (const stack of wearable) {
+                expect(form.equipSlots.some(slot => canEquipStack(inv, stack.instanceId,
+                    `${slot.kind}:${slot.bodyPart}`, {bodyFormId: form.id})), stack.defId).toBe(true)
+            }
+        }
+    }
+})
+
+it('属性列表按类别读取武器、护甲、吐息和方块数据', () => {
+    const rows = (id: string) => itemDetailRows(findItemDef(id)!)
+    expect(rows('weapon_long_sword')).toContainEqual({label: translate('play.inventory.cells'), value: 4})
+    expect(rows('armor_iron_plate').some(row => row.label.includes(translate('play.inventory.defense')))).toBe(true)
+    expect(rows('item_breath_fireball').some(row => row.label === translate('character.range'))).toBe(true)
+    expect(rows('block_common')).toContainEqual({label: translate('play.inventory.limit'), value: findItemDef('block_common')!.maxStack})
+})
+
+it('拖动时禁用不匹配的槽，不改变装备，单击才打开详情', async () => {
+    const inv = createInventory()
+    const id = addItem(inv, 'weapon_long_sword', 1).instanceId!
+    const panel = createInventoryPanel({
+        getInventory: () => inv,
+        getSlots: () => HUMANOID_BODY_FORM.equipSlots,
+        canEquip: (iid, slot) => canEquipStack(inv, iid, slot, {bodyFormId: HUMANOID_BODY_FORM.id}),
+        onMove: (iid, placement) => moveStack(inv, iid, placement),
+        onEquip: (iid, slot) => equipStack(inv, iid, slot),
+        onUnequip: slot => tryUnequipSlot(inv, slot),
+        onEquipmentChanged: () => panel.refresh(),
+        onDrop: () => { throw new Error('不应触发丢弃') },
+    })
+    try {
+        panel.setVisible(true)
+        await nextTick()
+        const item = document.querySelector<HTMLElement>(`[data-instance-id="${id}"]`)!
+        const head = document.querySelector<HTMLButtonElement>('[data-slot="armor:head"]')!
+        const hand = document.querySelector<HTMLButtonElement>('[data-slot="weapon:main_hand"]')!
+        const pointer = (event: string, x = 0) => item.dispatchEvent(new PointerEvent(event, {bubbles: true, clientX: x}))
+        pointer('pointerdown')
+        await nextTick()
+        expect(head.disabled).toBe(true)
+        expect(hand.disabled).toBe(false)
+        expect(inv.equipment).toEqual({})
+        pointer('pointermove', CELL)
+        pointer('pointerup', CELL)
+        await nextTick()
+        expect(head.disabled).toBe(false)
+        expect(document.querySelector('.inv-panel__detail')).toBeNull()
+        pointer('pointerdown')
+        pointer('pointerup')
+        await nextTick()
+        expect(document.querySelectorAll('.inv-panel__detail dt').length).toBeGreaterThan(3)
+        expect(document.querySelector('.inv-panel__detail-title')?.textContent).not.toContain('×1')
+        expect(document.querySelector('.inv-panel__stats')?.textContent).not.toContain(translate('play.inventory.limit'))
+    } finally {
+        panel.destroy()
+    }
+})
+
+it('画布聚焦时 Tab 每次按下只切换一次，表单和销毁后不接管按键', () => {
+    let toggles = 0
+    const unbind = bindInventoryTab(() => { toggles++ })
+    const canvas = document.createElement('canvas')
+    canvas.tabIndex = 0
+    const select = document.createElement('select')
+    document.body.append(canvas, select)
+    const press = (repeat = false) => document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', {code: 'Tab', bubbles: true, cancelable: true, repeat}),
+    )
+    try {
+        canvas.focus()
+        expect(document.activeElement).toBe(canvas)
+        expect(press()).toBe(false)
+        press(true)
+        expect(toggles).toBe(1)
+        select.focus()
+        expect(press()).toBe(true)
+        expect(toggles).toBe(1)
+        select.blur()
+        press()
+        expect(toggles).toBe(2)
+        unbind()
+        press()
+        expect(toggles).toBe(2)
+    } finally {
+        unbind()
+        canvas.remove()
+        select.remove()
+    }
+})
+
+it('没有连续空格时提示卸装失败，腾出空间后重试成功并清除提示', async () => {
+    const inv = createInventory(1, 3)
+    const sword = addItem(inv, 'weapon_short_sword', 1).instanceId!
+    expect(equipStack(inv, sword, 'weapon:main_hand')).toBe(true)
+    const stone = addItem(inv, 'material_stone', 1).instanceId!
+    let changes = 0
+    const panel = createInventoryPanel({
+        getInventory: () => inv,
+        getSlots: () => HUMANOID_BODY_FORM.equipSlots,
+        canEquip: (id, slot) => canEquipStack(inv, id, slot),
+        onMove: (id, placement) => moveStack(inv, id, placement),
+        onEquip: (id, slot) => equipStack(inv, id, slot),
+        onUnequip: slot => tryUnequipSlot(inv, slot),
+        onEquipmentChanged: () => { changes++ },
+        onDrop: id => { removeAt(inv, id) },
+    })
+    try {
+        panel.setVisible(true)
+        await nextTick()
+        const button = document.querySelector<HTMLButtonElement>('[data-slot="weapon:main_hand"]')!
+        const alert = () => document.querySelector('.inv-panel [role="alert"]')
+        button.click()
+        await nextTick()
+        expect(alert()?.textContent).toContain(translate('play.inventory.unequip_full'))
+        expect(inv.equipment['weapon:main_hand']).toBe(sword)
+        expect(changes).toBe(0)
+        removeAt(inv, stone)
+        panel.refresh()
+        await nextTick()
+        expect(alert()).toBeNull()
+        button.click()
+        await nextTick()
+        expect(inv.equipment['weapon:main_hand']).toBeUndefined()
+        expect(inv.stacks[0].grid).toBeDefined()
+        expect(changes).toBe(1)
+        expect(alert()).toBeNull()
+    } finally {
+        panel.destroy()
     }
 })

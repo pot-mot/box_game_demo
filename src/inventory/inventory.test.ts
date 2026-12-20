@@ -10,6 +10,43 @@ describe('背包增删与堆叠', () => {
         expect(inv.stacks[0].count).toBe(5)
     })
 
+    it.each([
+        ['material_stone', 64],
+        ['block_common', 64],
+        ['block_water', 64],
+        ['consumable_flask', 20],
+        ['weapon_short_sword', 1],
+        ['armor_iron_helmet', 1],
+        ['limb_wolf_blue_head', 1],
+        ['item_breath_fireball', 1],
+        ['key_rusted', 1],
+    ] as const)('%s 新增时拆堆，旧档超限时截断', (defId, limit) => {
+        const inv = createInventory()
+        expect(addItem(inv, defId, limit + 1).ok).toBe(true)
+        expect(inv.stacks.map(stack => stack.count)).toEqual([limit, 1])
+        expect(new Set(inv.stacks.map(stack => stack.instanceId)).size).toBe(2)
+        const restored = inventoryFromSave({
+            width: 8, height: 6, equipment: {},
+            items: [{instanceId: 'old', defId, count: 99, grid: {x: 0, y: 0, rot: 0}}],
+        })
+        expect(restored.stacks).toHaveLength(1)
+        expect(restored.stacks[0]).toMatchObject({instanceId: 'old', count: limit})
+    })
+
+    it('合并后仍无空间时不改变已有数量，也不消耗来源', () => {
+        const bag = createInventory(1, 1)
+        const chest = createInventory()
+        addItem(bag, 'material_stone', 63)
+        const id = addItem(chest, 'material_stone', 2).instanceId!
+        expect(transferStack(chest, bag, id)).toBe(false)
+        expect(bag.stacks[0].count).toBe(63)
+        expect(chest.stacks[0].count).toBe(2)
+        removeAt(bag, bag.stacks[0].instanceId, 1)
+        expect(transferStack(chest, bag, id)).toBe(true)
+        expect(bag.stacks[0].count).toBe(64)
+        expect(chest.stacks).toHaveLength(0)
+    })
+
     it('武器不可堆叠，逐件占格', () => {
         const inv = createInventory()
         addItem(inv, 'weapon_long_sword', 1)

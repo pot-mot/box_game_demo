@@ -128,6 +128,15 @@ export type ShowcaseLocale = {
     'showcase.inventory.controls': string
     'showcase.inventory.hint': string
     'showcase.inventory.open': string
+    'showcase.inventory.refresh': string
+    'showcase.inventory.settings': string
+    'showcase.inventory.hide_limbs': string
+    'showcase.inventory.bag_size': string
+    'showcase.inventory.chest_size': string
+    'showcase.inventory.width': string
+    'showcase.inventory.height': string
+    'showcase.inventory.apply': string
+    'showcase.inventory.resize_hint': string
     'showcase.inventory.event_chest': string
 
     /* ── 全物品图鉴 ── */
@@ -252,14 +261,23 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.interact.kill': '击杀玩家',
     'showcase.interact.reset': '重置',
     'showcase.interact.hint': '点击左侧交互物「激活」查看效果',
-    'showcase.interact.controls': '操作：WASD 移动 · 空格 跳跃 · Shift 翻滚 · F 交互 · K 击杀（相机跟随玩家，鼠标拖拽环绕）',
+    'showcase.interact.controls': '操作：WASD 移动 · 空格 跳跃 · Shift 翻滚 · F 交互 · K 击杀 · 左右键轻重击 · Ctrl 切换攻击模组',
     'showcase.interact.event_save': '存档点已点燃',
     'showcase.interact.event_teleport': '已触发传送',
 
     /* ── 背包与格子交互 ── */
-    'showcase.inventory.controls': '操作：WASD 移动 · 空格 跳跃 · Shift 翻滚 · F 交互 · Tab 开关背包（相机跟随玩家，鼠标拖拽环绕）',
+    'showcase.inventory.controls': 'WASD 移动 · 空格跳跃 · 双击空格飞行 · Shift 翻滚或冲刺 · 左右键轻重击 · Ctrl 切换攻击模组',
     'showcase.inventory.hint': '按 Tab 开关背包；走近箱子按 F 打开容器存取物品',
     'showcase.inventory.open': '打开背包',
+    'showcase.inventory.refresh': '刷新背包',
+    'showcase.inventory.settings': '配置',
+    'showcase.inventory.hide_limbs': '隐藏肢体槽位并停止生成肢体物品',
+    'showcase.inventory.bag_size': '背包尺寸',
+    'showcase.inventory.chest_size': '箱子尺寸',
+    'showcase.inventory.width': '宽度',
+    'showcase.inventory.height': '高度',
+    'showcase.inventory.apply': '应用',
+    'showcase.inventory.resize_hint': '修改背包尺寸或肢体选项会重置各体形背包。缩小箱子会舍弃放不下的物品。',
     'showcase.inventory.event_chest': '已打开箱子',
 
     /* ── 全物品图鉴 ── */
@@ -384,14 +402,23 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.interact.kill': 'Kill player',
     'showcase.interact.reset': 'Reset',
     'showcase.interact.hint': 'Click a row\u2019s Activate button to see its effect',
-    'showcase.interact.controls': 'Controls: WASD move \u00b7 Space jump \u00b7 Shift roll \u00b7 F interact \u00b7 K kill (camera follows the player; drag to orbit)',
+    'showcase.interact.controls': 'Controls: WASD move \u00b7 Space jump \u00b7 Shift roll \u00b7 F interact \u00b7 K kill · Left/right click to attack · Ctrl cycle attack module',
     'showcase.interact.event_save': 'Save point lit',
     'showcase.interact.event_teleport': 'Teleport triggered',
 
     /* ── Inventory grid ── */
-    'showcase.inventory.controls': 'Controls: WASD move \u00b7 Space jump \u00b7 Shift roll \u00b7 F interact \u00b7 Tab toggle inventory (camera follows the player; drag to orbit)',
+    'showcase.inventory.controls': 'WASD move · Space jump · Double-tap Space to fly · Shift roll or sprint · Left/right click to attack · Ctrl cycle attack module',
     'showcase.inventory.hint': 'Press Tab to toggle the inventory; walk to the chest and press F to open the container',
     'showcase.inventory.open': 'Open inventory',
+    'showcase.inventory.refresh': 'Refresh inventory',
+    'showcase.inventory.settings': 'Settings',
+    'showcase.inventory.hide_limbs': 'Hide limb slots and exclude limb items',
+    'showcase.inventory.bag_size': 'Inventory size',
+    'showcase.inventory.chest_size': 'Chest size',
+    'showcase.inventory.width': 'Width',
+    'showcase.inventory.height': 'Height',
+    'showcase.inventory.apply': 'Apply',
+    'showcase.inventory.resize_hint': 'Changing inventory size or limb settings resets all form inventories. Shrinking the chest discards items that no longer fit.',
     'showcase.inventory.event_chest': 'Chest opened',
 
     /* ── Item codex ── */

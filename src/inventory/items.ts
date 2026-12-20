@@ -1,3 +1,4 @@
+import {FLASK_STACK_LIMIT, STANDARD_STACK_LIMIT} from './constants.ts'
 import type {ItemEquipKind} from './types.ts'
 import type {BoxPresetId} from '../types/boxPreset.ts'
 import type {AreaPresetId} from '../types/areaPreset.ts'
@@ -57,13 +58,19 @@ export interface ItemDef {
     readonly descriptionKey?: StringLocaleKey
 }
 
-const weapon = (id: string, name: string, shape: readonly string[], weaponId: string, damage: string, icon: IconName, slot = 'main_hand'): ItemDef => ({
+/** 目录默认单件，只有普通材料、标准方块和消耗品可显式声明堆叠上限。 */
+type ItemSpec = Omit<ItemDef, 'category' | 'maxStack'> & (
+    | {readonly category: 'material' | 'block'; readonly maxStack?: typeof STANDARD_STACK_LIMIT}
+    | {readonly category: 'consumable'; readonly maxStack?: number}
+    | {readonly category: Exclude<ItemCategory, 'material' | 'block' | 'consumable'>; readonly maxStack?: never}
+)
+
+const weapon = (id: string, name: string, shape: readonly string[], weaponId: string, damage: string, icon: IconName, slot = 'main_hand'): ItemSpec => ({
     id,
     name,
     category: 'weapon',
     icon,
     shape,
-    maxStack: 1,
     weaponId,
     equipKind: 'weapon',
     equipSlot: slot,
@@ -71,13 +78,12 @@ const weapon = (id: string, name: string, shape: readonly string[], weaponId: st
     description: `${name}（${damage}）`,
 })
 
-const armor = (id: string, name: string, shape: readonly string[], armorId: string, slot: string, effect: string, icon: IconName): ItemDef => ({
+const armor = (id: string, name: string, shape: readonly string[], armorId: string, slot: string, effect: string, icon: IconName): ItemSpec => ({
     id,
     name,
     category: 'armor',
     icon,
     shape,
-    maxStack: 1,
     armorId,
     equipKind: 'armor',
     equipSlot: slot,
@@ -85,13 +91,12 @@ const armor = (id: string, name: string, shape: readonly string[], armorId: stri
     description: `${name}（${effect}）`,
 })
 
-const limb = (id: string, name: string, shape: readonly string[], limbId: string, slot: string, icon: IconName, bodyFormId: string): ItemDef => ({
+const limb = (id: string, name: string, shape: readonly string[], limbId: string, slot: string, icon: IconName, bodyFormId: string): ItemSpec => ({
     id,
     name,
     category: 'limb',
     icon,
     shape,
-    maxStack: 1,
     limbId,
     equipKind: 'limb',
     equipSlot: slot,
@@ -107,13 +112,12 @@ const breath = (
     breathModuleId: string,
     effect: string,
     icon: IconName,
-): ItemDef => ({
+): ItemSpec => ({
     id,
     name,
     category: 'breath',
     icon,
     shape,
-    maxStack: 1,
     breathModuleId,
     equipKind: 'weapon',
     equipSlot: 'breath',
@@ -130,13 +134,13 @@ const block = (
     description: string,
     icon: IconName,
     preset?: {readonly box?: BoxPresetId; readonly area?: AreaPresetId},
-): ItemDef => ({
+): ItemSpec => ({
     id,
     name,
     category: 'block',
     icon,
     shape,
-    maxStack: 99,
+    maxStack: STANDARD_STACK_LIMIT,
     blockType,
     boxPreset: preset?.box,
     areaPreset: preset?.area,
@@ -150,7 +154,7 @@ const block = (
  * 由 `items.test.ts` 对照武器 / 护甲目录与实体类型锁定完整性，新增武器 / 护甲 / 方块须同步补条目。
  */
 /** 非人形肢体物品：由共享配色组（体形 / 槽位 / 颜色）生成，名称键复用颜色名 */
-const creatureLimbItems = (): readonly ItemDef[] => CREATURE_LIMB_SETS.flatMap(set =>
+const creatureLimbItems = (): readonly ItemSpec[] => CREATURE_LIMB_SETS.flatMap(set =>
     set.slots.flatMap(slot => set.palettes.map(palette => {
         const presetId = creatureLimbPresetId(set.formId, palette.key, slot.slot)
         return {
@@ -159,7 +163,6 @@ const creatureLimbItems = (): readonly ItemDef[] => CREATURE_LIMB_SETS.flatMap(s
             category: 'limb',
             icon: 'item-cloth-vest',
             shape: ['#'],
-            maxStack: 1,
             limbId: presetId,
             equipKind: 'limb',
             equipSlot: slot.slot,
@@ -168,11 +171,11 @@ const creatureLimbItems = (): readonly ItemDef[] => CREATURE_LIMB_SETS.flatMap(s
             description: creatureLimbPieceName(palette, slot),
             nameKey: palette.nameKey,
             descriptionKey: 'item.limb_generic.desc',
-        } satisfies ItemDef
+        } satisfies ItemSpec
     })),
 )
 
-export const ITEM_DEFS: readonly ItemDef[] = [
+const ITEM_SPECS: readonly ItemSpec[] = [
     /* ── 近战武器 ── */
     weapon('weapon_short_sword', '短剑', ['#', '#', '#'], 'short_sword', '轻快短兵', 'item-short-sword'),
     weapon('weapon_long_sword', '长剑', ['#', '#', '#', '#'], 'long_sword', '均衡单手剑', 'item-long-sword'),
@@ -282,18 +285,31 @@ export const ITEM_DEFS: readonly ItemDef[] = [
     block('block_force_field', '力场方块', ['#'], 'area', '方向重力', 'item-block-force-field', {area: 'force_field'}),
     /* ── 消耗品 / 材料 / 钥匙 ── */
     {
-        id: 'consumable_flask', name: '恢复药', category: 'consumable', icon: 'item-flask', shape: ['#'], maxStack: 20,
+        id: 'consumable_flask', name: '恢复药', category: 'consumable', icon: 'item-flask', shape: ['#'], maxStack: FLASK_STACK_LIMIT,
         dropSize: [0.25, 0.25, 0.25], description: '饮用后恢复生命',
     },
     {
-        id: 'material_stone', name: '石块', category: 'material', icon: 'item-stone', shape: ['#'], maxStack: 99,
+        id: 'material_stone', name: '石块', category: 'material', icon: 'item-stone', shape: ['#'], maxStack: STANDARD_STACK_LIMIT,
         dropSize: [0.25, 0.25, 0.25], description: '常见建材',
     },
     {
-        id: 'key_rusted', name: '锈蚀钥匙', category: 'key', icon: 'item-key', shape: ['#'], maxStack: 1,
+        id: 'key_rusted', name: '锈蚀钥匙', category: 'key', icon: 'item-key', shape: ['#'],
         dropSize: [0.2, 0.2, 0.2], description: '可以开启某处锁闭的门',
     },
 ] as const
+
+export const ITEM_DEFS: readonly ItemDef[] = ITEM_SPECS.map(spec => ({
+    ...spec,
+    maxStack: spec.maxStack !== undefined && Number.isSafeInteger(spec.maxStack) && spec.maxStack > 1
+        ? spec.maxStack : 1,
+}))
+
+/** 读档以当前目录为准，超过上限的部分直接舍弃。 */
+export const savedStackCount = (def: ItemDef, count: number): number =>
+    Number.isFinite(count) ? Math.min(def.maxStack, Math.max(1, Math.floor(count))) : 1
+
+/** 单件物品省略数量后缀，网格、详情和掉落物共用。 */
+export const itemStackLabel = (name: string, count: number): string => count > 1 ? `${name} ×${count}` : name
 
 export const findItemDef = (id: string | undefined): ItemDef | undefined =>
     id === undefined ? undefined : ITEM_DEFS.find(def => def.id === id)

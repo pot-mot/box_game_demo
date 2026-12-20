@@ -44,7 +44,7 @@ const hudDataEqual = (a: PlayerHUDData, b: PlayerHUDData): boolean =>
     a.charge === b.charge &&
     a.charging === b.charging
 
-export const createPlayerHUD = (): PlayerHUD => {
+export const createPlayerHUD = (bottomRight = false): PlayerHUD => {
     const visible = ref(false)
     const data = shallowRef<PlayerHUDData>({
         health: 0,
@@ -59,7 +59,7 @@ export const createPlayerHUD = (): PlayerHUD => {
         charging: false,
     })
 
-    const handle = mountVue(PlayerHudView, {visible, data})
+    const handle = mountVue(PlayerHudView, {visible, data, bottomRight})
 
     const update = (next: PlayerHUDData): void => {
         if (!hudDataEqual(data.value, next)) {

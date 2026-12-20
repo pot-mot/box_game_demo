@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, type Ref, type ShallowRef} from 'vue'
+import {computed, ref, watch, type Ref, type ShallowRef} from 'vue'
 import type {InventoryState} from '../../../inventory/types.ts'
 import GridPiece from '../inventory_ui/GridPiece.vue'
 import {useGridDrag} from '../inventory_ui/drag.ts'
@@ -50,7 +50,8 @@ const quickTransfer = (instanceId: string, from: PaneSide): void => {
     if (transferStack(src, dst, instanceId)) sync()
 }
 
-const {dragGhost, startDrag: drag} = useGridDrag(props.visible)
+const {dragGhost, startDrag: drag, endDrag} = useGridDrag(props.visible)
+watch(props.chest, endDrag)
 const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void => {
     ev.stopPropagation()
     const player = {inventory: playerInventory.value, host: playerGridRef.value}
@@ -73,33 +74,37 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
             {{ titleText }}
         </div>
         <div class="container-panel__body">
-            <div class="container-panel__col">
+            <section class="container-panel__col" data-side="player" :aria-label="t('play.container.player')">
                 <div class="dc-text-info container-panel__col-head">
                     {{ t('play.container.player') }}
                 </div>
-                <div ref="playerGridRef" class="container-panel__grid-wrap">
-                    <InventoryGrid
-                        :inventory="playerInventory"
-                        :version="props.version.value"
-                        :on-item-pointer-down="(ev, id) => startDrag(ev, id, 'player')"
-                        :on-item-double-click="(id) => quickTransfer(id, 'player')"
-                    />
+                <div class="container-panel__viewport dc-scroll">
+                    <div ref="playerGridRef" class="container-panel__grid-wrap">
+                        <InventoryGrid
+                            :inventory="playerInventory"
+                            :version="props.version.value"
+                            :on-item-pointer-down="(ev, id) => startDrag(ev, id, 'player')"
+                            :on-item-double-click="(id) => quickTransfer(id, 'player')"
+                        />
+                    </div>
                 </div>
-            </div>
-            <div class="container-panel__col">
+            </section>
+            <section class="container-panel__col" data-side="chest" :aria-label="t('play.container.chest')">
                 <div class="dc-text-info container-panel__col-head">
                     {{ t('play.container.chest') }}
                 </div>
-                <div ref="chestGridRef" class="container-panel__grid-wrap">
-                    <InventoryGrid
-                        v-if="props.chest.value !== undefined"
-                        :inventory="props.chest.value"
-                        :version="props.version.value"
-                        :on-item-pointer-down="(ev, id) => startDrag(ev, id, 'chest')"
-                        :on-item-double-click="(id) => quickTransfer(id, 'chest')"
-                    />
+                <div class="container-panel__viewport dc-scroll">
+                    <div ref="chestGridRef" class="container-panel__grid-wrap">
+                        <InventoryGrid
+                            v-if="props.chest.value !== undefined"
+                            :inventory="props.chest.value"
+                            :version="props.version.value"
+                            :on-item-pointer-down="(ev, id) => startDrag(ev, id, 'chest')"
+                            :on-item-double-click="(id) => quickTransfer(id, 'chest')"
+                        />
+                    </div>
                 </div>
-            </div>
+            </section>
         </div>
         <div class="dc-dim container-panel__hint">
             {{ t('play.container.hint') }}
@@ -126,6 +131,12 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
     top: 50%;
     transform: translate(-50%, -50%);
     z-index: 62;
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    max-width: 98vw;
+    max-height: 94vh;
+    box-sizing: border-box;
     user-select: none;
     padding: var(--dc-space-4);
 }
@@ -133,34 +144,41 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
 .container-panel__body {
     display: flex;
     gap: var(--dc-space-4);
-    align-items: flex-start;
+    min-height: 0;
+    flex-wrap: nowrap;
 }
 
 .container-panel__col {
+    min-width: 0;
     display: flex;
     flex-direction: column;
 }
 
 .container-panel__col-head {
-    margin-bottom: 6px;
+    margin-bottom: var(--dc-space-2);
     font-weight: 700;
 }
 
+.container-panel__viewport {
+    overflow: auto;
+}
+
 .container-panel__grid-wrap {
+    width: max-content;
     border: 1px solid var(--dc-border);
     background: color-mix(in srgb, var(--dc-bg-0) 55%, transparent);
 }
 
 .container-panel__hint {
     border-top: 1px solid var(--dc-border);
-    margin-top: 10px;
+    margin-top: var(--dc-space-3);
     padding-top: var(--dc-space-2);
     min-height: 18px;
 }
 
 .container-panel__close {
     position: absolute;
-    top: 10px;
+    top: var(--dc-space-2);
     right: var(--dc-space-3);
 }
 

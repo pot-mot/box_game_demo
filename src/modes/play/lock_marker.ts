@@ -5,6 +5,7 @@ import {themeColor} from '../../ui/theme.ts'
 /** 锁定标记（目标头顶白点）控制器 */
 export interface LockMarker {
     /** 每帧更新标记位置；传入 undefined 时隐藏标记 */
+    readonly dispose: () => void
     readonly update: (point: Vector3 | undefined) => void
 }
 
@@ -25,5 +26,10 @@ export const setupLockMarker = (scene: Scene): LockMarker => {
         if (point) marker.position.copy(point)
     }
 
-    return {update}
+    const dispose = () => {
+        marker.removeFromParent()
+        geometry.dispose()
+        material.dispose()
+    }
+    return {update, dispose}
 }

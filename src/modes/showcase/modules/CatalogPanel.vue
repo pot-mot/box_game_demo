@@ -6,7 +6,6 @@ import {useI18n} from '../../../i18n/vue.ts'
 import ItemSilhouette from '../../play/inventory_ui/ItemSilhouette.vue'
 
 const props = defineProps<{
-    readonly categoryColorHex: (def: ItemDef) => string
     readonly subLineOf: (def: ItemDef) => string
     readonly onSelect: (def: ItemDef) => void
 }>()
@@ -72,7 +71,7 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
                 :class="{active: activeId === def.id}"
                 @click="selectItem(def, $event)"
             >
-                <span class="sch-cat-icon" :style="{color: props.categoryColorHex(def)}">
+                <span class="sch-cat-icon">
                     <ItemSilhouette :def="def" class="sch-cat-profile" />
                 </span>
                 <span class="sch-cat-label">{{ itemDisplayName(def) }}</span>
@@ -81,7 +80,7 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
         <div class="sch-cat-detail">
             <template v-if="selectedDef !== undefined">
                 <div class="sch-cat-head">
-                    <ItemSilhouette :def="selectedDef" class="sch-cat-profile" :style="{color: props.categoryColorHex(selectedDef)}" />
+                    <ItemSilhouette :def="selectedDef" class="sch-cat-profile" />
                     <div class="sch-cat-name">
                         {{ itemDisplayName(selectedDef) }}
                     </div>
@@ -125,6 +124,7 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
 .sch-cat-cell:hover { border-color: var(--dc-border-strong); }
 .sch-cat-cell.active { border-color: var(--dc-gold); background: color-mix(in srgb, var(--dc-gold) 12%, transparent); color: var(--dc-gold-bright); }
 .sch-cat-profile { width: var(--dc-icon-lg); height: var(--dc-icon-lg); }
+.sch-cat-icon .sch-cat-profile { width: 100%; height: 100%; }
 .sch-cat-icon { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 0; }
 .sch-cat-label {
     flex: none; display: flex; align-items: center; justify-content: center; text-align: center;

@@ -11,7 +11,7 @@ import type {EntityType} from '../../constants.ts'
 import {getSurfaceMaterial} from '../../../render/materials/index.ts'
 import type {InteractionTarget} from '../../../character/interaction/types.ts'
 import {INTERACTION_MAX_DISTANCE} from '../../../character/interaction/types.ts'
-import {findItemDef, isKnownItemId, itemDisplayName} from '../../../inventory/items.ts'
+import {findItemDef, itemDisplayName, itemStackLabel, savedStackCount} from '../../../inventory/items.ts'
 import {translate} from '../../../i18n/index.ts'
 import type {DroppedItemEntity, ItemEntityContext, SavableItemEntry} from '../types.ts'
 import {createItemPanel} from '../ui/panel.ts'
@@ -43,7 +43,7 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
                 /* 行文本含本地化物品名：语言切换后由 element_list 按需重算 */
                 rowTextOf: () => {
                     const def = findItemDef(e.defId)
-                    return `#${e.id} ${def === undefined ? e.defId : itemDisplayName(def)} ×${e.count}`
+                    return `#${e.id} ${itemStackLabel(def === undefined ? e.defId : itemDisplayName(def), e.count)}`
                 },
             })
         }
@@ -71,7 +71,7 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
             mesh,
             body,
             spin: 0,
-            rowText: `#${id} ${def === undefined ? defId : itemDisplayName(def)} ×${count}`,
+            rowText: `#${id} ${itemStackLabel(def === undefined ? defId : itemDisplayName(def), count)}`,
         }
         items.push(e)
         byId.set(id, e)
@@ -176,8 +176,9 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld): ItemEntity
     const loadSave = (entries: readonly SavableItemEntry[]): void => {
         for (const e of [...items]) remove(e.id)
         for (const entry of entries) {
-            if (!isKnownItemId(entry.defId)) continue
-            add(entry.defId, entry.count, entry.position[0], entry.position[1], entry.position[2])
+            const def = findItemDef(entry.defId)
+            if (!def) continue
+            add(entry.defId, savedStackCount(def, entry.count), entry.position[0], entry.position[1], entry.position[2])
         }
     }
 

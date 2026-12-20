@@ -318,16 +318,19 @@ export const CATALOG_CUBE_Y = 0.7
 
 // ── 背包格子交互展示 ──
 
-/** 演示背包尺寸（格）；需容纳全物品清单 */
+/** 展示背包和箱子使用与背包读档相同的尺寸范围。 */
+export const SHOWCASE_GRID_MIN = 1
+export const SHOWCASE_GRID_MAX_WIDTH = 16
+export const SHOWCASE_GRID_MAX_HEIGHT = 12
+export const SHOWCASE_INVENTORY_STACK = 5
 export const SHOWCASE_INVENTORY_WIDTH = 12
 export const SHOWCASE_INVENTORY_HEIGHT = 10
 
 /** 演示箱子摆放 Z 坐标（X = 0，玩家自 +Z 面向 -Z 走向它） */
 export const INVENTORY_CHEST_Z = 0
 
-/** 背包模块相机默认距离（m）与跟随目标高度（m） */
+/** 背包模块相机默认距离（m） */
 export const INVENTORY_CAMERA_DISTANCE = 10
-export const INVENTORY_CAMERA_TARGET_Y = 1.4
 
 // ── 交互物交互效果展示 ──
 
@@ -335,11 +338,10 @@ export const INVENTORY_CAMERA_TARGET_Y = 1.4
 export const INTERACTABLE_ROW_Z = 0
 export const INTERACTABLE_SPACING = 3.2
 
-/** 交互物展示相机默认距离（m）与跟随目标高度（m） */
+/** 交互物展示相机默认距离（m） */
 export const INTERACTABLE_CAMERA_DISTANCE = 12
-export const INTERACTABLE_CAMERA_TARGET_Y = 1.4
 
-/** 交互物演示的简化玩家：基础移速 / 跳跃高度 / 出生 Z 坐标 / 死亡重生延时（秒） */
+/** 展示玩家：基础移速 / 跳跃高度 / 出生 Z 坐标 / 死亡重生延时（秒） */
 export const PLAYER_SPEED = 3.5
 export const PLAYER_JUMP_HEIGHT = 2
 export const PLAYER_SPAWN_Z = 3.5

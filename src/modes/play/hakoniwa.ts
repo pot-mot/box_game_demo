@@ -6,19 +6,19 @@ import type {EquipSlot, InventoryState} from '../../inventory/types.ts'
 import {
     addItem,
     equipStack,
-    findItemDef,
+    canEquipStack,
     findStack,
     inventoryFromSave,
     inventoryToSave,
     moveStack,
     removeAt,
-    unequipSlot,
+    tryUnequipSlot,
     inventoryEquipment,
 } from '../../inventory/index.ts'
 import {getInputRegistry} from '../../input/registry.ts'
 import {equipSlotKey, type EquipSlotDef} from '../../character/equipment/types.ts'
 import {bodyFormOf} from '../../entity/character/body_form/index.ts'
-import {createInventoryPanel, type InventoryPanel} from './inventory_ui/panel.ts'
+import {bindInventoryTab, createInventoryPanel, type InventoryPanel} from './inventory_ui/panel.ts'
 import {createContainerPanel, type ContainerPanel} from './container_ui/panel.ts'
 import {createEquipmentPreview} from './equipment_ui/preview.ts'
 import {createMapPanel, type MapMarker} from './map_ui/panel.ts'
@@ -67,22 +67,9 @@ export const setupHakoniwa = (
         getInventory: () => inventory,
         getSlots: () => allowedSlots(),
         onMove: (instanceId, placement) => moveStack(inventory, instanceId, placement),
-        onEquip: (instanceId, slot) => {
-            if (slot === undefined) {
-                const def = findItemDef(findStack(inventory, instanceId)?.defId ?? '')
-                const form = playerForm()
-                if (def === undefined || form === undefined) return false
-                const fallback = def.equipSlot !== undefined
-                    ? equipSlotKey(def.equipKind ?? (def.category === 'weapon' ? 'weapon' : def.category === 'limb' ? 'limb' : 'armor'), def.equipSlot)
-                    : (form.equipSlots.find(candidate => candidate.kind === 'weapon')?.bodyPart !== undefined
-                        ? equipSlotKey('weapon', form.equipSlots.find(candidate => candidate.kind === 'weapon')!.bodyPart)
-                        : undefined)
-                if (fallback === undefined) return false
-                return equipStack(inventory, instanceId, fallback, equipContext())
-            }
-            return equipStack(inventory, instanceId, slot, equipContext())
-        },
-        onUnequip: (slot) => unequipSlot(inventory, slot),
+        canEquip: (id, slot) => canEquipStack(inventory, id, slot, equipContext()),
+        onEquip: (id, slot) => equipStack(inventory, id, slot, equipContext()),
+        onUnequip: (slot) => tryUnequipSlot(inventory, slot),
         onDrop: (instanceId) => dropToWorld(instanceId),
         onEquipmentChanged: () => applyEquipment(),
     })
@@ -135,13 +122,18 @@ export const setupHakoniwa = (
         onChanged: () => panel.refresh(),
     })
     const openChest = (e: InteractableEntity): void => {
+        panel.setVisible(false)
         containerPanel.open(e.container, e.id)
     }
 
     const openInventory = (): void => {
-        if (!panel.isVisible()) ensurePreview()
+        if (!panel.isVisible()) {
+            containerPanel.close()
+            ensurePreview()
+        }
         panel.toggle()
     }
+    const unbindTab = bindInventoryTab(openInventory)
     input.onActionDown('open_inventory', openInventory)
     input.onActionDown('open_equipment', openInventory)
 
@@ -232,6 +224,7 @@ export const setupHakoniwa = (
         onTeleport,
         teleportToNearestSavePoint,
         dispose: () => {
+            unbindTab()
             panel.destroy()
             containerPanel.destroy()
             preview?.dispose()

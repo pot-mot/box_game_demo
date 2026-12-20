@@ -29,7 +29,7 @@ const outline = computed(() => footprint(props.def.shape, props.rot))
 .grid-piece {
     position: absolute;
     color: var(--dc-gold-bright);
-    /* 由剪影色和面板底色派生各类物品的底板 */
+    /* 由类别色和面板底色派生各类物品的底板 */
     background: color-mix(in srgb, currentColor 10%, var(--dc-bg-1));
     touch-action: none;
 }
@@ -76,6 +76,11 @@ const outline = computed(() => footprint(props.def.shape, props.rot))
 [data-item="weapon_shield_small"] .inv-grid__icon,
 [data-item="weapon_shield_large"] .inv-grid__icon {
     height: 64%;
+}
+
+/* 激光占据两条不连续的横带，令模型对准上侧实格。 */
+[data-item="item_breath_laser"] .inv-grid__icon {
+    height: 25%;
 }
 
 .grid-piece:is(.inv-panel__ghost, .container-panel__ghost) {

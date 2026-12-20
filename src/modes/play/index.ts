@@ -3,6 +3,7 @@ import type {SharedWorld} from '../../physics/world.ts'
 import type {TerrainContext} from '../../entity/terrain/base/types'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
 import type {SpawnBoxCallback} from '../../entity/character/ai/types.ts'
+import type {FocusController} from '../control/camera_control.ts'
 import {createPlayerControl} from '../control/player_control.ts'
 import {getInputRegistry} from '../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
@@ -33,23 +34,22 @@ export interface PlayModeController {
     registerInteractionProvider: (provider: InteractionProvider) => void
 }
 
-export const setupPlayMode = (
+/** 游玩和可操控展示场景共用玩家输入、战斗、交互、镜头和状态条。 */
+export const setupPlayPlayer = (
     scene: Scene,
     camera: PerspectiveCamera,
-    renderer: WebGLRenderer,
-    _shared: SharedWorld,
-    _terrainSources: TerrainContext[],
+    renderer: Pick<WebGLRenderer, 'domElement'>,
     characterSystem: CharacterEntitySystem,
-    boxSpawner: SpawnBoxCallback,
-): PlayModeController => {
-    characterSystem.setAIEnabled(true)
-    characterSystem.activateAI()
-    characterSystem.registerBoxSpawner(boxSpawner)
-
+    options: {
+        readonly signal?: AbortSignal
+        readonly initialDistance?: number
+        readonly initialYaw?: number
+        readonly hudBottomRight?: boolean
+    } = {},
+): PlayModeController & {readonly orbit: FocusController} => {
     const interaction = setupPlayInteraction(camera, characterSystem)
     /* 相机跟随目标取身体中心（mesh 原点在脚底，直接用 mesh.position 会导致相机压低） */
     const cameraTarget = new Vector3()
-    const cameraDir = new Vector3()
     const lockOn = createPlayerLockOn(characterSystem, camera)
     const playerControl = createPlayerControl(camera, renderer.domElement, {
         getTarget: () => {
@@ -76,28 +76,17 @@ export const setupPlayMode = (
             onOrbit: lockOn.release,
         },
         pointerActions: MOUSE_ACTIONS_BY_MODE.play,
+        signal: options.signal,
+        initialDistance: options.initialDistance,
+        initialYaw: options.initialYaw,
     })
-    const lockMarkerUpdate = setupLockMarker(scene).update
-    const healthBarUpdate = setupHealthBars(
-        scene,
-        () => characterSystem.getPlayerCharacter(),
-        () => characterSystem.getAll(),
-    ).update
-
-    const hud = createPlayerHUD()
-    const debugHud = createPlayerDebugHUD()
-    /* 调试 HUD 默认关闭，输入动作 toggle_debug_hud（默认 ~，可在按键设置中修改）控制显隐 */
-    let debugHudVisible = false
-    getInputRegistry().onActionDown('toggle_debug_hud', () => {
-        debugHudVisible = !debugHudVisible
-        debugHud.setVisible(debugHudVisible)
-    })
-    let playerDied = false
-    let hadPlayer = false
-    const deathScreen = createDeathScreen(
-        () => { location.reload() },
-        () => { location.reload() },
-    )
+    const lockMarker = setupLockMarker(scene)
+    const hud = createPlayerHUD(options.hudBottomRight)
+    options.signal?.addEventListener('abort', () => {
+        interaction.dispose()
+        hud.destroy()
+        lockMarker.dispose()
+    }, {once: true})
 
     /* 近战命中相机震动：由角色系统命中冲击回调触发，叠加在轨道相机更新之后 */
     let shakeTime = 0
@@ -126,17 +115,11 @@ export const setupPlayMode = (
 
     const renderUpdate = (dt: number): void => {
         playerControl.update(dt)
-        lockMarkerUpdate(lockOn.getAimPoint())
+        lockMarker.update(lockOn.getAimPoint())
         applyHitShake(dt)
-        healthBarUpdate(camera, dt)
-
         const player = characterSystem.getPlayerCharacter()
+        hud.setVisible(player !== undefined)
         if (player) {
-            hadPlayer = true
-            /* 血量 / 韧性等基础 HUD 常驻；调试面板由 toggle_debug_hud 动作控制 */
-            hud.setVisible(true)
-            debugHud.setVisible(debugHudVisible)
-
             hud.update({
                 health: player.state.combat.health,
                 maxHealth: player.state.combat.maxHealth,
@@ -149,6 +132,56 @@ export const setupPlayMode = (
                 charge: player.state.combat.attackCharge,
                 charging: player.state.combat.attackHolding || player.state.combat.attackCharge > 0,
             })
+        }
+    }
+
+    return {orbit: playerControl, sampleInput, fixedUpdate, renderUpdate, registerInteractionProvider: interaction.registerProvider}
+}
+
+export const setupPlayMode = (
+    scene: Scene,
+    camera: PerspectiveCamera,
+    renderer: WebGLRenderer,
+    _shared: SharedWorld,
+    _terrainSources: TerrainContext[],
+    characterSystem: CharacterEntitySystem,
+    boxSpawner: SpawnBoxCallback,
+): PlayModeController => {
+    characterSystem.setAIEnabled(true)
+    characterSystem.activateAI()
+    characterSystem.registerBoxSpawner(boxSpawner)
+
+    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem)
+    const cameraDir = new Vector3()
+    const healthBarUpdate = setupHealthBars(
+        scene,
+        () => characterSystem.getPlayerCharacter(),
+        () => characterSystem.getAll(),
+    ).update
+
+    const debugHud = createPlayerDebugHUD()
+    /* 调试 HUD 默认关闭，输入动作 toggle_debug_hud（默认 ~，可在按键设置中修改）控制显隐 */
+    let debugHudVisible = false
+    getInputRegistry().onActionDown('toggle_debug_hud', () => {
+        debugHudVisible = !debugHudVisible
+        debugHud.setVisible(debugHudVisible)
+    })
+    let playerDied = false
+    let hadPlayer = false
+    const deathScreen = createDeathScreen(
+        () => { location.reload() },
+        () => { location.reload() },
+    )
+
+    const renderUpdate = (dt: number): void => {
+        controller.renderUpdate(dt)
+        healthBarUpdate(camera, dt)
+
+        const player = characterSystem.getPlayerCharacter()
+        if (player) {
+            hadPlayer = true
+            /* 血量 / 韧性等基础 HUD 常驻；调试面板由 toggle_debug_hud 动作控制 */
+            debugHud.setVisible(debugHudVisible)
 
             if (debugHudVisible) {
                 const timers: TimerRowData[] = []
@@ -224,7 +257,6 @@ export const setupPlayMode = (
                 })
             }
         } else {
-            hud.setVisible(false)
             debugHud.setVisible(false)
             if (hadPlayer && !playerDied) {
                 playerDied = true
@@ -233,10 +265,5 @@ export const setupPlayMode = (
         }
     }
 
-    return {
-        sampleInput,
-        fixedUpdate,
-        renderUpdate,
-        registerInteractionProvider: interaction.registerProvider,
-    }
+    return {...controller, renderUpdate}
 }

@@ -24,7 +24,21 @@ export type PlayLocale = {
     'play.death.restart': string
     'play.death.menu': string
     'play.inventory.title': string
+    'play.inventory.unequip_full': string
     'play.inventory.detail_hint': string
+    'play.inventory.category': string
+    'play.inventory.cells': string
+    'play.inventory.limit': string
+    'play.inventory.form': string
+    'play.inventory.slot': string
+    'play.inventory.type': string
+    'play.inventory.force': string
+    'play.inventory.defense': string
+    'play.inventory.attack': string
+    'play.inventory.speed': string
+    'play.inventory.poise': string
+    'play.inventory.size': string
+    'play.inventory.projectile': string
     'play.inventory.equip': string
     'play.inventory.equipped': string
     'play.inventory.drop': string
@@ -62,7 +76,21 @@ export const playZh: PlayLocale = {
     'play.death.restart': '重新开始',
     'play.death.menu': '返回菜单',
     'play.inventory.title': '背包 / 装备',
+    'play.inventory.unequip_full': '背包空间不足，无法卸下装备。请先腾出足够的连续空格。',
     'play.inventory.detail_hint': '点击物品查看详情',
+    'play.inventory.category': '类别',
+    'play.inventory.cells': '占用格数',
+    'play.inventory.limit': '堆叠上限',
+    'play.inventory.form': '适用体形',
+    'play.inventory.slot': '装备部位',
+    'play.inventory.type': '伤害类型',
+    'play.inventory.force': '击退力',
+    'play.inventory.defense': '防御',
+    'play.inventory.attack': '攻击加成',
+    'play.inventory.speed': '移动速度',
+    'play.inventory.poise': '韧性加成',
+    'play.inventory.size': '掉落尺寸',
+    'play.inventory.projectile': '弹速',
     'play.inventory.equip': '装备',
     'play.inventory.equipped': '已装备',
     'play.inventory.drop': '丢弃',
@@ -100,7 +128,21 @@ export const playEn: PlayLocale = {
     'play.death.restart': 'Restart',
     'play.death.menu': 'Back to Menu',
     'play.inventory.title': 'Inventory / Equipment',
+    'play.inventory.unequip_full': 'Not enough inventory space to unequip. Clear a large enough area first.',
     'play.inventory.detail_hint': 'Click an item for details',
+    'play.inventory.category': 'Category',
+    'play.inventory.cells': 'Cells occupied',
+    'play.inventory.limit': 'Stack limit',
+    'play.inventory.form': 'Body form',
+    'play.inventory.slot': 'Slots',
+    'play.inventory.type': 'Damage type',
+    'play.inventory.force': 'Knockback',
+    'play.inventory.defense': 'Defense',
+    'play.inventory.attack': 'Attack bonus',
+    'play.inventory.speed': 'Move speed',
+    'play.inventory.poise': 'Poise bonus',
+    'play.inventory.size': 'Drop size',
+    'play.inventory.projectile': 'Projectile speed',
     'play.inventory.equip': 'Equip',
     'play.inventory.equipped': 'Equipped',
     'play.inventory.drop': 'Drop',

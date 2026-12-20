@@ -13,10 +13,14 @@
 - play 交互输入分两段：`sampleInput()` 每渲染帧捕获 `interact` 按下边沿并解析目标（高刷下存在 0 物理步帧，边沿必须锁存）；`fixedUpdate(FIXED_TIME_STEP)` 每物理步推进计时并**在首个物理步消费一次边沿**，且必须早于 `characterSystem.update(FIXED_TIME_STEP)`，否则交互脉冲晚一步、目标守卫失效。
 - 脱困不设快捷键，走右上角设置菜单「传送至最近存档点」（`setupSettingsPanel` 第三参，`hakoniwa.teleportToNearestSavePoint()`）。
 - **游玩模式不注册 Ctrl+S 存档**：Ctrl+S 会与「Ctrl 单独按下切换持握」冲突，故 `main.ts` 仅编辑模式注册 `save_world` 回调（绑定保留以继续遮蔽浏览器默认保存）。手动存档改走右上角设置菜单「保存世界」（`setupSettingsPanel` 第四参 → `exportSaveWorld`，编辑 / 游玩模式均可用）。
+- 背包左侧为装备预览，右侧为网格。卸装时若没有可容纳装备的空位，标题栏提示空间不足，角色装备保持不变。单件物品省略数量，点击打开右侧独立属性窗，拖放预检与快捷装备共用背包领域规则。开箱时收起装备预览，改为左侧背包、右侧箱子。面板与展示模式共用，展示专用操作由展示 HUD 承担。
 - 装备模型预览独立 `WebGLRenderer` 必须惰性创建，按角色已解析的装配状态绘制，并向背包面板提供挂点投影（见 `src/inventory/inventory.md`）。
+
+- 物品缩略图（inventory_ui/item_view.ts）共用一个惰性离屏 WebGL 渲染器。进入可见范围时绘制，悬停移动时实时转动模型，移出后释放模型，静态画布保留最后的正视图。最后一个组件卸载时释放渲染器。
 
 ## 相机
 
+- 游玩模式与展示模式的背包、交互物场景共用 `setupPlayPlayer`，统一接入玩家输入、攻击模组、蓄力、锁定、交互、命中震动和状态条。展示场景退出时通过 AbortSignal 释放监听、提示、状态条和锁定标记。
 - 有玩家：第三人称环绕相机（`src/modes/control/player_control.ts` 的 `createPlayerControl`），跟随点取**渲染插值后的玩家身体中心**（`getPlayerRenderPosition()`，滞后一拍），**不再叠加跟随 EMA**——画面平滑由物理步 + 渲染插值负责；仅聚焦进出过渡保留平滑。攻击 / 锁定 / 交互与移动输入一并由该控制器编排（玩家主控方案）。
 - 固定步时序：`sampleInput()` 每渲染帧采样输入；`fixedUpdate(FIXED_TIME_STEP)` 在每物理步推进交互；`renderUpdate(delta)` 在插值同步之后更新相机 / 锁定标记 / 命中震动 / 血条 / HUD。
 - 「旋转视角」绑定（默认鼠标左键）拖拽旋转，「滚轮」缩放（`PLAYER_CAMERA_MIN_DISTANCE` ~ `PLAYER_CAMERA_MAX_DISTANCE`）；「轻击」绑定（默认左键松开）/「重击」绑定（默认右键松开）触发攻击，攻击携带按住时长供蓄力守卫区分点按/长按，拖拽视角时该次攻击不触发。旋转 / 轻击 / 重击 / 锁定目标均为可重绑的指针动作（操作设置面板「鼠标」分组）。**玩家主控不提供右键平移**（右键 = 重击）。
@@ -52,7 +56,7 @@
 
 - **不新增 `GameMode`**：启动屏「游玩模式」即箱庭游玩模式；`GAME_MODE_VALUES` 不变，避免改动输入模式映射、`main.ts` 模式分派与 `modeInfo` 序列化分支。子系统在 `setupPlayMode` 内装配，`sampleInput` / `fixedUpdate` / `renderUpdate` 串接进固定步循环（单 RAF）。
 - 跨系统依赖由 `main.ts` 传入（`systems: EntityInfoSource[]`、`building: BuildingGeneratorContext`、交互物系统）。
-- 输入动作：交互 `interact`（默认 F）、背包 `open_inventory`（B）、装备 `open_equipment`（E）、地图 `open_map`（M）；脱困不设快捷键。新增动作须同步 `INPUT_ACTIONS` / `ACTION_LABELS` / `ACTION_GROUPS` / `DEFAULT_BINDINGS` / `registry.test.ts`。
+- 输入动作：交互 `interact`（默认 F）、背包 `open_inventory`（B，另支持 Tab 开关）、装备 `open_equipment`（E）、地图 `open_map`（M）；脱困不设快捷键。新增动作须同步 `INPUT_ACTIONS` / `ACTION_LABELS` / `ACTION_GROUPS` / `DEFAULT_BINDINGS` / `registry.test.ts`。
 - 关联模块文档：背包/物品/装备/容器见 `src/inventory/inventory.md`；交互物见 `src/entity/interactable/interactable.md`；建筑结构与箱庭配方见 `src/entity/building_generator/building_generator.md`；存档字段见 `src/save_load/save_load.md`。
 
 ## 地图、传送点与脱困（`map_ui/` + `hakoniwa.ts`）

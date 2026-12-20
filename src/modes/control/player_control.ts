@@ -206,10 +206,11 @@ export const createPlayerControl = (
     }, {signal})
     window.addEventListener('mouseup', (e: MouseEvent) => {
         /* 本次拖拽是否达到点击阈值之外的位移（拖拽视角不触攻击） */
-        const dragged = e.button === orbitButton && dragDist >= PLAYER_CLICK_DRAG_THRESHOLD
+        // 交互物聚焦等操作可在画布上消费本次点击，仍需在此结束蓄力。
+        const cancel = e.defaultPrevented || (e.button === orbitButton && dragDist >= PLAYER_CLICK_DRAG_THRESHOLD)
         if (e.button === orbitButton) orbitButton = undefined
         if (e.button === lightButton && combat !== undefined) {
-            if (!dragged && leftDownAt !== undefined) {
+            if (!cancel && leftDownAt !== undefined) {
                 combat.onLightAttack((performance.now() - leftDownAt) / 1000)
             } else {
                 combat.onLightAttackCancel?.()
@@ -218,7 +219,7 @@ export const createPlayerControl = (
             lightButton = undefined
         }
         if (e.button === heavyButton && combat !== undefined) {
-            if (!dragged && rightDownAt !== undefined) {
+            if (!cancel && rightDownAt !== undefined) {
                 combat.onHeavyAttack((performance.now() - rightDownAt) / 1000)
             } else {
                 combat.onHeavyAttackCancel?.()

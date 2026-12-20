@@ -1,3 +1,4 @@
+import type {UnequipResult} from '../../../inventory/inventory.ts'
 import type {SlotAnchors} from '../equipment_ui/layout.ts'
 import {ref, shallowRef} from 'vue'
 import type {EquipSlot, InventoryState, Placement} from '../../../inventory/types.ts'
@@ -11,8 +12,9 @@ export interface InventoryPanelCallbacks {
     getSlots: () => readonly EquipSlotDef[]
     /** 拖动到新格位（返回是否成功，失败由调用方负责刷新） */
     onMove: (instanceId: string, placement: Placement) => boolean
-    onEquip: (instanceId: string, slot?: EquipSlot) => boolean
-    onUnequip: (slot: EquipSlot) => boolean
+    canEquip: (instanceId: string, slot: EquipSlot) => boolean
+    onEquip: (instanceId: string, slot: EquipSlot) => boolean
+    onUnequip: (slot: EquipSlot) => UnequipResult
     onDrop: (instanceId: string) => void
     /** 装备变化后回调（同步角色外观与数值） */
     onEquipmentChanged: () => void
@@ -60,4 +62,18 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
             handle.unmount()
         },
     }
+}
+
+/** 玩家操作后焦点会落在渲染画布上，表单和设置控件仍保留原生导航。 */
+export const bindInventoryTab = (toggle: () => void): (() => void) => {
+    const onKey = (event: KeyboardEvent): void => {
+        if (event.code !== 'Tab' || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return
+        const focus = document.activeElement
+        if (focus !== document.body && !(focus instanceof HTMLCanvasElement) &&
+            !(focus instanceof HTMLButtonElement && focus.closest('.inv-panel, .container-panel'))) return
+        event.preventDefault()
+        if (!event.repeat) toggle()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
 }

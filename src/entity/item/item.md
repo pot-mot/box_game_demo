@@ -7,6 +7,7 @@
 ## 陷阱
 
 - 掉落物碰撞体必须 `categoryCollisionGroups(group, mask, 'item')`（`item = 1<<13`），是 `setSensor(true)` + 掩码 0（不参与物理）。
+- 掉落物读档按物品目录截断单堆数量，列表和详情仅在多件时显示数量。
 - 未知 defId 的掉落物拾取时丢弃。
 
 ## 文档

@@ -109,6 +109,7 @@ export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusCon
         for (const hit of hits) {
             const resolved = options.resolve(hit)
             if (resolved !== undefined) {
+                e.preventDefault()
                 applyHit(resolved)
                 return
             }

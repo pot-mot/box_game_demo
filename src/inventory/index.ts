@@ -22,13 +22,16 @@ export {
     addItem,
     removeAt,
     moveStack,
+    canEquipStack,
+    slotAccepts,
     equipStack,
     equipItemIdOf,
     inventoryEquipment,
+    tryUnequipSlot,
     unequipSlot,
     equippedStacks,
     transferStack,
     inventoryToSave,
     inventoryFromSave,
 } from './inventory.ts'
-export type {AddItemResult, EquipContext} from './inventory.ts'
+export type {AddItemResult, EquipContext, UnequipResult} from './inventory.ts'

@@ -11,6 +11,7 @@ const FILL_ORANGE = 'var(--dc-orange-bright)'
 const FILL_INFO = 'var(--dc-info)'
 
 const props = defineProps<{
+    readonly bottomRight?: boolean
     readonly visible: Ref<boolean>
     readonly data: ShallowRef<PlayerHUDData>
 }>()
@@ -50,6 +51,7 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
     <div
         v-show="props.visible.value"
         id="player-hud"
+        :class="{'player-hud--bottom-right': props.bottomRight}"
         class="dc-panel dc-mono player-hud"
     >
         <div class="dc-hint player-hud__label">
@@ -120,6 +122,11 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
     min-width: 240px;
     pointer-events: none;
     z-index: 100;
+}
+
+.player-hud--bottom-right {
+    inset: auto var(--dc-space-4) var(--dc-space-4) auto;
+    z-index: 40;
 }
 
 .player-hud__label {

@@ -21,5 +21,7 @@ describe('setupLockMarker', () => {
         expect(node.visible).toBe(false)
         /* 隐藏后位置保持不变，下一次显示由 update 覆盖 */
         expect(node.position.z).toBe(3)
+        marker.dispose()
+        expect(scene.children).not.toContain(node)
     })
 })
