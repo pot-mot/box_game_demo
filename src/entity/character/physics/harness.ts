@@ -18,7 +18,7 @@ import {createCharacterStateMachine} from '../../../character/state_machine/mach
 import {createCombatComponent} from '../../../character/combat/types.ts'
 import {createWeaponRuntime} from '../../../character/weapon/weapon_runtime.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
-import {CHARACTER_COLLISION_GROUP, CHARACTER_COLLISION_MASK} from '../constants.ts'
+import {makeColliderDescForSpec} from './collider_desc.ts'
 import {HUMANOID_BODY_FORM} from '../body_form/index.ts'
 
 /** 测试固定时间步长（与游戏物理循环一致） */
@@ -67,15 +67,13 @@ export const makeChar = (
         /* 胶囊（竖直，人形体形）：总高 = 2×halfHeight + 2×radius = size.height，半径 = size.width/2。
          * 平底 cuboid 跨过 trimesh 网格顶点线时会被内部棱幽灵水平法线卡死（上坡原地卡住），
          * 圆滑底面无挂点；rapier3d-compat 0.19/0.20 的 FIX_INTERNAL_EDGES 已损坏（开启即穿透）不可用 */
-        RAPIER.ColliderDesc.capsule(
-            HUMANOID_BODY_FORM.base.size.height / 2 - HUMANOID_BODY_FORM.base.size.width / 2,
-            HUMANOID_BODY_FORM.base.size.width / 2,
-        )
-            .setFriction(0)
-            /* 密度 0（与生产一致） */
-            .setDensity(0)
-            .setCollisionGroups(categoryCollisionGroups(CHARACTER_COLLISION_GROUP, CHARACTER_COLLISION_MASK, 'character'))
-            .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+        makeColliderDescForSpec({
+            nodeId: 'root',
+            kind: 'capsule',
+            halfHeight: HUMANOID_BODY_FORM.base.size.height / 2 - HUMANOID_BODY_FORM.base.size.width / 2,
+            radius: HUMANOID_BODY_FORM.base.size.width / 2,
+            offsetY: 0,
+        }, 1),
         body,
     )
     /* 质量恒为 1（与生产 spawnEntity 一致） */

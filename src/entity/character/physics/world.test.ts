@@ -1,14 +1,15 @@
 import {beforeAll, expect, it, onTestFinished, vi} from 'vitest'
 import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {FIXED_TIME_STEP} from '../../../physics/constants.ts'
+import {DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, FIXED_TIME_STEP} from '../../../physics/constants.ts'
+import {categoryCollisionGroups} from '../../../physics/collision_category.ts'
+import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities} from './world.ts'
 
 beforeAll(async () => { await RAPIER.init() })
 
-const createSystem = () => {
-    const shared = createSharedWorld()
+const createSystem = (shared = createSharedWorld()) => {
     const system = setupCharacterEntities(new Scene(), shared)
     onTestFinished(() => {
         for (const {id} of system.getEntityList()) system.remove(id)
@@ -18,6 +19,42 @@ const createSystem = () => {
     system.spawnAt(2, 3, 4)
     return system
 }
+
+it('贴墙跳到最高点后持续向墙移动，下落速度与松开方向键一致', () => {
+    const fallSpeed = (dx: number): number => {
+        const shared = createSharedWorld()
+        const system = createSystem(shared)
+        const entity = system.getAll()[0]
+        system.markPlayer(entity.state.identity.id)
+        const addSurface = (shape: RAPIER.ColliderDesc): void => {
+            const body = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+            shape.setFriction(0.5)
+                .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'ground'))
+                .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
+            shared.world.createCollider(shape, body)
+        }
+        addSurface(RAPIER.ColliderDesc.cuboid(5, 0.5, 5).setTranslation(2, 2.5, 4))
+        addSurface(RAPIER.ColliderDesc.cuboid(0.5, 5, 5).setTranslation(2.5 + entity.mainCollider.radius(), 5, 4))
+        const advance = createFixedStepStepper(shared, [system])
+        let time = 0
+        const step = (move = 0, jump = false): void => {
+            system.setPlayerMove(move, 0, jump, 1, 0)
+            time += FIXED_TIME_STEP
+            advance(FIXED_TIME_STEP, time)
+        }
+        for (let i = 0; i < 30; i++) step()
+        step(0, true)
+        expect(entity.body.linvel().y).toBeGreaterThan(0)
+        for (let i = 0; i < 120 && entity.body.linvel().y > 0; i++) step()
+        expect(entity.body.linvel().y).toBeLessThanOrEqual(0)
+        for (let i = 0; i < 15; i++) step(dx)
+        expect(entity.body.translation().x).toBeCloseTo(2, 1)
+        return entity.body.linvel().y
+    }
+    const released = fallSpeed(0)
+    expect(released).toBeLessThan(-1)
+    expect(fallSpeed(1)).toBeCloseTo(released, 2)
+})
 
 it('编辑与固定步共用输入锁存，连续采样保留边沿且只消费一次', () => {
     const system = createSystem()

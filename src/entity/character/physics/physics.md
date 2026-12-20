@@ -40,6 +40,8 @@
 
 ## 碰撞箱（两半胶囊）与受击子块
 
+体形与装备扩展碰撞体统一使用零摩擦并按较小值合并（`Min`）。默认平均规则会引入墙面摩擦，使持续顶墙的角色在空中下落变慢。此设置也适用于地面和斜坡，移动平台仍由 `applySupportCarry` 携带角色。
+
 - 角色物理碰撞体由**体形骨架**（`BodyForm.skeleton.colliderLayout`）声明：人形 = 上/下半身两个半胶囊（竖直拼接等价原单胶囊），均 density 0、类别 `character`。实体持有 `colliders: RAPIER.Collider[]`（`mainCollider = colliders[0]`，地面/分离沿用首个）；改 scale 或换体形时按 `skeleton.colliderLayout` 重建。
 - 每帧在动画 + 根姿态之后，`syncCollidersFromNodes(entity, model)` 用碰撞节点 `lowerBodyCollider` / `upperBodyCollider` **相对模型根**的变换（`inv(rootWorld)·nodeWorld`，排除模型根朝向/姿势，静止与竖直拼接等价、随动画联动、不与翻滚/倒地耦合）写 `collider.setTranslationWrtParent/setRotationWrtParent`；俯卧游泳时由 `pose_step.ts` 让两节点前倾 → 碰撞箱俯卧；该前倾只对 `uprightRoot !== false` 的竖直体形施加，俯卧体形（狼 / 马 / 飞龙）跳过。
 - **受击子块**（纯数学，不建物理体）：`refreshHurtBlocks` 按 `BodyForm.skeleton.hurtProfile`（人形 12 块）只用关节矩阵 + 骨架声明的 `shape.half` / `offsetLocal` 世界化到 `entity.hurtBlocks`；**不读取 appearance 部件几何**，保证外观不能反向影响判定。供近战 OBB / 远程点 / 爆炸球检定（见 [`../../combat/combat.md`](../../../character/combat/combat.md)）。
