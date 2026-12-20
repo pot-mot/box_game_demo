@@ -59,7 +59,7 @@ const PEACE_STATE_KEYS: Record<PeaceState, StringLocaleKey> = {
 }
 
 /** 列表行当前状态文本：角色 FSM 状态；AI 激活时追加 AI 双层 FSM（和平/战斗层:子状态）；死亡显示「已死亡」 */
-const stateLabelOf = (ch: CharacterEntity, ai: AIContext | undefined): string => {
+export const stateLabelOf = (ch: CharacterEntity, ai?: AIContext): string => {
     if (ch.state.combat.isDead) return translate('entity.state.dead')
     const state = translate(CHARACTER_STATE_KEYS[ch.stateMachine.currentState])
     if (ai === undefined) return state

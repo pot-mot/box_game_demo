@@ -9,7 +9,7 @@ import {setupSpawnModeManager} from './spawn_mode.ts'
 import {setupPointerInteraction} from './pointer_interaction.ts'
 import {setupSpawnModePanel} from '../../ui/spawn_mode_panel.ts'
 import {setupElementListPanel} from '../../ui/element_list_panel.ts'
-import {setupEditDebugPanel, type EditDebugViewSource} from './debug_view_panel.ts'
+import type {DebugViewSource} from '../../ui/DebugViewPanel.vue'
 import {setupExecutePanel, type ExecutePanel} from './execute_panel.ts'
 import {createTransformGizmo} from './transform_gizmo.ts'
 import {getCurrentPanel} from '../../ui/entity_control_panel.ts'
@@ -17,7 +17,7 @@ import {createCameraControl} from '../control/camera_control.ts'
 import {setupTerrainSculpt} from '../../entity/terrain/base/edit/sculpt.ts'
 import {setupTerrainSculptPanel} from '../../entity/terrain/base/ui/sculpt_panel.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
-import {GIZMO_SCALE_FACTOR} from './constants.ts'
+import {EDIT_ENTITY_SIDEBAR_TOP, GIZMO_SCALE_FACTOR} from './constants.ts'
 import {CHARACTER_ENTITY_TYPE} from '../../entity/constants.ts'
 
 export interface EditModeController {
@@ -39,7 +39,7 @@ export const setupEditMode = (
     _terrainSource: TerrainContext,
     building: BuildingGeneratorContext,
     excludeFromBackground: (obj: Object3D) => void,
-    characterDebug: EditDebugViewSource,
+    characterDebug: DebugViewSource,
 ): EditModeController => {
     // 编辑控制
     const cameraControl = createCameraControl(camera, renderer.domElement, {
@@ -77,8 +77,7 @@ export const setupEditMode = (
 
     // UI 面板
     const spawnModePanelUpdate = setupSpawnModePanel(spawnMode.getSpawnMode, spawnMode.setSpawnMode)
-    setupEditDebugPanel(characterDebug)
-    const elementListPanelUpdate = setupElementListPanel(systems, {top: 216})
+    const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, top: EDIT_ENTITY_SIDEBAR_TOP})
 
     const updater = (dt: number): void => {
         cameraControl.update(dt)

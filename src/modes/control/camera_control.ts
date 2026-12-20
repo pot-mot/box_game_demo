@@ -182,7 +182,8 @@ export const createCameraControl = (
                 savedTarget.copy(target)
                 savedDistance = distance
             }
-            focusPoint = position.clone()
+            if (focusPoint === null) focusPoint = position.clone()
+            else focusPoint.copy(position)
             focusDistance = targetDistance ?? CAMERA_ORBIT_FOCUS_DISTANCE
             returning = false
         } else {

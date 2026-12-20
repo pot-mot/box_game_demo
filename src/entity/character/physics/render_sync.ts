@@ -33,6 +33,7 @@ export const createRenderSync = (
     } = registry
 
     let selectedId: number | undefined
+    let debugFocusedOnly = false
 
     const refreshPlayerLabel = (): void => {
         for (const pi of panelInfos) {
@@ -172,7 +173,7 @@ export const createRenderSync = (
         x: number, y: number, z: number, yaw: number,
         refreshHurtBlocksNow: boolean,
     ): void => {
-        if (!hasCombatDebug()) return
+        if (!hasCombatDebug() || (debugFocusedOnly && entity.state.identity.id !== selectedId)) return
         const view = debugViews.get(entity.state.identity.id)
         if (view === undefined) return
         const model = appearanceModels.get(entity.state.identity.id)
@@ -210,10 +211,18 @@ export const createRenderSync = (
         syncCharacterDebug(entity, x, y, z, yaw, true)
     }
 
-    /** 刷新选中态可视化：碰撞胶囊按开关调整透明度（保留 mesh 可见以承载选中线框）；战斗调试箱按各自开关对全部角色显示 */
+    /** 生成与选择变更共用显示规则，选中线框独立于调试分类。 */
+    const applyDebugVisibility = (entity: CharacterEntity): void => {
+        const id = entity.state.identity.id
+        const view = debugViews.get(id)
+        const inScope = !debugFocusedOnly || id === selectedId
+        for (const kind of CHARACTER_DEBUG_VIEWS) view?.setVisible(kind, inScope && debugVisibility[kind])
+        applyCollisionVisual(entity)
+    }
+
     const refreshSelectionVisibility = (): void => {
         for (const entity of characters) {
-            applyCollisionVisual(entity)
+            applyDebugVisibility(entity)
             if (!hasCombatDebug()) continue
             const p = entity.body.translation()
             placeDebugBoxes(entity, p.x, p.y, p.z, facingAngles.get(entity.state.identity.id) ?? 0)
@@ -241,15 +250,16 @@ export const createRenderSync = (
 
     const setCollisionVisible = (visible: boolean): void => {
         for (const kind of CHARACTER_DEBUG_VIEWS) debugVisibility[kind] = visible
-        for (const view of debugViews.values()) {
-            for (const kind of CHARACTER_DEBUG_VIEWS) view.setVisible(kind, visible)
-        }
         refreshSelectionVisibility()
     }
 
     const setDebugVisible = (kind: CharacterDebugViewKind, visible: boolean): void => {
         debugVisibility[kind] = visible
-        for (const view of debugViews.values()) view.setVisible(kind, visible)
+        refreshSelectionVisibility()
+    }
+
+    const setDebugFocusedOnly = (focusedOnly: boolean): void => {
+        debugFocusedOnly = focusedOnly
         refreshSelectionVisibility()
     }
 
@@ -259,7 +269,7 @@ export const createRenderSync = (
 
     return {
         select, getSelectedId, syncTrueTransforms, captureRenderState, syncPositions, getPlayerRenderPosition,
-        resetRenderState, setCollisionVisible, setDebugVisible, markPlayer, unmarkPlayer, refreshPlayerLabel,
-        syncCharacterDebug, applyCollisionVisual, placeDebugBoxes, forgetSelection,
+        resetRenderState, setCollisionVisible, setDebugVisible, setDebugFocusedOnly, markPlayer, unmarkPlayer, refreshPlayerLabel,
+        syncCharacterDebug, applyDebugVisibility, placeDebugBoxes, forgetSelection,
     }
 }

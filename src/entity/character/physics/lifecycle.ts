@@ -22,7 +22,6 @@ import {notifyAIDamaged} from '../ai/machine.ts'
 import {notifyAIKill} from '../ai/origin.ts'
 import {DEFAULT_AI_BLOCK_COOLDOWN, DEFAULT_AI_BLOCK_DURATION, DEFAULT_CHASE_LEASH_RADIUS} from '../ai/constants.ts'
 import {createCharacterMesh} from '../render/index.ts'
-import {CHARACTER_DEBUG_VIEWS} from '../../../character/debug_views.ts'
 import {createWeaponTrail} from '../appearance/weapon_trail.ts'
 import {DEFAULT_CHARACTER_CONFIG} from '../validation.ts'
 import {CHARACTER_LINEAR_DAMPING} from './constants.ts'
@@ -52,15 +51,15 @@ export const createCharacterLifecycle = (
         'scene' | 'world' | 'characters' | 'aiMap' | 'bodyCharMap' | 'charById' | 'meshBodyHandle'
         | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails' | 'facingAngles'
         | 'previousFacingAngles' | 'smoothedTurnRates' | 'shields' | 'debugViews' | 'equipmentColliderSpecs'
-        | 'debugVisibility' | 'events' | 'panelInfos' | 'materialEffects'>,
-    view: Pick<ReturnType<typeof createRenderSync>, 'getSelectedId' | 'forgetSelection' | 'select' | 'refreshPlayerLabel' | 'placeDebugBoxes' | 'applyCollisionVisual'>,
+        | 'events' | 'panelInfos' | 'materialEffects'>,
+    view: Pick<ReturnType<typeof createRenderSync>, 'getSelectedId' | 'forgetSelection' | 'select' | 'refreshPlayerLabel' | 'placeDebugBoxes' | 'applyDebugVisibility'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildEquipmentPhysics'>,
     attacks: Pick<ReturnType<typeof createCombatStep>, 'onAttackEvent' | 'endAttack'>,
 ) => {
     const {
         scene, world, characters, aiMap, bodyCharMap, charById, meshBodyHandle, aiTargetDirs, appearanceModels,
         appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates, shields,
-        debugViews, equipmentColliderSpecs, debugVisibility, events, panelInfos, materialEffects,
+        debugViews, equipmentColliderSpecs, events, panelInfos, materialEffects,
     } = registry
 
     let nextId = 1
@@ -244,14 +243,12 @@ export const createCharacterLifecycle = (
         appearanceSystems.set(entity.state.identity.id, plan.animation.createSystem({onAttackEvent: attacks.onAttackEvent}))
         weaponTrails.set(entity.state.identity.id, createWeaponTrail(scene))
         const debugView = createCharacterDebugView(scene, model)
-        for (const kind of CHARACTER_DEBUG_VIEWS) debugView.setVisible(kind, debugVisibility[kind])
         debugViews.set(entity.state.identity.id, debugView)
+        view.applyDebugVisibility(entity)
         /* 生成时即定位调试线框（编辑暂停态 update 不运行，避免线框滞留在原点）；
          * 可见性由显示控制开关驱动（refreshSelectionVisibility），关闭时不显示；
          * placeDebugBoxes 接收的是物理中心坐标 */
         view.placeDebugBoxes(entity, x, y + halfH, z, 0)
-        /* 仅同步新角色的胶囊可见性，避免加载 / 批量生成时对全部角色重复刷新 */
-        view.applyCollisionVisual(entity)
 
         materialEffects.set(entity.state.identity.id, createMaterialEffects(entity))
         entity.state.combat.onDamageTaken = (amount: number, event) => {

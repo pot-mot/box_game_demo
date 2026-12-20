@@ -114,6 +114,7 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     setCollisionVisible: (visible: boolean) => void
     /** 独立设置某一类角色调试可视化（碰撞 / 攻击 / 受击 / 检测） */
     setDebugVisible: (view: CharacterDebugViewKind, visible: boolean) => void
+    setDebugFocusedOnly: (focusedOnly: boolean) => void
     /** 获取角色朝向角（度，0-360，0 = 世界 +Z 前方） */
     getFacing: (id: number) => number
     /** 设置角色朝向角（度，自动归一到 0-360，编辑暂停态亦即时生效） */
@@ -260,6 +261,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         registerBoxSpawner: ai.registerBoxSpawner,
         setCollisionVisible: view.setCollisionVisible,
         setDebugVisible: view.setDebugVisible,
+        setDebugFocusedOnly: view.setDebugFocusedOnly,
         getFacing: config.getFacing,
         setFacing: config.setFacing,
         setAttackModule: config.setAttackModule,

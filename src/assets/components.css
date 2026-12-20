@@ -14,6 +14,10 @@
     box-shadow: var(--dc-shadow-panel), inset 0 0 0 1px var(--dc-hairline), var(--dc-inset);
 }
 
+.dc-panel--compact {
+    padding: var(--dc-space-2) var(--dc-space-3);
+}
+
 .dc-panel__title {
     font-family: var(--dc-font-display);
     font-size: var(--dc-fs-16);

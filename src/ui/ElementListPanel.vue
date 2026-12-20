@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import {computed, type ShallowRef} from 'vue'
+import {computed, ref, type ShallowRef} from 'vue'
 import type {EntityType} from '../entity/constants.ts'
 import type {StringLocaleKey} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
 import Icon from './icons/Icon.vue'
+import PanelDisclosure from './PanelDisclosure.vue'
 
 /** 实体列表分组标识（与展示名解耦，展示名走本地化） */
 const ENTITY_GROUPS = ['character', 'box', 'area', 'terrain', 'building', 'fragment', 'interactable', 'item', 'other'] as const
@@ -43,14 +44,19 @@ export interface ElementRowSnapshot {
 }
 
 const props = defineProps<{
-    readonly top: number
     readonly rows: ShallowRef<readonly ElementRowSnapshot[]>
     readonly onSelect: (type: EntityType, id: number) => void
-    readonly onDelete: (type: EntityType, id: number) => void
-    readonly onHover: (type: EntityType | undefined, id: number | undefined) => void
+    readonly onDelete?: (type: EntityType, id: number) => void
+    readonly onHover?: (type: EntityType | undefined, id: number | undefined) => void
 }>()
 
 const {t} = useI18n()
+const collapsed = ref(false)
+
+const toggleCollapsed = (): void => {
+    collapsed.value = !collapsed.value
+    if (collapsed.value) props.onHover?.(undefined, undefined)
+}
 
 const groupedRows = computed(() => {
     const map = new Map<EntityGroup, ElementRowSnapshot[]>()
@@ -74,15 +80,11 @@ const isEmpty = computed(() => props.rows.value.length === 0)
 </script>
 
 <template>
-    <div
-        id="element-list-panel"
-        class="dc-panel dc-scroll element-list-panel"
-        :style="{top: `${props.top}px`}"
-    >
-        <div class="dc-panel__title">
-            {{ t('element.title') }}
-        </div>
-        <div class="dc-list" @mouseleave="props.onHover(undefined, undefined)">
+    <div id="element-list-panel" class="dc-panel dc-panel--compact element-list-panel">
+        <PanelDisclosure class="element-list-toggle" :expanded="!collapsed" controls="element-list-content" @toggle="toggleCollapsed">
+            {{ t('element.title') }} ({{ props.rows.value.length }})
+        </PanelDisclosure>
+        <div v-show="!collapsed" id="element-list-content" class="dc-list dc-scroll element-list-content" @mouseleave="props.onHover?.(undefined, undefined)">
             <div
                 v-for="(section, index) in groupedRows"
                 :key="section.group"
@@ -101,16 +103,21 @@ const isEmpty = computed(() => props.rows.value.length === 0)
                     :class="{'is-selected': row.selected}"
                     :data-id="String(row.id)"
                     :data-type="row.type"
+                    :tabindex="props.onDelete === undefined ? 0 : undefined"
+                    :role="props.onDelete === undefined ? 'button' : undefined"
                     @click="props.onSelect(row.type, row.id)"
-                    @mouseenter="props.onHover(row.type, row.id)"
+                    @keydown.enter.self="props.onSelect(row.type, row.id)"
+                    @keydown.space.self.prevent="props.onSelect(row.type, row.id)"
+                    @mouseenter="props.onHover?.(row.type, row.id)"
                 >
                     <span class="dc-list-badge" :style="{background: row.badgeColor}">{{ row.badgeLabel }}</span>
                     <span class="dc-list-info">{{ row.rowText }}</span>
                     <button
+                        v-if="props.onDelete !== undefined"
                         type="button"
                         class="dc-list-del ep-del"
                         :title="t('element.delete')"
-                        @click.stop="props.onDelete(row.type, row.id)"
+                        @click.stop="props.onDelete?.(row.type, row.id)"
                     >
                         <Icon name="close" size="sm" />
                     </button>
@@ -125,12 +132,11 @@ const isEmpty = computed(() => props.rows.value.length === 0)
 
 <style scoped>
 .element-list-panel {
-    position: fixed;
-    left: var(--dc-space-4);
-    padding: var(--dc-space-2) var(--dc-space-3);
-    min-width: 300px;
-    max-height: 60vh;
     user-select: none;
+}
+
+.element-list-content {
+    max-height: 36vh;
 }
 
 .dc-list-group-title {

@@ -87,11 +87,12 @@ src/modes/showcase/
 
 ### AI 行为 × 复杂地形（ai_terrain）
 
-内容：FBM 起伏地形（`AI_TERRAIN_*`）+ 中央低墙（高度低于跳跃高度，触发导航跳跃）+ 红蓝双阵营各 5 个单位（近战 / 远程混合、三档战斗策略 aggressive/tactical/cowardly），阵营互相敌对（`hostileExceptSelf`）——展示不同 AI 在同一复杂地形中的寻路、障碍跳跃与面向敌对阵营的索敌 / 追击 / 攻击行为。
+内容：FBM 起伏地形（`AI_TERRAIN_*`）与供导航跳跃的中央低墙。默认两个阵营，各 5 个单位，混合近战、远程和三档战斗策略。不同阵营互相敌对（`hostileExceptSelf`）。
 
 - 物理：模块自建 `SharedWorld`（地形 trimesh + 障碍 + 角色），每渲染帧经 `physics/fixed_step.ts` 的 `createFixedStepStepper` 按 `main.ts` play 模式同一固定步策略推进：累加器决定本帧 `0..MAX_SUB_STEPS` 个物理步（不追赶、欠账丢弃）→ `beforeStep` → `world.step` → `eventBus.drain` → 各系统 `preSync` → `syncTrueTransforms` → `fixedUpdate`（角色状态机 / 动画 / 计时器）→ `captureRenderState`；全部步结束后 `syncPositions(alpha)` 写滞后一拍渲染插值。运行的是与生产同一套 AI / 物理 / 状态机运行时（人员测试镜像）。运行器内聚「每物理子步结束后清力」（`clearAllForces`）——施力为每物理步瞬态语义，漏清力会让 idle / 站定攻击的坡面反重力力残留、抵消重力，角色跳跃后持续升空。
 - 相机默认俯视战场全貌（`setDistance` 取初始距离），可用 WASDZX 自由飞行、拖拽旋转 / 平移 / 缩放。
-- 左侧 HUD 逐角色列出面板行文本（HP / 武器 / 防御 / 移速 / 状态机状态）与阵营色点；「重开战斗」按钮清子弹、移除并重新生成双方单位、重建 AI 上下文，便于反复观察。
+- 左上复用编辑模式的 `EntitySidebar`，显示控制、实体列表和生成参数共用折叠标题。列表包含角色、地形和障碍。点击场景或列表聚焦，角色移动时相机跟随，右下显示只读角色详情。按 Esc、点击空处、角色被移除或重开战斗时清理对应的聚焦状态。
+- 「生成参数」可设置阵营数和每个阵营的随机角色数量范围，两个端点均可取且允许为零。每次重开独立抽取人数，生成区域从地形内的出生点网格分配，角色数量上限之和须在场地容量内。随机装备控制武器与护甲，随机肢体单独控制槽位抽取。通过校验后才清除旧角色和弹丸，并为新角色激活 AI。
 
 ### 复杂地形与建筑（terrain）
 

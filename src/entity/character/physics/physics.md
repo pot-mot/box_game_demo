@@ -27,6 +27,8 @@
 | `panel_labels.ts` | 列表行 / 状态 / 阵营徽标文案（AI 上下文由调用方传入） |
 | `shield_collider.ts` | `createShieldColliders(world, getYaw)`：盾遮挡体 sensor 与 handle→持盾角色反查 |
 
+角色系统的 `setDebugFocusedOnly` 将已启用的调试类别限制到当前选中角色。新建、切换选择与变更开关时共用同一可见性规则，选中线框与调试类别独立。
+
 ### 物理步顺序
 
 1. 步前由宿主调用 `applySupportCarry`。物理步进后同步真实位置，再调 `fixedUpdate`（与编辑模式 `update` 指向同一实现）。

@@ -10,3 +10,5 @@ export const BRUSH_RADIUS = 2
 export const BRUSH_STRENGTH = 0.3
 /** 变换 Gizmo 缩放系数（根据相机距离调整视觉大小；实体尺寸较大，系数高于骨骼编辑模式的 0.12） */
 export const GIZMO_SCALE_FACTOR = 0.15
+/** 侧栏顶边位于左上角生成类型选择器下方。 */
+export const EDIT_ENTITY_SIDEBAR_TOP = 64

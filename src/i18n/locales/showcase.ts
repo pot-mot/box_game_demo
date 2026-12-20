@@ -105,6 +105,19 @@ export type ShowcaseLocale = {
     'showcase.ai.title': string
     'showcase.ai.subtitle': string
     'showcase.ai.reset': string
+    'showcase.ai.generation': string
+    'showcase.ai.faction_count': string
+    'showcase.ai.minimum': string
+    'showcase.ai.maximum': string
+    'showcase.ai.random_equipment': string
+    'showcase.ai.random_limbs': string
+    'showcase.ai.invalid_generation': (capacity: number) => string
+    'showcase.ai.details': string
+    'showcase.ai.health': string
+    'showcase.ai.status': string
+    'showcase.ai.armor': string
+    'showcase.ai.limbs': string
+    'showcase.ai.none': string
 
     /* ── 复杂地形与建筑 ── */
     'showcase.terrain.title': string
@@ -157,7 +170,7 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.module.appearance.title': '装备与外观',
     'showcase.module.appearance.desc': '种族肢体 / 全护甲套 / 龙狼马全套装备图鉴（非攻击动作可切换）',
     'showcase.module.ai_terrain.title': 'AI 与复杂地形',
-    'showcase.module.ai_terrain.desc': '双阵营 AI 在起伏地形中的寻路 / 跳跃 / 索敌攻击',
+    'showcase.module.ai_terrain.desc': '可配置阵营和角色，在起伏地形中观察寻路、跳跃和战斗',
     'showcase.module.terrain.title': '复杂地形与建筑',
     'showcase.module.terrain.desc': 'FBM 起伏地形 + 全部建筑配方（可切换生成器 / 随机重建）',
     'showcase.module.interactables.title': '交互物',
@@ -245,8 +258,21 @@ export const showcaseZh: ShowcaseLocale = {
 
     /* ── AI 行为 × 复杂地形 ── */
     'showcase.ai.title': 'AI 行为 × 复杂地形',
-    'showcase.ai.subtitle': '红蓝双阵营互相敌对 · 寻路 / 跳跃 / 索敌攻击',
+    'showcase.ai.subtitle': '点击场景或实体列表聚焦，Esc 取消聚焦',
     'showcase.ai.reset': '重开战斗',
+    'showcase.ai.generation': '生成参数',
+    'showcase.ai.faction_count': '阵营数量',
+    'showcase.ai.minimum': '最少角色',
+    'showcase.ai.maximum': '最多角色',
+    'showcase.ai.random_equipment': '随机角色装备',
+    'showcase.ai.random_limbs': '随机角色肢体',
+    'showcase.ai.invalid_generation': capacity => `请输入非负整数，最少角色不能超过最多角色。阵营数及各阵营最多角色之和均不能超过场地容量（${capacity}）。`,
+    'showcase.ai.details': '角色详情',
+    'showcase.ai.health': '生命',
+    'showcase.ai.status': '状态',
+    'showcase.ai.armor': '护甲',
+    'showcase.ai.limbs': '肢体',
+    'showcase.ai.none': '无',
 
     /* ── 复杂地形与建筑 ── */
     'showcase.terrain.title': '复杂地形与建筑',
@@ -299,7 +325,7 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.module.appearance.title': 'Equipment & Look',
     'showcase.module.appearance.desc': 'Race limbs / full armor sets / full dragon-wolf-horse loadouts (switchable non-attack actions)',
     'showcase.module.ai_terrain.title': 'AI & Terrain',
-    'showcase.module.ai_terrain.desc': 'Two factions pathfinding / jumping / engaging over rolling terrain',
+    'showcase.module.ai_terrain.desc': 'Configure factions and characters to observe pathfinding, jumping, and combat on rolling terrain',
     'showcase.module.terrain.title': 'Terrain & Buildings',
     'showcase.module.terrain.desc': 'FBM rolling terrain + all building recipes (switch generator / reseed)',
     'showcase.module.interactables.title': 'Interactables',
@@ -387,8 +413,21 @@ export const showcaseEn: ShowcaseLocale = {
 
     /* ── AI behavior × complex terrain ── */
     'showcase.ai.title': 'AI Behavior × Terrain',
-    'showcase.ai.subtitle': 'Red vs blue (mutually hostile) · pathfinding / jumping / engagement',
+    'showcase.ai.subtitle': 'Select an entity in the scene or list to focus. Press Esc to clear focus.',
     'showcase.ai.reset': 'Restart battle',
+    'showcase.ai.generation': 'Spawn settings',
+    'showcase.ai.faction_count': 'Factions',
+    'showcase.ai.minimum': 'Min. characters',
+    'showcase.ai.maximum': 'Max. characters',
+    'showcase.ai.random_equipment': 'Randomize equipment',
+    'showcase.ai.random_limbs': 'Randomize limbs',
+    'showcase.ai.invalid_generation': capacity => `Enter whole numbers at or above zero, with each minimum at or below its maximum. The faction count and sum of the maxima must each fit the arena capacity (${capacity}).`,
+    'showcase.ai.details': 'Character details',
+    'showcase.ai.health': 'Health',
+    'showcase.ai.status': 'Status',
+    'showcase.ai.armor': 'Armor',
+    'showcase.ai.limbs': 'Limbs',
+    'showcase.ai.none': 'None',
 
     /* ── Complex terrain & buildings ── */
     'showcase.terrain.title': 'Terrain & Buildings',

@@ -1,14 +1,17 @@
-import {shallowRef} from 'vue'
+import {shallowRef, type ShallowRef} from 'vue'
 import type {EntityInfoSource, EntityPanelInfo} from '../entity/common/types/entity_info.ts'
 import type {EntityType} from '../entity/constants.ts'
 import {focusPanel} from './entity_control_panel.ts'
 import {getInputRegistry} from '../input/registry.ts'
 import {mountVue} from './mount.ts'
-import ElementListPanel, {type ElementRowSnapshot} from './ElementListPanel.vue'
+import type {ElementRowSnapshot} from './ElementListPanel.vue'
+import type {DebugViewSource} from './DebugViewPanel.vue'
+import EntitySidebar from './EntitySidebar.vue'
 
 export interface ElementListPanelOptions {
-    /** 面板顶部位置（px；编辑模式为显示控制小面板让出空间） */
+    /** 侧栏顶部位置（px）。 */
     readonly top?: number
+    readonly debug?: DebugViewSource
 }
 
 const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRowSnapshot[]): boolean => {
@@ -27,6 +30,30 @@ const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRow
         }
     }
     return true
+}
+
+/** 编辑与展示共用列表快照，从系统选择状态同步高亮。 */
+export const refreshElementRows = (
+    rows: ShallowRef<readonly ElementRowSnapshot[]>,
+    sources: readonly Pick<EntityInfoSource, 'getSelectedId' | 'panelInfo'>[],
+): void => {
+    const next: ElementRowSnapshot[] = []
+    for (const source of sources) {
+        const selId = source.getSelectedId()
+        const list: readonly EntityPanelInfo[] = source.panelInfo
+        for (const entry of list) {
+            next.push({
+                key: `${entry.type}-${entry.id}`,
+                id: entry.id,
+                type: entry.type,
+                badgeLabel: entry.badgeLabel,
+                badgeColor: entry.badgeColor,
+                rowText: entry.rowTextOf?.() ?? entry.rowText,
+                selected: entry.id === selId,
+            })
+        }
+    }
+    if (!snapshotsEqual(rows.value, next)) rows.value = next
 }
 
 export const setupElementListPanel = (
@@ -71,8 +98,9 @@ export const setupElementListPanel = (
     const input = getInputRegistry()
     input.onActionDown('delete_entity', tryDeleteSelected)
 
-    mountVue(ElementListPanel, {
-        top: options.top ?? 120,
+    mountVue(EntitySidebar, {
+        top: options.top,
+        debug: options.debug,
         rows,
         onSelect: (type: EntityType, id: number) => {
             const source = sourcesByType.get(type)
@@ -90,25 +118,5 @@ export const setupElementListPanel = (
         },
     })
 
-    return () => {
-        const next: ElementRowSnapshot[] = []
-        for (const source of sources) {
-            const selId = source.getSelectedId()
-            const list: readonly EntityPanelInfo[] = source.panelInfo
-            for (const entry of list) {
-                next.push({
-                    key: `${entry.type}-${entry.id}`,
-                    id: entry.id,
-                    type: entry.type,
-                    badgeLabel: entry.badgeLabel,
-                    badgeColor: entry.badgeColor,
-                    rowText: entry.rowTextOf !== undefined ? entry.rowTextOf() : entry.rowText,
-                    selected: entry.id === selId,
-                })
-            }
-        }
-        if (!snapshotsEqual(rows.value, next)) {
-            rows.value = next
-        }
-    }
+    return () => refreshElementRows(rows, sources)
 }

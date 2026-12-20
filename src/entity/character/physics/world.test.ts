@@ -65,6 +65,37 @@ it('删除时仍能查询选中角色，回调中新选中的角色在清理后�
     expect(second.mesh.parent).toBeNull()
 })
 
+it('仅聚焦显示随选中、取消和新建角色即时更新，同时保留选择线框', () => {
+    const system = createSystem()
+    system.spawnAt(8, 3, 4)
+    const [first, second] = system.getAll()
+    system.select(undefined)
+    system.setDebugVisible('collision', true)
+    expect([first.mesh.visible, second.mesh.visible]).toEqual([true, true])
+
+    system.setDebugFocusedOnly(true)
+    expect([first.mesh.visible, second.mesh.visible]).toEqual([false, false])
+    system.select(first.state.identity.id)
+    expect([first.mesh.visible, second.mesh.visible]).toEqual([true, false])
+    system.select(second.state.identity.id)
+    expect([first.mesh.visible, second.mesh.visible]).toEqual([false, true])
+
+    system.add({
+        speed: 0, jumpHeight: 0, scale: 1, maxHealth: 10, faction: 0, isPlayer: false,
+        tendency: {tendencyId: 'hostileExceptSelf'},
+    }, 12, 3, 4)
+    const third = system.getAll()[2]
+    expect(third.mesh.visible).toBe(false)
+    system.setDebugVisible('collision', false)
+    expect(second.mesh.visible).toBe(true)
+    expect(second.wireframe).toBeDefined()
+    system.select(undefined)
+    expect(second.mesh.visible).toBe(false)
+    system.setDebugVisible('collision', true)
+    system.setDebugFocusedOnly(false)
+    expect(system.getAll().map(character => character.mesh.visible)).toEqual([true, true, true])
+})
+
 it('选中时缩放再换体形，重建碰撞和线框并保留脚底位置与刚体索引', () => {
     const system = createSystem()
     const entity = system.getAll()[0]

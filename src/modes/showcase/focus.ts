@@ -17,7 +17,7 @@ export interface ClickFocusHit<T> {
     readonly value: T
     /** 聚焦观察距离（缺省 = 相机默认聚焦距离） */
     readonly distance?: number
-    /** 脚下标记环落点（缺省 = 命中点投影到 y=0 平面） */
+    /** 脚下标记环落点（缺省 = 命中点投影到 y=0 平面），可随目标移动更新向量。 */
     readonly marker?: Vector3
     /** 标记环缩放（缺省 1；大体积对象可按尺寸放大） */
     readonly markerScale?: number
@@ -36,7 +36,9 @@ export interface ClickFocusOptions<T> {
     readonly onFocus: (value: T | null) => void
 }
 
-export interface ClickFocusController {
+export interface ClickFocusController<T> {
+    /** 从实体列表聚焦，或取消当前聚焦。 */
+    readonly select: (hit: ClickFocusHit<T> | null) => void
     /** 每帧调用：驱动标记环呼吸动画 */
     readonly update: (dt: number) => void
     /** 释放指针监听与标记环资源 */
@@ -48,10 +50,9 @@ export interface ClickFocusController {
  * 拖拽旋转与点击），对当前可选对象做射线检测，命中即把相机平滑聚焦到目标点、并在目标脚下显示**呼吸圆环标记**
  * （与动作 / 外观模块的聚焦环一致）；点击空处或 `Esc` 取消聚焦。
  *
- * 供非角色舞台的子模块（复杂地形与建筑 / 交互物）复用，与 `actor_stage.ts` 的点击聚焦语义保持一致。
- * 返回 `{update, dispose}`：`update(dt)` 驱动圆环呼吸，`dispose()` 释放监听与圆环资源。
+ * 列表和场景点击共用聚焦，`update(dt)` 跟随标记位置并同步取消聚焦，`dispose()` 释放监听和圆环。
  */
-export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusController => {
+export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusController<T> => {
     const input = getInputRegistry()
     const raycaster = new Raycaster()
     const ndc = new Vector2()
@@ -73,9 +74,11 @@ export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusCon
     options.scene.add(ring)
     let elapsed = 0
     const fallbackMarker = new Vector3()
+    let activeMarker: Vector3 | undefined
 
     const applyHit = (hit: ClickFocusHit<T>): void => {
         const marker = hit.marker ?? fallbackMarker.set(hit.point.x, 0, hit.point.z)
+        activeMarker = marker
         ring.position.set(marker.x, marker.y, marker.z)
         ring.scale.setScalar(hit.markerScale ?? 1)
         ring.visible = true
@@ -84,9 +87,15 @@ export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusCon
     }
 
     const clearFocus = (): void => {
+        activeMarker = undefined
         ring.visible = false
-        options.orbit.focusTo(null)
+        if (options.orbit.isFocused()) options.orbit.focusTo(null)
         options.onFocus(null)
+    }
+
+    const select = (hit: ClickFocusHit<T> | null): void => {
+        if (hit === null) clearFocus()
+        else applyHit(hit)
     }
 
     options.domElement.addEventListener('mousedown', (e: MouseEvent) => {
@@ -118,12 +127,13 @@ export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusCon
     }, {signal: events.signal})
 
     const update = (dt: number): void => {
-        if (!ring.visible) return
+        if (activeMarker === undefined) return
         /* 聚焦被外部取消（如 scene 统一 Esc）时同步隐藏标记环 */
         if (!options.orbit.isFocused()) {
-            ring.visible = false
+            clearFocus()
             return
         }
+        ring.position.copy(activeMarker)
         elapsed += dt
         ringMaterial.opacity = 0.55 + 0.3 * Math.sin(elapsed * FOCUS_RING_PULSE_FREQ * Math.PI * 2)
     }
@@ -135,5 +145,5 @@ export const setupClickFocus = <T>(options: ClickFocusOptions<T>): ClickFocusCon
         ringMaterial.dispose()
     }
 
-    return {update, dispose}
+    return {select, update, dispose}
 }

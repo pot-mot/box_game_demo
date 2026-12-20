@@ -283,10 +283,15 @@ export const AI_TERRAIN_FRICTION = 0.3
 /** 地形生成器 id（`GENERATORS`） */
 export const AI_TERRAIN_GENERATOR = 'fbm'
 
-/** 双方出生点 X 坐标（沿 X 轴对置） */
-export const AI_TEAM_SPAWN_X = 7
-/** 同性阵营单位沿 Z 轴间距（m） */
-export const AI_TEAM_SPAWN_Z_SPAN = 3
+/** 阵营出生区域中心到战场中心的距离（m）。 */
+export const AI_TEAM_SPAWN_RADIUS = 7
+/** 出生网格间距及距离地形边缘的余量（m）。 */
+export const AI_SPAWN_SPACING = 3
+/** 角色初始脚底离地高度与地形查询起点（m）。 */
+export const AI_SPAWN_CLEARANCE = 0.8
+export const AI_TERRAIN_QUERY_HEIGHT = 20
+export const AI_DEFAULT_FACTION_COUNT = 2
+export const AI_DEFAULT_FACTION_SIZE = 5
 /** AI 角色基础移速（m/s） */
 export const AI_CHARACTER_SPEED = 3.2
 /** AI 角色跳跃高度（m） */
@@ -298,6 +303,7 @@ export const AI_CHARACTER_MAX_HEALTH = 60
 export const AI_OBSTACLE_WALL_THICKNESS = 0.6
 export const AI_OBSTACLE_WALL_HEIGHT = 0.8
 export const AI_OBSTACLE_WALL_DEPTH = 20
+export const AI_OBSTACLE_WALL_FRICTION = 0.5
 
 /** AI 状态 HUD 刷新间隔（秒） */
 export const AI_HUD_REFRESH_INTERVAL = 0.2

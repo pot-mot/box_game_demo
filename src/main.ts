@@ -307,8 +307,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     // --- UI ---
-    /* play 模式不显示独立相机信息面板（相机角度并入 ~ 调试 HUD） */
-    const cameraInfoUpdate = mode === 'showcase' || mode === 'play' ? () => {} : setupCameraInfo(camera)
+    /* 独立相机读数面板仅用于骨骼动画编辑。 */
+    const cameraInfoUpdate = mode === 'bone_edit' ? setupCameraInfo(camera) : undefined
 
     // --- 存档（保存后立即下载为文件）---
     const exportSaveWorld = (): void => {
@@ -482,7 +482,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             }
 
             updateItemPreview(delta)
-            cameraInfoUpdate()
+            cameraInfoUpdate?.()
             input.getUpdater()()
         } catch (e) {
             console.warn('Frame update failed:', e)

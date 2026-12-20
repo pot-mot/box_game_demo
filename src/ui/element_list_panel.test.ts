@@ -42,7 +42,7 @@ const pressDelete = (): void => {
     window.dispatchEvent(new KeyboardEvent('keyup', {code: 'Delete'}))
 }
 
-describe('元素列表面板：Delete 删除', () => {
+describe('编辑模式实体列表', () => {
     beforeEach(() => {
         document.body.innerHTML = ''
         localStorage.clear()
@@ -67,10 +67,13 @@ describe('元素列表面板：Delete 删除', () => {
 
     it('每帧刷新徽章与行文本（阵营 / 倾向等变化即时同步）', async () => {
         const {source} = createFakeSource('character')
-        const update = setupElementListPanel([source])
+        const update = setupElementListPanel([source], {
+            debug: {setDebugVisible: () => {}, setDebugFocusedOnly: () => {}},
+        })
         source.panelInfo.push({id: 1, type: 'character', badgeLabel: 'F0', badgeColor: '#111111', rowText: 'old'})
         update()
         await nextTick()
+        expect(document.querySelector('.entity-sidebar #edit-debug-panel + #element-list-panel')).not.toBeNull()
         const row = document.querySelector<HTMLElement>('[data-id="1"]')!
         expect(row.children[0].textContent).toBe('F0')
         expect((row.children[0] as HTMLElement).style.background).not.toBe('')
@@ -91,5 +94,32 @@ describe('元素列表面板：Delete 删除', () => {
         setupElementListPanel([source])
         pressDelete()
         expect(removed).toEqual([])
+    })
+
+    it('共用折叠按钮，隐藏列表时清除悬停，展开后保留选择', async () => {
+        const {source, removed} = createFakeSource('character')
+        const update = setupElementListPanel([source])
+        source.panelInfo.push({id: 1, type: 'character', badgeLabel: 'F0', badgeColor: '#111111', rowText: '#1'})
+        update()
+        await nextTick()
+
+        const row = document.querySelector<HTMLElement>('[data-id="1"]')!
+        const toggle = document.querySelector<HTMLButtonElement>('[aria-controls="element-list-content"]')!
+        const list = document.querySelector<HTMLElement>('#element-list-content')!
+        row.dispatchEvent(new MouseEvent('mouseenter'))
+        toggle.click()
+        await nextTick()
+        expect(toggle.getAttribute('aria-expanded')).toBe('false')
+        expect(list.style.display).toBe('none')
+        pressDelete()
+        expect(removed).toEqual([])
+
+        source.select(1)
+        update()
+        toggle.click()
+        await nextTick()
+        expect(toggle.getAttribute('aria-expanded')).toBe('true')
+        expect(list.style.display).not.toBe('none')
+        expect(row.classList.contains('is-selected')).toBe(true)
     })
 })
