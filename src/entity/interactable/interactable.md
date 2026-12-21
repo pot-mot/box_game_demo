@@ -4,7 +4,7 @@
 
 ## 约定
 
-- 9 类交互物行为 + 信号联动 + 可破坏战斗集成 + 程序化网格 + 编辑面板；实现 `InteractionProvider`（见 `src/character/interaction/interaction.md`）。
+- 10 类交互物行为（新增 `ladder` 梯子，支持未放下时顶端踢落与顶/底端上下攀爬）+ 门/闸门单向约束（`oneWaySide` / `lockOpen`，开启后不可再关闭）与锁钥关系（`requiredKeyId` / `consumeKey` / `unlocked`）+ 宝箱预置战利品（`initialLoot`）+ 信号联动 + 可破坏战斗集成 + 程序化网格 + 编辑面板；实现 `InteractionProvider`（见 `src/character/interaction/interaction.md`）。
 - 可破坏道具按来源类别（`BreakableSource` = melee/ranged/explosion/roll）过滤：角色系统 `registerWorldDamageTargets` 注册提供者，近战/远程/爆炸/翻滚命中路径投递，行为侧按 `breakableBy` 决定是否扣血。
 - 外观经 `mesh_builder` 的 `add(geometry, material, ...)` 传入**共享表面材质**（`getSurfaceMaterial`）；行为层通过 `group.getObjectByName('door' | 'gate' | 'platform' | 'lid' | ...)` 取可动子节点。
 

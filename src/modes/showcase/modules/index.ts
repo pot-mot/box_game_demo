@@ -4,6 +4,7 @@ import {appearanceModule} from './appearance.ts'
 import {aiTerrainModule} from './ai_terrain.ts'
 import {groundingModule} from './grounding.ts'
 import {terrainModule} from './terrain.ts'
+import {castlePrefabsModule} from './castle_prefabs.ts'
 import {interactablesModule} from './interactables.ts'
 import {catalogModule} from './catalog.ts'
 import {inventoryModule} from './inventory.ts'
@@ -15,6 +16,7 @@ export const SHOWCASE_MODULES: readonly ShowcaseModule[] = [
     aiTerrainModule,
     groundingModule,
     terrainModule,
+    castlePrefabsModule,
     interactablesModule,
     catalogModule,
     inventoryModule,

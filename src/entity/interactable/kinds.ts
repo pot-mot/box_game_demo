@@ -2,7 +2,8 @@ import {ATTACK_SOURCE_KINDS, type AttackSourceKind} from '../../character/combat
 import type {StringLocaleKey} from '../../i18n/index.ts'
 
 /** 交互物类型 */
-export const INTERACTABLE_KINDS = [    'save_point',
+export const INTERACTABLE_KINDS = [
+    'save_point',
     'teleport',
     'switch',
     'push_door_single',
@@ -11,6 +12,7 @@ export const INTERACTABLE_KINDS = [    'save_point',
     'chest',
     'elevator',
     'breakable',
+    'ladder',
 ] as const
 
 export type InteractableKind = typeof INTERACTABLE_KINDS[number]
@@ -26,6 +28,7 @@ export const INTERACTABLE_LABELS: Record<InteractableKind, StringLocaleKey> = {
     chest: 'interactable.chest',
     elevator: 'interactable.elevator',
     breakable: 'interactable.breakable',
+    ladder: 'interactable.ladder',
 }
 
 export const isInteractableKind = (value: string): value is InteractableKind =>

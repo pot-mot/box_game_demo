@@ -27,8 +27,11 @@ export interface Footprint {
     readonly nodeId: string
     readonly minX: number
     readonly maxX: number
+    readonly minY: number
+    readonly maxY: number
     readonly minZ: number
     readonly maxZ: number
+    readonly allowOverlap?: boolean
 }
 
 export interface PlannedConnection {
@@ -70,6 +73,8 @@ const rotateDir = (dir: SlotDirection, q: number): SlotDirection => {
 interface MutableBounds {
     minX: number
     maxX: number
+    minY: number
+    maxY: number
     minZ: number
     maxZ: number
 }
@@ -77,6 +82,8 @@ interface MutableBounds {
 const emptyBounds = (): MutableBounds => ({
     minX: Number.POSITIVE_INFINITY,
     maxX: Number.NEGATIVE_INFINITY,
+    minY: Number.POSITIVE_INFINITY,
+    maxY: Number.NEGATIVE_INFINITY,
     minZ: Number.POSITIVE_INFINITY,
     maxZ: Number.NEGATIVE_INFINITY,
 })
@@ -84,6 +91,8 @@ const emptyBounds = (): MutableBounds => ({
 const unionBounds = (target: MutableBounds, other: Footprint): void => {
     target.minX = Math.min(target.minX, other.minX)
     target.maxX = Math.max(target.maxX, other.maxX)
+    target.minY = Math.min(target.minY, other.minY)
+    target.maxY = Math.max(target.maxY, other.maxY)
     target.minZ = Math.min(target.minZ, other.minZ)
     target.maxZ = Math.max(target.maxZ, other.maxZ)
 }
@@ -94,8 +103,11 @@ const rectFootprint = (
     yawQuarter: number,
     localMinX: number,
     localMaxX: number,
+    localMinY: number,
+    localMaxY: number,
     localMinZ: number,
     localMaxZ: number,
+    allowOverlap?: boolean,
 ): Footprint => {
     const corners: Array<[number, number]> = [
         [localMinX, localMinZ],
@@ -114,33 +126,51 @@ const rectFootprint = (
         minZ = Math.min(minZ, origin.z + rz)
         maxZ = Math.max(maxZ, origin.z + rz)
     }
-    return {nodeId, minX, maxX, minZ, maxZ}
+    return {
+        nodeId,
+        minX,
+        maxX,
+        minY: origin.y + localMinY,
+        maxY: origin.y + localMaxY,
+        minZ,
+        maxZ,
+        ...(allowOverlap === true ? {allowOverlap: true} : {}),
+    }
 }
 
-const areaFootprint = (nodeId: string, config: AreaConfig, origin: Vec3, yawQuarter: number): Footprint => {
+const areaFootprint = (nodeId: string, config: AreaConfig, origin: Vec3, yawQuarter: number, allowOverlap?: boolean): Footprint => {
     if (config.shape.kind === 'box') {
-        return rectFootprint(nodeId, origin, yawQuarter, -config.shape.width / 2, config.shape.width / 2, -config.shape.depth / 2, config.shape.depth / 2)
+        const hh = config.shape.height / 2
+        return rectFootprint(nodeId, origin, yawQuarter, -config.shape.width / 2, config.shape.width / 2, -hh, hh, -config.shape.depth / 2, config.shape.depth / 2, allowOverlap)
     }
     const r = config.shape.radius
-    return rectFootprint(nodeId, origin, yawQuarter, -r, r, -r, r)
+    const hh = config.shape.kind === 'cylinder' ? config.shape.height / 2 : r
+    return rectFootprint(nodeId, origin, yawQuarter, -r, r, -hh, hh, -r, r, allowOverlap)
 }
 
 const nodeFootprint = (node: DioramaNode, origin: Vec3, yawQuarter: number): Footprint | undefined => {
     if (node.kind === 'building') {
-        return rectFootprint(node.nodeId, origin, yawQuarter, 0, node.config.sizeX, 0, node.config.sizeZ)
+        return rectFootprint(node.nodeId, origin, yawQuarter, 0, node.config.sizeX, 0, node.config.sizeY, 0, node.config.sizeZ, node.allowOverlap)
     }
     if (node.kind === 'terrain') {
         const span = node.config.gridSize * node.config.cellSize
-        return rectFootprint(node.nodeId, origin, yawQuarter, 0, span, 0, span)
+        return rectFootprint(node.nodeId, origin, yawQuarter, 0, span, node.config.minHeight, Math.max(node.config.maxHeight, node.config.minHeight + 0.1), 0, span, true)
     }
     if (node.kind === 'area') {
-        return areaFootprint(node.nodeId, node.config, origin, yawQuarter)
+        return areaFootprint(node.nodeId, node.config, origin, yawQuarter, node.allowOverlap)
+    }
+    if (node.kind === 'slope_block') {
+        const s = node.config.size
+        return rectFootprint(node.nodeId, origin, yawQuarter, 0, s, 0, s, 0, s, node.allowOverlap)
     }
     return undefined
 }
 
+/** 3D AABB 严格相交判定（允许边界贴合与不同标高层的垂直叠放） */
 const overlaps = (a: Footprint, b: Footprint): boolean =>
-    a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
+    a.minX < b.maxX && a.maxX > b.minX &&
+    a.minY < b.maxY && a.maxY > b.minY &&
+    a.minZ < b.maxZ && a.maxZ > b.minZ
 
 const slotKey = (nodeId: string, slotId: string): string => `${nodeId}:${slotId}`
 
@@ -209,10 +239,11 @@ export const solveDioramaPlan = (
 
     walk(blueprint.nodes, rootOrigin, rootYaw)
 
-    /* 结构足迹重叠：地形作为基底不参与，建筑 / 区域互相校验 */
+    /* 结构足迹重叠（3D AABB）：地形与显式 allowOverlap 节点不参与互斥校验 */
     const solid = footprints.filter(f => {
+        if (f.allowOverlap === true) return false
         const node = nodes.find(planned => planned.node.nodeId === f.nodeId)?.node
-        return node?.kind === 'building' || node?.kind === 'area'
+        return node?.kind === 'building' || node?.kind === 'area' || node?.kind === 'slope_block'
     })
     for (let i = 0; i < solid.length; i++) {
         for (let j = i + 1; j < solid.length; j++) {

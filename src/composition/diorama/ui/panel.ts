@@ -15,7 +15,7 @@ import {INTERACTABLE_KINDS, INTERACTABLE_LABELS, type InteractableKind} from '..
 import {defaultInteractableConfig} from '../../../entity/interactable/constants.ts'
 import type {BuildingNode, ConnectionNode, DioramaBlueprint, DioramaContext, DioramaNode, DioramaOptions, AreaNode, PopulationRule} from '../types.ts'
 import {cloneBlueprint} from '../blueprint.ts'
-import {createDioramaBlueprint, DIORAMA_RECIPE_IDS} from '../recipes/index.ts'
+import {createDioramaBlueprint, DIORAMA_RECIPE_IDS, findDioramaRecipe} from '../recipes/index.ts'
 
 const DEFAULT_STEP = '0.01'
 
@@ -46,12 +46,14 @@ const createSection = (key: StringLocaleKey): HTMLElement => {
 const RECIPE_LABELS: Record<string, StringLocaleKey> = {
     fortress: 'diorama.recipe.fortress',
     dungeon: 'diorama.recipe.dungeon',
+    stormveil: 'diorama.recipe.stormveil',
 }
 
 const NODE_KIND_LABELS: Record<DioramaNode['kind'], StringLocaleKey> = {
     building: 'diorama.node.building',
     terrain: 'diorama.node.terrain',
     area: 'diorama.node.area',
+    slope_block: 'diorama.node.slope_block',
     connection: 'diorama.node.connection',
     group: 'diorama.node.group',
 }
@@ -251,7 +253,10 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     const recipeSelect = selectInput(
         DIORAMA_RECIPE_IDS.map(id => ({value: id, label: () => translate(RECIPE_LABELS[id] ?? 'diorama.recipe.fortress')})),
         DIORAMA_RECIPE_IDS[0] ?? '',
-        () => { recipeDirty = true },
+        () => {
+            recipeDirty = true
+            syncSizeBoundsForRecipe(recipeSelect.value, undefined)
+        },
         'diorama-recipe',
     )
     recipeRow.appendChild(recipeSelect)
@@ -268,6 +273,50 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     seedInput.addEventListener('change', () => { seedDirty = true })
     seedRow.appendChild(seedInput)
     el.appendChild(seedRow)
+
+    /* 可选三轴尺寸行（仅声明了 sizeBounds 的配方可见，自动应用最小/最大限制） */
+    const sizeBox = document.createElement('div')
+    sizeBox.id = 'diorama-size-box'
+    sizeBox.className = 'dc-row'
+    sizeBox.style.cssText = 'gap:var(--dc-space-1);display:none'
+    const makeAxisInput = (id: string, axis: string): HTMLInputElement => {
+        const wrap = document.createElement('label')
+        wrap.className = 'dc-label'
+        wrap.style.flex = '1'
+        const lbl = document.createElement('span')
+        lbl.textContent = axis
+        const input = createNumberInput({step: '1', value: '64', style: 'width:56px'})
+        input.id = id
+        input.addEventListener('input', () => { sizeDirty = true })
+        input.addEventListener('change', () => { sizeDirty = true })
+        wrap.append(lbl, input)
+        sizeBox.appendChild(wrap)
+        return input
+    }
+    const sizeXInput = makeAxisInput('diorama-size-x', 'X')
+    const sizeYInput = makeAxisInput('diorama-size-y', 'Y')
+    const sizeZInput = makeAxisInput('diorama-size-z', 'Z')
+    el.appendChild(sizeBox)
+
+    let sizeDirty = false
+    const syncSizeBoundsForRecipe = (recipeId: string, existing?: {readonly sizeX: number; readonly sizeY: number; readonly sizeZ: number}): void => {
+        const bounds = findDioramaRecipe(recipeId)?.sizeBounds
+        if (bounds === undefined) {
+            sizeBox.style.display = 'none'
+            return
+        }
+        sizeBox.style.display = ''
+        sizeXInput.min = String(bounds.min.sizeX)
+        sizeXInput.max = String(bounds.max.sizeX)
+        sizeYInput.min = String(bounds.min.sizeY)
+        sizeYInput.max = String(bounds.max.sizeY)
+        sizeZInput.min = String(bounds.min.sizeZ)
+        sizeZInput.max = String(bounds.max.sizeZ)
+        const src = existing ?? bounds.defaultSize
+        sizeXInput.value = String(src.sizeX)
+        sizeYInput.value = String(src.sizeY)
+        sizeZInput.value = String(src.sizeZ)
+    }
 
     const buttons = {
         container: document.createElement('div'),
@@ -1122,10 +1171,20 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
         const entity = selected()
         if (entity === undefined) return
         const seed = Number.parseInt(seedInput.value, 10)
-        const blueprint = createDioramaBlueprint(recipeSelect.value, Number.isFinite(seed) ? seed : 0)
+        const recipe = findDioramaRecipe(recipeSelect.value)
+        const size = recipe?.sizeBounds !== undefined
+            ? {
+                sizeX: Number.parseInt(sizeXInput.value, 10),
+                sizeY: Number.parseInt(sizeYInput.value, 10),
+                sizeZ: Number.parseInt(sizeZInput.value, 10),
+            }
+            : undefined
+        const blueprint = createDioramaBlueprint(recipeSelect.value, Number.isFinite(seed) ? seed : 0, size)
         if (blueprint === undefined) return
+        sizeDirty = false
         ctx.rebuild(entity.id, blueprint)
         bindEntity(entity)
+        syncSizeBoundsForRecipe(entity.blueprint.recipeId, entity.blueprint.size)
     })
 
     buttons.deleteBtn.addEventListener('click', () => {
@@ -1171,7 +1230,10 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
             } else if (!draftDirty && draft !== undefined && entity.blueprint !== syncedBlueprint) {
                 bindEntity(entity)
             }
-            if (!recipeDirty && document.activeElement !== recipeSelect) recipeSelect.value = entity.blueprint.recipeId
+            if (!recipeDirty && document.activeElement !== recipeSelect) {
+                recipeSelect.value = entity.blueprint.recipeId
+                if (!sizeDirty) syncSizeBoundsForRecipe(entity.blueprint.recipeId, entity.blueprint.size)
+            }
             if (!seedDirty && document.activeElement !== seedInput) seedInput.value = String(entity.seed)
             if (!blueprintDirty && document.activeElement !== blueprintText) {
                 blueprintText.value = JSON.stringify(draft ?? entity.blueprint, null, 2)

@@ -21,6 +21,36 @@ export const createInventory = (
 export const findStack = (inv: InventoryState, instanceId: string): ItemStack | undefined =>
     inv.stacks.find(s => s.instanceId === instanceId)
 
+/** 背包是否持有至少 count 件指定 defId 物品 */
+export const hasItem = (inv: InventoryState, defId: string, count = 1): boolean => {
+    if (defId.length === 0 || count <= 0) return false
+    let total = 0
+    for (const s of inv.stacks) {
+        if (s.defId === defId) total += s.count
+        if (total >= count) return true
+    }
+    return false
+}
+
+/** 按 defId 消耗指定数量物品（不足时返回 false 且不扣减） */
+export const consumeItemByDefId = (inv: InventoryState, defId: string, count = 1): boolean => {
+    if (!hasItem(inv, defId, count)) return false
+    let remaining = count
+    for (let i = inv.stacks.length - 1; i >= 0 && remaining > 0; i--) {
+        const s = inv.stacks[i]
+        if (s.defId !== defId) continue
+        if (s.count > remaining) {
+            s.count -= remaining
+            remaining = 0
+        } else {
+            remaining -= s.count
+            clearEquipmentSlot(inv, s.instanceId)
+            inv.stacks.splice(i, 1)
+        }
+    }
+    return true
+}
+
 export interface AddItemResult {
     ok: boolean
     instanceId?: string

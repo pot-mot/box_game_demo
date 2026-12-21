@@ -6,8 +6,9 @@
 
 已实现：
 
-- 蓝图节点：`building` / `terrain` / `area` / `connection` / `group`。
-- 布局求解：组变换叠加、建筑 / 地形 / 区域足迹、槽位与连接端点、重叠诊断。
+- 蓝图节点：`building` / `terrain` / `area` / `slope_block` / `connection`（含 `corridor` / `stairs` / `flying_buttress`） / `group`。
+- 布局求解：组变换叠加、**3D AABB 足迹**（支持不同标高层垂直叠放与 `allowOverlap`）、槽位与连接端点、重叠诊断。
+- 参数化配方：`DioramaRecipe` 支持声明三轴 `sizeBounds`（`min` / `defaultSize` / `max`）与对外世界接驳口 `externalPortals`；已内置类史东薇尔城配方 `stormveil`（最小 `64×36×64`，默认 `112×56×128`，最大 `176×80×176`，底层经 `building_generator` 统一 3D 体素画布 `stormveil_castle` 动态拼接节点、铺设 45° `slope_block` 主坡道并执行双轨真实 3D 体素连通性校验 + 锁钥进度闭环校验，同时向「箱庭游玩」提供 `getStormveilVerifiedPaths` 3D 调试折线）。
 - 规则式人口：确定性种子、最小间距、避开建筑 / 区域足迹、数量上限。
 - 实体创建：经各实体公开端口创建建筑世界、地形、区域、箱子、交互物、掉落物、角色、自由道具。
 - 归属索引：按 `type + runtimeId` 记录；`building_generator` 的 runtimeId 即建筑世界 id。
@@ -37,7 +38,8 @@ composition/diorama/
 ├── recipes/
 │   ├── index.ts        # 配方注册表
 │   ├── fortress.ts     # 示例配方：台地 + 平房 + 主楼 + 廊桥
-│   └── dungeon.ts      # 复杂地牢：不规则房间 / 多层 / 门闸 / 升降梯
+│   ├── dungeon.ts      # 复杂地牢：不规则房间 / 多层 / 门闸 / 升降梯
+│   └── stormveil/      # 类史东薇尔城：统一 3D 体素画布装配、锁钥拓扑验证与开箱即玩人口
 └── ui/panel.ts         # 箱庭属性面板
 ```
 
@@ -120,9 +122,9 @@ interface DioramaBlueprint {
 
 ## 常量与上限
 
-- `MAX_DIORAMA_NODES = 64`
-- `MAX_POPULATION_RULES = 64`
-- `MAX_POPULATION_TOTAL = 256`
+- `MAX_DIORAMA_NODES = 256`
+- `MAX_POPULATION_RULES = 256`
+- `MAX_POPULATION_TOTAL = 512`
 - 人口规则未给 `count` 且给 `density` 时，按分区面积 / 16 估算数量。
 
 ## 测试

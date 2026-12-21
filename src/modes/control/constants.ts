@@ -49,6 +49,8 @@ export const PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR = 14
 /** 玩家相机距离范围 */
 export const PLAYER_CAMERA_MIN_DISTANCE = 1
 export const PLAYER_CAMERA_MAX_DISTANCE = 30
+/** 玩家第一人称相机相对身体中心的眼高偏移（米） */
+export const PLAYER_FIRST_PERSON_EYE_OFFSET = 0.55
 
 /** 取消聚焦后回到玩家跟随的最长过渡时间（秒）：玩家持续移动时也保证过渡结束 */
 export const PLAYER_CAMERA_RETURN_MAX_TIME = 1.5

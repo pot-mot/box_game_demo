@@ -72,6 +72,18 @@ export const materializeDiorama = (
                 refs.push({type: 'area', runtimeId: added.id})
                 break
             }
+            case 'slope_block': {
+                if (ports.slopeBlock === undefined) {
+                    diagnostics.push(warning('materialize.slopeBlock', '斜面块端口不可用，已跳过', node.nodeId))
+                    break
+                }
+                const halfAngle = (planned.yawQuarter * Math.PI / 2) / 2
+                const quat = {x: 0, y: Math.sin(halfAngle), z: 0, w: Math.cos(halfAngle)}
+                const added = ports.slopeBlock.add(node.config, planned.origin.x, planned.origin.y, planned.origin.z, quat)
+                ports.ownership.set({type: 'slope_block', runtimeId: added.id}, ownerOf(node.nodeId))
+                refs.push({type: 'slope_block', runtimeId: added.id})
+                break
+            }
             case 'group':
                 break
             case 'connection':
@@ -101,6 +113,26 @@ export const materializeDiorama = (
                 width: connection.node.width ?? 2,
                 material: connection.node.material,
                 railing: connection.node.railing,
+            }
+        } else if (connection.node.connectionKind === 'flying_buttress') {
+            const dirQuarter = dirQuarterOf(to.x - from.x, to.z - from.z)
+            if (dirQuarter === undefined) {
+                diagnostics.push(warning('materialize.buttressAxis', '飞扶壁端点在对角线上，已跳过', connection.node.nodeId))
+                continue
+            }
+            const span = Math.max(3, Math.round(Math.hypot(to.x - from.x, to.z - from.z)) + 1)
+            const rise = Math.max(0, Math.round(to.y - from.y))
+            spec = {
+                kind: 'flying_buttress',
+                ox: from.x,
+                oy: from.y,
+                oz: from.z,
+                dirQuarter,
+                span,
+                rise,
+                width: connection.node.width ?? 2,
+                material: connection.node.material,
+                trimMaterial: 'slate',
             }
         } else {
             const dirQuarter = dirQuarterOf(to.x - from.x, to.z - from.z)

@@ -48,6 +48,7 @@ src/modes/showcase/
     ├── appearance.ts  # 装备与外观图鉴
     ├── ai_terrain.ts  # AI 行为 × 复杂地形
     ├── terrain.ts     # 复杂地形与建筑
+    ├── castle_prefabs.ts # 城堡预制结构图鉴（11 类预制结构 + 15 材质 + 13 装饰 + Socket/锚点线框）
     ├── interactables.ts # 交互物交互效果
     ├── catalog.ts     # 全物品图鉴
     └── inventory.ts   # 背包与格子交互

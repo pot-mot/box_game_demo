@@ -15,6 +15,28 @@ import type {CharacterSupportState} from './support.ts'
  */
 export type BodyState = Readonly<Record<string, string>>
 
+/** 角色击败后的掉落物条目 */
+export interface CharacterDropEntry {
+    readonly defId: string
+    readonly count: number
+    /** 掉落概率 0..1（缺省 = 1 必掉） */
+    readonly chance?: number
+}
+
+/** 角色攀爬梯子的运行期状态（不入档；state 为唯一真源） */
+export interface LadderClimbState {
+    readonly x: number
+    readonly z: number
+    readonly bottomY: number
+    readonly topY: number
+    readonly facingYaw: number
+    readonly exitTopX: number
+    readonly exitTopZ: number
+    readonly exitBottomX: number
+    readonly exitBottomZ: number
+    readonly speed: number
+}
+
 export interface CharacterConfig {
     speed: number
     jumpHeight: number
@@ -38,6 +60,8 @@ export interface CharacterConfig {
     flightEnabled?: boolean
     /** 体力基础配置（缺省 = 常量默认值；有效消耗 / 恢复再乘装备修正） */
     stamina?: StaminaConfig
+    /** 击败后掉落物品列表（缺省无掉落） */
+    drops?: readonly CharacterDropEntry[]
 }
 
 /** 状态机数据：只存数据，不存状态机逻辑对象 */
@@ -94,13 +118,17 @@ export interface CharacterTimersState {
     knockdownFallDirX: number
     knockdownFallDirZ: number
     knockdownFallAngle: number
+    /** 死亡掉落物是否已生成（防重复掉落） */
+    dropsSpawned?: boolean
 }
 
-/** 交互悬停目标 */
+/** 交互悬停目标与攀爬状态 */
 export interface CharacterInteractionState {
     active: boolean
     targetX: number
     targetZ: number
+    /** 正在攀爬梯子时的运行期参数（不入档） */
+    ladder?: LadderClimbState
 }
 
 /**

@@ -25,6 +25,7 @@ import {setupBuildingGenerator} from './entity/building_generator/world.ts'
 import {setupDioramas} from './composition/diorama/world.ts'
 import {setupSlopeBlocks} from './entity/slope_block/physics/world.ts'
 import {setupInteractables} from './entity/interactable/index.ts'
+import {LADDER_CLIMB_SPEED} from './entity/interactable/constants.ts'
 import {createItemModel} from './modes/play/inventory_ui/silhouette.ts'
 import {setupItemEntities} from './entity/item/index.ts'
 import {setupHakoniwa} from './modes/play/hakoniwa.ts'
@@ -42,6 +43,7 @@ import {setupEditMode} from './modes/edit'
 import type {EditModeController} from './modes/edit'
 import {setupPlayMode} from './modes/play'
 import type {PlayModeController} from './modes/play'
+import {setupDioramaPlayMode, type DioramaPlayModeController} from './modes/diorama_play'
 import {setupShowcaseMode} from './modes/showcase'
 import type {ShowcaseModeController} from './modes/showcase'
 import {setupBoneEditMode} from './modes/bone_edit'
@@ -125,6 +127,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         interactable: interactables,
         item: itemEntities,
         character: characterSystem,
+        slopeBlock: slopeBlocks,
     }, {parseBlueprint: parseDioramaBlueprintJson})
 
     // 注册 body provider
@@ -190,13 +193,25 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         }
     }
 
-    // --- 模式控制器（编辑/游玩/展示/骨骼动画）---
+    // --- 模式控制器（编辑/游玩/箱庭游玩/展示/骨骼动画）---
+    const isPlayLike = mode === 'play' || mode === 'diorama_play'
     let editMode: EditModeController | undefined
     let playMode: PlayModeController | undefined
+    let dioramaPlayMode: DioramaPlayModeController | undefined
     let showcaseMode: ShowcaseModeController | undefined
     let boneEditMode: BoneEditModeController | undefined
-    /* 展示模式退出（返回启动屏）后置位，终止本 RAF 循环，新循环由再次 startGame 启动 */
-    let showcaseExited = false
+    /* 退出当前模式返回启动屏后置位，终止本 RAF 循环，新循环由再次 startGame 启动 */
+    let modeExited = false
+
+    const exitToStartup = (): void => {
+        modeExited = true
+        dioramaPlayMode?.dispose()
+        hakoniwa?.dispose()
+        viewportEvents.abort()
+        renderer.domElement.remove()
+        renderer.dispose()
+        showStartup()
+    }
 
     if (mode === 'edit') {
         editMode = setupEditMode(camera, renderer, scene, systems, allTerrainSources, terrainSource, building, excludeFromBackground, characterSystem, {
@@ -204,19 +219,26 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             dioramaIdToEntityId: (dioramaId) => dioramas.getAll().find(entity => entity.dioramaId === dioramaId)?.id,
         })
     } else if (mode === 'play') {
-        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner)
+        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
+    } else if (mode === 'diorama_play') {
+        /* 箱庭游玩默认使用戏剧光照凸显哥特城堡氛围 */
+        selectLighting(renderer, 'dramatic')
+        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
+        dioramaPlayMode = setupDioramaPlayMode({
+            scene,
+            camera,
+            renderer,
+            dioramas,
+            characterSystem,
+            playMode,
+            clearWorld,
+            signal: viewportEvents.signal,
+        })
     } else if (mode === 'showcase') {
         /* 展示模式：复用共享渲染器与单 RAF 循环，自建独立展示场景 */
         showcaseMode = setupShowcaseMode({
             renderer,
-            onExit: () => {
-                showcaseExited = true
-                /* 销毁本次装配的渲染器与画布，避免重现启动屏/再次进入模式时叠加残留 */
-                viewportEvents.abort()
-                renderer.domElement.remove()
-                renderer.dispose()
-                showStartup()
-            },
+            onExit: exitToStartup,
         })
     } else {
         /* 骨骼动画编辑模式：复用主场景，物理冻结，仅编辑骨骼节点/段与动画轨道 */
@@ -224,17 +246,52 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
+    const hakoniwa = isPlayLike ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
     interactables.setHooks({
         onSavePoint: () => {
             const state = collectWorldState(systemsByType, allTerrainSources, mode, camera.position, camera.rotation, undefined, ownership)
-            if (mode === 'play' && hakoniwa !== undefined) {
+            if (isPlayLike && hakoniwa !== undefined) {
                 state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...hakoniwa.getSaveData()}}
             }
             cacheSaveData(state)
         },
         onOpenChest: (e) => hakoniwa?.openChest(e),
         onTeleport: (e) => hakoniwa?.onTeleport(e),
+        hasKey: (keyDefId) => hakoniwa === undefined ? true : hakoniwa.hasKey(keyDefId),
+        consumeKey: (keyDefId) => hakoniwa === undefined ? true : hakoniwa.consumeKey(keyDefId),
+        onUseLadder: (e, direction) => {
+            if (e.config.kind !== 'ladder') return
+            const yaw = e.group.rotation.y
+            /* 梯子局部 +Z 指向梯前空间（角色面向 -Z 贴梯攀爬，到达顶部向前 -Z 跨上平台） */
+            const frontX = Math.sin(yaw)
+            const frontZ = Math.cos(yaw)
+            const climbOffset = 0.55
+            const facingYaw = Math.atan2(-frontX, -frontZ)
+            characterSystem.startPlayerLadderClimb({
+                x: e.base.x + frontX * climbOffset,
+                z: e.base.z + frontZ * climbOffset,
+                bottomY: e.base.y,
+                topY: e.base.y + e.config.climbHeight,
+                facingYaw,
+                exitTopX: e.base.x - frontX * 0.9,
+                exitTopZ: e.base.z - frontZ * 0.9,
+                exitBottomX: e.base.x + frontX * 0.9,
+                exitBottomZ: e.base.z + frontZ * 0.9,
+                speed: LADDER_CLIMB_SPEED,
+            }, direction === 'up' ? 'bottom' : 'top')
+        },
+    })
+    characterSystem.setOnCharacterDeath((entity) => {
+        const drops = entity.state.config.drops
+        if (drops === undefined || drops.length === 0) return
+        const pos = entity.body.translation()
+        for (let i = 0; i < drops.length; i++) {
+            const drop = drops[i]
+            const chance = drop.chance ?? 1
+            if (chance < 1 && Math.random() > chance) continue
+            const offset = i * 0.35
+            itemEntities.drop(drop.defId, drop.count, pos.x + offset, pos.y + 0.35, pos.z)
+        }
     })
     characterSystem.registerWorldDamageTargets(interactables.collectBreakableTargets)
 
@@ -245,7 +302,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             if (id !== undefined) interactables.activate(id)
         })
     }
-    if (mode === 'play') {
+    if (isPlayLike) {
         playMode?.registerInteractionProvider(interactables)
         playMode?.registerInteractionProvider(itemEntities)
     }
@@ -347,8 +404,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             cached?.data.modeInfo,
             ownership,
         )
-        /* play 模式的背包 / 传送点数据并入 modeInfo.play */
-        if (mode === 'play' && hakoniwa !== undefined) {
+        /* play / diorama_play 模式的背包 / 传送点数据并入 modeInfo.play */
+        if (isPlayLike && hakoniwa !== undefined) {
             state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...hakoniwa.getSaveData()}}
         }
         cacheSaveData(state)
@@ -385,10 +442,10 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     // --- 设置面板（右上角齿轮） ---
     setupSettingsPanel(
         () => openOperationsPanel(mode),
-        mode === 'showcase' ? () => showcaseMode?.exit() : undefined,
-        mode === 'play' ? () => hakoniwa?.teleportToNearestSavePoint() : undefined,
-        mode === 'edit' || mode === 'play' ? exportSaveWorld : undefined,
-        mode === 'edit' || mode === 'showcase' ? preset => selectLighting(renderer, preset) : undefined,
+        mode === 'showcase' ? () => showcaseMode?.exit() : mode === 'diorama_play' ? exitToStartup : undefined,
+        isPlayLike ? () => hakoniwa?.teleportToNearestSavePoint() : undefined,
+        mode === 'edit' || isPlayLike ? exportSaveWorld : undefined,
+        mode === 'edit' || mode === 'showcase' || mode === 'diorama_play' ? preset => selectLighting(renderer, preset) : undefined,
     )
 
     // --- 单 RAF 循环 ---
@@ -399,17 +456,18 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     let simTime = 0
 
     const tick = (time: number): void => {
-        /* 展示模式已退出（返回启动屏）：终止本循环，不再排队下一帧 */
-        if (showcaseExited) return
+        /* 当前模式已退出（返回启动屏）：终止本循环，不再排队下一帧 */
+        if (modeExited) return
         const delta = Math.min((time - lastTime) / 1000, MAX_DT)
         lastTime = time
 
         try {
-            const simActive = mode === 'play' || executing
+            const playSimActive = mode === 'play' || (mode === 'diorama_play' && dioramaPlayMode?.getViewMode() === 'first_person')
+            const simActive = playSimActive || executing
             const pendingSteps = editMode?.execute.pendingSteps() ?? 0
             const stepActive = pendingSteps > 0 && !executing
 
-            if (mode === 'play') {
+            if (playSimActive) {
                 /* 固定 1/60 物理步 + 滞后一拍渲染插值：帧间隔只决定本帧步数（0..MAX），
                  * 游戏时间轴（状态机 / 计时器 / 动画）全部按物理步推进 */
                 playMode?.sampleInput()
@@ -495,6 +553,13 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             } else if (mode === 'bone_edit') {
                 /* 骨骼动画编辑模式：物理冻结，推进视窗交互与时间轴 */
                 boneEditMode?.updater(delta)
+            } else if (mode === 'diorama_play') {
+                if (dioramaPlayMode?.getViewMode() === 'overview') {
+                    dioramaPlayMode.renderOverview(delta)
+                } else {
+                    playMode?.renderUpdate(delta)
+                    hakoniwa?.updater(delta)
+                }
             } else {
                 /* play 模式：物理已在固定步循环推进，此处只做渲染侧更新（相机 / HUD） */
                 playMode?.renderUpdate(delta)

@@ -25,6 +25,14 @@ const MATERIAL_LABELS: Record<SurfaceMaterialId, StringLocaleKey> = {
     rusty_iron: 'material.rusty_iron',
     tile: 'material.tile',
     cloth: 'material.cloth',
+    dark_stone: 'material.dark_stone',
+    mossy_stone: 'material.mossy_stone',
+    cracked_brick: 'material.cracked_brick',
+    slate: 'material.slate',
+    aged_wood: 'material.aged_wood',
+    wrought_iron: 'material.wrought_iron',
+    gilded_stone: 'material.gilded_stone',
+    banner_cloth: 'material.banner_cloth',
 }
 
 const props = defineProps<{

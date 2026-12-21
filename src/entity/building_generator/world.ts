@@ -9,7 +9,19 @@ import {chunkCoordOf, chunkKey, chunkLocalOf, getBlock, parseChunkKey, setBlock 
 import {decodeWorldChunks, encodeWorldChunks} from './grid/world_codec.ts'
 import {generateBuilding, type BlockWriter} from './generators/structures.ts'
 import {buildingAnchors} from './generators/anchors.ts'
-import {corridor, dougong, floorSlab, pillar, pitchedRoof, spiralStairs, stairs} from './generators/architecture.ts'
+import {
+    corridor,
+    crenellationWall,
+    dougong,
+    floorSlab,
+    flyingButtress,
+    gothicSpire,
+    pillar,
+    pitchedRoof,
+    pointedArchOpening,
+    spiralStairs,
+    stairs,
+} from './generators/architecture.ts'
 import {createWorldMeshRenderer, type WorldMeshRenderer} from './render/chunk_renderer.ts'
 import {createPropMesh, disposePropMesh} from './render/prop_mesh.ts'
 import {createBoxOutline, hideBoxOutline, setBoxOutline} from './render/overlay.ts'
@@ -257,6 +269,18 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
                 break
             case 'floor_slab':
                 floorSlab(writer, spec.ox, spec.oy, spec.oz, spec.sizeX, spec.sizeZ, spec.material)
+                break
+            case 'pointed_arch':
+                pointedArchOpening(writer, spec.cx, spec.by, spec.cz, spec.spanAxis, spec.width, spec.height, spec.depth, spec.frameMaterial)
+                break
+            case 'crenellation_wall':
+                crenellationWall(writer, spec.ox, spec.oy, spec.oz, spec.dirQuarter, spec.length, spec.height, spec.thickness, spec.material, spec.trimMaterial)
+                break
+            case 'flying_buttress':
+                flyingButtress(writer, spec.ox, spec.oy, spec.oz, spec.dirQuarter, spec.span, spec.rise, spec.width, spec.material, spec.trimMaterial)
+                break
+            case 'gothic_spire':
+                gothicSpire(writer, spec.ox, spec.oy, spec.oz, spec.sizeX, spec.sizeZ, spec.height, spec.material, spec.trimMaterial)
                 break
         }
         refreshRowText(world)

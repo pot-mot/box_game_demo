@@ -34,6 +34,7 @@ type CoreLocale = {
     'startup.subtitle': string
     'startup.mode.edit': string
     'startup.mode.play': string
+    'startup.mode.diorama_play': string
     'startup.mode.showcase': string
     'startup.mode.bone_edit': string
     'startup.import_label': string
@@ -154,6 +155,7 @@ type CoreLocale = {
     'diorama.node.building': string
     'diorama.node.terrain': string
     'diorama.node.area': string
+    'diorama.node.slope_block': string
     'diorama.node.connection': string
     'diorama.node.group': string
     'diorama.rule.character': string
@@ -166,6 +168,24 @@ type CoreLocale = {
     'diorama.panel.invalid_json': string
     'diorama.recipe.fortress': string
     'diorama.recipe.dungeon': string
+    'diorama.recipe.stormveil': string
+    'diorama_play.title': string
+    'diorama_play.view_overview': string
+    'diorama_play.view_first_person': string
+    'diorama_play.regenerate_random': string
+    'diorama_play.config': string
+    'diorama_play.apply_regenerate': string
+    'diorama_play.preset_compact': string
+    'diorama_play.preset_default': string
+    'diorama_play.preset_grand': string
+    'diorama_play.hint_overview': string
+    'diorama_play.hint_first_person': string
+    'diorama_play.min_size_hint': (x: string, y: string, z: string) => string
+    'diorama_play.show_paths': string
+    'diorama_play.legend_main': string
+    'diorama_play.legend_parkour': string
+    'diorama_play.legend_key_lock': string
+    'diorama_play.legend_shortcut': string
 
     /* ── 操作设置面板 ── */
     'input.operations_title': string

@@ -32,6 +32,12 @@ export interface PlayModeController {
     renderUpdate: (dt: number) => void
     /** 注册交互目标提供者（交互物 / 掉落物等系统） */
     registerInteractionProvider: (provider: InteractionProvider) => void
+    /** 启用 / 禁用玩家输入与相机（用于箱庭游玩在全局浏览 / 第一人称间切换） */
+    setControlEnabled?: (enabled: boolean) => void
+    /** 切换第一人称 / 第三人称玩家跟随视角 */
+    setFirstPerson?: (firstPerson: boolean) => void
+    /** 重置死亡检测状态（重新生成箱庭后避免旧死亡画面残留） */
+    resetDeathState?: () => void
 }
 
 /** 游玩和可操控展示场景共用玩家输入、战斗、交互、镜头和状态条。 */
@@ -135,7 +141,15 @@ export const setupPlayPlayer = (
         }
     }
 
-    return {orbit: playerControl, sampleInput, fixedUpdate, renderUpdate, registerInteractionProvider: interaction.registerProvider}
+    return {
+        orbit: playerControl,
+        sampleInput,
+        fixedUpdate,
+        renderUpdate,
+        registerInteractionProvider: interaction.registerProvider,
+        setControlEnabled: playerControl.setEnabled,
+        setFirstPerson: playerControl.setFirstPerson,
+    }
 }
 
 export const setupPlayMode = (
@@ -146,12 +160,13 @@ export const setupPlayMode = (
     _terrainSources: TerrainContext[],
     characterSystem: CharacterEntitySystem,
     boxSpawner: SpawnBoxCallback,
+    options: {readonly signal?: AbortSignal} = {},
 ): PlayModeController => {
     characterSystem.setAIEnabled(true)
     characterSystem.activateAI()
     characterSystem.registerBoxSpawner(boxSpawner)
 
-    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem)
+    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: options.signal})
     const cameraDir = new Vector3()
     const healthBarUpdate = setupHealthBars(
         scene,
@@ -265,5 +280,14 @@ export const setupPlayMode = (
         }
     }
 
-    return {...controller, renderUpdate}
+    const resetDeathState = (): void => {
+        hadPlayer = false
+        playerDied = false
+    }
+
+    options.signal?.addEventListener('abort', () => {
+        debugHud.setVisible(false)
+    }, {once: true})
+
+    return {...controller, renderUpdate, resetDeathState}
 }

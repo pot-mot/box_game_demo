@@ -3,6 +3,8 @@ import type {BuildingConfig} from '../validation.ts'
 import {corridor, dougong, floorSlab, pillar, pitchedRoof, spiralStairs, stairs} from './architecture.ts'
 import {writeDungeon} from './dungeon.ts'
 import {generateRoomBuildingLayout, writeRoomBuilding, HOUSE_ROOM_OPTIONS, TOWER_ROOM_OPTIONS, RUIN_ROOM_OPTIONS} from './rooms.ts'
+import {CASTLE_PREFAB_GENERATORS} from './castle_prefabs/index.ts'
+import {writeStormveilComposite} from './stormveil_castle/index.ts'
 
 /** 体素写入器（生成器以局部坐标写入） */
 export interface BlockWriter {
@@ -167,6 +169,8 @@ const RECIPES: Record<string, GeneratorFn> = {
     bridge: bridgeRecipe,
     great_hall: greatHall,
     keep,
+    ...CASTLE_PREFAB_GENERATORS,
+    stormveil_castle: writeStormveilComposite,
 }
 /** 可用建筑配方 id 列表 */
 export const BUILDING_RECIPE_IDS: readonly string[] = Object.keys(RECIPES)

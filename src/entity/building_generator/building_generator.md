@@ -31,7 +31,7 @@
 
 | 文件 | 职责 |
 |------|------|
-| `ids.ts` | `SURFACE_MATERIAL_IDS = ['rock','soil','brick','wood','rusty_iron','tile','cloth']`；id↔体素索引（0 = 空） |
+| `ids.ts` | `SURFACE_MATERIAL_IDS`（15 种：既有 7 种 + 末尾追加 8 种哥特城堡材质 `dark_stone` / `mossy_stone` / `cracked_brick` / `slate` / `aged_wood` / `wrought_iron` / `gilded_stone` / `banner_cloth`）；id↔体素索引（0 = 空） |
 | `defs.ts` | 每种材质的底色 / 粗糙度 / 金属度 / 图案种类 |
 | `patterns.ts` | 程序化图案绘制（噪声 / 砖缝 / 木纹 / 瓷砖格 / 织物 / 锈斑），固定种子保证可复现 |
 | `textures.ts` | `buildSurfaceTexture(id)`：每种材质一张可平铺 `CanvasTexture`（`RepeatWrapping` + `NearestFilter` + 无 mipmap） |
@@ -171,7 +171,9 @@
 
 在体素系统之上提供楼梯、旋转楼梯、斗拱、斜屋顶、走道/廊桥、支柱等可复用结构原语，供配方与笔刷预制体组合使用。
 
-- **结构原语**（`generators/architecture.ts`）：`BlockWriter` 只有轴对齐 `set/clear`，所有旋转/镜像在结构函数内部做坐标变换；统一辅助 `rotateQuarter(x, z, q)`（局部 (x,z) 绕原点顺时针 q×90°）。函数：`stairs`（每级 `rise=1`）、`spiralStairs`（极坐标逐格、半径随高增大）、`pillar`、`dougong`（柱顶交错木构）、`pitchedRoof`（双坡、檐口外扩 1 格成飞檐）、`corridor`（两点曼哈顿折线走道，跨沟壑自动补支柱至调用方给定地面高度）、`floorSlab`。
+- **结构原语**（`generators/architecture.ts`）：`BlockWriter` 只有轴对齐 `set/clear`，所有旋转/镜像在结构函数内部做坐标变换；统一辅助 `rotateQuarter(x, z, q)`（局部 (x,z) 绕原点顺时针 q×90°）。函数：`stairs`、`spiralStairs`、`pillar`、`dougong`、`pitchedRoof`、`corridor`、`floorSlab`，以及哥特扩展原语 `pointedArchOpening`、`crenellationWall`、`flyingButtress`、`gothicSpire`、`weatheringErode`。
+- **城堡参数化预制结构库**（`generators/castle_prefabs/`）：11 类标志性史东薇尔结构（`cliff_base` / `gatehouse` / `rampart` / `bell_tower` / `rooftop_ward` / `cliff_walkway` / `courtyard` / `dark_wing` / `chapel` / `boss_citadel` / `undercroft_exit`），以 `castle_<id>` 注册到 `RECIPES` 并产出标准 Socket、语义锚点与哥特装饰道具（`props/kinds.ts` 扩展至 13 种）。
+- **类史东薇尔城整体配方**（`generators/stormveil_castle/`，注册名 `stormveil_castle`，支持单世界轴长放宽至 `BUILDING_MAX_AXIS_SIZE = 192`）：在统一 `Uint8Array` 3D 体素画布（含 `slopeMask` 斜面保护掩码与 `ladderShaftMask` 梯井保护掩码）内由动态紧致宏格节点图拼接海崖基座与哥特建筑群，自动铺设精准 45° `slope_block` 斜面块与靠墙爬梯，并经双轨真实 3D 体素寻路（步行轨全局 BFS + A* / 跑酷跳跃轨 A*）及自动修路兜底确保 100% 连通，同时向 `anchors.ts` 与 `types/index.ts` 公开布局与已验证 3D 路径折线。
 - **配方**（`generators/structures.ts`，`generateBuilding` 未知配方回退 `house`）：顶层配方共 12 种，包含 `house` / `tower` / `wall` / `platform` / `ruin` / `tree` / `stairs` / `spiral_stairs` / `bridge` / `great_hall` / `keep` / `dungeon`；新配方自动出现在编辑面板与笔刷下拉。
 - **地牢配方**（`generators/dungeon.ts`）：程序化不规则房间 / 地板高度 / 墙体 / 天花板 / 廊道 / 楼梯 / 门洞 / 升降梯竖井 / 旋转楼梯；布局可由 `generateDungeonLayout(config)` 读取，供箱庭组合层生成交互物锚点。
     - **严格按配置尺寸生成**：`sizeX` / `sizeZ` 独立生效（不再压成正方形、不再夹取 24..48），`sizeY` 决定层数与墙高上限；房间边距按尺寸自适应。

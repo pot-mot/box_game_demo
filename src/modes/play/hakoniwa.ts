@@ -8,6 +8,8 @@ import type {EquipSlot, InventoryState} from '../../inventory/types.ts'
 import {
     equipStack,
     canEquipStack,
+    hasItem,
+    consumeItemByDefId,
     inventoryFromSave,
     inventoryToSave,
     moveStack,
@@ -30,6 +32,10 @@ export interface HakoniwaSystems {
     openChest: (e: InteractableEntity) => void
     /** 交互传送点：解锁并打开地图 / 传送选点 */
     onTeleport: (e: InteractableEntity) => void
+    /** 校验玩家背包是否持有指定钥匙物品 */
+    hasKey: (keyDefId: string) => boolean
+    /** 消耗一把指定钥匙并刷新背包面板 */
+    consumeKey: (keyDefId: string) => boolean
     /** 脱困：传送至最近存档点（无存档点则回退最近已解锁传送点） */
     teleportToNearestSavePoint: () => boolean
     dispose: () => void
@@ -198,11 +204,20 @@ export const setupHakoniwa = (
         knownTeleports: [...knownTeleports],
     })
 
+    const hasKey = (keyDefId: string): boolean => hasItem(inventory, keyDefId, 1)
+    const consumeKey = (keyDefId: string): boolean => {
+        const ok = consumeItemByDefId(inventory, keyDefId, 1)
+        if (ok) panel.refresh()
+        return ok
+    }
+
     return {
         updater,
         getSaveData,
         openChest,
         onTeleport,
+        hasKey,
+        consumeKey,
         teleportToNearestSavePoint,
         dispose: () => {
             unbindTab()

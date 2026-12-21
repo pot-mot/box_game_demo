@@ -11,6 +11,7 @@ const sourceOf = (ports: DioramaPorts, ref: OwnedRef): EntityInfoSource | undefi
         case 'interactable': return ports.interactable
         case 'item': return ports.item
         case 'building_generator': return ports.building
+        case 'slope_block': return ports.slopeBlock
         default: return undefined
     }
 }

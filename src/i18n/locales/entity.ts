@@ -143,6 +143,7 @@ export type EntityLocale = {
     'interactable.chest': string
     'interactable.elevator': string
     'interactable.breakable': string
+    'interactable.ladder': string
     'breakable_source.melee': string
     'breakable_source.ranged': string
     'breakable_source.explosion': string
@@ -154,6 +155,9 @@ export type EntityLocale = {
     'interact.prompt.switch_on': string
     'interact.prompt.door_close': string
     'interact.prompt.door_open': string
+    'interact.prompt.door_one_way_blocked': string
+    'interact.prompt.door_locked': (keyName: string) => string
+    'interact.prompt.door_unlock': (keyName: string) => string
     'interact.prompt.gate_close': string
     'interact.prompt.gate_open': string
     'interact.prompt.chest_open': string
@@ -161,6 +165,9 @@ export type EntityLocale = {
     'interact.prompt.elevator_up': string
     'interact.prompt.elevator_stop': string
     'interact.prompt.elevator_run': string
+    'interact.prompt.ladder_kick_down': string
+    'interact.prompt.ladder_climb_up': string
+    'interact.prompt.ladder_climb_down': string
     'interact.prompt.pickup': (name: string) => string
     'interact.prompt.pickup_full': (name: string) => string
 
@@ -172,6 +179,14 @@ export type EntityLocale = {
     'material.rusty_iron': string
     'material.tile': string
     'material.cloth': string
+    'material.dark_stone': string
+    'material.mossy_stone': string
+    'material.cracked_brick': string
+    'material.slate': string
+    'material.aged_wood': string
+    'material.wrought_iron': string
+    'material.gilded_stone': string
+    'material.banner_cloth': string
     'material.area_water': string
     'material.area_air': string
     'material.area_force_field': string
@@ -179,6 +194,15 @@ export type EntityLocale = {
     'prop.window': string
     'prop.fence': string
     'prop.lantern': string
+    'prop.gothic_window': string
+    'prop.spire_finial': string
+    'prop.balustrade': string
+    'prop.brazier': string
+    'prop.wall_torch': string
+    'prop.tattered_banner': string
+    'prop.iron_cage': string
+    'prop.scaffold': string
+    'prop.barrel_stack': string
     'recipe.house': string
     'recipe.tower': string
     'recipe.wall': string
@@ -191,6 +215,18 @@ export type EntityLocale = {
     'recipe.great_hall': string
     'recipe.keep': string
     'recipe.dungeon': string
+    'recipe.castle_cliff_base': string
+    'recipe.castle_gatehouse': string
+    'recipe.castle_rampart': string
+    'recipe.castle_bell_tower': string
+    'recipe.castle_rooftop_ward': string
+    'recipe.castle_cliff_walkway': string
+    'recipe.castle_courtyard': string
+    'recipe.castle_dark_wing': string
+    'recipe.castle_chapel': string
+    'recipe.castle_boss_citadel': string
+    'recipe.castle_undercroft_exit': string
+    'recipe.stormveil_castle': string
 
     /* ── 地形生成器 ── */
     'terrain_gen.fbm': string
@@ -340,6 +376,7 @@ export const entityZh: EntityLocale = {
     'interactable.chest': '箱子',
     'interactable.elevator': '升降梯',
     'interactable.breakable': '可破坏道具',
+    'interactable.ladder': '梯子',
     'breakable_source.melee': '近战',
     'breakable_source.ranged': '远程',
     'breakable_source.explosion': '爆炸',
@@ -351,6 +388,9 @@ export const entityZh: EntityLocale = {
     'interact.prompt.switch_on': '开启',
     'interact.prompt.door_close': '关门',
     'interact.prompt.door_open': '开门',
+    'interact.prompt.door_one_way_blocked': '无法从这一侧打开',
+    'interact.prompt.door_locked': (keyName) => `需要 ${keyName}`,
+    'interact.prompt.door_unlock': (keyName) => `使用 ${keyName} 开启`,
     'interact.prompt.gate_close': '关闭闸门',
     'interact.prompt.gate_open': '开启闸门',
     'interact.prompt.chest_open': '打开箱子',
@@ -358,6 +398,9 @@ export const entityZh: EntityLocale = {
     'interact.prompt.elevator_up': '上升',
     'interact.prompt.elevator_stop': '停止',
     'interact.prompt.elevator_run': '运行',
+    'interact.prompt.ladder_kick_down': '踢落梯子',
+    'interact.prompt.ladder_climb_up': '向上攀爬',
+    'interact.prompt.ladder_climb_down': '向下攀爬',
     'interact.prompt.pickup_full': (name) => `背包空间不足，重试拾取 ${name}`,
     'interact.prompt.pickup': (name) => `拾取 ${name}`,
 
@@ -369,6 +412,14 @@ export const entityZh: EntityLocale = {
     'material.rusty_iron': '锈铁',
     'material.tile': '瓷砖',
     'material.cloth': '布料',
+    'material.dark_stone': '深灰城石',
+    'material.mossy_stone': '苔藓岩',
+    'material.cracked_brick': '残损砖石',
+    'material.slate': '哥特石板瓦',
+    'material.aged_wood': '朽木',
+    'material.wrought_iron': '锻铁',
+    'material.gilded_stone': '鎏金浮雕石',
+    'material.banner_cloth': '残红战旗',
     'material.area_water': '水',
     'material.area_air': '空气',
     'material.area_force_field': '力场',
@@ -376,6 +427,15 @@ export const entityZh: EntityLocale = {
     'prop.window': '窗',
     'prop.fence': '栅栏',
     'prop.lantern': '灯笼',
+    'prop.gothic_window': '尖拱花窗',
+    'prop.spire_finial': '尖塔饰顶',
+    'prop.balustrade': '残破石栏',
+    'prop.brazier': '锻铁火盆',
+    'prop.wall_torch': '壁挂火把',
+    'prop.tattered_banner': '破损战旗',
+    'prop.iron_cage': '悬吊铁笼',
+    'prop.scaffold': '木脚手架',
+    'prop.barrel_stack': '木桶补给堆',
     'recipe.house': '平房',
     'recipe.tower': '塔楼',
     'recipe.wall': '城墙',
@@ -388,6 +448,18 @@ export const entityZh: EntityLocale = {
     'recipe.great_hall': '大殿',
     'recipe.keep': '主楼',
     'recipe.dungeon': '地下城',
+    'recipe.castle_cliff_base': '断崖岩台基座',
+    'recipe.castle_gatehouse': '正门关隘',
+    'recipe.castle_rampart': '城墙马道段',
+    'recipe.castle_bell_tower': '哥特钟塔',
+    'recipe.castle_rooftop_ward': '屋顶跑酷民居',
+    'recipe.castle_cliff_walkway': '悬崖飞扶壁栈道',
+    'recipe.castle_courtyard': '围合庭院广场',
+    'recipe.castle_dark_wing': '幽暗内城回廊',
+    'recipe.castle_chapel': '破败礼拜堂',
+    'recipe.castle_boss_citadel': '制高点王座主殿',
+    'recipe.castle_undercroft_exit': '后山地下密道',
+    'recipe.stormveil_castle': '类史东薇尔城（整体）',
 
     /* ── 地形生成器 ── */
     'terrain_gen.fbm': 'FBM 噪声',
@@ -537,6 +609,7 @@ export const entityEn: EntityLocale = {
     'interactable.chest': 'Chest',
     'interactable.elevator': 'Elevator',
     'interactable.breakable': 'Breakable Prop',
+    'interactable.ladder': 'Ladder',
     'breakable_source.melee': 'Melee',
     'breakable_source.ranged': 'Ranged',
     'breakable_source.explosion': 'Explosion',
@@ -548,6 +621,9 @@ export const entityEn: EntityLocale = {
     'interact.prompt.switch_on': 'Turn on',
     'interact.prompt.door_close': 'Close door',
     'interact.prompt.door_open': 'Open door',
+    'interact.prompt.door_one_way_blocked': 'Does not open from this side',
+    'interact.prompt.door_locked': (keyName) => `Requires ${keyName}`,
+    'interact.prompt.door_unlock': (keyName) => `Unlock with ${keyName}`,
     'interact.prompt.gate_close': 'Close gate',
     'interact.prompt.gate_open': 'Open gate',
     'interact.prompt.chest_open': 'Open chest',
@@ -555,6 +631,9 @@ export const entityEn: EntityLocale = {
     'interact.prompt.elevator_up': 'Ascend',
     'interact.prompt.elevator_stop': 'Stop',
     'interact.prompt.elevator_run': 'Run',
+    'interact.prompt.ladder_kick_down': 'Kick down ladder',
+    'interact.prompt.ladder_climb_up': 'Climb up',
+    'interact.prompt.ladder_climb_down': 'Climb down',
     'interact.prompt.pickup_full': (name) => `Inventory full. Retry picking up ${name}`,
     'interact.prompt.pickup': (name) => `Pick up ${name}`,
 
@@ -566,6 +645,14 @@ export const entityEn: EntityLocale = {
     'material.rusty_iron': 'Rusty Iron',
     'material.tile': 'Tile',
     'material.cloth': 'Cloth',
+    'material.dark_stone': 'Dark Stone',
+    'material.mossy_stone': 'Mossy Stone',
+    'material.cracked_brick': 'Cracked Brick',
+    'material.slate': 'Gothic Slate',
+    'material.aged_wood': 'Aged Wood',
+    'material.wrought_iron': 'Wrought Iron',
+    'material.gilded_stone': 'Gilded Stone',
+    'material.banner_cloth': 'Banner Cloth',
     'material.area_water': 'Water',
     'material.area_air': 'Air',
     'material.area_force_field': 'Force Field',
@@ -573,6 +660,15 @@ export const entityEn: EntityLocale = {
     'prop.window': 'Window',
     'prop.fence': 'Fence',
     'prop.lantern': 'Lantern',
+    'prop.gothic_window': 'Gothic Window',
+    'prop.spire_finial': 'Spire Finial',
+    'prop.balustrade': 'Stone Balustrade',
+    'prop.brazier': 'Iron Brazier',
+    'prop.wall_torch': 'Wall Torch',
+    'prop.tattered_banner': 'Tattered Banner',
+    'prop.iron_cage': 'Hanging Cage',
+    'prop.scaffold': 'Wood Scaffold',
+    'prop.barrel_stack': 'Barrel Stack',
     'recipe.house': 'House',
     'recipe.tower': 'Tower',
     'recipe.wall': 'Wall',
@@ -585,6 +681,18 @@ export const entityEn: EntityLocale = {
     'recipe.great_hall': 'Great Hall',
     'recipe.keep': 'Keep',
     'recipe.dungeon': 'Dungeon',
+    'recipe.castle_cliff_base': 'Cliff Base',
+    'recipe.castle_gatehouse': 'Main Gatehouse',
+    'recipe.castle_rampart': 'Castle Rampart',
+    'recipe.castle_bell_tower': 'Gothic Bell Tower',
+    'recipe.castle_rooftop_ward': 'Rooftop Ward',
+    'recipe.castle_cliff_walkway': 'Cliff Walkway',
+    'recipe.castle_courtyard': 'Inner Courtyard',
+    'recipe.castle_dark_wing': 'Dark Interior Wing',
+    'recipe.castle_chapel': 'Ruined Chapel',
+    'recipe.castle_boss_citadel': 'Throne Citadel',
+    'recipe.castle_undercroft_exit': 'Undercroft Exit',
+    'recipe.stormveil_castle': 'Stormveil Composite',
 
     /* ── Terrain generators ── */
     'terrain_gen.fbm': 'FBM Noise',

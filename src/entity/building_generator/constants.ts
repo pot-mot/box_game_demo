@@ -28,8 +28,8 @@ export const BUILDING_CONFIG_DEFAULTS = {
     sizeY: 5,
     sizeZ: 8,
 }
-/** 建筑生成器允许的最大单轴尺寸（防止误操作生成超大网格） */
-export const BUILDING_MAX_AXIS_SIZE = 64
+/** 建筑生成器允许的最大单轴尺寸（支持大型组合城堡箱庭统一体素世界） */
+export const BUILDING_MAX_AXIS_SIZE = 192
 /** 建造笔刷：按下 / 抬起超过此像素视为拖拽（旋转视角）而非点击放置 */
 export const BRUSH_CLICK_THRESHOLD = 5
 /** 区域填充单次操作的体素上限（防止误操作生成超大网格） */

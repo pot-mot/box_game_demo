@@ -131,20 +131,36 @@ const INTERACTABLE_BASE_SHAPE = {
     size: z.tuple([z.number(), z.number(), z.number()]).default([0.5, 0.5, 0.5]),
     channel: z.string().default(''),
 }
+const DOOR_LOCK_SHAPE = {
+    oneWaySide: z.enum(['+z', '-z']).optional().catch(undefined),
+    lockOpen: z.boolean().optional().catch(undefined),
+    requiredKeyId: z.string().optional().catch(undefined),
+    consumeKey: z.boolean().optional().catch(undefined),
+}
+const ChestLootEntrySchema = z.object({
+    defId: z.string().min(1),
+    count: z.number().int().positive().default(1),
+})
 const InteractableConfigSchema = z.discriminatedUnion('kind', [
     z.object({kind: z.literal('save_point'), ...INTERACTABLE_BASE_SHAPE, name: z.string().default('篝火')}),
     z.object({kind: z.literal('teleport'), ...INTERACTABLE_BASE_SHAPE, name: z.string().default('传送点')}),
     z.object({kind: z.literal('switch'), ...INTERACTABLE_BASE_SHAPE, mode: z.enum(['toggle', 'momentary']).catch('toggle')}),
-    z.object({kind: z.literal('push_door_single'), ...INTERACTABLE_BASE_SHAPE, hingeQuarter: z.number().int().min(0).max(3).default(0)}),
-    z.object({kind: z.literal('push_door_double'), ...INTERACTABLE_BASE_SHAPE, hingeQuarter: z.number().int().min(0).max(3).default(0)}),
-    z.object({kind: z.literal('gate'), ...INTERACTABLE_BASE_SHAPE, travel: z.number().default(2.4), speed: z.number().default(2)}),
-    z.object({kind: z.literal('chest'), ...INTERACTABLE_BASE_SHAPE, capacity: z.number().int().default(12)}),
+    z.object({kind: z.literal('push_door_single'), ...INTERACTABLE_BASE_SHAPE, ...DOOR_LOCK_SHAPE, hingeQuarter: z.number().int().min(0).max(3).default(0)}),
+    z.object({kind: z.literal('push_door_double'), ...INTERACTABLE_BASE_SHAPE, ...DOOR_LOCK_SHAPE, hingeQuarter: z.number().int().min(0).max(3).default(0)}),
+    z.object({kind: z.literal('gate'), ...INTERACTABLE_BASE_SHAPE, ...DOOR_LOCK_SHAPE, travel: z.number().default(2.4), speed: z.number().default(2)}),
+    z.object({kind: z.literal('chest'), ...INTERACTABLE_BASE_SHAPE, capacity: z.number().int().default(12), initialLoot: z.array(ChestLootEntrySchema).optional().catch(undefined)}),
     z.object({kind: z.literal('elevator'), ...INTERACTABLE_BASE_SHAPE, travel: z.number().default(4), speed: z.number().default(1.2)}),
     z.object({
         kind: z.literal('breakable'),
         ...INTERACTABLE_BASE_SHAPE,
         health: z.number().default(30),
         breakableBy: z.array(z.enum(BREAKABLE_SOURCES)).catch(['melee', 'roll']).default(['melee', 'roll']),
+    }),
+    z.object({
+        kind: z.literal('ladder'),
+        ...INTERACTABLE_BASE_SHAPE,
+        climbHeight: z.number().positive().default(5),
+        initiallyDeployed: z.boolean().default(true),
     }),
 ]).catch({
     kind: 'breakable',
@@ -180,6 +196,7 @@ const SavableInteractable = z.object({
     progress: z.number().min(0).max(1).catch(0).default(0),
     target: z.number().min(0).max(1).catch(0).default(0),
     on: z.boolean().default(false),
+    unlocked: z.boolean().optional().catch(undefined),
     container: InventorySaveSchema,
     health: z.number().default(1),
     owner: OwnerSchema,
@@ -291,9 +308,14 @@ const CharacterConfigInner = z.object({
     aiBlockDuration: z.number().positive().optional().catch(undefined),
     /* 冷却必须为正：0 会让举盾窗口在同一帧内无限续期，退化为持续举盾（即本属性要解决的「持盾不攻击」） */
     aiBlockCooldown: z.number().positive().optional().catch(undefined),
-    /* 飞行开关 / 体力配置：非法值安全回退 undefined（运行时用默认），不抛错 */
+    /* 飞行开关 / 体力配置 / 击败掉落：非法值安全回退 undefined（运行时用默认），不抛错 */
     flightEnabled: z.boolean().optional().catch(undefined),
     stamina: StaminaConfigSchema,
+    drops: z.array(z.object({
+        defId: z.string().min(1),
+        count: z.number().int().positive().default(1),
+        chance: z.number().min(0).max(1).optional().catch(undefined),
+    })).optional().catch(undefined),
 })
 
 /** character config 默认值（供外层 .default() 使用） */
@@ -332,6 +354,7 @@ const DIORAMA_NODE_BASE = {
     nodeId: z.string().min(1),
     position: Vec3,
     yawQuarter: z.number().int().min(0).max(3).default(0),
+    allowOverlap: z.boolean().optional(),
 }
 
 const DioramaNodeSchema: z.ZodType<DioramaNode> = z.lazy(() => z.discriminatedUnion('kind', [
@@ -352,9 +375,14 @@ const DioramaNodeSchema: z.ZodType<DioramaNode> = z.lazy(() => z.discriminatedUn
         config: AreaConfigSchema.default(DEFAULT_AREA_CONFIG),
     }),
     z.object({
+        kind: z.literal('slope_block'),
+        ...DIORAMA_NODE_BASE,
+        config: SlopeBlockConfigSchema,
+    }),
+    z.object({
         kind: z.literal('connection'),
         ...DIORAMA_NODE_BASE,
-        connectionKind: z.enum(['stairs', 'corridor']),
+        connectionKind: z.enum(['stairs', 'corridor', 'flying_buttress']),
         fromNodeId: z.string().min(1),
         fromSlotId: z.string().min(1),
         toNodeId: z.string().min(1),
@@ -413,10 +441,27 @@ const PopulationRuleSchema: z.ZodType<PopulationRule> = z.discriminatedUnion('ki
     }),
 ])
 
+const DioramaSizeSpecSchema = z.object({
+    sizeX: z.number().int().positive(),
+    sizeY: z.number().int().positive(),
+    sizeZ: z.number().int().positive(),
+}).optional().catch(undefined)
+
+const DioramaExternalPortalSchema = z.object({
+    id: z.string().min(1),
+    role: z.enum(['entry', 'exit_lower', 'exit_side']),
+    position: Vec3,
+    dir: z.enum(['+x', '-x', '+z', '-z']),
+    width: z.number().positive(),
+    targetHint: z.string().optional(),
+})
+
 const DioramaBlueprintSchema: z.ZodType<DioramaBlueprint> = z.object({
     version: z.number().int().positive().default(1),
     recipeId: z.string().default(''),
     seed: z.number().default(0),
+    size: DioramaSizeSpecSchema,
+    externalPortals: z.array(DioramaExternalPortalSchema).optional().catch(undefined),
     nodes: z.array(DioramaNodeSchema).default([]),
     population: z.array(PopulationRuleSchema).default([]),
 })

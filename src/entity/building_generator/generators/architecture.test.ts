@@ -1,5 +1,19 @@
 import {describe, it, expect} from 'vitest'
-import {stairs, spiralStairs, pitchedRoof, corridor, dougong, pillar, rotateQuarter, floorSlab} from './architecture.ts'
+import {
+    stairs,
+    spiralStairs,
+    pitchedRoof,
+    corridor,
+    dougong,
+    pillar,
+    rotateQuarter,
+    floorSlab,
+    pointedArchOpening,
+    crenellationWall,
+    flyingButtress,
+    gothicSpire,
+    weatheringErode,
+} from './architecture.ts'
 import type {BlockWriter} from './structures.ts'
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
 
@@ -70,5 +84,57 @@ describe('建筑结构原语', () => {
         const {writer, blocks} = recorder()
         floorSlab(writer, 0, 0, 0, 3, 3, 'rock')
         expect(blocks.size).toBe(9)
+    })
+
+    it('哥特尖拱在实墙上开出尖顶通道并生成框边', () => {
+        const {writer, blocks} = recorder()
+        for (let x = -3; x <= 3; x++) {
+            for (let y = 0; y <= 6; y++) writer.set(x, y, 0, 'dark_stone')
+        }
+        pointedArchOpening(writer, 0, 0, 0, 'x', 4, 5, 1, 'gilded_stone')
+        expect(blocks.has('0,0,0')).toBe(false)
+        expect(blocks.has('0,3,0')).toBe(false)
+        expect(blocks.get('0,5,0')).toBe('gilded_stone')
+    })
+
+    it('锯齿垛口城墙生成交替垛头与马道', () => {
+        const {writer, blocks} = recorder()
+        crenellationWall(writer, 0, 0, 0, 0, 6, 4, 3, 'dark_stone', 'cracked_brick')
+        expect(blocks.has('0,5,0')).toBe(true)
+        expect(blocks.has('1,5,0')).toBe(false)
+        expect(blocks.has('2,5,0')).toBe(true)
+    })
+
+    it('飞扶壁跨越高度并保持连续阶面', () => {
+        const {writer, blocks} = recorder()
+        flyingButtress(writer, 0, 2, 0, 0, 6, 4, 1, 'dark_stone', 'slate')
+        expect(blocks.get('0,2,0')).toBe('slate')
+        expect(blocks.get('5,6,0')).toBe('slate')
+    })
+
+    it('哥特尖塔屋顶逐层收尖并带锻铁顶尖', () => {
+        const {writer, blocks} = recorder()
+        gothicSpire(writer, 0, 6, 0, 5, 5, 6, 'slate', 'dark_stone')
+        expect(blocks.get('2,13,2')).toBe('wrought_iron')
+        expect(blocks.get('-1,6,0')).toBe('dark_stone')
+    })
+
+    it('风化侵蚀算子只作用于候选列表且结果确定性', () => {
+        const run = (): Map<string, SurfaceMaterialId> => {
+            const {writer, blocks} = recorder()
+            const candidates: Array<readonly [number, number, number]> = []
+            for (let x = 0; x < 40; x++) {
+                writer.set(x, 0, 0, 'dark_stone')
+                candidates.push([x, 0, 0])
+            }
+            writer.set(99, 0, 0, 'dark_stone')
+            weatheringErode(writer, candidates, 42, 0.5)
+            return blocks
+        }
+        const a = run()
+        const b = run()
+        expect([...a.entries()]).toEqual([...b.entries()])
+        expect(a.get('99,0,0')).toBe('dark_stone')
+        expect(a.size).toBeLessThan(41)
     })
 })

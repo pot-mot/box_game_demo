@@ -49,12 +49,34 @@ describe('箱庭布局求解', () => {
         expect(node!.yawQuarter).toBe(1)
     })
 
-    it('建筑足迹重叠报错', () => {
+    it('建筑足迹重叠报错（同高度层）', () => {
         const plan = solveDioramaPlan(blueprintWith([
             houseNode('a', [0, 0, 0], 0),
             houseNode('b', [4, 0, 0], 0),
         ]))
         expect(plan.diagnostics.some(item => item.code === 'plan.overlap')).toBe(true)
+    })
+
+    it('垂直分层叠放不视为足迹重叠（3D AABB）', () => {
+        const plan = solveDioramaPlan(blueprintWith([
+            houseNode('lower', [0, 0, 0], 0),
+            houseNode('upper', [0, 5, 0], 0),
+        ]))
+        expect(plan.diagnostics.some(item => item.code === 'plan.overlap')).toBe(false)
+    })
+
+    it('斜面块节点纳入 3D 足迹校验', () => {
+        const plan = solveDioramaPlan(blueprintWith([
+            {
+                kind: 'slope_block',
+                nodeId: 'ramp',
+                position: [0, 0, 0],
+                yawQuarter: 0,
+                config: {size: 4, axis: 'x', material: 'dark_stone'},
+            },
+            houseNode('above', [0, 4, 0], 0),
+        ]))
+        expect(plan.diagnostics.some(item => item.code === 'plan.overlap')).toBe(false)
     })
 
     it('连接端点解析到槽位', () => {

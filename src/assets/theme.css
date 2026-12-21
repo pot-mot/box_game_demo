@@ -43,6 +43,12 @@
     --dc-danger: #b03030;
     --dc-info: #3f5f93;
 
+    /* ── 连通路径调试色（与 3D 折线叠加层同源） ── */
+    --dc-path-main: #22d3ee;
+    --dc-path-parkour: #facc15;
+    --dc-path-key-lock: #f97316;
+    --dc-path-shortcut: #e879f9;
+
     /* ── 字体 ── */
     --dc-font-display: Georgia, 'Times New Roman', 'Songti SC', 'SimSun', serif;
     --dc-font-body: system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif;

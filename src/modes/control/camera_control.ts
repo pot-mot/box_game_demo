@@ -73,6 +73,8 @@ export interface CameraControlOptions {
     readonly panEnabled?: boolean
     /** 是否允许滚轮缩放（缺省 true） */
     readonly zoomEnabled?: boolean
+    /** 可选最大观察距离（缺省 CAMERA_ORBIT_MAX_DISTANCE = 45；箱庭全局浏览等大尺度场景可放宽） */
+    readonly maxDistance?: number
     /** 释放所有窗口级监听（缺省不释放，随模式生命周期存续） */
     readonly signal?: AbortSignal
 }
@@ -86,6 +88,7 @@ export const createCameraControl = (
 ): CameraControl => {
     const keyboardFreeFlight = options.keyboardFreeFlight ?? true
     const panEnabled = options.panEnabled ?? true
+    const maxDistance = options.maxDistance ?? CAMERA_ORBIT_MAX_DISTANCE
     let zoomEnabled = options.zoomEnabled ?? true
     let enabled = true
 
@@ -163,14 +166,14 @@ export const createCameraControl = (
         if (focusPoint !== null || returning) return
         distance = Math.min(
             Math.max(distance * Math.exp(wheelDelta * CAMERA_ORBIT_WHEEL_SENSITIVITY), CAMERA_ORBIT_MIN_DISTANCE),
-            CAMERA_ORBIT_MAX_DISTANCE,
+            maxDistance,
         )
     }
 
     const setDistance = (next: number): void => {
         /* 与 zoomBy 同门控：聚焦 / 回归过渡期间不直接改距离，避免打断自动取景 */
         if (focusPoint !== null || returning) return
-        distance = Math.min(Math.max(next, CAMERA_ORBIT_MIN_DISTANCE), CAMERA_ORBIT_MAX_DISTANCE)
+        distance = Math.min(Math.max(next, CAMERA_ORBIT_MIN_DISTANCE), maxDistance)
         /* 直接设定（如子模块初始化取景）应立即可见，不参与平滑 */
         renderDistance = distance
     }

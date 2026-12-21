@@ -296,6 +296,18 @@ const ITEM_SPECS: readonly ItemSpec[] = [
         id: 'key_rusted', name: '锈蚀钥匙', category: 'key', icon: 'item-key', shape: ['#'],
         dropSize: [0.2, 0.2, 0.2], description: '可以开启某处锁闭的门',
     },
+    {
+        id: 'key_stormveil_rusty', name: '史东薇尔锈蚀门匙', category: 'key', icon: 'item-key', shape: ['#'],
+        dropSize: [0.22, 0.22, 0.22], description: '城墙暗室遗留的厚重铁匙，可开启内城锁闭的门',
+    },
+    {
+        id: 'key_stormveil_tower', name: '钟塔旧钥匙', category: 'key', icon: 'item-key', shape: ['#'],
+        dropSize: [0.22, 0.22, 0.22], description: '开启钟塔与内城藏宝室的黄铜钥匙',
+    },
+    {
+        id: 'key_stormveil_undercroft', name: '王座密道钥匙', category: 'key', icon: 'item-key', shape: ['#'],
+        dropSize: [0.24, 0.24, 0.24], description: '击败城堡之主所得，可开启王座后方通往崖底的地下密道',
+    },
 ] as const
 
 export const ITEM_DEFS: readonly ItemDef[] = ITEM_SPECS.map(spec => ({
@@ -405,6 +417,9 @@ const ITEM_NAME_KEYS: Record<string, StringLocaleKey> = {
     consumable_flask: 'item.consumable_flask.name',
     material_stone: 'item.material_stone.name',
     key_rusted: 'item.key_rusted.name',
+    key_stormveil_rusty: 'item.key_stormveil_rusty.name',
+    key_stormveil_tower: 'item.key_stormveil_tower.name',
+    key_stormveil_undercroft: 'item.key_stormveil_undercroft.name',
 }
 
 /** 物品 id → 本地化描述键（未知 id 回退数据 `description`） */
@@ -489,6 +504,9 @@ const ITEM_DESC_KEYS: Record<string, StringLocaleKey> = {
     consumable_flask: 'item.consumable_flask.desc',
     material_stone: 'item.material_stone.desc',
     key_rusted: 'item.key_rusted.desc',
+    key_stormveil_rusty: 'item.key_stormveil_rusty.desc',
+    key_stormveil_tower: 'item.key_stormveil_tower.desc',
+    key_stormveil_undercroft: 'item.key_stormveil_undercroft.desc',
 }
 
 /** 物品本地化显示名（未知 id 回退数据 `name`，未知 def 回退 id 文本由调用方处理） */

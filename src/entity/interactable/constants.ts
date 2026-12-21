@@ -13,6 +13,7 @@ export const INTERACTABLE_DEFAULT_SIZE: Record<InteractableKind, [number, number
     chest: [1.0, 0.8, 0.7],
     elevator: [2.0, 0.25, 2.0],
     breakable: [0.8, 0.8, 0.8],
+    ladder: [0.8, 5.0, 0.2],
 }
 
 /** 各类型的默认材质 */
@@ -26,6 +27,7 @@ export const INTERACTABLE_DEFAULT_MATERIAL: Record<InteractableKind, SurfaceMate
     chest: 'wood',
     elevator: 'rusty_iron',
     breakable: 'brick',
+    ladder: 'aged_wood',
 }
 
 /** 默认配置工厂（编辑期生成 / 存档回退用）。
@@ -44,12 +46,16 @@ export const defaultInteractableConfig = (kind: InteractableKind): InteractableC
         case 'chest': return {...base, kind, capacity: 12}
         case 'elevator': return {...base, kind, travel: 4, speed: 1.2}
         case 'breakable': return {...base, kind, health: 30, breakableBy: ['melee', 'roll']}
+        case 'ladder': return {...base, kind, climbHeight: 5, initiallyDeployed: true}
     }
 }
 
-/** 门 / 闸门 / 升降梯的动作速度（进度/秒） */
+/** 门 / 闸门 / 升降梯 / 梯子展开的动作速度（进度/秒） */
 export const DOOR_OPEN_SPEED = 1.6
 export const GATE_DEFAULT_SPEED = 2
+export const LADDER_DEPLOY_SPEED = 2.5
+/** 角色攀爬梯子时的垂直移动速度（米/秒） */
+export const LADDER_CLIMB_SPEED = 3.2
 /** 开关瞬时模式的保持时间（秒） */
 export const SWITCH_MOMENTARY_HOLD = 1.5
 /** 可破坏道具被翻滚破坏时每次造成的伤害 */

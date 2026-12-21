@@ -79,6 +79,11 @@ const validateNode = (node: DioramaNode, diagnostics: DioramaDiagnostic[]): void
                 diagnostics.push(error('node.area.size', '区域半径必须为正', {nodeId: node.nodeId}))
             }
             break
+        case 'slope_block':
+            if (!Number.isInteger(node.config.size) || node.config.size <= 0) {
+                diagnostics.push(error('node.slope.size', '斜面块尺寸必须为正整数', {nodeId: node.nodeId}))
+            }
+            break
         case 'connection':
             break
         case 'group':

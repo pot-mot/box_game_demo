@@ -157,6 +157,7 @@ export const collectWorldState = (
                 progress: entry.progress,
                 target: entry.target,
                 on: entry.on,
+                ...(entry.unlocked !== undefined ? {unlocked: entry.unlocked} : {}),
                 container: entry.container,
                 health: entry.health,
                 ...(entry.id === undefined
@@ -263,6 +264,7 @@ export const collectWorldState = (
                     /* 飞行开关 / 体力基础配置（写实际值；旧代码读到缺字段安全回退默认） */
                     flightEnabled: e.state.config.flightEnabled === true,
                     ...(e.state.config.stamina !== undefined ? {stamina: e.state.config.stamina} : {}),
+                    ...(e.state.config.drops !== undefined && e.state.config.drops.length > 0 ? {drops: e.state.config.drops} : {}),
                 },
                 health: e.state.combat.health,
                 position: [bodyPos.x, bodyPos.y - halfH, bodyPos.z],

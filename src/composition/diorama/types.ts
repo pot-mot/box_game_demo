@@ -12,16 +12,44 @@ import type {BoxEntityContext} from '../../entity/box/types/index.ts'
 import type {InteractableConfig, InteractableContext} from '../../entity/interactable/types.ts'
 import type {ItemEntityContext} from '../../entity/item/types.ts'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
+import type {SlopeBlockConfig} from '../../entity/slope_block/validation.ts'
+import type {SlopeBlockContext} from '../../entity/slope_block/types.ts'
 import type {SurfaceMaterialId} from '../../render/materials/index.ts'
 import type {OwnershipStore} from '../../types/ownership_store.ts'
 
 /** 蓝图格式版本（与存档格式版本解耦） */
 export const DIORAMA_BLUEPRINT_VERSION = 1
 
-/** 节点 / 人口数量上限，防止错误配方导致海量实体 */
-export const MAX_DIORAMA_NODES = 64
-export const MAX_POPULATION_RULES = 64
-export const MAX_POPULATION_TOTAL = 256
+/** 节点 / 人口数量上限（兼顾中大型城堡箱庭与静态防呆护栏） */
+export const MAX_DIORAMA_NODES = 256
+export const MAX_POPULATION_RULES = 256
+export const MAX_POPULATION_TOTAL = 512
+
+/** 三轴尺寸参数（体素格 = 米） */
+export interface DioramaSizeSpec {
+    readonly sizeX: number
+    readonly sizeY: number
+    readonly sizeZ: number
+}
+
+/** 配方三轴尺寸边界 */
+export interface DioramaSizeBounds {
+    readonly min: DioramaSizeSpec
+    readonly defaultSize: DioramaSizeSpec
+    readonly max: DioramaSizeSpec
+}
+
+/** 对外世界接驳接口（独立沙盘可作出口/传送点，大世界拼装时供相邻箱庭对齐接入） */
+export interface DioramaExternalPortal {
+    readonly id: string
+    readonly role: 'entry' | 'exit_lower' | 'exit_side'
+    /** 相对箱庭根节点的局部坐标 */
+    readonly position: readonly [number, number, number]
+    readonly dir: SlotDirection
+    readonly width: number
+    /** 建议接驳的下一区域标签（如 'lake_basin'） */
+    readonly targetHint?: string
+}
 
 export type SlotDirection = '+x' | '-x' | '+z' | '-z'
 
@@ -37,6 +65,8 @@ interface DioramaNodeBase {
     /** 相对父组（根为箱庭原点）的位置 */
     readonly position: readonly [number, number, number]
     readonly yawQuarter: number
+    /** 是否允许与其它结构足迹重叠（如高架桥体 / 崖壁覆盖件；缺省 false） */
+    readonly allowOverlap?: boolean
 }
 
 export interface BuildingNode extends DioramaNodeBase {
@@ -56,9 +86,14 @@ export interface AreaNode extends DioramaNodeBase {
     readonly config: AreaConfig
 }
 
+export interface SlopeBlockNode extends DioramaNodeBase {
+    readonly kind: 'slope_block'
+    readonly config: SlopeBlockConfig
+}
+
 export interface ConnectionNode extends DioramaNodeBase {
     readonly kind: 'connection'
-    readonly connectionKind: 'stairs' | 'corridor'
+    readonly connectionKind: 'stairs' | 'corridor' | 'flying_buttress'
     readonly fromNodeId: string
     readonly fromSlotId: string
     readonly toNodeId: string
@@ -75,7 +110,7 @@ export interface GroupNode extends DioramaNodeBase {
     readonly children: readonly DioramaNode[]
 }
 
-export type DioramaNode = BuildingNode | TerrainNode | AreaNode | ConnectionNode | GroupNode
+export type DioramaNode = BuildingNode | TerrainNode | AreaNode | SlopeBlockNode | ConnectionNode | GroupNode
 
 export type PopulationKind = 'character' | 'interactable' | 'item' | 'box' | 'decor'
 
@@ -137,6 +172,10 @@ export interface DioramaBlueprint {
     readonly version: number
     readonly recipeId: string
     readonly seed: number
+    /** 可选三轴目标尺寸（支持配置尺寸的配方回显与重建用） */
+    readonly size?: DioramaSizeSpec
+    /** 对外世界接驳口（入口 / 后山低地出口等） */
+    readonly externalPortals?: readonly DioramaExternalPortal[]
     readonly nodes: readonly DioramaNode[]
     readonly population: readonly PopulationRule[]
 }
@@ -174,6 +213,7 @@ export interface DioramaPorts {
     readonly interactable?: InteractableContext
     readonly item?: ItemEntityContext
     readonly character?: CharacterEntitySystem
+    readonly slopeBlock?: SlopeBlockContext
 }
 
 export interface DioramaEntity {

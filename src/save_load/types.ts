@@ -12,6 +12,7 @@ import type {DamageTypeProfile} from '../character/combat/damage_type.ts'
 import type {EquipmentState} from '../character/equipment/types.ts'
 import type {LockPointConfig} from '../character/lock_point.ts'
 import type {StaminaConfig} from '../character/stamina/types.ts'
+import type {CharacterDropEntry} from '../character/state/types.ts'
 import type {DioramaOwner} from '../types/ownership_store.ts'
 import type {DioramaContext, DioramaBlueprint} from '../composition/diorama/types.ts'
 import type {SlopeBlockConfig} from '../entity/slope_block/validation.ts'
@@ -41,8 +42,9 @@ import type {SlopeBlockContext} from '../entity/slope_block/types.ts'
  * v20 起 character 增加飞行开关 flightEnabled 与体力基础配置 stamina（均可选，旧档安全回退默认）。
  * v21 起新增 diorama 实体（蓝图 + 根变换），可保存实体增加可选 owner，建筑世界存档增加可选 owner。
  * v22 起新增 slope_block 预制斜面块实体。
+ * v23 起新增交互物单向门 / 锁钥门 / 梯子 / 宝箱预置掉落与解锁态、角色击败掉落物 drops、箱庭三轴尺寸与外部世界接口、斜面块节点（均可选，旧档安全回退）。
  */
-export const SAVE_FORMAT_VERSION = 22
+export const SAVE_FORMAT_VERSION = 23
 
 /** JSON-safe 坐标三元组 */
 export type Vec3JSON = [number, number, number]
@@ -130,6 +132,8 @@ export interface SavableInteractable {
     progress: number
     target: number
     on: boolean
+    /** 锁门是否已解锁（可选；旧档缺失回退 false） */
+    unlocked?: boolean
     /** 容器内容（仅 chest；缺省 = 空容器） */
     container?: InventorySaveData
     health: number
@@ -228,6 +232,8 @@ export interface CharacterSaveConfig {
     flightEnabled?: boolean
     /** 体力基础配置（上限 / 消耗 / 恢复；旧存档缺失回退默认） */
     stamina?: StaminaConfig
+    /** 击败后掉落物品列表（可选；旧存档缺失无掉落） */
+    drops?: readonly CharacterDropEntry[]
 }
 
 export interface SavableCharacter {

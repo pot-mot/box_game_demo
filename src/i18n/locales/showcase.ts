@@ -28,6 +28,15 @@ export type ShowcaseLocale = {
     'showcase.grounding.hint': string
     'showcase.module.terrain.title': string
     'showcase.module.terrain.desc': string
+    'showcase.module.castle_prefabs.title': string
+    'showcase.module.castle_prefabs.desc': string
+    'showcase.castle_prefabs.title': string
+    'showcase.castle_prefabs.subtitle': string
+    'showcase.castle_prefabs.gallery': string
+    'showcase.castle_prefabs.single': string
+    'showcase.castle_prefabs.show_sockets': string
+    'showcase.castle_prefabs.show_anchors': string
+    'showcase.castle_prefabs.list': string
     'showcase.module.interactables.title': string
     'showcase.module.interactables.desc': string
     'showcase.module.catalog.title': string
@@ -359,6 +368,15 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.catalog.subtitle': '点击格子预览物品外观（装备 / 方块）',
     'showcase.catalog.hint': '选择格子查看物品详情与外观',
     'showcase.catalog.all': '全部',
+    'showcase.module.castle_prefabs.title': '城堡预制结构图鉴',
+    'showcase.module.castle_prefabs.desc': '统一预览 11 类史东薇尔参数化预制结构、新增哥特材质与装饰模型，支持查看接口与语义锚点',
+    'showcase.castle_prefabs.title': '城堡预制结构图鉴',
+    'showcase.castle_prefabs.subtitle': '11 类标志性城堡结构 + 15 种表面材质 + 13 种装饰件',
+    'showcase.castle_prefabs.gallery': '全景展台',
+    'showcase.castle_prefabs.single': '单模块精览',
+    'showcase.castle_prefabs.show_sockets': '显示 Socket 接口线框',
+    'showcase.castle_prefabs.show_anchors': '显示语义锚点标记',
+    'showcase.castle_prefabs.list': '预制结构清单',
 }
 
 export const showcaseEn: ShowcaseLocale = {
@@ -537,4 +555,13 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.catalog.subtitle': 'Click a cell to preview the item (equipment / block)',
     'showcase.catalog.hint': 'Select a cell to view item details and appearance',
     'showcase.catalog.all': 'All',
+    'showcase.module.castle_prefabs.title': 'Castle Prefab Gallery',
+    'showcase.module.castle_prefabs.desc': 'Preview all 11 parametric Stormveil castle prefabs, Gothic materials, and props with socket/anchor overlays',
+    'showcase.castle_prefabs.title': 'Castle Prefab Gallery',
+    'showcase.castle_prefabs.subtitle': '11 iconic castle modules + 15 surface materials + 13 props',
+    'showcase.castle_prefabs.gallery': 'Full Gallery',
+    'showcase.castle_prefabs.single': 'Single Inspector',
+    'showcase.castle_prefabs.show_sockets': 'Show Socket Wireframes',
+    'showcase.castle_prefabs.show_anchors': 'Show Semantic Anchors',
+    'showcase.castle_prefabs.list': 'Prefab Modules',
 }

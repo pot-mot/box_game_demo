@@ -97,6 +97,7 @@ export const createCharacterLifecycle = (
                     },
                 }
                 : {}),
+            ...(configInput.drops !== undefined ? {drops: configInput.drops.map(d => ({...d}))} : {}),
         }
         /* 体形计划（骨架 / 外观 / 碰撞布局 / 受击子块 / 装备槽 / 武器策略）：缺省 = 人形 */
         const plan = bodyFormOf(config.bodyFormId)
@@ -385,6 +386,7 @@ export const createCharacterLifecycle = (
             ...(saveConfig.getUpDuration !== undefined ? {getUpDuration: saveConfig.getUpDuration} : {}),
             ...(saveConfig.flightEnabled !== undefined ? {flightEnabled: saveConfig.flightEnabled} : {}),
             ...(saveConfig.stamina !== undefined ? {stamina: saveConfig.stamina} : {}),
+            ...(saveConfig.drops !== undefined ? {drops: saveConfig.drops.map(d => ({...d}))} : {}),
         }
         /* 装备：只保留当前体形声明的槽位与该体形允许的护甲 / 肢体；缺失/非法的武器槽由 spawnEntity 回填天然默认 */
         const equipment = filterEquipmentState(plan.equipSlots, saveConfig.equipment ?? EMPTY_EQUIPMENT_STATE, plan.id)

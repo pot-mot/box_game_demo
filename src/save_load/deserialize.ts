@@ -76,6 +76,7 @@ export const loadWorldFromData = (
             progress: e.progress,
             target: e.target,
             on: e.on,
+            unlocked: e.unlocked,
             container: e.container,
             health: e.health,
         })))

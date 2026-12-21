@@ -53,6 +53,17 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
     let nextId = 1
     let selectedId: number | undefined
     let hooks: InteractableHooks = {}
+    /** 最近一次交互候选收集时的角色坐标（用于单向门方向校验） */
+    let lastActorPos: {x: number; y: number; z: number} | undefined
+
+    /** 计算角色相对交互物局部坐标的 Z 侧（'+z' 或 '-z'） */
+    const actorLocalSideOf = (e: InteractableEntity, actor: {x: number; y: number; z: number}): '+z' | '-z' => {
+        const dx = actor.x - e.base.x
+        const dz = actor.z - e.base.z
+        const yaw = e.group.rotation.y
+        const localZ = -Math.sin(yaw) * dx + Math.cos(yaw) * dz
+        return localZ >= 0 ? '+z' : '-z'
+    }
 
     const rebuildPanelInfo = (): void => {
         panelInfo.length = 0
@@ -69,10 +80,12 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         }
     }
 
-    const runtimeContext = (): InteractableRuntimeContext => ({
+    const runtimeContext = (extra?: {actorSide?: '+z' | '-z'; ladderEnd?: 'top' | 'bottom'}): InteractableRuntimeContext => ({
         setSignal,
         hooks,
         despawn: remove,
+        actorSide: extra?.actorSide,
+        ladderEnd: extra?.ladderEnd,
     })
 
     const setSignal = (channel: string, on: boolean): void => {
@@ -111,30 +124,41 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
             .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
         const collider = createColliderForBody(world, colliderDesc, body)
 
+        const initialLadderDeployed = config.kind === 'ladder' ? config.initiallyDeployed : false
         const e: InteractableEntity = {
             id,
             config: {...config, size: [w, h, d]},
             group,
             body,
             colliders: [collider],
-            progress: 0,
-            target: 0,
-            on: false,
+            progress: initialLadderDeployed ? 1 : 0,
+            target: initialLadderDeployed ? 1 : 0,
+            on: initialLadderDeployed,
+            unlocked: false,
             paused: false,
             container: config.kind === 'chest' ? createInventory(CHEST_GRID_WIDTH, CHEST_GRID_HEIGHT) : createInventory(0, 0),
             health: config.kind === 'breakable' ? config.health : 1,
             dead: false,
             momentaryTimer: 0,
             base: {x, y, z},
-            lastProgress: 0,
+            lastProgress: initialLadderDeployed ? 1 : 0,
             meshDispose: created.dispose,
             rowText: '',
         }
         e.rowText = `#${id} ${translate(INTERACTABLE_LABELS[config.kind])}`
-        /* 箱子默认放入少量物资（载入存档会以显式 container 覆盖） */
+        /* 箱子按配置预置战利品；未声明时放入少量默认物资（载入存档会以显式 container 覆盖） */
         if (config.kind === 'chest') {
-            addItem(e.container, 'consumable_flask', 1)
-            addItem(e.container, 'material_stone', 2)
+            if (config.initialLoot !== undefined) {
+                for (const loot of config.initialLoot) addItem(e.container, loot.defId, loot.count)
+            } else {
+                addItem(e.container, 'consumable_flask', 1)
+                addItem(e.container, 'material_stone', 2)
+            }
+        }
+        if (config.kind === 'ladder') {
+            const rungs = group.getObjectByName('rungs')
+            if (rungs !== undefined) rungs.scale.y = initialLadderDeployed ? 1 : 0.08
+            for (const c of e.colliders) c.setEnabled(false)
         }
         entities.push(e)
         byId.set(id, e)
@@ -239,22 +263,51 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         }
     }
 
-    const activate = (id: number): boolean => {
+    const activate = (id: number, extra?: {actorSide?: '+z' | '-z'; ladderEnd?: 'top' | 'bottom'}): boolean => {
         const e = byId.get(id)
         if (e === undefined) return false
         const behavior = BEHAVIORS[e.config.kind]
         if (!behavior.interactable || behavior.interact === undefined) return false
-        behavior.interact(e, runtimeContext())
+        behavior.interact(e, runtimeContext(extra))
         return true
     }
 
     const collectInteractionTargets = (actorX: number, actorY: number, actorZ: number, out: InteractionTarget[]): number => {
+        lastActorPos = {x: actorX, y: actorY, z: actorZ}
         let count = 0
         for (const e of entities) {
             if (e.dead) continue
             const behavior = BEHAVIORS[e.config.kind]
             if (!behavior.interactable) continue
-            const prompt = behavior.prompt(e)
+            if (e.config.kind === 'ladder') {
+                const topY = e.base.y + e.config.climbHeight
+                const ends: ReadonlyArray<{end: 'bottom' | 'top'; y: number}> = [
+                    {end: 'bottom', y: e.base.y},
+                    {end: 'top', y: topY},
+                ]
+                for (const item of ends) {
+                    const prompt = behavior.prompt(e, {ladderEnd: item.end, hasKey: hooks.hasKey})
+                    if (prompt === undefined) continue
+                    const dx = e.base.x - actorX
+                    const dy = item.y - actorY
+                    const dz = e.base.z - actorZ
+                    const dist = Math.hypot(dx, dz)
+                    if (dist > INTERACTION_MAX_DISTANCE || Math.abs(dy) > INTERACTION_MAX_DISTANCE) continue
+                    out.push({
+                        key: `interactable:${e.id}:${item.end}`,
+                        kind: e.config.kind,
+                        prompt,
+                        x: e.base.x,
+                        y: item.y,
+                        z: e.base.z,
+                        score: dist,
+                    })
+                    count++
+                }
+                continue
+            }
+            const actorSide = actorLocalSideOf(e, lastActorPos)
+            const prompt = behavior.prompt(e, {actorSide, hasKey: hooks.hasKey})
             if (prompt === undefined) continue
             /* 升降梯的交互锚点跟随平台当前位置（乘坐到高处仍可 F 停/启/反向） */
             const anchorY = e.config.kind === 'elevator'
@@ -281,9 +334,15 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
 
     const activateInteraction = (key: string): boolean => {
         if (!key.startsWith('interactable:')) return false
-        const id = Number(key.slice('interactable:'.length))
+        const rest = key.slice('interactable:'.length)
+        const parts = rest.split(':')
+        const id = Number(parts[0])
         if (!Number.isFinite(id)) return false
-        return activate(id)
+        const e = byId.get(id)
+        if (e === undefined) return false
+        const ladderEnd = parts[1] === 'top' || parts[1] === 'bottom' ? parts[1] : undefined
+        const actorSide = lastActorPos !== undefined ? actorLocalSideOf(e, lastActorPos) : undefined
+        return activate(id, {actorSide, ladderEnd})
     }
 
     const collectBreakableTargets = (): readonly WorldDamageTarget[] => {
@@ -319,7 +378,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
      * 这些节点每步写**绝对**进度值，可安全插值；`flame` / `glow` 是持续累加旋转 / 缩放，
      * 若参与插值会被渲染写回污染相位，故排除。
      */
-    const ANIMATED_NODE_NAMES = ['gate', 'platform', 'door', 'doorLeft', 'doorRight', 'lid', 'lever', 'ring'] as const
+    const ANIMATED_NODE_NAMES = ['gate', 'platform', 'door', 'doorLeft', 'doorRight', 'lid', 'lever', 'ring', 'rungs'] as const
 
     /** 每个交互物的可动节点引用缓存（避免每物理步 / 每渲染帧 getObjectByName 递归遍历） */
     const animatedNodesById = new Map<number, Object3D[]>()
@@ -361,6 +420,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         progress: e.progress,
         target: e.target,
         on: e.on,
+        unlocked: e.unlocked,
         container: inventoryToSave(e.container),
         health: e.health,
     }))
@@ -380,6 +440,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
             e.progress = entry.progress
             e.target = entry.target
             e.on = entry.on
+            e.unlocked = entry.unlocked === true
             e.container = inventoryFromSave(entry.container)
             e.health = entry.health
             created.push(id)

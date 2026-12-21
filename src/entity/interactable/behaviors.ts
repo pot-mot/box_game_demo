@@ -1,14 +1,21 @@
 import type {Object3D} from 'three'
-import type {InteractableConfig, InteractableEntity, InteractableRuntimeContext} from './types.ts'
+import type {DoorLockConfig, InteractableConfig, InteractableEntity, InteractableRuntimeContext} from './types.ts'
 import type {BreakableSource} from './kinds.ts'
-import {DOOR_OPEN_SPEED, GATE_DEFAULT_SPEED, ROLL_BREAK_DAMAGE, SWITCH_MOMENTARY_HOLD} from './constants.ts'
+import {DOOR_OPEN_SPEED, GATE_DEFAULT_SPEED, LADDER_DEPLOY_SPEED, ROLL_BREAK_DAMAGE, SWITCH_MOMENTARY_HOLD} from './constants.ts'
 import {translate} from '../../i18n/index.ts'
+import {findItemDef, itemDisplayName} from '../../inventory/items.ts'
+
+export interface PromptContext {
+    readonly actorSide?: '+z' | '-z'
+    readonly ladderEnd?: 'top' | 'bottom'
+    readonly hasKey?: (keyDefId: string) => boolean
+}
 
 export interface InteractableBehavior {
     /** 是否可被玩家交互（默认 true） */
     readonly interactable: boolean
     /** 交互提示；返回 undefined 表示当前不可交互 */
-    prompt: (e: InteractableEntity) => string | undefined
+    prompt: (e: InteractableEntity, info?: PromptContext) => string | undefined
     interact?: (e: InteractableEntity, ctx: InteractableRuntimeContext) => void
     /** 信号（channel on/off）到达 */
     onSignal?: (e: InteractableEntity, on: boolean, ctx: InteractableRuntimeContext) => void
@@ -22,6 +29,59 @@ export interface InteractableBehavior {
         amount: number,
         ctx: InteractableRuntimeContext,
     ) => boolean
+}
+
+const isLockOpenDoor = (cfg: DoorLockConfig): boolean =>
+    cfg.lockOpen === true || cfg.oneWaySide !== undefined
+
+const keyDisplayLabel = (keyDefId: string): string => {
+    const def = findItemDef(keyDefId)
+    return def === undefined ? keyDefId : itemDisplayName(def)
+}
+
+const doorPrompt = (
+    e: InteractableEntity,
+    cfg: DoorLockConfig,
+    openKey: 'interact.prompt.door_open' | 'interact.prompt.gate_open',
+    closeKey: 'interact.prompt.door_close' | 'interact.prompt.gate_close',
+    info?: PromptContext,
+): string | undefined => {
+    const opened = e.progress > 0.5 || e.target > 0.5
+    if (opened) return isLockOpenDoor(cfg) ? undefined : translate(closeKey)
+    if (cfg.oneWaySide !== undefined && info?.actorSide !== undefined && info.actorSide !== cfg.oneWaySide) {
+        return translate('interact.prompt.door_one_way_blocked')
+    }
+    if (cfg.requiredKeyId !== undefined && cfg.requiredKeyId !== '' && !e.unlocked) {
+        const keyLabel = keyDisplayLabel(cfg.requiredKeyId)
+        if (info?.hasKey?.(cfg.requiredKeyId) === true) return translate({key: 'interact.prompt.door_unlock', args: [keyLabel]})
+        return translate({key: 'interact.prompt.door_locked', args: [keyLabel]})
+    }
+    return translate(openKey)
+}
+
+const tryInteractDoor = (e: InteractableEntity, cfg: DoorLockConfig, ctx: InteractableRuntimeContext): void => {
+    const opened = e.target > 0.5
+    if (opened) {
+        /* 单向门或锁定常开门：开启后无法再关闭 */
+        if (isLockOpenDoor(cfg)) return
+        e.target = 0
+        return
+    }
+    if (cfg.oneWaySide !== undefined && ctx.actorSide !== undefined && ctx.actorSide !== cfg.oneWaySide) {
+        ctx.hooks.onBlocked?.(e, 'wrong_side')
+        return
+    }
+    if (cfg.requiredKeyId !== undefined && cfg.requiredKeyId !== '' && !e.unlocked) {
+        if (ctx.hooks.hasKey !== undefined && !ctx.hooks.hasKey(cfg.requiredKeyId)) {
+            ctx.hooks.onBlocked?.(e, 'locked_key', cfg.requiredKeyId)
+            return
+        }
+        if (cfg.consumeKey === true) ctx.hooks.consumeKey?.(cfg.requiredKeyId)
+        e.unlocked = true
+        ctx.hooks.onUnlock?.(e, cfg.requiredKeyId)
+    }
+    e.unlocked = true
+    e.target = 1
 }
 
 const approach = (current: number, target: number, step: number): number => {
@@ -112,11 +172,18 @@ const setCollidersEnabled = (e: InteractableEntity, enabled: boolean): void => {
 /* ── 推门 ── */
 const pushDoorBehavior: InteractableBehavior = {
     interactable: true,
-    prompt: (e) => e.progress > 0.5 ? translate('interact.prompt.door_close') : translate('interact.prompt.door_open'),
-    interact: (e) => {
-        e.target = e.target > 0.5 ? 0 : 1
+    prompt: (e, info) => (e.config.kind === 'push_door_single' || e.config.kind === 'push_door_double')
+        ? doorPrompt(e, e.config, 'interact.prompt.door_open', 'interact.prompt.door_close', info)
+        : undefined,
+    interact: (e, ctx) => {
+        if (e.config.kind !== 'push_door_single' && e.config.kind !== 'push_door_double') return
+        tryInteractDoor(e, e.config, ctx)
     },
     onSignal: (e, on) => {
+        if ((e.config.kind === 'push_door_single' || e.config.kind === 'push_door_double') && !on && isLockOpenDoor(e.config) && e.target > 0.5) {
+            return
+        }
+        if (on) e.unlocked = true
         e.target = on ? 1 : 0
     },
     update: (dt, e) => {
@@ -139,11 +206,16 @@ const pushDoorBehavior: InteractableBehavior = {
 /* ── 升降闸门 ── */
 const gateBehavior: InteractableBehavior = {
     interactable: true,
-    prompt: (e) => e.progress > 0.5 ? translate('interact.prompt.gate_close') : translate('interact.prompt.gate_open'),
-    interact: (e) => {
-        e.target = e.target > 0.5 ? 0 : 1
+    prompt: (e, info) => e.config.kind === 'gate'
+        ? doorPrompt(e, e.config, 'interact.prompt.gate_open', 'interact.prompt.gate_close', info)
+        : undefined,
+    interact: (e, ctx) => {
+        if (e.config.kind !== 'gate') return
+        tryInteractDoor(e, e.config, ctx)
     },
     onSignal: (e, on) => {
+        if (e.config.kind === 'gate' && !on && isLockOpenDoor(e.config) && e.target > 0.5) return
+        if (on) e.unlocked = true
         e.target = on ? 1 : 0
     },
     update: (dt, e) => {
@@ -244,6 +316,47 @@ const breakableBehavior: InteractableBehavior = {
     },
 }
 
+/* ── 梯子（支持踢落捷径与上下攀爬） ── */
+const ladderBehavior: InteractableBehavior = {
+    interactable: true,
+    prompt: (e, info) => {
+        if (e.config.kind !== 'ladder') return undefined
+        const end = info?.ladderEnd ?? 'bottom'
+        if (!e.on) {
+            return end === 'top' ? translate('interact.prompt.ladder_kick_down') : undefined
+        }
+        return end === 'top' ? translate('interact.prompt.ladder_climb_down') : translate('interact.prompt.ladder_climb_up')
+    },
+    interact: (e, ctx) => {
+        if (e.config.kind !== 'ladder') return
+        const end = ctx.ladderEnd ?? (e.on ? 'bottom' : 'top')
+        if (!e.on) {
+            if (end === 'top') {
+                e.on = true
+                e.target = 1
+            }
+            return
+        }
+        ctx.hooks.onUseLadder?.(e, end === 'top' ? 'down' : 'up')
+    },
+    onSignal: (e, on) => {
+        if (e.config.kind !== 'ladder') return
+        if (on) {
+            e.on = true
+            e.target = 1
+        }
+    },
+    update: (dt, e) => {
+        if (e.config.kind !== 'ladder') return
+        e.target = e.on ? 1 : 0
+        e.progress = approach(e.progress, e.target, LADDER_DEPLOY_SPEED * dt)
+        const rungs = animNode(e, 'rungs')
+        if (rungs !== undefined) rungs.scale.y = Math.max(0.08, e.progress)
+        /* 梯子为贴墙攀爬件，不阻挡角色靠墙进入梯口 */
+        setCollidersEnabled(e, false)
+    },
+}
+
 /* ── 翻滚破坏：由 world 侧在玩家翻滚无敌窗口内投递 ── */
 export const rollBreakDamage = (): number => ROLL_BREAK_DAMAGE
 
@@ -257,4 +370,5 @@ export const BEHAVIORS: Record<InteractableConfig['kind'], InteractableBehavior>
     chest: chestBehavior,
     elevator: elevatorBehavior,
     breakable: breakableBehavior,
+    ladder: ladderBehavior,
 }

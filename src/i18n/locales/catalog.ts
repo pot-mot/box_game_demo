@@ -85,6 +85,12 @@ export type CatalogLocale = {
     'item.material_stone.desc': string
     'item.key_rusted.name': string
     'item.key_rusted.desc': string
+    'item.key_stormveil_rusty.name': string
+    'item.key_stormveil_rusty.desc': string
+    'item.key_stormveil_tower.name': string
+    'item.key_stormveil_tower.desc': string
+    'item.key_stormveil_undercroft.name': string
+    'item.key_stormveil_undercroft.desc': string
 }
 
 export const catalogZh: CatalogLocale = {
@@ -170,6 +176,12 @@ export const catalogZh: CatalogLocale = {
     'item.material_stone.desc': '常见建材',
     'item.key_rusted.name': '锈蚀钥匙',
     'item.key_rusted.desc': '可以开启某处锁闭的门',
+    'item.key_stormveil_rusty.name': '史东薇尔锈蚀门匙',
+    'item.key_stormveil_rusty.desc': '城墙暗室遗留的厚重铁匙，可开启内城锁闭的门',
+    'item.key_stormveil_tower.name': '钟塔旧钥匙',
+    'item.key_stormveil_tower.desc': '开启钟塔与内城藏宝室的黄铜钥匙',
+    'item.key_stormveil_undercroft.name': '王座密道钥匙',
+    'item.key_stormveil_undercroft.desc': '击败城堡之主所得，可开启王座后方通往崖底的地下密道',
 }
 
 export const catalogEn: CatalogLocale = {
@@ -255,4 +267,10 @@ export const catalogEn: CatalogLocale = {
     'item.material_stone.desc': 'Common building material',
     'item.key_rusted.name': 'Rusted Key',
     'item.key_rusted.desc': 'Can open a locked door somewhere',
+    'item.key_stormveil_rusty.name': 'Stormveil Rusty Key',
+    'item.key_stormveil_rusty.desc': 'Heavy iron key found in the rampart darkroom, opens locked inner doors',
+    'item.key_stormveil_tower.name': 'Old Bell-Tower Key',
+    'item.key_stormveil_tower.desc': 'Brass key that unlocks the bell tower and inner vault',
+    'item.key_stormveil_undercroft.name': 'Throne Undercroft Key',
+    'item.key_stormveil_undercroft.desc': 'Claimed from the castle lord; unlocks the underground passage behind the throne',
 }

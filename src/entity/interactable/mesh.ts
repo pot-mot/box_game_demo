@@ -123,6 +123,26 @@ export const createInteractableMesh = (config: InteractableConfig): Interactable
             into(root, builder.add(builder.box(w, h, d), mat, 0, h / 2, 0))
             break
         }
+        case 'ladder': {
+            const climbH = Math.max(1.5, config.climbHeight)
+            const railW = Math.min(0.08, w * 0.12)
+            const halfW = Math.max(0.2, w / 2 - railW / 2)
+            /* 顶部挂架固定在 climbH 处（未踢落时顶部仍可见） */
+            builder.add(builder.box(w + 0.12, 0.14, Math.max(0.18, d)), accent, 0, climbH - 0.07, 0)
+            /* 可展开梯身：以顶部 climbH 为锚点向下垂落 */
+            const rungs = new Group()
+            rungs.name = 'rungs'
+            rungs.position.set(0, climbH, 0)
+            root.add(rungs)
+            into(rungs, builder.add(builder.box(railW, climbH, Math.max(0.1, d * 0.7)), mat, -halfW, -climbH / 2, 0))
+            into(rungs, builder.add(builder.box(railW, climbH, Math.max(0.1, d * 0.7)), mat, halfW, -climbH / 2, 0))
+            const rungCount = Math.max(3, Math.floor(climbH / 0.42))
+            for (let i = 1; i <= rungCount; i++) {
+                const ry = -climbH * (i / (rungCount + 1))
+                into(rungs, builder.add(builder.box(halfW * 2, 0.06, Math.max(0.08, d * 0.5)), accent, 0, ry, 0))
+            }
+            break
+        }
     }
 
     return {

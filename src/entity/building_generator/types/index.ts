@@ -13,6 +13,60 @@ export {buildingAnchors} from '../generators/anchors.ts'
 export {BUILDING_RECIPE_IDS} from '../generators/structures.ts'
 export {generateDungeonLayout} from '../generators/dungeon.ts'
 export type {DungeonLayout, DungeonDoor, DungeonElevator, DungeonSwitch, DungeonSpiral, DungeonAnchor, DungeonDoorKind} from '../generators/dungeon.ts'
+export {
+    CASTLE_PREFAB_IDS,
+    CASTLE_PREFAB_SPECS,
+    CASTLE_PREFAB_RECIPE_PREFIX,
+    castlePrefabRecipeId,
+    parseCastlePrefabRecipeId,
+    findCastlePrefabSpec,
+    findCastlePrefabByRecipe,
+    generateCastlePrefabLayout,
+} from '../generators/castle_prefabs/index.ts'
+export type {
+    CastleAnchorKind,
+    CastlePrefabAnchor,
+    CastlePrefabId,
+    CastlePrefabLayout,
+    CastlePrefabProp,
+    CastlePrefabSize,
+    CastlePrefabSocket,
+    CastlePrefabSpec,
+    CastleSocketDir,
+    CastleSocketKind,
+} from '../generators/castle_prefabs/index.ts'
+export {
+    buildStormveilComposite,
+    computeWalkReachability,
+    createVoxelCanvas,
+    findVoxelPath,
+    generateStormveilCompositeLayout,
+    verifySlopeEdges,
+} from '../generators/stormveil_castle/index.ts'
+export type {
+    CastleDoorPlacementKind,
+    CastleSpawnRole,
+    ExternalPortalSpec,
+    MacroCastleEdge,
+    MacroCastleNode,
+    NavTrack,
+    PlacedBonfireSpec,
+    PlacedBreakableSpec,
+    PlacedCharacterSpec,
+    PlacedChestSpec,
+    PlacedDoorSpec,
+    PlacedElevatorSpec,
+    PlacedLadderSpec,
+    PlacedPropSpec,
+    PlacedSlopeSpec,
+    PlacedTeleportSpec,
+    StormveilCompositeLayout,
+    Vec3Tuple,
+    VerifiedPathCategory,
+    VerifiedPathSpec,
+    VoxelCanvas,
+    WalkReachabilityField,
+} from '../generators/stormveil_castle/index.ts'
 
 export type {BuildingConfig} from '../validation.ts'
 export {BuildingConfigSchema} from '../validation.ts'
@@ -84,6 +138,30 @@ export type BuildingStructureSpec =
         ox: number; oy: number; oz: number
         sizeX: number; sizeZ: number
         material: SurfaceMaterialId
+    }
+    | {
+        kind: 'pointed_arch'
+        cx: number; by: number; cz: number
+        spanAxis: 'x' | 'z'; width: number; height: number
+        depth?: number; frameMaterial?: SurfaceMaterialId
+    }
+    | {
+        kind: 'crenellation_wall'
+        ox: number; oy: number; oz: number
+        dirQuarter: number; length: number; height: number; thickness: number
+        material: SurfaceMaterialId; trimMaterial?: SurfaceMaterialId
+    }
+    | {
+        kind: 'flying_buttress'
+        ox: number; oy: number; oz: number
+        dirQuarter: number; span: number; rise: number; width: number
+        material: SurfaceMaterialId; trimMaterial?: SurfaceMaterialId
+    }
+    | {
+        kind: 'gothic_spire'
+        ox: number; oy: number; oz: number
+        sizeX: number; sizeZ: number; height: number
+        material: SurfaceMaterialId; trimMaterial?: SurfaceMaterialId
     }
 
 /** 一个建筑世界（= 面板中的一个实体）：体素网格 + 渲染 / 物理句柄 */

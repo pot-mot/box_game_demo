@@ -19,6 +19,8 @@ export {
     createInventory,
     createInstanceId,
     findStack,
+    hasItem,
+    consumeItemByDefId,
     addItem,
     removeAt,
     moveStack,

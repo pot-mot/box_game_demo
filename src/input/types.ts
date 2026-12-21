@@ -104,7 +104,7 @@ export interface FixedMouseOperation {
 }
 
 /** 固定鼠标操作表覆盖的模式（与 modes 的 GAME_MODE_VALUES 保持一致，新增模式时此处会编译报错） */
-export const MOUSE_OPERATION_MODES = ['edit', 'play', 'showcase', 'bone_edit'] as const satisfies readonly GameMode[]
+export const MOUSE_OPERATION_MODES = ['edit', 'play', 'diorama_play', 'showcase', 'bone_edit'] as const satisfies readonly GameMode[]
 export type MouseOperationsMode = typeof MOUSE_OPERATION_MODES[number]
 
 /**
@@ -114,6 +114,7 @@ export type MouseOperationsMode = typeof MOUSE_OPERATION_MODES[number]
 export const MOUSE_ACTIONS_BY_MODE: Record<MouseOperationsMode, readonly InputAction[]> = {
     edit: ['mouse_orbit', 'mouse_pan', 'spawn_entity'],
     play: ['mouse_orbit', 'attack_light', 'attack_heavy', 'lock_target'],
+    diorama_play: ['mouse_orbit', 'mouse_pan', 'attack_light', 'attack_heavy', 'lock_target'],
     showcase: ['mouse_orbit', 'mouse_pan', 'showcase_focus'],
     bone_edit: ['mouse_orbit', 'mouse_pan'],
 }
@@ -125,6 +126,9 @@ export const FIXED_MOUSE_OPERATIONS: Record<MouseOperationsMode, readonly FixedM
         {keys: 'input.fixed.key.wheel', label: 'input.fixed.label.zoom_camera'},
     ],
     play: [
+        {keys: 'input.fixed.key.wheel', label: 'input.fixed.label.zoom_camera'},
+    ],
+    diorama_play: [
         {keys: 'input.fixed.key.wheel', label: 'input.fixed.label.zoom_camera'},
     ],
     showcase: [

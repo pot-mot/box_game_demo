@@ -1,0 +1,340 @@
+<script setup lang="ts">
+import {computed} from 'vue'
+import type {StringLocaleKey} from '../../i18n/index.ts'
+import {useI18n} from '../../i18n/vue.ts'
+import type {DioramaSizeBounds} from '../../composition/diorama/types.ts'
+
+export type DioramaPlayViewMode = 'overview' | 'first_person'
+
+export interface DioramaRecipeOption {
+    readonly id: string
+    readonly labelKey: StringLocaleKey
+    readonly sizeBounds?: DioramaSizeBounds
+}
+
+const props = defineProps<{
+    readonly recipes: readonly DioramaRecipeOption[]
+    readonly state: {
+        viewMode: DioramaPlayViewMode
+        expanded: boolean
+        showPaths: boolean
+        hasVerifiedPaths: boolean
+        recipeId: string
+        seed: string
+        sizeX: string
+        sizeY: string
+        sizeZ: string
+    }
+    readonly onSetViewMode: (mode: DioramaPlayViewMode) => void
+    readonly onToggleShowPaths: () => void
+    readonly onSelectRecipe: (recipeId: string) => void
+    readonly onApplyPreset: (preset: 'compact' | 'default' | 'grand') => void
+    readonly onRegenerate: () => void
+    readonly onRandomRegenerate: () => void
+}>()
+
+const {t} = useI18n()
+const state = props.state
+
+const currentBounds = computed(() =>
+    props.recipes.find(r => r.id === state.recipeId)?.sizeBounds,
+)
+
+const blurTarget = (e: MouseEvent): void => {
+    ;(e.currentTarget as HTMLElement | null)?.blur()
+}
+</script>
+
+<template>
+    <div id="diorama-play-hud" class="dc-panel dp-hud">
+        <div class="dp-bar">
+            <span class="dp-title">{{ t('diorama_play.title') }}</span>
+            <button
+                id="diorama-play-view-overview"
+                type="button"
+                class="dc-btn dp-pill"
+                :class="{'dc-btn--primary': state.viewMode === 'overview'}"
+                @click="props.onSetViewMode('overview'); blurTarget($event)"
+            >
+                {{ t('diorama_play.view_overview') }}
+            </button>
+            <button
+                id="diorama-play-view-fp"
+                type="button"
+                class="dc-btn dp-pill"
+                :class="{'dc-btn--primary': state.viewMode === 'first_person'}"
+                @click="props.onSetViewMode('first_person'); blurTarget($event)"
+            >
+                {{ t('diorama_play.view_first_person') }}
+            </button>
+            <button
+                v-if="state.hasVerifiedPaths"
+                id="diorama-play-toggle-paths"
+                type="button"
+                class="dc-btn dp-pill"
+                :class="{'dc-btn--primary': state.showPaths}"
+                @click="props.onToggleShowPaths(); blurTarget($event)"
+            >
+                {{ t('diorama_play.show_paths') }}
+            </button>
+            <button
+                id="diorama-play-random"
+                type="button"
+                class="dc-btn dp-pill"
+                @click="props.onRandomRegenerate(); blurTarget($event)"
+            >
+                {{ t('diorama_play.regenerate_random') }}
+            </button>
+            <button
+                id="diorama-play-toggle-config"
+                type="button"
+                class="dc-btn dp-pill"
+                :class="{'dc-btn--primary': state.expanded}"
+                @click="state.expanded = !state.expanded; blurTarget($event)"
+            >
+                {{ t('diorama_play.config') }}
+            </button>
+        </div>
+
+        <div class="dp-hint">
+            {{ t(state.viewMode === 'overview' ? 'diorama_play.hint_overview' : 'diorama_play.hint_first_person') }}
+        </div>
+
+        <div v-if="state.showPaths && state.hasVerifiedPaths && state.viewMode === 'overview'" id="diorama-play-path-legend" class="dp-legend">
+            <span class="dp-legend-item">
+                <span class="dp-swatch dp-swatch--main" />
+                {{ t('diorama_play.legend_main') }}
+            </span>
+            <span class="dp-legend-item">
+                <span class="dp-swatch dp-swatch--parkour" />
+                {{ t('diorama_play.legend_parkour') }}
+            </span>
+            <span class="dp-legend-item">
+                <span class="dp-swatch dp-swatch--key-lock" />
+                {{ t('diorama_play.legend_key_lock') }}
+            </span>
+            <span class="dp-legend-item">
+                <span class="dp-swatch dp-swatch--shortcut" />
+                {{ t('diorama_play.legend_shortcut') }}
+            </span>
+        </div>
+
+        <div v-if="state.expanded" id="diorama-play-config" class="dp-drawer">
+            <label class="dc-label dp-row">
+                <span>{{ t('diorama.panel.recipe') }}</span>
+                <select
+                    id="diorama-play-recipe"
+                    v-model="state.recipeId"
+                    class="dc-select"
+                    @change="props.onSelectRecipe(state.recipeId)"
+                >
+                    <option v-for="r in props.recipes" :key="r.id" :value="r.id">
+                        {{ t(r.labelKey) }}
+                    </option>
+                </select>
+            </label>
+
+            <label class="dc-label dp-row">
+                <span>{{ t('diorama.panel.seed') }}</span>
+                <input id="diorama-play-seed" v-model="state.seed" type="number" step="1" class="dc-input dp-input">
+            </label>
+
+            <template v-if="currentBounds !== undefined">
+                <div class="dp-presets">
+                    <button type="button" class="dc-btn dp-pill" @click="props.onApplyPreset('compact'); blurTarget($event)">
+                        {{ t('diorama_play.preset_compact') }}
+                    </button>
+                    <button type="button" class="dc-btn dp-pill" @click="props.onApplyPreset('default'); blurTarget($event)">
+                        {{ t('diorama_play.preset_default') }}
+                    </button>
+                    <button type="button" class="dc-btn dp-pill" @click="props.onApplyPreset('grand'); blurTarget($event)">
+                        {{ t('diorama_play.preset_grand') }}
+                    </button>
+                </div>
+
+                <div class="dp-axes">
+                    <label class="dc-label dp-axis">
+                        <span>X</span>
+                        <input
+                            id="diorama-play-size-x"
+                            v-model="state.sizeX"
+                            type="number"
+                            step="1"
+                            :min="currentBounds.min.sizeX"
+                            :max="currentBounds.max.sizeX"
+                            class="dc-input dp-axis-input"
+                        >
+                    </label>
+                    <label class="dc-label dp-axis">
+                        <span>Y</span>
+                        <input
+                            id="diorama-play-size-y"
+                            v-model="state.sizeY"
+                            type="number"
+                            step="1"
+                            :min="currentBounds.min.sizeY"
+                            :max="currentBounds.max.sizeY"
+                            class="dc-input dp-axis-input"
+                        >
+                    </label>
+                    <label class="dc-label dp-axis">
+                        <span>Z</span>
+                        <input
+                            id="diorama-play-size-z"
+                            v-model="state.sizeZ"
+                            type="number"
+                            step="1"
+                            :min="currentBounds.min.sizeZ"
+                            :max="currentBounds.max.sizeZ"
+                            class="dc-input dp-axis-input"
+                        >
+                    </label>
+                </div>
+                <div class="dp-min-hint">
+                    {{
+                        t({
+                            key: 'diorama_play.min_size_hint',
+                            args: [
+                                String(currentBounds.min.sizeX),
+                                String(currentBounds.min.sizeY),
+                                String(currentBounds.min.sizeZ),
+                            ],
+                        })
+                    }}
+                </div>
+            </template>
+
+            <button
+                id="diorama-play-regenerate"
+                type="button"
+                class="dc-btn dc-btn--primary dp-submit"
+                @click="props.onRegenerate(); blurTarget($event)"
+            >
+                {{ t('diorama_play.apply_regenerate') }}
+            </button>
+        </div>
+    </div>
+</template>
+
+<style scoped>
+.dp-hud {
+    position: fixed;
+    top: var(--dc-space-3);
+    left: var(--dc-space-3);
+    z-index: 40;
+    padding: var(--dc-space-2) var(--dc-space-3);
+    max-width: 760px;
+    font-family: var(--dc-font-body);
+    font-size: var(--dc-fs-13);
+    user-select: none;
+}
+
+.dp-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dc-space-2);
+}
+
+.dp-title {
+    font-family: var(--dc-font-display);
+    font-weight: 700;
+    color: var(--dc-gold);
+    margin-right: var(--dc-space-1);
+}
+
+.dp-pill {
+    padding: var(--dc-space-1) var(--dc-space-2);
+    font-size: var(--dc-fs-12);
+}
+
+.dp-hint {
+    margin-top: var(--dc-space-1);
+    font-size: var(--dc-fs-11);
+    color: var(--dc-text-dim);
+}
+
+.dp-legend {
+    margin-top: var(--dc-space-1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dc-space-3);
+    font-size: var(--dc-fs-11);
+    color: var(--dc-text);
+}
+
+.dp-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dc-space-1);
+}
+
+.dp-swatch {
+    display: inline-block;
+    width: var(--dc-space-3);
+    height: var(--dc-space-1);
+    border-radius: var(--dc-radius-sm);
+}
+
+.dp-swatch--main {
+    background: var(--dc-path-main);
+}
+
+.dp-swatch--parkour {
+    background: var(--dc-path-parkour);
+}
+
+.dp-swatch--key-lock {
+    background: var(--dc-path-key-lock);
+}
+
+.dp-swatch--shortcut {
+    background: var(--dc-path-shortcut);
+}
+
+.dp-drawer {
+    margin-top: var(--dc-space-2);
+    padding-top: var(--dc-space-2);
+    border-top: 1px solid var(--dc-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--dc-space-2);
+}
+
+.dp-row {
+    justify-content: space-between;
+}
+
+.dp-input {
+    width: 140px;
+}
+
+.dp-presets {
+    display: flex;
+    gap: var(--dc-space-1);
+}
+
+.dp-axes {
+    display: flex;
+    gap: var(--dc-space-2);
+}
+
+.dp-axis {
+    flex: 1;
+    gap: var(--dc-space-1);
+}
+
+.dp-axis-input {
+    width: 68px;
+}
+
+.dp-min-hint {
+    font-size: var(--dc-fs-11);
+    color: var(--dc-text-mute);
+}
+
+.dp-submit {
+    width: 100%;
+}
+</style>

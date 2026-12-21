@@ -1,6 +1,8 @@
 import type {BuildingConfig} from '../validation.ts'
 import {generateDungeonLayout} from './dungeon.ts'
 import {generateRoomBuildingLayout, HOUSE_ROOM_OPTIONS, TOWER_ROOM_OPTIONS, RUIN_ROOM_OPTIONS} from './rooms.ts'
+import {generateCastlePrefabLayout} from './castle_prefabs/index.ts'
+import {generateStormveilCompositeLayout} from './stormveil_castle/index.ts'
 
 /** 世界局部坐标系中的连接锚点：位置 + 朝向 */
 export interface BuildingAnchor {
@@ -21,6 +23,13 @@ export const buildingAnchors = (config: BuildingConfig): BuildingAnchor[] => {
     const sy = Math.max(1, config.sizeY)
     const cx = center(sx)
     const cz = center(sz)
+    const castleLayout = generateCastlePrefabLayout(config)
+    if (castleLayout !== undefined) {
+        return [
+            ...castleLayout.sockets.map(s => ({id: s.id, position: [s.position[0], s.position[1], s.position[2]] as [number, number, number], dir: s.dir})),
+            ...castleLayout.anchors.map(a => ({id: a.id, position: [a.position[0], a.position[1], a.position[2]] as [number, number, number], dir: a.dir})),
+        ]
+    }
     switch (config.recipe) {
         case 'house':
             return generateRoomBuildingLayout(config, HOUSE_ROOM_OPTIONS).anchors.map(anchor => ({
@@ -87,6 +96,22 @@ export const buildingAnchors = (config: BuildingConfig): BuildingAnchor[] => {
                 position: [anchor.position[0], anchor.position[1], anchor.position[2]],
                 dir: anchor.dir,
             }))
+        case 'stormveil_castle': {
+            const layout = generateStormveilCompositeLayout(config)
+            const centerPos = (p: readonly [number, number, number]): [number, number, number] => [p[0] + 0.5, p[1], p[2] + 0.5]
+            return [
+                ...layout.bonfires.map(b => ({id: `bonfire:${b.id}`, position: centerPos(b.position), dir: '+z' as const})),
+                ...layout.doors.map(d => ({id: `door:${d.id}`, position: centerPos(d.position), dir: d.dir})),
+                ...layout.ladders.map(l => ({id: `ladder:${l.id}`, position: [l.x + 0.5, l.bottomY, l.z + 0.5] as [number, number, number], dir: l.facingDir})),
+                ...layout.elevators.map(el => ({id: `elevator:${el.id}`, position: [el.x + 0.5, el.bottomY, el.z + 0.5] as [number, number, number], dir: '+z' as const})),
+                ...layout.chests.map(c => ({id: `chest:${c.id}`, position: centerPos(c.position), dir: c.dir})),
+                ...layout.characters.map(ch => ({id: `char:${ch.id}`, position: centerPos(ch.position), dir: ch.dir})),
+                ...layout.teleports.map(t => ({id: `teleport:${t.id}`, position: centerPos(t.position), dir: '+z' as const})),
+                ...layout.breakables.map(br => ({id: `breakable:${br.id}`, position: centerPos(br.position), dir: '+z' as const})),
+                ...layout.props.map((p, idx) => ({id: `prop:${idx}`, position: centerPos(p.position), dir: '+z' as const})),
+                ...layout.externalPortals.map(pt => ({id: `portal:${pt.id}`, position: centerPos(pt.position), dir: pt.dir})),
+            ]
+        }
         case 'ruin':
             return generateRoomBuildingLayout(config, RUIN_ROOM_OPTIONS).anchors.map(anchor => ({
                 id: anchor.id,
