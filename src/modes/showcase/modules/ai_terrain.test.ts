@@ -16,6 +16,7 @@ vi.mock('three', async importOriginal => {
     /* 保留真实场景、网格与相机，单测环境只替换 WebGL 调用。 */
     class Renderer extends three.EventDispatcher {
         readonly domElement = document.createElement('canvas')
+        readonly shadowMap = {enabled: false, type: 0}
         readonly setPixelRatio = vi.fn()
         readonly render = vi.fn((scene: Scene, camera: Camera) => {
             scene.updateMatrixWorld()

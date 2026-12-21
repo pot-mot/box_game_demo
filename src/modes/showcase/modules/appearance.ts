@@ -3,7 +3,7 @@ import {setupActorStage, type ActorStageTab} from '../actor_stage.ts'
 import {createRaceActor} from '../race_actor.ts'
 import {createCreatureActor} from '../creature_actor.ts'
 import {createNameLabel} from '../label.ts'
-import type {ArmorLoadout, LimbLoadout, LimbPieceConfig} from '../../../character/armor/types.ts'
+import type {LimbPieceConfig} from '../../../character/armor/types.ts'
 import type {EquipmentState} from '../../../character/equipment/types.ts'
 import type {BodyForm} from '../../../entity/character/body_form/common/types.ts'
 import {bodyFormOf} from '../../../entity/character/body_form/index.ts'
@@ -13,23 +13,10 @@ import {armorPieceDisplayName} from '../../../character/armor/catalog.ts'
 import {translate} from '../../../i18n/index.ts'
 import {factionColorOf} from '../../../entity/character/appearance/constants.ts'
 import {
-    ARMOR_SET_SHOWCASE,
+    HUMANOID_FORMATIONS,
     CREATURE_EQUIPMENT_SHOWCASE_TABS,
-    RACE_SHOWCASE_ROSTER,
     showcaseFormSpacingOf,
 } from '../constants.ts'
-
-/** 外观图鉴条目：一个展示角色 + 名称 / 副名（惰性求值以随语言切换重译）/ 阵营 / 装备 */
-interface AppearanceEntry {
-    readonly nameOf: () => string
-    readonly subOf: () => string
-    readonly faction: number
-    readonly limb: LimbLoadout
-    readonly armor: ArmorLoadout
-}
-
-/** 整套护甲每行展示数量 */
-const SETS_PER_ROW = 3
 
 /** 装备外观色点（非人形体形固定配色，与阵营无关） */
 const CREATURE_COLOR_HEX = '#7a7a7a'
@@ -49,8 +36,7 @@ const defaultWeaponOf = (form: BodyForm): WeaponConfig | undefined => {
 
 /**
  * 外观子模块：整套装备 / 种族 / 体形图鉴。
- * - Tab「人」：三族肢体（骷髅 / 兽人 / 精灵，四槽同族肢体 replace）+ 各材质护甲**整套**
- *   （布 / 皮 / 铁 / 鳞 / 石 / 法师，四槽同套，每行 3 套）；
+ * - Tab「人」：人、骷髅、兽人、精灵从左到右各一阵，分别展示原貌和六套护甲；
  * - Tab「龙 / 马 / 狼」（`CREATURE_EQUIPMENT_SHOWCASE_TABS`）：该体形的**全套护甲**、**全套肢体**
  *   与**全部武器**外观；护甲与肢体分层展示，避免同槽两套网格互相遮挡；
  * - 动作不再定时轮换，统一由左侧面板「当前动作」切换；支持全部非攻击基础状态（含游泳 / 漂浮等），
@@ -73,59 +59,23 @@ export const appearanceModule: ShowcaseModule = {
                     key: 'humanoid',
                     labelKey: 'showcase.tab.humanoid',
                     populate: (scene, register) => {
-                        let rowIndex = 0
-                        const spacing = showcaseFormSpacingOf('humanoid')
-
-                        const placeRow = (entries: readonly AppearanceEntry[]): void => {
-                            const z = -rowIndex * spacing.z
-                            for (let i = 0; i < entries.length; i++) {
-                                const entry = entries[i]
-                                if (entry === undefined) continue
-                                const id = nextId++
-                                const actor = createRaceActor({
-                                    id,
-                                    scene,
-                                    x: (i - (entries.length - 1) / 2) * spacing.x,
-                                    z,
-                                    name: entry.nameOf(),
-                                    subtitle: entry.subOf(),
-                                    faction: entry.faction,
-                                    limb: entry.limb,
-                                    armor: entry.armor,
-                                })
-                                actor.attachLabel(createNameLabel(() => ({title: entry.nameOf(), subtitle: entry.subOf()})))
-                                register(actor, {
-                                    id,
-                                    nameOf: entry.nameOf,
-                                    subOf: entry.subOf,
-                                    colorHex: `#${factionColorOf(entry.faction).toString(16).padStart(6, '0')}`,
-                                })
-                            }
-                            rowIndex++
-                        }
-
-                        /* 第一排：三族肢体 */
-                        const raceEntries: AppearanceEntry[] = RACE_SHOWCASE_ROSTER
-                            .filter(entry => entry.kind === 'race')
-                            .map(entry => ({
-                                nameOf: () => translate(entry.name),
-                                subOf: () => translate('showcase.extra.race_limb'),
-                                faction: entry.faction,
-                                limb: entry.limb,
-                                armor: {},
-                            }))
-                        placeRow(raceEntries)
-
-                        /* 整套护甲：每行 3 套（以整套为整体预览，不单件展示） */
-                        for (let r = 0; r < ARMOR_SET_SHOWCASE.length; r += SETS_PER_ROW) {
-                            const chunk = ARMOR_SET_SHOWCASE.slice(r, r + SETS_PER_ROW)
-                            placeRow(chunk.map(set => ({
-                                nameOf: () => translate(set.nameKey),
-                                subOf: () => translate('showcase.extra.armor_set'),
-                                faction: set.faction,
-                                limb: {},
-                                armor: set.armor,
-                            })))
+                        for (const {race, set, x, z} of HUMANOID_FORMATIONS) {
+                            const id = nextId++
+                            const nameOf = () => translate(race.name)
+                            const subOf = () => translate(set?.nameKey ?? 'showcase.extra.race_limb')
+                            const actor = createRaceActor({
+                                id, scene, x, z,
+                                name: nameOf(),
+                                subtitle: subOf(),
+                                faction: race.faction,
+                                limb: race.limb,
+                                armor: set?.armor ?? {},
+                            })
+                            actor.attachLabel(createNameLabel(() => ({title: nameOf(), subtitle: subOf()})))
+                            register(actor, {
+                                id, nameOf, subOf,
+                                colorHex: `#${factionColorOf(race.faction).toString(16).padStart(6, '0')}`,
+                            })
                         }
                     },
                 },

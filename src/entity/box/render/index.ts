@@ -26,6 +26,8 @@ export const createBoxMesh = (config: BoxConfig): {mesh: Mesh; edges: LineSegmen
     const geo = new BoxGeometry(config.width, config.height, config.depth)
     scaleBoxUVs(geo, config.width, config.height, config.depth, TILE_SIZE)
     const mesh = new Mesh(geo, createBoxMaterial(config.material))
+    mesh.castShadow = true
+    mesh.receiveShadow = true
     const edges = makeEdgeLines(geo, SURFACE_EDGE_COLOR)
     mesh.add(edges)
     return {mesh, edges}

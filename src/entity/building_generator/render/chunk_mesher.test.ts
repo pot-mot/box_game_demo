@@ -119,3 +119,17 @@ describe('chunk_mesher 粗 LOD 降采样', () => {
         expect(buildLodChunkMeshData(emptyStore(), 0, 0, 0, 4)).toBeUndefined()
     })
 })
+
+it('凹角只压暗相邻边，跨块遮蔽不修改物理网格', () => {
+    const chunks = emptyStore()
+    const x = CHUNK_SIZE - 1
+    setBlock(chunks, x, 0, 0, ROCK)
+    setBlock(chunks, x + 1, 1, 0, ROCK)
+    const mesh = buildChunkMeshData(chunks, 0, 0, 0, true)!
+    expect(mesh.colors.length).toBe(mesh.positions.length)
+    expect(Math.min(...mesh.colors)).toBeLessThan(1)
+    expect(Math.max(...mesh.colors)).toBe(1)
+    expect(buildChunkMeshData(chunks, 0, 0, 0)!.colors).toHaveLength(0)
+    setBlock(chunks, x + 1, 1, 0, 0)
+    expect(buildChunkMeshData(chunks, 0, 0, 0, true)!.colors.every(c => c === 1)).toBe(true)
+})

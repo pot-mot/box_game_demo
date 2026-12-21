@@ -34,3 +34,6 @@ export const BUILDING_MAX_AXIS_SIZE = 64
 export const BRUSH_CLICK_THRESHOLD = 5
 /** 区域填充单次操作的体素上限（防止误操作生成超大网格） */
 export const MAX_FILL_BLOCKS = 65536
+
+/** 每条相邻遮挡边对线性亮度的衰减。 */
+export const CORNER_SHADE = 0.26

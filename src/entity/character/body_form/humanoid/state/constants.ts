@@ -1,5 +1,14 @@
 import type {CharacterMaterialId} from '../../../../../render/character_materials.ts'
 
+/** 骷髅胸廓从上至下的肋弓中心高度、左右半径和前后半径，分别相对躯干高、宽、深。 */
+export const SKELETON_RIB_SECTIONS = [
+    [.81, .34, .32],
+    [.70, .37, .34],
+    [.59, .36, .33],
+    [.48, .33, .31],
+    [.37, .29, .29],
+] as const
+
 /** 手部模型高度（相对前臂）：前臂的 0.7 倍再缩短为 1/4，避免手部过长 */
 export const HAND_HEIGHT_RATIO = 0.7 / 4
 

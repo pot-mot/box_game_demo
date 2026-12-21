@@ -132,7 +132,9 @@ const idle: PoseFunction = (t, total) => {
         head: [-0.07 - loopSin(phase, 2, 0.4) * 0.02, loopSin(phase, 1, 0.2) * 0.2, loopSin(phase, 1) * 0.025],
         jaw: [Math.max(0, loopSin(phase, 1) - 0.85) * 0.18, 0, 0],
         ...loopTail(phase, 0.13, 0, 2),
-        ...earWave(phase, 3),
+        // 先侧耳再回正，两耳分别响应。
+        earL: [-0.12 * smoothstep((shift - 0.45) / 0.55), shift * 0.16, 0.12 + loopSin(phase, 3) * 0.045],
+        earR: [-0.1 * smoothstep((-shift - 0.5) / 0.5), shift * 0.1, -0.12 - loopSin(phase, 2) * 0.04],
         ...allLegs(0, 0.045, -0.02),
         flHip: [0.02 + shift * 0.02, 0, 0],
         frHip: [0.02 - shift * 0.02, 0, 0],
@@ -171,6 +173,7 @@ const sprinting: PoseFunction = (t, total) => {
         ),
         neck: [0.12 - bob * 0.8, loopSin(phase, 1, 0.3) * 0.04, -roll * 0.5],
         head: [-0.08 + bob * 0.4, -loopSin(phase, 1, 0.3) * 0.06, -roll * 0.7],
+        jaw: [0.095 + loopSin(phase, 2, -0.6) * 0.04, 0, 0],
         ...boundPose(phase, 0.8, 1.25),
         ...loopTail(phase, 0.1, -loopSin(phase, 1) * 0.05, 1),
         ...earWave(phase, 1, 0.12),

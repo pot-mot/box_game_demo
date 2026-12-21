@@ -1,10 +1,11 @@
-import {Scene, PerspectiveCamera, AmbientLight, DirectionalLight, Color} from 'three'
+import {Scene, PerspectiveCamera} from 'three'
 import type {WebGLRenderer} from 'three'
 import {setupInfiniteGrid} from '../../render/grid.ts'
+import {setupLighting} from '../../render/lighting.ts'
 import {bindViewport} from '../../render/setup.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
 import {createCameraControl, type CameraControl} from '../control/camera_control.ts'
-import {CAMERA_FAR, CAMERA_FOV, CAMERA_NEAR, SCENE_BACKGROUND} from './constants.ts'
+import {CAMERA_FAR, CAMERA_FOV, CAMERA_NEAR} from './constants.ts'
 
 /** 展示舞台基础件：独立场景 + 相机 + 灯光 + 无限网格 + 释放信号（不含相机控制，供玩家主控模块自持相机） */
 export interface ShowcaseStage {
@@ -22,32 +23,24 @@ export interface ShowcaseScene extends ShowcaseStage {
 }
 
 /**
- * 展示舞台：自建独立 Three 场景 + 灯光（参数与 render/setup.ts 一致）+ 无限网格地面，
+ * 展示舞台：自建独立 Three 场景 + 灯光（复用 render/lighting.ts）+ 无限网格地面，
  * 复用主页共享渲染器（同一 WebGL 上下文，不自启第二个渲染循环）。
  * 角色全部面向 +Z，默认相机位于 +Z 侧上方，即从正面观察攻击动作。
  */
 export const setupShowcaseStage = (renderer: WebGLRenderer): ShowcaseStage => {
     const scene = new Scene()
-    scene.background = new Color(SCENE_BACKGROUND)
 
     const camera = new PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR)
     /* 提升展示场景清晰度（共享渲染器默认 DPR=1；退出时渲染器随宿主销毁，不影响其他模式） */
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
-    /* 灯光：主光 + 补光 + 环境光（与主游戏 render/setup.ts 同参数，保证材质观感一致） */
-    scene.add(new AmbientLight(0xffffff, 0.6))
-    const dirLight = new DirectionalLight(0xffffff, 1.2)
-    dirLight.position.set(10, 15, 10)
-    scene.add(dirLight)
-    const fillLight = new DirectionalLight(0xffffff, 0.3)
-    fillLight.position.set(-5, 5, -5)
-    scene.add(fillLight)
-
-    /* 复用主场景的无限网格地面 */
-    const followGrid = setupInfiniteGrid(scene, camera)
-
-    /* 所有监听由 AbortController 统一管理，dispose 一次释放 */
     const events = new AbortController()
+    const updateLighting = setupLighting(scene, camera, renderer, events.signal)
+    const updateGrid = setupInfiniteGrid(scene, camera)
+    const followGrid = (): void => {
+        updateGrid()
+        updateLighting()
+    }
 
     bindViewport(camera, events.signal)
 

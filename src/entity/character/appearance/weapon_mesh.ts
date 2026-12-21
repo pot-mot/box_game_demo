@@ -1,4 +1,4 @@
-import {Euler, Vector3, type Group, type Mesh} from 'three'
+import {Euler, ExtrudeGeometry, Shape, Vector3, type Group, type Mesh} from 'three'
 import {createMeshBuilder, type MeshBuilder} from '../../common/render/mesh_builder.ts'
 
 import {WEAPON_MESH_IDS, type WeaponAttackBoxSpec, type WeaponMeshConfig, type WeaponMeshId, type WeaponLocalHitBox} from '../../../character/weapon/mesh_config.ts'
@@ -146,50 +146,51 @@ function finishVisual(
 // ── 生成器 ──
 
 const genSword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'sword' }): WeaponMeshResult => {
-    const bw = 0.04; const bh = cfg.bladeLen * 0.7; const bd = 0.02
+    const bw = 0.055; const bh = cfg.bladeLen * 0.7; const bd = 0.02
     const gm = b.materialById('leather', cfg.gripColor)
     const bm = b.materialById('metal', cfg.color)
-    const gLen = cfg.bladeLen * 0.35; const gR = 0.03
+    const gLen = cfg.bladeLen * 0.35; const gR = 0.019
 
     /* 刃面立在本地 Y-Z 平面（宽沿本地 Z = 世界上下，薄沿本地 X），护手与刃共面；
-     * 半写实：柱状握把 + 圆球剑首 + 横档护手 + 带中脊的收尖刃 */
+     * 八棱握把 + 切面剑首 + 横档护手 + 带中脊的收尖刃 */
     const gripTop = -bd * 0.25
     b.add(b.cylinder(gR, gR, gLen, 8), gm, 0, gripTop - gLen / 2, 0)
     b.add(b.sphere(gR * 1.25, 8, 6), bm, 0, gripTop - gLen, 0)
     b.add(b.box(bd * 1.5, 0.025, bw * 2.4), bm, 0, gripTop, 0)
-    b.add(b.frustum(bd * 0.2, bd, bh, bw / bd), bm, 0, gripTop + bh / 2, 0)
-    b.add(b.box(bd * 0.5, bh * 0.94, bw * 0.2), bm, 0, gripTop + bh / 2, 0)
+    b.add(b.facet('blade', bd, bh * 1.09, bw), bm, 0, gripTop + bh * 0.545, 0)
+    b.add(b.facet('gem', bd * 1.8, bw, bw), b.materialById('gold'), 0, gripTop, 0)
     /* 命中箱：单盒包裹整把武器（柄 — 护手 — 刃），柄相交同样造成伤害；横向按最宽部件取整 + 局部外扩 */
     const hitMargin = 0.05
     const hitLowY = gripTop - gLen
     const hitHighY = gripTop + bh
-    const hitHalfX = Math.max(gR, bw / 2, bd / 2) + hitMargin
-    const hitHalfZ = Math.max(gR, bw * 1.25, bw / 2) + hitMargin
+    // 保持既有攻击范围，刃宽和护手装饰仅影响外观。
+    const hitHalfX = 0.03 + hitMargin
+    const hitHalfZ = 0.05 + hitMargin
     return finish(b, 0, gripTop + bh * 0.35, 0, 0, gripTop + bh, 0, gripTop - gLen / 2,
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalfX, (hitHighY - hitLowY) / 2 + hitMargin, hitHalfZ)
 }
 
 const genHeavySword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'heavy_sword' }): WeaponMeshResult => {
-    const bw = 0.06; const bh = cfg.bladeLen * 0.7; const bd = 0.04
+    const bw = 0.083; const bh = cfg.bladeLen * 0.7; const bd = 0.04
     const gm = b.materialById('leather', cfg.gripColor)
     const bm = b.materialById('dark_metal', cfg.color)
-    const gLen = cfg.bladeLen * 0.3; const gR = 0.035
+    const gLen = cfg.bladeLen * 0.3; const gR = 0.023
 
     /* 刃面立在本地 Y-Z 平面（宽沿本地 Z = 世界上下，薄沿本地 X），护手与刃共面；
-     * 半写实：柱状握把 + 圆球剑首 + 宽横档护手 + 带中脊的收尖刃 */
+     * 八棱握把 + 切面剑首 + 宽横档护手 + 带中脊的收尖刃 */
     const gripTop = -bd * 0.3
     b.add(b.cylinder(gR, gR, gLen, 8), gm, 0, gripTop - gLen / 2, 0)
     b.add(b.sphere(gR * 1.25, 8, 6), bm, 0, gripTop - gLen, 0)
     b.add(b.box(bd * 1.5, 0.03, bw * 2.2), bm, 0, gripTop, 0)
-    b.add(b.frustum(bd * 0.2, bd, bh, bw / bd), bm, 0, gripTop + bh / 2, 0)
-    b.add(b.box(bd * 0.5, bh * 0.94, bw * 0.18), bm, 0, gripTop + bh / 2, 0)
+    b.add(b.facet('blade', bd, bh * 1.09, bw), bm, 0, gripTop + bh * 0.545, 0)
+    b.add(b.facet('gem', bd * 1.8, bw, bw), b.materialById('gold'), 0, gripTop, 0)
     /* 命中箱：单盒包裹整把武器（柄 — 护手 — 刃），柄相交同样造成伤害 */
     const hitMargin = 0.05
     const hitLowY = gripTop - gLen
     const hitHighY = gripTop + bh
-    const hitHalfX = Math.max(gR, bw / 2, bd / 2) + hitMargin
-    const hitHalfZ = Math.max(gR, bw * 1.5, bw / 2) + hitMargin
+    const hitHalfX = 0.035 + hitMargin
+    const hitHalfZ = 0.09 + hitMargin
     return finish(b, 0, gripTop + bh * 0.3, 0, 0, gripTop + bh, 0, gripTop - gLen / 2,
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalfX, (hitHighY - hitLowY) / 2 + hitMargin, hitHalfZ)
@@ -203,7 +204,10 @@ const genSpear = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'spear' }): Weap
     b.add(b.cylinder(pR, pR, cfg.poleLen, 8), pm, 0, cfg.poleLen / 2, 0)
     /* 半写实：枪箍 + 叶形枪头 */
     b.add(b.cylinder(pR * 1.5, pR * 1.5, cfg.headLen * 0.28, 8), hm, 0, cfg.poleLen + cfg.headLen * 0.12, 0)
-    b.add(b.frustum(0.012, 0.055, cfg.headLen, 0.7), hm, 0, cfg.poleLen + cfg.headLen / 2, 0)
+    b.add(b.facet('blade', 0.078, cfg.headLen, 0.032), hm, 0, cfg.poleLen + cfg.headLen / 2, 0)
+    const wrap = b.materialById('leather')
+    for (const at of [0.04, 0.48, 0.95]) b.add(b.cylinder(pR * 1.17, pR * 1.17, cfg.poleLen * 0.078), wrap, 0, cfg.poleLen * at, 0)
+    b.add(b.cylinder(pR, pR * 1.3, pR * 2), hm, 0, pR, 0)
     /* 命中箱：单盒沿杆贯穿整把武器（杆 — 枪头），杆相交同样造成伤害 */
     const hitMargin = 0.05
     const hitLowY = 0
@@ -231,7 +235,10 @@ const genDualAxe = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'dual_axe' }):
 
     b.add(b.cylinder(gR, gR, gLen, 6), gm, 0, handleTop - gLen / 2, 0)
     /* 低多面体楔形斧刃（收窄棱台） */
-    b.add(b.frustum(bladeD, bladeD, bladeH, bladeW / bladeD), bm, 0, bladeY, bladeZ, Math.PI / 12, 0, 0)
+    b.add(b.box(bladeD * 1.65, bladeH * 0.36, bladeW * 0.89), bm, 0, bladeY, bladeZ * 0.35)
+    b.add(b.frustum(bladeD, bladeD * 0.64, bladeH, bladeW / bladeD), bm, 0, bladeY, bladeZ, Math.PI / 12)
+    b.add(b.facet('blade', bladeD * 0.58, bladeH, bladeW * 0.29), b.materialById('metal'), 0, bladeY, bladeZ + bladeW * 0.4, Math.PI / 12)
+    b.add(b.cylinder(gR * 1.2, gR, sz * 0.15), bm, 0, handleTop - gLen * 0.91, 0)
     /* 命中箱：只包斧刃（不把整根柄算进攻击范围），避免挥空时柄部大盒误伤 / 调试箱过大。
      * 绕 X 旋转 rx 后刃在 Y/Z 上的半长按旋转分量展开 */
     const hitMargin = 0.02
@@ -258,6 +265,10 @@ const genWarHammer = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'war_hammer'
     b.add(b.cylinder(gR, gR, gLen, 8), gm, 0, handleTop - gLen / 2, 0)
     /* 半写实：棱台锤头 + 前端尖刺 */
     b.add(b.frustum(hsz * 0.55, hsz * 0.7, headH, 1), hm, 0, headY, 0)
+    const cap = b.materialById('metal')
+    b.add(b.box(hsz * 0.65, headH * 1.08, hsz * 0.16), cap, 0, headY, -hsz * 0.33)
+    b.add(b.box(hsz * 0.73, headH * 1.05, hsz * 0.14), cap, 0, headY, 0)
+    b.add(b.cylinder(gR * 1.35, gR, headH * 0.3), cap, 0, handleTop, 0)
     b.add(b.cone(hsz * 0.16, hsz * 0.28, 6), hm, 0, headY, hsz * 0.36, Math.PI / 2, 0, 0)
     /* 命中箱：单盒包裹整把武器（柄 + 锤头），柄相交同样造成伤害；刀尖采样点 = 锤头顶 */
     const hitMargin = 0.05
@@ -278,7 +289,30 @@ const genShield = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'shield_small' 
     const w = cfg.width; const h = cfg.height; const t = cfg.thickness
     const plateY = 0.10 + t / 2
 
-    if (cfg.round) {
+    if (cfg.id === 'shield_large') {
+        // 单一闭合截面沿盾高挤出，正面折线与侧翼共享边界。只在上下缘加箍。
+        const half = w / 2
+        const fold = w * 0.275
+        const drop = (half - fold) * Math.tan(Math.PI / 7)
+        const section = new Shape()
+        section.moveTo(-half, t / 2 - drop)
+        section.lineTo(-fold, t / 2)
+        section.lineTo(fold, t / 2)
+        section.lineTo(half, t / 2 - drop)
+        section.lineTo(half, -t / 2 - drop)
+        section.lineTo(fold, -t / 2)
+        section.lineTo(-fold, -t / 2)
+        section.lineTo(-half, -t / 2 - drop)
+        section.closePath()
+        const shell = new ExtrudeGeometry(section, {depth: h, bevelEnabled: false})
+        shell.translate(0, 0, -h / 2)
+        b.trackGeometry(shell)
+        b.add(shell, plateMat, 0, plateY, 0)
+        for (const side of [-1, 1]) {
+            const rim = b.add(shell, bossMat, 0, plateY, side * h * 0.475)
+            rim.scale.set(1.012, 1.09, 0.067)
+        }
+    } else if (cfg.round) {
         /* 半写实：盾面 + 金属包边（背板外露一圈）+ 圆顶盾凸 */
         b.add(b.cylinder(w / 2 * 1.06, w / 2 * 1.06, t * 0.7, 12), bossMat, 0, plateY - t * 0.15, 0)
         b.add(b.cylinder(w / 2, w / 2, t, 10), plateMat, 0, plateY, 0)
@@ -286,8 +320,13 @@ const genShield = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'shield_small' 
         b.add(b.box(w * 1.06, t * 0.7, h * 1.04), bossMat, 0, plateY - t * 0.15, 0)
         b.add(b.box(w, t, h), plateMat, 0, plateY, 0)
     }
-    /* 正面中心圆顶盾凸 */
-    b.add(b.ellipsoid(Math.min(w, h) * 0.18, t * 1.2, Math.min(w, h) * 0.18, 10, 8), bossMat, 0, plateY + t * 0.5, 0)
+    if (cfg.id === 'shield_medium') {
+        b.add(b.box(w, t * 0.23, h * 0.067), bossMat, 0, plateY + t * 0.49, 0)
+        b.add(b.box(w * 0.097, t * 0.23, h), bossMat, 0, plateY + t * 0.505, 0)
+        b.add(b.ellipsoid(w * 0.123, t * 0.48, w * 0.123), bossMat, 0, plateY + t * 0.55, 0)
+    } else if (cfg.id === 'shield_small') {
+        b.add(b.ellipsoid(w * 0.18, t * 1.2, w * 0.18), bossMat, 0, plateY + t * 0.5, 0)
+    }
     /* 背面横握把 */
     b.add(b.box(w * 0.5, 0.05, 0.05), gripMat, 0, plateY - t / 2 - 0.03, 0)
 
@@ -351,6 +390,9 @@ const genShotgun = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'shotgun' }): 
     b.add(b.box(sz * 0.13, sz * 0.3, sz * 0.16), wm, 0, -sz * 0.05, 0)
     b.add(b.box(sz * 0.1, sz * 0.45, sz * 0.13), wm, 0, -sz * 0.35, sz * 0.03)
     b.add(b.box(sz * 0.11, sz * 0.22, sz * 0.11), wm, 0, sz * 0.28, sz * 0.07)
+    b.add(b.cylinder(sz * 0.046, sz * 0.046, sz * 0.06), mm, 0, sz * 0.69, -sz * 0.03)
+    b.add(b.box(sz * 0.028, sz * 0.055, sz * 0.032), mm, 0, sz * 0.655, -sz * 0.083)
+    for (const at of [0.21, 0.26, 0.31, 0.36]) b.add(b.box(sz * 0.116, sz * 0.016, sz * 0.118), mm, 0, sz * at, sz * 0.07)
     b.add(b.box(sz * 0.03, sz * 0.1, sz * 0.02), mm, 0, -sz * 0.1, sz * 0.08)
     return finishVisual(b, 0, sz * 0.3, 0, 0, sz * 0.72, 0, -sz * 0.1, 0, sz * 0.08)
 }
@@ -361,6 +403,12 @@ const genStaff = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'staff' }): Weap
     const pR = 0.025
 
     b.add(b.cylinder(pR, pR, cfg.poleLen), pm, 0, cfg.poleLen / 2, 0)
+    const crown = b.materialById('gold')
+    const r = cfg.orbRadius
+    b.add(b.cylinder(r * 0.65, pR, r), crown, 0, cfg.poleLen - r * 0.52, 0)
+    for (const side of [-1, 1]) {
+        b.add(b.facet('blade', r * 0.48, r * 2.1, r * 0.45), crown, side * r * 0.81, cfg.poleLen + r * 0.45, 0, 0, 0, -side * 0.42)
+    }
     b.add(b.sphere(cfg.orbRadius), om, 0, cfg.poleLen + cfg.orbRadius * 0.5, 0)
     return finishVisual(b, 0, cfg.poleLen * 0.5, 0, 0, cfg.poleLen * 0.5, 0, cfg.poleLen * 0.5)
 }
@@ -371,7 +419,10 @@ const genMagicWand = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'magic_wand'
     const r = 0.015
 
     b.add(b.cylinder(r, r * 0.8, cfg.len), wm, 0, cfg.len / 2, 0)
-    b.add(b.sphere(0.03), gm, 0, cfg.len + 0.015, 0)
+    const gold = b.materialById('gold')
+    b.add(b.cylinder(r * 1.65, r, r * 3), gold, 0, cfg.len - r, 0)
+    b.add(b.cylinder(r, r * 1.26, cfg.len * 0.25), b.materialById('leather'), 0, cfg.len * 0.26, 0)
+    b.add(b.facet('gem', 0.049, 0.083, 0.049), gm, 0, cfg.len + 0.015, 0)
     return finishVisual(b, 0, cfg.len * 0.45, 0, 0, cfg.len * 0.45, 0, cfg.len * 0.3)
 }
 
@@ -385,7 +436,9 @@ const genThrowingAxe = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'throwing_
     const handleTop = -sz * 0.05
     const headY = handleTop
     b.add(b.cylinder(gR, gR, gLen), gm, 0, handleTop - gLen / 2, 0)
-    b.add(b.box(0.03, sz * 0.4, sz * 0.5), bm, 0, headY, 0)
+    b.add(b.box(0.034, sz * 0.26, sz * 0.47), bm, 0, headY, 0)
+    b.add(b.frustum(0.035, 0.02, sz * 0.58, sz * 6), bm, 0, headY - sz * 0.06, sz * 0.2, 0.24)
+    b.add(b.cylinder(gR * 1.23, gR, sz * 0.11), bm, 0, handleTop - gLen, 0)
     return finishVisual(b, 0, gLen * 0.5, 0, 0, headY + sz * 0.2, 0, handleTop - gLen / 2)
 }
 
@@ -423,6 +476,11 @@ const genMolotov = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'molotov' }): 
     b.add(b.cylinder(bodyR, bodyR, bodyH, 12), glassMat, 0, bodyH / 2, 0)
     b.add(b.cylinder(neckR, bodyR, shoulderH, 12), glassMat, 0, (shoulderBottom + shoulderTop) / 2, 0)
     b.add(b.cylinder(neckR, neckR, neckH, 12), glassMat, 0, (neckBottom + neckTop) / 2, 0)
+    const cloth = b.materialById('cloth')
+    b.add(b.cylinder(bodyR * 1.014, bodyR * 1.014, h * 0.2), cloth, 0, bodyH * 0.55, 0)
+    b.add(b.cylinder(neckR * 1.31, neckR * 1.31, h * 0.06), cloth, 0, neckTop - overlap, 0)
+    b.add(b.box(neckR, h * 0.21, neckR * 0.44), cloth, neckR, neckTop - h * 0.087, 0, 0, 0, 0.46)
+    fireMat.emissive.setHex(cfg.fireColor)
     b.add(b.cone(h * 0.13, h * 0.18, 12), fireMat, 0, neckTop - overlap + h * 0.09, 0)
     return finishVisual(b, 0, h * 0.4, 0, 0, h * 0.4, 0, h * 0.2)
 }
@@ -432,9 +490,11 @@ const genThrowingDart = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'throwing
     const tailMat = b.materialById('cloth', cfg.tailColor)
 
     b.add(b.cylinder(0.015, 0.01, cfg.len * 0.7, 6), bodyMat, 0, cfg.len * 0.3, 0)
-    b.add(b.box(0.04, 0.02, 0.01), tailMat, 0, cfg.len * 0.7, 0.02, 0, 0, Math.PI / 5)
-    b.add(b.box(0.04, 0.02, 0.01), tailMat, 0, cfg.len * 0.7, -0.02, 0, 0, -Math.PI / 5)
-    b.add(b.cone(0.02, 0.04, 6), bodyMat, 0, cfg.len * 0.65, 0)
+    for (const side of [-1, 1]) {
+        b.add(b.facet('blade', 0.009, cfg.len * 0.32, 0.045), tailMat, 0, cfg.len * 0.11, side * 0.019, -side * 0.23)
+    }
+    b.add(b.cylinder(0.018, 0.018, cfg.len * 0.055), bodyMat, 0, cfg.len * 0.61, 0)
+    b.add(b.cone(0.021, cfg.len * 0.34, 6), bodyMat, 0, cfg.len * 0.79, 0)
     return finishVisual(b, 0, cfg.len * 0.4, 0, 0, cfg.len * 0.4, 0, cfg.len * 0.25)
 }
 
@@ -466,7 +526,7 @@ const meshHandlers = {
 } as Record<WeaponMeshId, (b: MeshBuilder, config: WeaponMeshConfig) => WeaponMeshResult>
 
 export const createWeaponMesh = (config: WeaponMeshConfig): WeaponMeshResult => {
-    const b = createMeshBuilder()
+    const b = createMeshBuilder('faceted')
     const result = meshHandlers[config.id](b, config)
     /* 烘焙固有握持：把握把中心移到武器 Group 原点、按握持角倾斜，使武器可直接挂在武器骨骼下，
      * 运行时不再需要任何外部偏移/倾斜节点（朝向完全由武器骨骼动画控制） */

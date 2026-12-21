@@ -64,3 +64,12 @@ describe('兽形无专属动作状态保持静态待机姿态', () => {
         }
     }
 })
+
+it('狼奔跑时张颌呼吸，马待机低头，飞龙翼腕和翼指在肩部过中线时仍保留惯性', () => {
+    expect(wolfPose('sprinting')(0, 1).jaw).not.toEqual(wolfPose('sprinting')(0.25, 1).jaw)
+    expect(horsePose('idle')(0.75, 1).neck).not.toEqual(horsePose('idle')(0.25, 1).neck)
+    const wings = wyvernPose('flying')(0, 1)
+    expect(wings.wingLWrist).toBeDefined()
+    expect(wings.wingLWrist).not.toEqual([0, 0, 0])
+    expect(wings.wingLFingerA).not.toEqual(wings.wingLFingerD)
+})

@@ -1,4 +1,4 @@
-import {ShaderMaterial, MeshBasicMaterial, Color, DoubleSide} from 'three'
+import {ShaderMaterial, MeshStandardMaterial, Color, DoubleSide} from 'three'
 import {gridMaskTexture, coloredGridTexture} from './texture.ts'
 
 // ── 箱体着色器 ──
@@ -36,9 +36,9 @@ export const createGridBoxMaterial = (baseColor: number, gridColor: number): Sha
     })
 }
 
-/** 创建地形网格 MeshBasicMaterial（带色纹理 + 顶点色，双面渲染） */
-export const createGridTerrainMaterial = (baseColor: number, gridColor: number): MeshBasicMaterial => {
-    return new MeshBasicMaterial({
+/** 创建地形网格 MeshStandardMaterial（带色纹理 + 顶点色，双面渲染） */
+export const createGridTerrainMaterial = (baseColor: number, gridColor: number): MeshStandardMaterial => {
+    return new MeshStandardMaterial({
         map: coloredGridTexture(baseColor, gridColor),
         vertexColors: true,
         side: DoubleSide,

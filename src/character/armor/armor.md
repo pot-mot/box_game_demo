@@ -7,7 +7,7 @@
 
 - 护甲四槽 `head/chest/arms/legs` + 肢体四槽 `head/arms/body/legs`；各体形预设位于 `body_form/<form>/equipment/armor.ts` / `limb.ts`，目录与装备表校验在 `character/armor/catalog.ts`。
 - **护甲 / 种族肢体低多面体化**：`armor_mesh.ts` 各 `gen*` 用统一材质库（`render/character_materials.ts`）经 `b.materialById` 取材质，几何以 `frustum` / 低分段 `cylinder`/`cone`/`sphere` 拼装（`flatShading` 棱面）。`ArmorMeshConfig.material?` 可显式指定材质（缺省按形状推导：金属甲 / 布料 / 皮革，见 `ARMOR_SHAPE_MATERIAL`）；种族肢体材质按种族推导（骷髅 `bone` / 兽人 · 精灵 `skin`）。护甲 / 肢体仍为**纯视觉子节点**，无碰撞箱。
-- **护甲厚度按材质**：躯干 / 四肢护甲的宽 / 深 = 身体对应部件尺寸 × **材质厚度系数**（`appearance/constants.ts` 的 `armorThicknessOf`：布 1.05 / 皮 1.1 / 鳞 1.15 / 铁 1.2 / 石 1.25）；护甲均为**方块造型**（`frustum` / `box`），不使用圆柱 / 球。**护甲按材质成套**：布 / 皮 / 铁 / 鳞 / 石 / 法师各四槽齐全（护甲名 keyed by id，见 `catalog.ts` 的 `ARMOR_NAME_KEYS`；每个预设须有对应物品 `items.ts` + 专属图标）。
+- **护甲厚度按材质**：躯干 / 四肢护甲的宽 / 深 = 身体对应部件尺寸 × **材质厚度系数**（`appearance/constants.ts` 的 `armorThicknessOf`：布 1.05 / 皮 1.1 / 鳞 1.15 / 铁 1.2 / 石 1.25）；护甲使用连续低多面体截面。**护甲按材质成套**：布 / 皮 / 铁 / 鳞 / 石 / 法师各四槽齐全（护甲名 keyed by id，见 `catalog.ts` 的 `ARMOR_NAME_KEYS`；每个预设须有对应物品 `items.ts` + 专属图标）。
 - 提供逐类别防御、逐类别攻击加成与移速乘数：`CombatComponent.setCombatEquipment` 统一重算有效防御 / `attackBonus` / `moveSpeedMultiplier`（护甲与肢体同一汇总口径）。
 - 攻击加成仅与武器类别匹配才计入；状态机移速一律走 `moveSpeedOf(entity)`，**禁止**在面板或状态机里对 `config.speed` 预乘装备系数。
 - 护甲 / 肢体领域数据不得写死关节 id。
@@ -423,7 +423,7 @@ export const createArmorMesh = (config: ArmorMeshConfig, jointId: string): Armor
 
 - **参数化 gen**：每个形状是一个显式生成器 `ArmorGen = (b: MeshBuilder, p: ArmorGenParams) => void`，参数 `p` 携带关节基准部件尺寸 `base`（`PRESET_PART_SIZES` 对应身体部件）与已解析的 `color` / `accentColor`（缺省回退主色暗化）。`ARMOR_SHAPES: Record<ArmorMeshId, {joints?, gen}>` 只做「形状 → 生成器 + 关节白名单」的派发，尺寸 / 部件构成全部写在各 `gen` 内（参照 `weapon_mesh` 的 `genSword` / `genStaff` 等）。
 - 关节基准尺寸决定覆盖部位：`headNeck` = 头、`spine` = 躯干、`right/leftArmElbow` = 前臂、大腿关节 = 腿甲、膝关节 = 胫甲；形状可声明 `joints` 白名单（靴只包小腿、不包大腿）；未知关节返回空 Group（骨架被编辑后安全跳过）。
-- 主体尺寸统一 `身体部件 × 乘数 + 2 × ARMOR_PAD`（`appearance/constants.ts`）；装饰件（铁盔额檐 / 顶脊、法袍下摆 / 领口、胸甲肩甲、兜帽尖顶与垂布、护腕束带、胫甲护片、绑腿束结、靴尖前伸）由各 `gen` 独立表达。
+- 主体尺寸统一 `身体部件 × 乘数 + 2 × ARMOR_PAD`（`appearance/constants.ts`）；装饰件（铁盔额檐 / 顶脊、法袍下摆 / 领口、臂甲肩片、兜帽尖顶与垂布、护腕束带、胫甲护片、绑腿束结、靴尖前伸）由各 `gen` 独立表达。
 - 外观件是**纯视觉子节点**：不生成碰撞体、不进入 `getMeshes()`（角色系统只返回胶囊 mesh）、不参与受击箱 / 视线 / 导航，因此不会影响任何判定。
 
 `CharacterModel`（`appearance/types.ts`）新增：
@@ -439,32 +439,22 @@ equipLimbs: (loadout: ResolvedLimbLoadout) => void
 removeLimbs: () => void
 ```
 
-`model.ts` 内的槽位 → 关节映射（entity 侧持有，护甲领域数据不接触关节 id）：
-
-```ts
-const ARMOR_SLOT_JOINTS: Record<string, readonly string[]> = {
-    head: ['headNeck'],
-    chest: ['spine'],
-    arms: ['rightArmElbow', 'leftArmElbow'],
-    legs: ['leftLegHip', 'rightLegHip', 'leftLegKnee', 'rightLegKnee'],
-}
-```
+人形槽位挂点由 `humanoid/state/equip_slots.ts` 声明。头、胸分别挂在颈根和躯干，双臂覆盖肩、肘、手掌，双腿覆盖髋、膝。靴子只在小腿生成。新增挂点只改变外观，同件装备的数值仍按槽位计算一次。
 
 每槽记录 `{group, cleanup}`，`equipArmor` 先清理旧部件再逐个关节 `createArmorMesh` 挂载；`dispose` 时清理全部护甲。动画系统零改动：护甲挂在被动画驱动的关节 Group 下，自动跟随姿态（手臂甲随挥击摆动）。
 
-**顶替身体部件（`hideBodyParts`）**：护甲默认是「在身体部件外叠加一层」，近全包件可声明要顶替的部位——`equipArmor` 通过 `ARMOR_BODY_PART_JOINTS` 找到该部位的基础部件并置 `visible = false`，卸下 / 换装时按记录的原始可见性还原（同一部件只备份一次）。身体部件是纯视觉子节点，隐藏不影响胶囊碰撞 / 受击箱 / 视线 / 导航。当前启用：仅靴（疾行靴 / 疾风靴）顶替两小腿；其余护甲均保留身体部件、纯叠加覆盖（视觉更自然），需要时可逐件追加 `hideBodyParts`。
+**顶替身体部件（`hideBodyParts`）**：护甲默认是「在身体部件外叠加一层」，近全包件可声明要顶替的部位——`equipArmor` 通过 `ARMOR_BODY_PART_JOINTS` 找到该部位的基础部件并置 `visible = false`，卸下 / 换装时按记录的原始可见性还原（同一部件只备份一次）。身体部件是纯视觉子节点，隐藏不影响胶囊碰撞 / 受击箱 / 视线 / 导航。靴替换小腿，法袍替换躯干，同一关节的种族肢体也随之隐藏。
 
 **肢体外观（`createLimbMesh`）与 replace**：肢体复用护甲关节基座与 `mesh_builder`，`LIMB_SLOT_JOINTS` 决定挂载关节（头 `headNeck`、躯干 `spine`、整条手臂（上/前臂+手）、整条腿（大腿+小腿）），`LIMB_SLOT_HIDDEN_PARTS` 声明该槽位顶替的人类部位（replace 恒开启）。`equipArmor` / `equipLimbs` 共用一个 `refreshHiddenBodyParts`：先整体还原旧隐藏，再按「当前护甲 + 当前肢体」统一隐藏，因此**卸下护甲不会误还原被肢体顶替的部位，反之亦然**。种族基色来自 `LimbMeshConfig.color`（骷髅骨白 / 兽人绿皮 / 精灵苍白），披挂 / 束带 / 发色取自角色阵营调色板（`BoxPartPalette` 的 `bodyColor` / `hairColor`）；`model.recolor` 更新调色板后若已装备肢体会重建肢体外观（仅在换阵营时发生，非每帧）。肢体高度严格对齐被顶替的人类部件、粗壮度只体现在宽深，避免沉入地面 / 超出身高。
 
-**种族外观细节（`genLimb*` + `drawRaceFaceCanvas`）**：头部主块使用 `drawRaceFaceCanvas(race, palette)` 生成**像素风种族脸**（前面 map，其余五面同风格明暗），三族几何特征独立：
+**种族外观细节（`genLimb*` + `drawRaceFaceCanvas`）**：兽人和精灵头部主块使用 `drawRaceFaceCanvas(race, palette)` 生成**像素风种族脸**（前面 map，其余五面同风格明暗），三族几何特征独立：
 - **骷髅（骨骼化）**：
-  - **头部（真实空洞，非黑色体块）**：以「**暗腔底板 + 留有开口的前置骨质框**」构造——暗腔底板（`SKELETON_HOLLOW_COLOR`）位于面颅之前，其前方由眉骨 / 鼻梁 / 两侧颧骨 / 上颌骨拼成骨质框，**眼窝与口腔处留空**露出后方暗腔（因不能做 CSG，采用「暗底 + 开口框」表现镂空）；**下颌骨**独立成块（明显窄于上颅、前突、带两侧升支与象牙白齿列），与上颌之间留出**口腔空洞**；**眉骨**为横贯前脸上缘、略宽出额面的凸起骨脊（凶相）；眼窝深处嵌两枚 `SKELETON_EYE_COLOR` **凶光红点**。
-  - **躯干**：**空心胸腔**——不建实心主躯，由纵向脊柱（椎骨列）+ 左右成对的 5 对**肋骨**（围出中空、不封前胸）+ 胸骨 + 上端**锁骨** + 下端**骨盆**骨环拼成。
+  - **头部**：颅顶、鼻梁和颧弓围出向内凹陷的左右眼窝，枕骨封闭后侧，分离的上下颌与齿列保留嘴部空隙。
+  - **躯干**：**空心胸腔**——不建实心主躯，由纵向脊柱（椎骨列）+ 五层向腰部收窄的八边形肋弓（保留层间空隙）+ 胸骨 + 上端**锁骨** + 下端**骨盆**骨环拼成。
   - **四肢**：细骨干（约骨节宽度 0.6）+ 两端**加粗骨节**与骨节暗缝（关节粗、骨干细）。
-- **兽人**：小眼 + 眉骨 + 咧嘴獠牙；前突下颚 + 獠牙几何、双肩甲、胸肌板、肌肉隆起段 + 阵营色腰带。
-- **精灵（日式女性化）**：大眼 + 睫毛（上挑眼线）+ 柔和小鼻小口 + 腮红（`ELF_BLUSH_COLOR`）；**金发**（`ELF_GOLDEN_HAIR_COLOR`，不随阵营）——顶发盖 + 齐刘海 + 两侧鬓发 + 后脑长发；**后掠尖耳**（锥尖绕 X 轴前倾指向 -Z 后方）。
-  - **真棱台曲线轮廓**（`frustumStack`：用 4 边 `cylinder`，每段 `radiusTop !== radiusBottom`，即**上下底面不一样大**的锥台，逐段收放成折线曲线；旋转 45° 后截面为矩形，以 `scale.z` 压扁）：躯干为**沙漏**（宽肩 `1.0` → 收胸 → **细腰 `0.54`** → 张胯 `0.94` → 收腿根）；**四肢**为上粗下细的锥形（上端 `1.0` → 关节 `0.68` → 端部微张做腕 / 踝）。**胸前无居中突出物**（旧版腹部竖棱与胸部突起已移除，仅保留两肩斜下的点缀细带）；阵营色腰封卡在最细处强化细腰。**不在颈部放置金发色部件**（避免「胡子」观感）。
-脸部贴图材质与 CanvasTexture 经 `mesh_builder` 的 `trackMaterial` / `trackTexture` 登记，随 `cleanup` 一并释放（不泄漏）。阵营色仍以额带 / 束带 / 肩甲 / 腰封形式注入三族模型（精灵金发与种族基色除外）。跨模块共用的颜色（象牙白 / 骷髅骨腔 / 骷髅眼红 / 金发 / 腮红）集中在 `render/constants.ts`。
+- **兽人**使用宽肩、眉骨、加宽的颈部、比颅面宽 14% 的下颌、外展獠牙和阵营色腰带，盔甲按肢体真实宽深调整。
+- **精灵**使用金发、后掠尖耳与短眼线和简洁唇线。四肢和衣身使用连续截面，相邻层间没有封口。
+脸部贴图材质与 CanvasTexture 经 `mesh_builder` 的 `trackMaterial` / `trackTexture` 登记，随 `cleanup` 一并释放（不泄漏）。阵营色仍以额带 / 束带 / 肩甲 / 腰封形式注入三族模型（精灵金发与种族基色除外）。跨模块共用的颜色（象牙白 / 骷髅骨腔 / 骷髅眼红 / 金发）集中在 `render/constants.ts`。
 
 **阵营 → 涂色唯一入口（`appearance/constants.ts` 的 `factionColorOf(faction)`）**：人类身体、肢体披挂、面板色点、展示台全部复用同一映射——基础色按 `faction % 6` 取（**0 红 / 1 蓝 / 2 绿 / 3 黄 / 4 粉 / 5 灰**），每右移一圈按「暗 / 亮 / 原」微调明暗；`SELECT_PALETTE` 的 `bodyColor` 即 `factionColorOf(faction)`，保证同一阵营数字在全项目得到完全一致的颜色（种族展示条目也使用同一编号体系，不再自带偏移）。
 
@@ -625,7 +615,7 @@ limb?: {head?: string; arms?: string; body?: string; legs?: string}
 | 单测 | `armor/catalog.test.ts` | 跨体形注册 / 按 id 查回同一实例、未知 id 返回 undefined、重复注册去重；槽位查询的 `allowedBodyFormIds` 过滤；`resolveEquipmentPieces` 体形 / 槽位 fail-closed；`equipmentDefenseOf` / `equipmentAttackOf` / `equipmentMoveSpeedOf` / `equipmentPoiseOf` 汇总与空列表回退 |
 | 单测 | `body_form/humanoid/equipment/armor.test.ts` | 人形护甲 id/槽位/体形合法、数值非负、四件满配护栏；`resolveEquipmentPieces` + 汇总函数贯通；`resolveArmorLoadout` 与逐项拆解；本地化显示名 |
 | 单测 | `body_form/humanoid/equipment/limb.test.ts` | 人形肢体 id/槽位/种族合法、每个肢体槽覆盖三族；单件数值护栏；装备状态解析；护甲 + 肢体合并汇总 |
-| 单测 | `appearance/limb_mesh.test.ts` | 三族在全部肢体关节生成部件、cleanup 清空；未知关节空；骷髅 < 精灵 < 兽人粗壮度；纵向对齐不沉地；阵营调色板改变材质颜色；头部主块带种族脸部 map 且三族各异；头部含种族特征几何（部件数 > 主块、兽人獠牙前伸） |
+| 单测 | `appearance/limb_mesh.test.ts` | 三族在全部肢体关节生成部件、cleanup 清空；未知关节空；骷髅 < 精灵 < 兽人粗壮度；纵向对齐不沉地；阵营调色板改变材质颜色；兽人和精灵使用脸部贴图，骷髅眼窝与嘴缝通过射线检查；头部含种族特征几何（部件数 > 主块、兽人獠牙前伸） |
 | 单测 | `entity/common/render/mesh_builder.test.ts` | `trackMaterial` / `trackTexture` 登记外部资源，`dispose` 一并释放 |
 | 单测 | `weapon/melee_weapon.test.ts` / `ranged_weapon.test.ts` | 每个预设声明了合法 `damageType`；法杖 / 魔杖为 `magic` |
 | 单测 | `entity/character/combat/melee_executor.test.ts` / `ranged_executor.test.ts` | 物理防御减免近战；魔法防御减免法杖弹丸、物理防御不减免；攻击加成按武器类别匹配计入（不匹配不参与）；爆炸继承类别与加成 |

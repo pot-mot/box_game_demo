@@ -179,6 +179,30 @@ export const ARMOR_SET_SHOWCASE: readonly ArmorSetShowcase[] = [
     {nameKey: 'showcase.set.mage', armor: {head: 'mage_hood', chest: 'mage_robe', arms: 'mage_wraps', legs: 'mage_leggings'}, faction: 2},
 ]
 
+/** 人形外观按种族分阵，阵间留出比列间更宽的通道。 */
+const FORMATION_PITCH = 4.5
+const ARMOR_COLUMN_GAP = 1.7
+const ARMOR_COLUMNS = 2
+
+export const APPEARANCE_RACES: readonly RaceShowcaseEntry[] = [
+    {kind: 'race', name: 'showcase.tab.humanoid', limb: {}, faction: 3},
+    ...RACE_SHOWCASE_ROSTER.filter(entry => entry.kind === 'race'),
+]
+
+/** 每阵第一排为原貌，后排按相同顺序展示全部套装。 */
+export const HUMANOID_FORMATIONS = APPEARANCE_RACES.flatMap((race, index) => {
+    const center = (index - (APPEARANCE_RACES.length - 1) / 2) * FORMATION_PITCH
+    return [
+        {race, x: center, z: 0, set: undefined},
+        ...ARMOR_SET_SHOWCASE.map((set, i) => ({
+            race,
+            x: center + (i % ARMOR_COLUMNS - (ARMOR_COLUMNS - 1) / 2) * ARMOR_COLUMN_GAP,
+            z: -(1 + Math.floor(i / ARMOR_COLUMNS)) * MELEE_ROW_SPACING,
+            set,
+        })),
+    ]
+})
+
 /**
  * 体形展示间距：`x` = 同一行角色间距，`z` = 行间距。
  * 每个体形可单独指定；未登记体形回退默认值。
@@ -249,9 +273,6 @@ export const LABEL_WORLD_H = 0.33
 export const LABEL_HEIGHT = 1.75
 
 // ── 场景外观 ──
-
-/** 场景背景色（深蓝灰，衬托网格与角色） */
-export const SCENE_BACKGROUND = 0x14161c
 
 /** 聚焦高亮环内/外半径（m） */
 export const FOCUS_RING_INNER = 0.55

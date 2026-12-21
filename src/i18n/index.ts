@@ -57,6 +57,10 @@ type CoreLocale = {
     'settings.operations': string
     'settings.save_world': string
     'settings.teleport_save': string
+    'settings.lighting': string
+    'settings.sunny': string
+    'settings.cloudy': string
+    'settings.dramatic': string
     'settings.language': string
 
     /* ── 相机 HUD ── */

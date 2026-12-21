@@ -47,13 +47,14 @@ export const assembleCharacterAppearance = (
         h: number,
         d: number,
         paletteKey: 'body' | 'leg' | 'head' | 'skin',
+        profile: 'torso' | 'head' | 'shoulder' | 'thigh' | 'forearm' | 'hand' | 'shin',
         offsetY?: number,
     ): void => {
         const group = groups.get(jointId)
         if (group === undefined) return
         const part = paletteKey === 'head'
             ? createHeadBoxPart(w, h, d, palette)
-            : createTwoFaceBoxPart(w, h, d, paletteKey === 'body' ? palette.bodyColor : paletteKey === 'skin' ? palette.skinColor : palette.legColor)
+            : createTwoFaceBoxPart(w, h, d, paletteKey === 'body' ? palette.bodyColor : paletteKey === 'skin' ? palette.skinColor : palette.legColor, profile)
         /* 默认部件从挂载关节向下延伸（肢体）；躯干/头等向上挂载部件由 offsetY 显式给出 */
         part.mesh.position.y = offsetY ?? -h / 2
         /* 拾取标记：部件归属的挂载关节与骨骼段 */
@@ -69,20 +70,20 @@ export const assembleCharacterAppearance = (
 
     /* 躯干：从髋部（spine 关节）向上延伸至肩部；头：从颈根（headNeck）向上延伸（与生产模型一致）；
      * 肢体默认从挂载关节向下延伸；手部为独立于武器的可见部件（与骨骼段 rightHand/leftHand 对应） */
-    mount('spine', undefined, s.bodyW, s.bodyH, s.bodyD, 'body', s.bodyH / 2)
-    mount('headNeck', undefined, s.headW, s.headH, s.headW, 'head', s.headH / 2)
+    mount('spine', undefined, s.bodyW, s.bodyH, s.bodyD, 'body', 'torso', s.bodyH / 2)
+    mount('headNeck', undefined, s.headW, s.headH, s.headW, 'head', 'head', s.headH / 2)
 
-    mount('rightArmShoulder', 'rightUpperArm', s.armW, s.upperArmH, s.armD, 'body')
-    mount('rightArmElbow', 'rightForearm', s.armW * 0.8, s.forearmH, s.armD * 0.8, 'body')
-    mount('rightHandPivot', undefined, s.armW * 0.7, s.forearmH * HAND_HEIGHT_RATIO, s.armD * 0.7, 'skin')
-    mount('leftArmShoulder', 'leftUpperArm', s.armW, s.upperArmH, s.armD, 'body')
-    mount('leftArmElbow', 'leftForearm', s.armW * 0.8, s.forearmH, s.armD * 0.8, 'body')
-    mount('leftHandPivot', undefined, s.armW * 0.7, s.forearmH * HAND_HEIGHT_RATIO, s.armD * 0.7, 'skin')
+    mount('rightArmShoulder', 'rightUpperArm', s.armW, s.upperArmH, s.armD, 'body', 'shoulder')
+    mount('rightArmElbow', 'rightForearm', s.armW * 0.8, s.forearmH, s.armD * 0.8, 'body', 'forearm')
+    mount('rightHandPivot', undefined, s.armW * 0.7, s.forearmH * HAND_HEIGHT_RATIO, s.armD * 0.7, 'skin', 'hand')
+    mount('leftArmShoulder', 'leftUpperArm', s.armW, s.upperArmH, s.armD, 'body', 'shoulder')
+    mount('leftArmElbow', 'leftForearm', s.armW * 0.8, s.forearmH, s.armD * 0.8, 'body', 'forearm')
+    mount('leftHandPivot', undefined, s.armW * 0.7, s.forearmH * HAND_HEIGHT_RATIO, s.armD * 0.7, 'skin', 'hand')
 
-    mount('rightLegHip', 'rightThigh', s.legW, s.thighH, s.legD, 'leg')
-    mount('rightLegKnee', 'rightShin', s.legW * 0.85, s.shinH, s.legD * 0.85, 'leg')
-    mount('leftLegHip', 'leftThigh', s.legW, s.thighH, s.legD, 'leg')
-    mount('leftLegKnee', 'leftShin', s.legW * 0.85, s.shinH, s.legD * 0.85, 'leg')
+    mount('rightLegHip', 'rightThigh', s.legW, s.thighH, s.legD, 'leg', 'thigh')
+    mount('rightLegKnee', 'rightShin', s.legW * 0.85, s.shinH, s.legD * 0.85, 'leg', 'shin')
+    mount('leftLegHip', 'leftThigh', s.legW, s.thighH, s.legD, 'leg', 'thigh')
+    mount('leftLegKnee', 'leftShin', s.legW * 0.85, s.shinH, s.legD * 0.85, 'leg', 'shin')
 
     /* 上/下半身物理碰撞块的半胶囊可视化（挂到碰撞节点组；仅调试层，play 模式由 world 隐藏） */
     const colliderMeshes: Mesh[] = []

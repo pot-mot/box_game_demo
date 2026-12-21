@@ -2,9 +2,11 @@
 import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {LOCALE_DISPLAY_NAMES, isLocale} from '../i18n/constants.ts'
 import {useI18n} from '../i18n/vue.ts'
+import {lightingOptions, type LightingPreset} from '../render/lighting.ts'
 import Icon from './icons/Icon.vue'
 
 const props = defineProps<{
+    readonly onLightingChange?: (preset: LightingPreset) => void
     readonly openOperations: () => void
     readonly onReturnHome?: () => void
     readonly onTeleportToSave?: () => void
@@ -13,6 +15,7 @@ const props = defineProps<{
 
 const {locale, locales, t, setLocale} = useI18n()
 
+const lighting = ref<LightingPreset>('sunny')
 const open = ref(false)
 const btnRef = ref<HTMLButtonElement | null>(null)
 const menuRef = ref<HTMLDivElement | null>(null)
@@ -99,6 +102,14 @@ onBeforeUnmount(() => {
         <div v-if="props.onTeleportToSave !== undefined" class="dc-menu-item" @click="handleTeleportToSave">
             {{ t('settings.teleport_save') }}
         </div>
+        <label v-if="props.onLightingChange" class="dc-menu-item settings-lang-row">
+            <span>{{ t('settings.lighting') }}</span>
+            <select id="settings-lighting" v-model="lighting" class="dc-select" @change="props.onLightingChange(lighting)">
+                <option v-for="key in lightingOptions" :key="key" :value="key">
+                    {{ t(`settings.${key}`) }}
+                </option>
+            </select>
+        </label>
         <div class="dc-menu-item settings-lang-row">
             <span>{{ t('settings.language') }}</span>
             <select

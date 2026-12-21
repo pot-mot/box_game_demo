@@ -2,6 +2,7 @@ import {
     AdditiveBlending, BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh,
     MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, type Material, type Scene,
 } from 'three'
+import {setSceneGlow, removeSceneGlow} from '../../../render/lighting.ts'
 import {lightenColor} from '../../../render/constants.ts'
 import type {ProjectileVisualSpec} from '../../../character/weapon/projectile_visual.ts'
 import {createWeaponMesh, type WeaponMeshConfig} from '../appearance/weapon_mesh.ts'
@@ -42,7 +43,7 @@ const BOLT_VANE_MAT = new MeshStandardMaterial({color: 0xb0b0b0, roughness: 0.85
 
 const BULLET_BODY_GEOM = new CylinderGeometry(0.026, 0.03, BULLET_LENGTH * 0.6, 6)
 const BULLET_TIP_GEOM = new ConeGeometry(0.026, BULLET_LENGTH * 0.4, 6)
-const BULLET_MAT = new MeshStandardMaterial({color: 0xd9b24a, roughness: 0.35, metalness: 0.85})
+const BULLET_MAT = new MeshStandardMaterial({color: 0xd9b24a, emissive: 0xffb047, emissiveIntensity: 1.7, roughness: 0.35, metalness: 0.85})
 
 const ORB_CORE_GEOM = new SphereGeometry(ORB_CORE_RADIUS, 10, 8)
 const ORB_GLOW_GEOM = new SphereGeometry(ORB_GLOW_RADIUS, 10, 8)
@@ -306,6 +307,7 @@ export const createProjectileVisualPool = (scene: Scene): ProjectileVisualPool =
         if (visual.trailMesh !== undefined) scene.add(visual.trailMesh)
     }
     const detach = (visual: ProjectileVisual): void => {
+        removeSceneGlow(scene, visual.group)
         visual.group.removeFromParent()
         visual.trailMesh?.removeFromParent()
         visual.trail?.reset()
@@ -340,6 +342,11 @@ export const createProjectileVisualPool = (scene: Scene): ProjectileVisualPool =
             signatureOf.set(visual, signature)
             visual.trail?.reset()
             attach(visual)
+            if (spec.kind === 'magic_orb' || spec.kind === 'lightning' || spec.kind === 'laser' || spec.kind === 'bullet') {
+                setSceneGlow(scene, visual.group, spec.kind, spec.kind === 'magic_orb' ? projectileColorOf(spec, meshConfig) : spec.color)
+            } else if (meshConfig.id === 'molotov') {
+                setSceneGlow(scene, visual.group, 'fire', meshConfig.fireColor)
+            }
             active.add(visual)
             return visual
         },

@@ -1,3 +1,4 @@
+import {removeSceneGlow, setSceneGlow} from '../../../render/lighting.ts'
 import {type Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../../physics/world.ts'
@@ -162,6 +163,7 @@ export const setupBoxes = (
         const particles = createParticlePoints()
         particles.position.set(box.mesh.position.x, box.mesh.position.y, box.mesh.position.z)
         scene.add(particles)
+        setSceneGlow(scene, box.mesh, 'fire')
         box.runtime.burning = {
             health: options?.burning?.health ?? config.burning.maxHealth,
             maxHealth: config.burning.maxHealth,
@@ -174,6 +176,7 @@ export const setupBoxes = (
     const detachBurning = (box: Box): void => {
         const burn = box.runtime.burning
         if (burn === undefined) return
+        removeSceneGlow(scene, box.mesh)
         scene.remove(burn.particles)
         disposeParticlePoints(burn.particles)
         box.runtime.burning = undefined

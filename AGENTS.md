@@ -124,7 +124,7 @@
 src/
 ├── types/                       # 通用类型定义
 ├── physics/                     # 共享物理世界（rapier3d-compat）
-├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库）
+├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库，lighting.ts 管理可切换光照与阴影，faceted_geometry.ts 生成低多面体截面）
 ├── input/                       # 输入注册表（键盘 + 鼠标动作抽象、绑定、操作设置面板）
 ├── i18n/                        # 国际化（强类型文案表 MainLocale + 领域片段 locales/）
 ├── character/                   # 角色领域模型：state / ai_strategy / interaction / weapon / combat / armor / state_machine / handedness

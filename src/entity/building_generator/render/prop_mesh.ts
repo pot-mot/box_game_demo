@@ -56,6 +56,8 @@ export const createPropMesh = (
         const geometry = new BoxGeometry(part.w, part.h, part.d)
         scaleBoxUVs(geometry, part.w, part.h, part.d, TILE_SIZE)
         const mesh = new Mesh(geometry, sharedMaterial)
+        mesh.castShadow = true
+        mesh.receiveShadow = true
         mesh.position.set(part.x, part.y, part.z)
         group.add(mesh)
     }

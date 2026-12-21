@@ -7,7 +7,7 @@ import type {CharacterModel} from './types.ts'
 import type {ResolvedArmorLoadout, ResolvedLimbLoadout} from '../../../../../character/armor/types.ts'
 import {createWeaponMesh, isShieldMeshId, resolveAttackBoxes, WEAPON_MESH_GRIPS, type WeaponMeshConfig} from '../../../appearance/weapon_mesh.ts'
 import type {WeaponAttackBoxSpec} from '../../../../../character/weapon/mesh_config.ts'
-import {createArmorMesh, createLimbMesh, ARMOR_BODY_PART_JOINTS, type ArmorBodyPart} from './armor_mesh.ts'
+import {armorFit, createArmorMesh, createLimbMesh, ARMOR_BODY_PART_JOINTS, type ArmorBodyPart, type LimbMeshResult} from './armor_mesh.ts'
 import {resolveArmorLoadout, resolveLimbLoadout} from '../../../../../character/armor/catalog.ts'
 import {SELECT_PALETTE, WEAPON_GRIP_FLEX} from '../../../appearance/constants.ts'
 import {SHIELD_STOW_TILT_X} from '../state/constants.ts'
@@ -79,7 +79,7 @@ interface MountedArmorPart {
 }
 
 /**
- * 构建完整的方块人模型：由**人形预设骨架定义**生成关节 Group 层级（`createJointHierarchy`），
+ * 构建完整的低多面体人形模型：由**人形预设骨架定义**生成关节 Group 层级（`createJointHierarchy`），
  * 再用**游戏与骨骼编辑器共用的外观装配器**（`assembleCharacterAppearance`）挂上方块部件（含手部模型）。
  * 武器挂点（rightWeaponMount / leftWeaponMount / backWeaponMount）是独立关节，不并入手部骨骼：
  * 主手武器挂右腕，副手武器平时握左手、双手共持时挂背（`setOffhandStowed`）。
@@ -191,8 +191,9 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     }
 
     /* ── 护甲 / 肢体：纯视觉部件，逐槽挂到对应关节（骨架编辑后缺失的关节安全跳过） ── */
-    let mountedArmor: MountedArmorPart[] = []
-    let mountedLimbs: MountedArmorPart[] = []
+    const mountedArmor: (MountedArmorPart & {jointId: string, scaleX: number, scaleZ: number})[] = []
+    const limbFits = new Map<string, {x: number, z: number}>()
+    const mountedLimbs: (LimbMeshResult & {jointId: string})[] = []
     /** 当前护甲 / 肢体装备表（换阵营重建肢体、重算顶替部位时读取） */
     let currentArmor: ResolvedArmorLoadout = {}
     let currentLimb: ResolvedLimbLoadout = {}
@@ -209,10 +210,26 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
 
     /** 按「当前护甲 + 当前肢体」重算被顶替的身体部位（先整体还原再统一隐藏，两套装备互不干扰） */
     const refreshHiddenBodyParts = (): void => {
+        // 从挂载原值重新计算，避免连续换装累乘；惯用手仅影响横轴符号。
+        for (const armor of mountedArmor) {
+            const fit = limbFits.get(armor.jointId)
+            armor.group.scale.x = mirrorScale() * armor.scaleX * (fit?.x ?? 1)
+            armor.group.scale.z = armor.scaleZ * (fit?.z ?? 1)
+        }
         for (const [part, visible] of hiddenBodyParts) part.mesh.visible = visible
         hiddenBodyParts = new Map()
+        const helmet = currentArmor.head?.mesh.id === 'helmet'
+        for (const limb of mountedLimbs) {
+            limb.group.visible = true
+            for (const detail of limb.helmetCovered ?? []) detail.visible = !helmet
+        }
         for (const piece of Object.values(currentArmor)) {
-            for (const bodyPart of piece.mesh.hideBodyParts ?? []) hideBodyPart(bodyPart)
+            for (const bodyPart of piece.mesh.hideBodyParts ?? []) {
+                hideBodyPart(bodyPart)
+                for (const limb of mountedLimbs) {
+                    if (limb.jointId === ARMOR_BODY_PART_JOINTS[bodyPart]) limb.group.visible = false
+                }
+            }
         }
         for (const [bodyPart, piece] of Object.entries(currentLimb)) {
             if (piece === undefined) continue
@@ -254,7 +271,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
                     mount.scale?.z ?? 1,
                 )
                 joint.add(result.group)
-                mountedArmor.push({group: result.group, cleanup: result.cleanup})
+                mountedArmor.push({...result, jointId: mount.jointId, scaleX: mount.scale?.x ?? 1, scaleZ: mount.scale?.z ?? 1})
             }
         }
         refreshHiddenBodyParts()
@@ -262,12 +279,14 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
 
     const removeLimbs = (): void => {
         clearMounted(mountedLimbs)
+        limbFits.clear()
         currentLimb = {}
         refreshHiddenBodyParts()
     }
 
     const equipLimbs = (loadout: ResolvedLimbLoadout): void => {
         clearMounted(mountedLimbs)
+        limbFits.clear()
         currentLimb = loadout
         for (const [bodyPart, piece] of Object.entries(loadout)) {
             if (piece === undefined) continue
@@ -285,7 +304,9 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
                     mount.scale?.z ?? 1,
                 )
                 joint.add(result.group)
-                mountedLimbs.push({group: result.group, cleanup: result.cleanup})
+                const fit = armorFit(mount.jointId, mount.mesh.race ?? 'orc')
+                limbFits.set(mount.jointId, {x: fit.x * Math.abs(result.group.scale.x), z: fit.z * Math.abs(result.group.scale.z)})
+                mountedLimbs.push({...result, jointId: mount.jointId})
             }
         }
         refreshHiddenBodyParts()

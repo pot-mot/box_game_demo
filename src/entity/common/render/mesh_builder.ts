@@ -2,6 +2,8 @@ import {
     BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial,
     SphereGeometry, type BufferGeometry, type Object3D, type Texture,
 } from 'three'
+import {FACET_SEGMENTS} from '../../../render/constants.ts'
+import {createFacetedGeometry, type FacetProfile} from '../../../render/faceted_geometry.ts'
 import {createTwoFaceBoxPart} from '../../../render/box_parts.ts'
 import {createCharacterMaterial, type CharacterMaterialId} from '../../../render/character_materials.ts'
 
@@ -19,12 +21,14 @@ export interface MeshBuilder {
     readonly material: (color: number, roughness?: number, metalness?: number, flatShading?: boolean) => MeshStandardMaterial
     /** 按统一材质库 id 创建并登记逐实例材质（可选 color 覆盖基色） */
     readonly materialById: (id: CharacterMaterialId, color?: number) => MeshStandardMaterial
+    /** 复用同一模型内尺寸和轮廓相同的只读部件。 */
+    readonly facet: (profile: FacetProfile, w: number, h: number, d: number) => BufferGeometry
     /** 创建并登记盒几何 */
-    readonly box: (w: number, h: number, d: number) => BoxGeometry
+    readonly box: (w: number, h: number, d: number) => BufferGeometry
     /** 创建并登记圆柱 / 圆锥台几何 */
     readonly cylinder: (rTop: number, rBottom: number, height: number, segments?: number) => CylinderGeometry
     /** 创建并登记球几何 */
-    readonly sphere: (radius: number, widthSegments?: number, heightSegments?: number) => SphereGeometry
+    readonly sphere: (radius: number, widthSegments?: number, heightSegments?: number) => BufferGeometry
     /** 创建并登记圆锥几何 */
     readonly cone: (radius: number, height: number, segments?: number) => ConeGeometry
     /**
@@ -66,49 +70,67 @@ export interface MeshBuilder {
 }
 
 /** 创建一个构建器实例（每次构建独立，可重入，无模块级共享状态） */
-export const createMeshBuilder = (): MeshBuilder => {
+export const createMeshBuilder = (style: 'standard' | 'faceted' = 'standard'): MeshBuilder => {
+    const faceted = style === 'faceted'
+    const profiles = new Map<string, BufferGeometry>()
+    const facet = (profile: FacetProfile, w: number, h: number, d: number, top = 1, bottom = 1): BufferGeometry => {
+        const key = [profile, w, h, d, top, bottom].join('/')
+        const cached = profiles.get(key)
+        if (cached !== undefined) return cached
+        const geometry = createFacetedGeometry(w, h, d, profile, top, bottom)
+        profiles.set(key, geometry)
+        geometries.push(geometry)
+        return geometry
+    }
     const group = new Group()
     const geometries: BufferGeometry[] = []
     const materials: MeshStandardMaterial[] = []
     const textures: Texture[] = []
 
     const material = (color: number, roughness = 0.5, metalness = 0.2, flatShading = false): MeshStandardMaterial => {
-        const m = new MeshStandardMaterial({color, roughness, metalness, flatShading})
+        const m = new MeshStandardMaterial({color, roughness, metalness, flatShading: faceted || flatShading})
         materials.push(m)
         return m
     }
 
     const materialById = (id: CharacterMaterialId, color?: number): MeshStandardMaterial => {
         const m = createCharacterMaterial(id, color)
+        if (faceted) m.flatShading = true
         materials.push(m)
         return m
     }
 
-    const box = (w: number, h: number, d: number): BoxGeometry => {
+    const box = (w: number, h: number, d: number): BufferGeometry => {
+        if (faceted) return facet('plate', w, h, d)
         const g = new BoxGeometry(w, h, d)
         geometries.push(g)
         return g
     }
 
     const cylinder = (rTop: number, rBottom: number, height: number, segments = 8): CylinderGeometry => {
-        const g = new CylinderGeometry(rTop, rBottom, height, segments)
+        const g = new CylinderGeometry(rTop, rBottom, height, faceted ? Math.min(segments, FACET_SEGMENTS) : segments)
         geometries.push(g)
         return g
     }
 
-    const sphere = (radius: number, widthSegments = 8, heightSegments = 6): SphereGeometry => {
+    const sphere = (radius: number, widthSegments = 8, heightSegments = 6): BufferGeometry => {
+        if (faceted) return facet('gem', radius * 2, radius * 2, radius * 2)
         const g = new SphereGeometry(radius, widthSegments, heightSegments)
         geometries.push(g)
         return g
     }
 
     const cone = (radius: number, height: number, segments = 8): ConeGeometry => {
-        const g = new ConeGeometry(radius, height, segments)
+        const g = new ConeGeometry(radius, height, faceted ? Math.min(segments, FACET_SEGMENTS) : segments)
         geometries.push(g)
         return g
     }
 
     const frustum = (wTop: number, wBottom: number, height: number, depthRatio = 1): BufferGeometry => {
+        if (faceted) {
+            const width = Math.max(wTop, wBottom)
+            if (width > 0) return facet('plate', width, height, width * depthRatio, wTop / width, wBottom / width)
+        }
         /* 4 边圆柱（半径 = 半宽 × √2）绕 Y 转 45° 后截面为方，再以 scale.z 压成矩形 */
         const g = new CylinderGeometry(wTop / Math.SQRT2, wBottom / Math.SQRT2, height, 4)
         g.rotateY(Math.PI / 4)
@@ -118,13 +140,14 @@ export const createMeshBuilder = (): MeshBuilder => {
     }
 
     const tube = (rTop: number, rBottom: number, height: number, sides = 12, depthRatio = 1): BufferGeometry => {
-        const g = new CylinderGeometry(rTop, rBottom, height, sides)
+        const g = new CylinderGeometry(rTop, rBottom, height, faceted ? Math.min(sides, FACET_SEGMENTS) : sides)
         if (depthRatio !== 1) g.scale(1, 1, depthRatio)
         geometries.push(g)
         return g
     }
 
     const ellipsoid = (rx: number, ry: number, rz: number, widthSegments = 12, heightSegments = 8): BufferGeometry => {
+        if (faceted) return facet('muscle', rx * 2, ry * 2, rz * 2)
         const g = new SphereGeometry(1, widthSegments, heightSegments)
         g.scale(rx, ry, rz)
         geometries.push(g)
@@ -152,6 +175,7 @@ export const createMeshBuilder = (): MeshBuilder => {
         m.position.set(x, y, z)
         m.rotation.set(rx, ry, rz)
         m.castShadow = true
+        m.receiveShadow = true
         parent.add(m)
         return m
     }
@@ -178,6 +202,7 @@ export const createMeshBuilder = (): MeshBuilder => {
     }
 
     const dispose = (): void => {
+        profiles.clear()
         group.clear()
         for (const g of geometries) g.dispose()
         for (const m of materials) m.dispose()
@@ -187,5 +212,5 @@ export const createMeshBuilder = (): MeshBuilder => {
         textures.length = 0
     }
 
-    return {group, material, materialById, box, cylinder, sphere, cone, frustum, tube, ellipsoid, capsule, add, faceBox, trackMaterial, trackTexture, trackGeometry, dispose}
+    return {group, facet, material, materialById, box, cylinder, sphere, cone, frustum, tube, ellipsoid, capsule, add, faceBox, trackMaterial, trackTexture, trackGeometry, dispose}
 }

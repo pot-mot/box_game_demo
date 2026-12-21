@@ -59,3 +59,21 @@ it('未提供保存回调时菜单中没有保存入口', async () => {
         unmount()
     }
 })
+
+it('按模式提供光照选择并即时通知宿主', async () => {
+    const change = vi.fn()
+    const panel = setupSettingsPanel(vi.fn(), undefined, undefined, undefined, change)
+    try {
+        const select = panel.host.querySelector<HTMLSelectElement>('#settings-lighting')!
+        expect(select.options).toHaveLength(3)
+        select.value = 'dramatic'
+        select.dispatchEvent(new Event('change'))
+        await nextTick()
+        expect(change).toHaveBeenCalledWith('dramatic')
+    } finally {
+        panel.unmount()
+    }
+    const other = setupSettingsPanel(vi.fn())
+    expect(other.host.querySelector('#settings-lighting')).toBeNull()
+    other.unmount()
+})

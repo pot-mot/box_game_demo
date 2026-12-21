@@ -1,5 +1,7 @@
 # UI（ui/）模块约定
 
+设置面板仅在宿主提供 `onLightingChange` 时展示场景光照选项，编辑与展示模式使用同一组国际化选项。
+
 ## 约定
 
 - 全部模式 / 面板 / HUD 遵循 `docs/ui/ui_style_guide.md` 与 `docs/ui/css_style_guide.md`；样式按**令牌/工具类（`src/assets/theme.css`）→ 通用基础类（`src/assets/components.css`）→ 组件私有样式（各 `.vue` 的 `<style scoped>`）**三层组织，禁止硬编码颜色 / 字体 / 圆角 / 间距。

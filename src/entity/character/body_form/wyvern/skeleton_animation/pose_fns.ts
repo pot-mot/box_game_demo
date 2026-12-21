@@ -85,16 +85,16 @@ const foldedWings = (sway: number): JointEulers => wings(FOLDED_SPREAD + sway, 0
  * 肩 / 肘只做小幅支撑摆动；主要振翅由翼腕 → 翼指绕 X 轴的 ZY 面旋转完成，
  * 翼指 Z 同步控制翅膜扇开面积，避免整条手臂向下前方“伸长”。
  */
-const flappingWings = (flap: number): JointEulers => {
+const flappingWings = (flap: number, wrist: number, tip: number): JointEulers => {
     const down = clamp01((flap + 1) / 2)
     const pose: WingPose = {
         /* 肩关节同时做 XY 面（Z 轴、翼上下摆）与小幅度 ZY 面（X 轴、前后划弧，总幅 0.3 rad）转动 */
         base: [-0.1 - flap * 0.15, 0, -0.95 - flap * 0.45],
         elbow: [0.05, 0, 1.45 + 0.1 * (down - 0.5)],
         /* 翼腕 / 翼爪 / 翼指绕 X 轴摆动；最外侧翼指的扇开量收小，避免翼尖过度外翻 */
-        wrist: [-flap * 0.35, 0, 0],
+        wrist: [-wrist * 0.35, 0, 0],
         claw: [-flap * 0.2, 0, 0],
-        finger: [-flap * 0.3, 0, -(0.05 + 0.35 * down)],
+        finger: [-tip * 0.3, 0, -(0.05 + 0.35 * down)],
     }
     return {...wingOf(-1, pose), ...wingOf(1, pose)}
 }
@@ -166,7 +166,7 @@ const idle: PoseFunction = (t, total) => {
         withers: [0.02 + breathe * 0.015, loopSin(phase, 1) * 0.03, 0],
         neck: [0.3 + loopSin(phase, 2) * 0.04, loopSin(phase, 1) * 0.08, 0],
         head: [-0.25 - loopSin(phase, 2, 0.3) * 0.02, loopSin(phase, 1, 0.2) * 0.1, loopSin(phase, 1) * 0.02],
-        jaw: [Math.max(0, loopSin(phase, 1) - 0.9) * 0.18, 0, 0],
+        jaw: [smoothstep((shift - 0.45) / 0.55) * 0.08, 0, 0],
         ...loopTail(phase, 0.13, 0, 2),
         ...foldedWings(loopSin(phase, 1) * 0.02),
         ...allLegs(0, 0.045, 0),
@@ -268,7 +268,8 @@ const flying: PoseFunction = (t, total) => {
         withers: [-0.05 + flap * 0.015, 0, 0],
         neck: [0.24 - flap * 0.02, 0, 0],
         head: [-0.2 + flap * 0.015, 0, 0],
-        ...flappingWings(flap),
+        // 翼腕、翼指先后滞后于肩部，换向时仍保留翼尖惯性。
+        ...flappingWings(flap, loopSin(phase, 1, -0.32), loopSin(phase, 1, -0.61)),
         ...loopTail(phase, 0.13, loopSin(phase, 1) * 0.04, 1),
         ...allLegs(0.55, 0.72, 0.22),
     }

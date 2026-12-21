@@ -116,14 +116,15 @@ const idle: PoseFunction = (t, total) => {
     const phase = cyclePhase(t, total)
     const breathe = loopBreath(phase, 2)
     const shift = loopSin(phase, 1)
+    const dip = smoothstep((-shift - 0.25) / 0.75)
     return {
         body: poseAt(
             [loopSin(phase, 1) * 0.01 + shift * 0.006, loopSin(phase, 1) * 0.012, loopSin(phase, 1) * 0.008],
             [shift * 0.008, BODY_Y + breathe * 0.008, BODY_Z],
         ),
         withers: [0.1 + loopSin(phase, 2) * 0.025 + breathe * 0.01, loopSin(phase, 1) * 0.05, 0],
-        neck: [0.02 + loopSin(phase, 2, 0.3) * 0.02, loopSin(phase, 1, 0.15) * 0.06, 0],
-        head: [-0.15 - loopSin(phase, 2, 0.7) * 0.02, loopSin(phase, 1, 0.3) * 0.08, loopSin(phase, 1) * 0.015],
+        neck: [0.02 + dip * 0.13 + loopSin(phase, 2, 0.3) * 0.02, loopSin(phase, 1, 0.15) * 0.06, 0],
+        head: [-0.15 + dip * 0.06 - loopSin(phase, 2, 0.7) * 0.02, loopSin(phase, 1, 0.3) * 0.08, loopSin(phase, 1) * 0.015],
         ...loopTail(phase, 0.1, 0, 2),
         ...earWave(phase, 2),
         ...allLegs(0, 0.04, 0.02, -0.03),
@@ -164,8 +165,8 @@ const sprinting: PoseFunction = (t, total) => {
             [loopSin(phase, 1) * 0.01, BODY_Y + bob, BODY_Z],
         ),
         withers: [0.16 - bob * 0.5, loopSin(phase, 1, 0.2) * 0.04, -roll * 0.4],
-        neck: [0.12 + bob * 0.35, loopSin(phase, 1, 0.1) * 0.05, -roll * 0.3],
-        head: [-0.28 - loopSin(phase, 2, -0.85) * 0.07, -loopSin(phase, 1) * 0.05, -roll * 0.6],
+        neck: [0.12 + loopSin(phase, 1, -0.35) * 0.065 + bob * 0.35, loopSin(phase, 1, 0.1) * 0.05, -roll * 0.3],
+        head: [-0.28 - loopSin(phase, 1, -0.75) * 0.05 - loopSin(phase, 2, -0.85) * 0.07, -loopSin(phase, 1) * 0.05, -roll * 0.6],
         ...boundLegs(phase, 0.82),
         ...loopTail(phase, 0.14, -loopSin(phase, 1) * 0.08, 1),
         ...earWave(phase, 1, 0.1),

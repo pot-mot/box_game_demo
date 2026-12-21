@@ -1,7 +1,7 @@
 import {afterAll, beforeAll, describe, it, expect, vi} from 'vitest'
 import {Scene} from 'three'
 import {createRaceActor} from './race_actor.ts'
-import {RACE_SHOWCASE_ROSTER} from './constants.ts'
+import {ARMOR_SET_SHOWCASE, HUMANOID_FORMATIONS, RACE_SHOWCASE_ROSTER} from './constants.ts'
 import {SHOWCASE_ACTIONS} from './actor_handle.ts'
 
 /** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（模型脸部纹理用） */
@@ -34,6 +34,32 @@ describe('展示模式：种族 / 套装展示角色', () => {
         Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
             value: originalGetContext, configurable: true, writable: true,
         })
+    })
+
+    it('四阵从左至右各有一名原貌角色与两列三排完整套装', () => {
+        const leaders = HUMANOID_FORMATIONS.filter(entry => entry.set === undefined)
+        expect(leaders.map(entry => entry.race.limb.head)).toEqual([undefined, 'skeleton_head', 'orc_head', 'elf_head'])
+        const scene = new Scene()
+        let rightEdge = -Infinity
+        let id = 0
+        for (const leader of leaders) {
+            const group = HUMANOID_FORMATIONS.filter(entry => entry.race === leader.race)
+            expect(Math.min(...group.map(entry => entry.x))).toBeGreaterThan(rightEdge)
+            rightEdge = Math.max(...group.map(entry => entry.x))
+            const armored = group.filter(entry => entry.set !== undefined)
+            expect(armored.map(entry => entry.set)).toEqual(ARMOR_SET_SHOWCASE)
+            expect(new Set(armored.map(entry => entry.x)).size).toBe(2)
+            expect(new Set(armored.map(entry => entry.z)).size).toBe(3)
+            expect(new Set(armored.map(entry => [entry.x, entry.z].join(','))).size).toBe(6)
+            for (const {race, set, x, z} of armored) {
+                expect(z).toBeLessThan(leader.z)
+                const actor = createRaceActor({
+                    id: id++, scene, x, z, name: race.name, subtitle: set!.nameKey,
+                    faction: race.faction, limb: race.limb, armor: set!.armor,
+                })
+                actor.dispose()
+            }
+        }
     })
 
     it('每个种族 / 套装条目都能创建并释放（无攻击状态快照）', () => {

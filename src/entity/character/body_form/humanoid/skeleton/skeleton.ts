@@ -12,6 +12,7 @@ import {
     ARM_WIDTH_RATIO,
     LEG_WIDTH_RATIO,
     ARM_X_GAP,
+    SHOULDER_HEIGHT,
     LEG_X_GAP,
 } from '../../../../../render/constants.ts'
 
@@ -53,12 +54,12 @@ export const buildCharacterSkeletonDefinition = (): SkeletonDefinition => {
             {id: 'spine', name: '髋部', parentId: 'root', position: [0, HIP_Y, 0], rotation: identity},
             {id: 'headNeck', name: '颈部', parentId: 'spine', position: [0, bodyH, 0], rotation: identity},
             {id: 'headTop', name: '头顶', parentId: 'headNeck', position: [0, headH, 0], rotation: identity},
-            {id: 'rightArmShoulder', name: '右肩', parentId: 'spine', position: [-shoulderX, bodyH, 0], rotation: identity},
+            {id: 'rightArmShoulder', name: '右肩', parentId: 'spine', position: [-shoulderX, SHOULDER_HEIGHT, 0], rotation: identity},
             {id: 'rightArmElbow', name: '右肘', parentId: 'rightArmShoulder', position: [0, -upperArmH, 0], rotation: identity},
             {id: 'rightHandPivot', name: '右手', parentId: 'rightArmElbow', position: [0, -forearmH, 0], rotation: identity},
             {id: 'rightWristPivot', name: '右腕', parentId: 'rightHandPivot', position: [0, 0, 0], rotation: identity},
             {id: 'rightWeaponMount', name: '右手武器挂点', parentId: 'rightWristPivot', position: [0, 0, 0], rotation: identity},
-            {id: 'leftArmShoulder', name: '左肩', parentId: 'spine', position: [shoulderX, bodyH, 0], rotation: identity},
+            {id: 'leftArmShoulder', name: '左肩', parentId: 'spine', position: [shoulderX, SHOULDER_HEIGHT, 0], rotation: identity},
             {id: 'leftArmElbow', name: '左肘', parentId: 'leftArmShoulder', position: [0, -upperArmH, 0], rotation: identity},
             {id: 'leftHandPivot', name: '左手', parentId: 'leftArmElbow', position: [0, -forearmH, 0], rotation: identity},
             {id: 'leftWristPivot', name: '左腕', parentId: 'leftHandPivot', position: [0, 0, 0], rotation: identity},

@@ -135,6 +135,13 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         if (localY === CHUNK_SIZE - 1) markChunk(world, cx, cy + 1, cz)
         if (localZ === 0) markChunk(world, cx, cy, cz - 1)
         if (localZ === CHUNK_SIZE - 1) markChunk(world, cx, cy, cz + 1)
+        // 凹角遮蔽跨越两轴边界，仅额外刷新斜邻渲染块。
+        const dx = chunkCoordOf(lx - 1) - cx || chunkCoordOf(lx + 1) - cx
+        const dy = chunkCoordOf(ly - 1) - cy || chunkCoordOf(ly + 1) - cy
+        const dz = chunkCoordOf(lz - 1) - cz || chunkCoordOf(lz + 1) - cz
+        if (dx && dy) world.dirty.add(chunkKey(cx + dx, cy + dy, cz))
+        if (dx && dz) world.dirty.add(chunkKey(cx + dx, cy, cz + dz))
+        if (dy && dz) world.dirty.add(chunkKey(cx, cy + dy, cz + dz))
         if (value === 0) {
             /* 清除后包围盒可能收缩：标记为待重算 */
             boundsDirty.add(world.id)

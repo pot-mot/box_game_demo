@@ -1,5 +1,7 @@
 # entity/common — 跨 entity 共享层
 
+角色用 `createMeshBuilder('faceted')` 生成平面着色的切面网格。同一构建器内同尺寸同截面的几何复用，改姿态或比例使用网格变换，禁止单独释放共享几何。默认构建器保留通用几何。可见部件同时投射和接收阴影。
+
 各 entity 包（`box` / `fragment` / `area` / `terrain` / `interactable` / `item` / `building_generator` / `skeleton` / `character`）之间**禁止互相引用**（含测试，`scripts/check_architecture.mjs` 强制；唯一例外是 `character → skeleton`）。需要共享的契约与工具只能放在本包。本包**不得依赖任何具体 entity**。
 
 ## 目录

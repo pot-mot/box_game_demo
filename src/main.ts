@@ -12,6 +12,7 @@ import {createRenderContext} from './render/setup.ts'
 import {createSharedWorld} from './physics/world.ts'
 import {clearAllForces} from './physics/rapier_utils.ts'
 import {createVelocitySnapshots} from './physics/velocity_snapshots.ts'
+import {selectLighting, setupLighting} from './render/lighting.ts'
 import {setupInfiniteGrid} from './render/grid.ts'
 import {setupRefractionPass} from './render/refraction_pass.ts'
 import {createPhysicsEnv} from './physics/env.ts'
@@ -84,6 +85,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     const {renderFrame, excludeFromBackground} = setupRefractionPass(scene, camera, renderer)
 
     // --- 无限地面网格 ---
+    const updateLighting = setupLighting(scene, camera, renderer, viewportEvents.signal)
     const gridUpdate = setupInfiniteGrid(scene, camera)
 
     // --- 共享物理世界 ---
@@ -362,6 +364,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         mode === 'showcase' ? () => showcaseMode?.exit() : undefined,
         mode === 'play' ? () => hakoniwa?.teleportToNearestSavePoint() : undefined,
         mode === 'edit' || mode === 'play' ? exportSaveWorld : undefined,
+        mode === 'edit' || mode === 'showcase' ? preset => selectLighting(renderer, preset) : undefined,
     )
 
     // --- 单 RAF 循环 ---
@@ -478,6 +481,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 // 双 Pass 渲染（水材质区域折射）
                 areas.updateTime(time)
                 const waterMeshes: Mesh[] = areas.getRefractionMeshes()
+                updateLighting()
                 renderFrame(waterMeshes)
             }
 

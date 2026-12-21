@@ -1,4 +1,4 @@
-import {type Scene, MeshBasicMaterial, LineBasicMaterial} from 'three'
+import {type Scene, MeshStandardMaterial, LineBasicMaterial} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createColliderForBody, quatVmult} from '../../../../physics/rapier_utils.ts'
 import type {SharedWorld} from '../../../../physics/world.ts'
@@ -155,7 +155,7 @@ export const createTerrainContextImpl = (
         cleanupWireframe(t)
         scene.remove(t.mesh)
         t.mesh.geometry.dispose()
-        ;(t.mesh.material as MeshBasicMaterial).dispose()
+        ;(t.mesh.material as MeshStandardMaterial).dispose()
         t.mesh.remove(t.edges)
         t.edges.geometry.dispose()
         ;(t.edges.material as LineBasicMaterial).dispose()

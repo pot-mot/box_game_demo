@@ -49,6 +49,10 @@ export const localeEn: MainLocale = {
     'settings.operations': '🎮 Controls',
     'settings.save_world': 'Save World',
     'settings.teleport_save': '🪄 Teleport to Latest Save',
+    'settings.lighting': 'Lighting',
+    'settings.sunny': 'Warm sun',
+    'settings.cloudy': 'Overcast',
+    'settings.dramatic': 'Dramatic',
     'settings.language': '🌐 Language',
 
     /* ── Camera HUD ── */

@@ -4,6 +4,7 @@ import {
     BODY_RATIO,
     LEG_RATIO,
     ARM_X_GAP,
+    SHOULDER_HEIGHT,
     LEG_X_GAP,
 } from '../../../../../../render/constants.ts'
 
@@ -44,12 +45,12 @@ const REST_HIP_X = LEG_X_GAP
 
 /** 关节静止局部位置（模型 Group 层级，相对父关节） */
 export const CHARACTER_JOINT_REST_POSITIONS: Readonly<Record<CharacterJointId, readonly [number, number, number]>> = {
-    rightArmShoulder: [-REST_SHOULDER_X, REST_BODY_H, 0],
+    rightArmShoulder: [-REST_SHOULDER_X, SHOULDER_HEIGHT, 0],
     rightArmElbow: [0, -REST_UPPER_ARM_H, 0],
     rightHandPivot: [0, -REST_UPPER_ARM_H, 0],
     rightWristPivot: [0, 0, 0],
     rightWeaponMount: [0, 0, 0],
-    leftArmShoulder: [REST_SHOULDER_X, REST_BODY_H, 0],
+    leftArmShoulder: [REST_SHOULDER_X, SHOULDER_HEIGHT, 0],
     leftArmElbow: [0, -REST_UPPER_ARM_H, 0],
     leftHandPivot: [0, -REST_UPPER_ARM_H, 0],
     leftWristPivot: [0, 0, 0],

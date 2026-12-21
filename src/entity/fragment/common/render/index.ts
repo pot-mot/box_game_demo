@@ -113,7 +113,10 @@ export const createFragmentMesh = (data: FragmentData, material: SurfaceMaterial
     geo.computeVertexNormals()
     geo.setAttribute('uv', new BufferAttribute(buildFragmentFaceUVs(data, geo.getAttribute('position').array), 2))
     /* 凸包碎片用平面着色：与箱子一致的面法线受光，避免平滑法线显得发圆 */
-    return new Mesh(geo, createSurfaceGridMaterial(material, {flatShading: true}))
+    const mesh = new Mesh(geo, createSurfaceGridMaterial(material, {flatShading: true}))
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    return mesh
 }
 
 /** 切换碎片表面材质（仅更新采样纹理，不重建几何体） */

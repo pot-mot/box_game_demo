@@ -1,6 +1,6 @@
-import {Scene, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Mesh, Color, DoubleSide} from 'three'
+import {Scene, PerspectiveCamera, PlaneGeometry, ShadowMaterial, ShaderMaterial, Mesh, Color, DoubleSide} from 'three'
 import {
-    GRID_CELL_SIZE, GRID_RADIUS, GRID_PLANE_SIZE, GRID_COLOR, GRID_CENTER_COLOR, GRID_CENTER_MULTIPLIER, GRID_LINE_HALF_WIDTH,
+    GRID_SHADOW, GRID_CELL_SIZE, GRID_RADIUS, GRID_PLANE_SIZE, GRID_COLOR, GRID_CENTER_COLOR, GRID_CENTER_MULTIPLIER, GRID_LINE_HALF_WIDTH,
 } from './constants.ts'
 
 const vertexShader = `
@@ -80,6 +80,9 @@ export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera): () =
 
     const mesh = new Mesh(geo, mat)
     mesh.position.y = 0
+    const receiver = new Mesh(geo, new ShadowMaterial({...GRID_SHADOW, depthWrite: false}))
+    receiver.receiveShadow = true
+    mesh.add(receiver)
     scene.add(mesh)
 
     return () => {

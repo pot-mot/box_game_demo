@@ -77,6 +77,8 @@ export const MODEL_BASE_WIDTH = 0.25
 
 /** 手臂X轴偏移（距离身体侧边的额外间距） */
 export const ARM_X_GAP = 0.02
+/** 肩峰比颈根低，骨架和动作静止位置共用。 */
+export const SHOULDER_HEIGHT = MODEL_BASE_HEIGHT * BODY_RATIO * 0.84
 
 /** 腿部X轴偏移（距离身体中心线的间距） */
 export const LEG_X_GAP = 0.04
@@ -99,8 +101,6 @@ export const SKELETON_HOLLOW_COLOR = 0x2b2822
 /** 骷髅眼窝内的凶光红点（幽红，强化凶相） */
 export const SKELETON_EYE_COLOR = 0xd12b1e
 
-/** 精灵腮红 / 樱唇色（面部柔美化点缀） */
-export const ELF_BLUSH_COLOR = 0xe89aa0
 
 /** 背面 / 侧面颜色暗化比例 */
 export const BACK_DARKEN_RATIO = 0.55
@@ -111,3 +111,61 @@ export const FACE_CANVAS_SIZE = 128
 
 /** 髋部 pivot 基准高度（模型本地 Y）：模型原点在脚底，髋部 = 腿长，spine 重置基准 */
 export const HIP_Y = MODEL_BASE_HEIGHT * LEG_RATIO
+
+export const LIGHTING_PRESETS = {
+    sunny: {sky: 0xd3e6ff, ground: 0xffceb0, ambient: 1.15, sun: 0xffe1b5, power: 2.25, direction: [7, 10, 4], radius: 2.4, background: 0xa6bbcb},
+    cloudy: {sky: 0xe2efff, ground: 0xd3c2b5, ambient: 1.85, sun: 0xfff5ed, power: 0.95, direction: [-4, 9, 3], radius: 5, background: 0xa1aaba},
+    dramatic: {sky: 0x94baff, ground: 0xb094aa, ambient: 0.82, sun: 0xffbf82, power: 3.6, direction: [-9, 6, -3], radius: 1.5, background: 0x39455f},
+} as const
+
+export const SUN_SHADOW = {size: 2048, span: 36, distance: 64, lead: 9, bias: -0.00016, normalBias: 0.018}
+export const GRID_SHADOW = {color: 0x151b30, opacity: 0.46}
+
+// 从下到上的截面，分别为高度比例、相对宽深、前移量（深度比例）。
+type Section = readonly [height: number, width: number, depth: number, forward?: number]
+// 窄身仍需在肩关节处与上臂相接，仅调整锁骨附近的两个截面。
+const torsoProfile = (shoulder: number, collar: number, neckWidth = .4, neckDepth = .47): readonly Section[] => [
+    [-.083, .69, .7], [.035, .91, .91], [.17, .92, .98],
+    [.21, .78, .85], [.36, .76, .78], [.47, .81, .84],
+    [.52, .92, .94], [.72, 1, 1, .04], [.824, shoulder, .96], [.879, collar, .79], [.916, .72, .59],
+    [.943, neckWidth, neckDepth], [1.04, neckWidth - .05, neckDepth - .05],
+]
+
+export const FACET_PROFILES = {
+    blade: [[0, .86, .8], [.08, 1, 1], [.77, .77, .84], [.94, .43, .46], [1, .04, .035]],
+    plate: [[0, .86, .86], [.09, 1, 1], [.91, 1, 1], [1, .86, .86]],
+    orcJaw: [[0, .79, .78], [.18, .96, .96], [.53, 1, 1], [.78, .92, .92], [1, .74, .72]],
+    muscle: [[0, .38, .38], [.19, .82, .8], [.5, 1, 1], [.78, .88, .84], [1, .41, .38]],
+    gem: [[0, .34, .34], [.36, 1, 1], [.64, 1, 1], [1, .42, .42]],
+    head: [[0, .63, .72, .04], [.24, .93, .96], [.72, 1, 1], [.9, .91, .92], [1, .61, .68]],
+    robe: [[0, .92, .98], [.25, .8, .86], [.42, .85, .9], [.76, 1, 1], [.93, 1, .96], [1, .76, .8]],
+    drape: [[0, 1, .9], [.16, .96, 1], [.74, .85, .95], [1, .77, .8]],
+    hood: [[0, .96, .94], [.32, 1, 1], [.63, .86, .87, -.06], [.86, .51, .54, -.21], [1, .13, .18, -.42]],
+    // 肩带与骨盆跨过关节中心，转动时与上下肢保持交叠。
+    // 胯、腹、胸、颈分别收放，段间共用截面，不在内部生成端盖。
+    torso: torsoProfile(1.04, .97),
+    orcTorso: torsoProfile(1.04, .97, .66, .68),
+    elfTorso: torsoProfile(1.18, 1.1),
+    cuirass: [[0, .92, .95], [.24, .82, .86], [.45, .85, .92], [.71, 1, 1, .04], [.91, 1.04, .96], [1, .74, .7]],
+    shoulder: [[-.055, .61, .65], [.14, .79, .8], [.55, .94, .94], [.8, 1.1, 1.1], [.935, 1.03, .96], [1.026, .88, .77], [1.075, .47, .42]],
+    thigh: [[-.04, .66, .73], [.15, .71, .83], [.64, .87, 1], [.92, .94, 1.09, -.045], [1.08, .86, 1, -.045], [1.18, .53, .69]],
+    helmet: [[0, 1, 1], [.48, 1, 1], [.77, .93, .94], [.93, .77, .79], [1, .54, .56]],
+    pauldron: [[0, 1, 1], [.15, 1.03, 1.03], [.69, .94, .95], [.9, .73, .78], [1, .43, .52]],
+    upper: [[0, .72, .76], [.19, .8, .82], [.68, .95, .94], [.84, 1, 1], [1, .72, .72]],
+    forearm: [[0, .78, .82], [.14, .83, .86], [.18, .72, .76], [.67, 1, 1], [1, .86, .86]],
+    hand: [[0, .58, .72], [.28, .94, 1], [.73, 1, .96], [1, .76, .74]],
+    shin: [[0, 1, 1.48, .27], [.12, 1, 1.5, .27], [.25, .8, .86], [.61, 1, 1, -.06], [.84, .9, .9], [1, .94, .98]],
+} as const satisfies Record<string, readonly Section[]>
+export const FACET_CUT = {helmet: .76, plate: .68, organic: .49, head: .71, blade: .12, gem: .414}
+export const FACET_SEGMENTS = 8
+
+/** 动态光只分配给近处的发光体，不投射额外阴影。 */
+export const LOCAL_LIGHT_LIMIT = 4
+export const LOCAL_LIGHTS = {
+    bullet: {color: 0xffbb52, intensity: 0.58, distance: 1.15},
+    magic_orb: {color: 0xff9234, intensity: 3.5, distance: 3.4},
+    laser: {color: 0xff5f8d, intensity: 2.4, distance: 2.8},
+    lightning: {color: 0x8fc8ff, intensity: 4.5, distance: 3.8},
+    fire: {color: 0xff7921, intensity: 2.8, distance: 3.1},
+    flash: {color: 0xffbe60, intensity: 6, distance: 4},
+} as const

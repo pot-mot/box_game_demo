@@ -1,3 +1,4 @@
+import {removeSceneGlow, setSceneGlow} from '../../../render/lighting.ts'
 import {
     AdditiveBlending, BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
     RingGeometry, SphereGeometry, type Scene,
@@ -211,6 +212,7 @@ export const createImpactEffects = (scene: Scene): ImpactEffects => {
         const coreScale = slot.coreStart + (slot.coreEnd - slot.coreStart) * (1 - (1 - coreT) * (1 - coreT))
         slot.core.scale.setScalar(coreScale)
         slot.coreMat.opacity = 0.85 * (1 - coreT)
+        setSceneGlow(scene, slot.root, 'flash', slot.coreMat.color.getHex(), slot.coreMat.opacity)
         slot.core.visible = coreT < 1
 
         if (slot.showRing) {
@@ -253,10 +255,12 @@ export const createImpactEffects = (scene: Scene): ImpactEffects => {
     const pool: ObjectPool<EffectSlot> = createObjectPool<EffectSlot>(
         createSlot,
         (slot) => {
+            removeSceneGlow(scene, slot.root)
             scene.remove(slot.root)
             slot.active = false
         },
         (slot) => {
+            removeSceneGlow(scene, slot.root)
             scene.remove(slot.root)
             slot.coreMat.dispose()
             slot.ringMat.dispose()
@@ -279,7 +283,9 @@ export const createImpactEffects = (scene: Scene): ImpactEffects => {
     }
 
     const explode = (x: number, y: number, z: number, radius: number, style: ExplosionStyle, color: number): void => {
-        activate(acquire(), style, x, y, z, radius, color)
+        const slot = acquire()
+        activate(slot, style, x, y, z, radius, color)
+        setSceneGlow(scene, slot.root, 'flash', slot.coreMat.color.getHex())
     }
 
     const hit = (x: number, y: number, z: number, color: number): void => {
@@ -317,6 +323,7 @@ export const createImpactEffects = (scene: Scene): ImpactEffects => {
         activeCount: () => activeCount,
         dispose: () => {
             for (const slot of active) {
+                removeSceneGlow(scene, slot.root)
                 scene.remove(slot.root)
                 slot.coreMat.dispose()
                 slot.ringMat.dispose()

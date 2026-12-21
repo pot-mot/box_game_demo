@@ -1,5 +1,7 @@
 import {describe, it, expect} from 'vitest'
-import {Scene} from 'three'
+import {Scene, PointLight, PerspectiveCamera, PCFShadowMap} from 'three'
+import {setupLighting} from '../../../render/lighting.ts'
+import {LOCAL_LIGHT_LIMIT} from '../../../render/constants.ts'
 import {allWeaponPresets} from '../../../character/weapon/catalog.ts'
 import type {RangedWeaponConfig} from '../../../character/weapon/ranged_weapon.ts'
 
@@ -104,4 +106,30 @@ describe('弹丸视觉池', () => {
         expect(pool.pooledCount()).toBe(2)
         pool.dispose()
     })
+})
+
+it('弹丸池驱动有上限的局部光源，回收后清零', () => {
+    const scene = new Scene()
+    const host = new AbortController()
+    const update = setupLighting(scene, new PerspectiveCamera(), {shadowMap: {enabled: false, type: PCFShadowMap}}, host.signal)
+    const pool = createProjectileVisualPool(scene)
+    const lit = (): PointLight[] => scene.children.filter((child): child is PointLight => child instanceof PointLight && child.intensity > 0)
+    try {
+        const rounds = Array.from({length: LOCAL_LIGHT_LIMIT + 2}, () => pool.acquire(bulletSpec, RANGED_WEAPON_PRESETS.shotgun.mesh))
+        update()
+        expect(lit()).toHaveLength(LOCAL_LIGHT_LIMIT)
+        for (const round of rounds) pool.release(round)
+        update()
+        expect(lit()).toHaveLength(0)
+        const bolt = pool.acquire({kind: 'lightning', color: 0x77bbff}, RANGED_WEAPON_PRESETS.staff.mesh)
+        bolt.group.position.set(1, 2, 3)
+        update()
+        expect(lit()[0].color.getHex()).toBe(0x77bbff)
+        expect(lit()[0].position.equals(bolt.group.position)).toBe(true)
+    } finally {
+        pool.dispose()
+        update()
+        expect(lit()).toHaveLength(0)
+        host.abort()
+    }
 })

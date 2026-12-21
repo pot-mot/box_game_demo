@@ -1,4 +1,5 @@
-import {BoxGeometry, CanvasTexture, Mesh, MeshStandardMaterial, NearestFilter} from 'three'
+import {createFacetedGeometry, type FacetProfile} from './faceted_geometry.ts'
+import {type BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, NearestFilter, SRGBColorSpace} from 'three'
 import {
     BACK_DARKEN_RATIO,
     BONE_IVORY_COLOR,
@@ -38,26 +39,29 @@ export interface BoxPartPalette {
 /** 可跟踪的方块部件（几何/材质生命周期由调用方统一管理） */
 export interface TrackedBoxPart {
     readonly mesh: Mesh
-    readonly geometry: BoxGeometry
+    readonly fringe?: Mesh
+    readonly geometry: BufferGeometry
     readonly materials: readonly MeshStandardMaterial[]
 }
 
 /**
- * 创建六面独立材质的 BoxGeometry 部件（正面亮 / 侧面暗 / 背面最暗）。
+ * 创建六个独立材质分组的切面部件（正面亮 / 侧面暗 / 背面最暗）。
  * BoxGeometry 面序：0=+X右, 1=-X左, 2=+Y顶, 3=-Y底, 4=+Z前, 5=-Z后
  */
 export const createBoxMaterial = (color: number, map?: CanvasTexture): MeshStandardMaterial => {
     /* 仅在 map 非 undefined 时传入该字段 —— 显式传 {map: undefined} 会触发
      * Three.js setValues 的 "parameter 'map' has value of undefined" 警告 */
     if (map === undefined) {
-        return new MeshStandardMaterial({color, roughness: MODEL_ROUGHNESS, metalness: 0.1})
+        return new MeshStandardMaterial({color, flatShading: true, roughness: MODEL_ROUGHNESS, metalness: 0.1})
     }
-    return new MeshStandardMaterial({color, roughness: MODEL_ROUGHNESS, metalness: 0.1, map})
+    // 脸部贴图已含肤色，避免二次乘色导致面部发暗。
+    map.colorSpace = SRGBColorSpace
+    return new MeshStandardMaterial({flatShading: true, roughness: MODEL_ROUGHNESS, metalness: 0.1, map})
 }
 
 /** 创建正面亮 / 侧面暗 / 背面最暗的多材质 Box 部件 */
-export const createTwoFaceBoxPart = (w: number, h: number, d: number, frontColor: number): TrackedBoxPart => {
-    const geometry = new BoxGeometry(w, h, d)
+export const createTwoFaceBoxPart = (w: number, h: number, d: number, frontColor: number, profile: FacetProfile = 'plate'): TrackedBoxPart => {
+    const geometry = createFacetedGeometry(w, h, d, profile)
     const sideColor = darkenColor(frontColor, SIDE_DARKEN_RATIO)
     const backColor2 = darkenColor(frontColor, BACK_DARKEN_RATIO)
     const materials = [
@@ -70,13 +74,14 @@ export const createTwoFaceBoxPart = (w: number, h: number, d: number, frontColor
     ]
     const mesh = new Mesh(geometry, materials)
     mesh.castShadow = true
+    mesh.receiveShadow = true
     return {mesh, geometry, materials}
 }
 
 /** 创建头部部件：前面=脸部 CanvasTexture，其他面=头发色 */
 export const createHeadBoxPart = (w: number, h: number, d: number, palette: BoxPartPalette): TrackedBoxPart => {
-    const geometry = new BoxGeometry(w, h, d)
-    const faceTexture = drawFaceCanvas(palette.skinColor)
+    const geometry = createFacetedGeometry(w, h, d, 'head')
+    const faceTexture = drawFaceCanvas(palette.skinColor, palette.hairColor)
 
     const materials = [
         createBoxMaterial(palette.hairColor),
@@ -87,51 +92,42 @@ export const createHeadBoxPart = (w: number, h: number, d: number, palette: BoxP
         createBoxMaterial(darkenColor(palette.hairColor, 0.8)),
     ]
     const mesh = new Mesh(geometry, materials)
+    const fringe = new Mesh(createFacetedGeometry(w * 1.03, h * 0.36, d * 1.04, 'head'), materials[2])
+    fringe.position.set(0, h * 0.363, d * 0.036)
+    fringe.castShadow = fringe.receiveShadow = true
+    mesh.add(fringe)
     mesh.castShadow = true
-    return {mesh, geometry, materials}
+    mesh.receiveShadow = true
+    return {mesh, geometry, materials, fringe}
 }
 
-/** Canvas 绘制像素风脸部 */
-export const drawFaceCanvas = (skinColor: number): CanvasTexture => {
+/** 人形和精灵共用简洁的短眼线与唇线。 */
+const drawFeatures = (ctx: CanvasRenderingContext2D, skin: number, iris: number, elf: boolean): void => {
+    const scale = FACE_CANVAS_SIZE / 128
+    const eye = colorToCss(darkenColor(iris, elf ? 0.42 : 0.55))
+    ctx.fillStyle = eye
+    for (const x of [32, 82]) ctx.fillRect(x * scale, 55 * scale, 14 * scale, 6 * scale)
+    ctx.fillStyle = colorToCss(darkenColor(skin, 0.55))
+    ctx.fillRect(55 * scale, 81 * scale, 18 * scale, 2 * scale)
+}
+
+/** 绘制人形脸部。 */
+export const drawFaceCanvas = (skinColor: number, hairColor = 0x372821): CanvasTexture => {
     const size = FACE_CANVAS_SIZE
     const canvas = document.createElement('canvas')
     canvas.width = size
     canvas.height = size
     const ctx = canvas.getContext('2d')!
 
-    const r = (skinColor >> 16) & 0xff
-    const g = (skinColor >> 8) & 0xff
-    const b = skinColor & 0xff
-    ctx.fillStyle = `rgb(${r},${g},${b})`
+    ctx.fillStyle = colorToCss(skinColor)
     ctx.fillRect(0, 0, size, size)
-
-    const ex = 38
-    const ey = 46
-    const ew = 11
-    const eh = 13
-
-    ctx.fillStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.ellipse(ex, ey, ew, eh, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.ellipse(size - ex, ey, ew, eh, 0, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.fillStyle = '#1a1a1a'
-    ctx.beginPath()
-    ctx.ellipse(ex + 2, ey + 1, 5, 6, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.ellipse(size - ex - 2, ey + 1, 5, 6, 0, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.strokeStyle = '#332020'
-    ctx.lineWidth = 3
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.arc(size / 2, 70, 16, 0.15 * Math.PI, 0.85 * Math.PI)
-    ctx.stroke()
+    // 发际线与两侧头发连续，额前留一束偏分短发。
+    ctx.fillStyle = colorToCss(hairColor)
+    ctx.fillRect(0, 0, size, size * 0.24)
+    ctx.fillRect(0, 0, size * 0.13, size * 0.36)
+    ctx.fillRect(size * 0.88, 0, size * 0.12, size * 0.33)
+    ctx.fillRect(size * 0.19, 0, size * 0.26, size * 0.3)
+    drawFeatures(ctx, skinColor, 0x644332, false)
 
     const texture = new CanvasTexture(canvas)
     texture.minFilter = NearestFilter
@@ -234,69 +230,9 @@ export const drawRaceFaceCanvas = (
         ctx.closePath()
         ctx.fill()
     } else {
-        /* 日式精灵：大眼 + 睫毛 + 柔和小鼻小口 + 腮红（女性化），发色落地为金发 */
-        const hairCss = colorToCss(ELF_GOLDEN_HAIR_COLOR)
-        /* 眼：眼白 + 大虹膜 + 高光 */
-        ctx.fillStyle = '#ffffff'
-        ctx.beginPath()
-        ctx.ellipse(ex, ey + 1, ew * 1.25, eh * 0.95, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.beginPath()
-        ctx.ellipse(size - ex, ey + 1, ew * 1.25, eh * 0.95, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = colorToCss(palette.faceColor)
-        ctx.beginPath()
-        ctx.ellipse(ex + 1, ey + 1, ew * 0.72, eh * 0.8, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.beginPath()
-        ctx.ellipse(size - ex - 1, ey + 1, ew * 0.72, eh * 0.8, 0, 0, Math.PI * 2)
-        ctx.fill()
-        /* 瞳孔高光 */
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(ex - 2, ey - 4, 4, 4)
-        ctx.fillRect(size - ex - 2, ey - 4, 4, 4)
-        /* 睫毛：上眼线上挑 + 外眼角加粗；下眼线细 */
-        ctx.strokeStyle = colorToCss(darkenColor(palette.faceColor, 0.6))
-        ctx.lineWidth = 4
-        ctx.lineCap = 'round'
-        ctx.beginPath()
-        ctx.moveTo(ex - 13, ey - 4)
-        ctx.quadraticCurveTo(ex, ey - 14, ex + 13, ey - 6)
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.moveTo(size - ex + 13, ey - 4)
-        ctx.quadraticCurveTo(size - ex, ey - 14, size - ex - 13, ey - 6)
-        ctx.stroke()
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(ex - 11, ey + 8)
-        ctx.lineTo(ex + 10, ey + 8)
-        ctx.moveTo(size - ex + 11, ey + 8)
-        ctx.lineTo(size - ex - 10, ey + 8)
-        ctx.stroke()
-        /* 柔和小鼻 */
-        ctx.strokeStyle = colorToCss(darkenColor(palette.baseColor, 0.75))
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(size / 2, 58)
-        ctx.lineTo(size / 2 - 3, 66)
-        ctx.lineTo(size / 2 + 3, 66)
-        ctx.stroke()
-        /* 小口（樱唇） */
-        ctx.fillStyle = '#c96b6b'
-        ctx.beginPath()
-        ctx.ellipse(size / 2, 78, 5, 3, 0, 0, Math.PI * 2)
-        ctx.fill()
-        /* 腮红 */
-        ctx.fillStyle = 'rgba(232,154,160,0.55)'
-        ctx.beginPath()
-        ctx.ellipse(ex + 6, 70, 6, 4, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.beginPath()
-        ctx.ellipse(size - ex - 6, 70, 6, 4, 0, 0, Math.PI * 2)
-        ctx.fill()
-        /* 额前刘海（金发，压住额顶） */
-        ctx.fillStyle = hairCss
+        /* 精灵保留金色发际与短眼线。 */
+        drawFeatures(ctx, palette.baseColor, palette.faceColor, true)
+        ctx.fillStyle = colorToCss(ELF_GOLDEN_HAIR_COLOR)
         ctx.fillRect(0, 0, size, 26)
         ctx.beginPath()
         ctx.moveTo(ex - 10, 26)
@@ -349,18 +285,23 @@ export const recolorHeadBoxPart = (mesh: Mesh, palette: BoxPartPalette): void =>
     materials[1].color.set(palette.hairColor)
     materials[2].color.set(palette.hairColor)
     materials[3].color.set(palette.skinColor)
-    materials[4].color.set(palette.skinColor)
+    materials[4].color.setHex(0xffffff)
     materials[5].color.set(darkenColor(palette.hairColor, 0.8))
 
     const oldTexture = materials[4].map
     if (oldTexture !== null) oldTexture.dispose()
-    materials[4].map = drawFaceCanvas(palette.skinColor)
+    materials[4].map = drawFaceCanvas(palette.skinColor, palette.hairColor)
+    materials[4].map.colorSpace = SRGBColorSpace
     materials[4].needsUpdate = true
 }
 
 /** 释放部件几何与全部材质 */
 export const disposeBoxPart = (part: TrackedBoxPart): void => {
     part.mesh.removeFromParent()
+    part.fringe?.geometry.dispose()
     part.geometry.dispose()
-    for (const material of part.materials) material.dispose()
+    for (const material of part.materials) {
+        material.map?.dispose()
+        material.dispose()
+    }
 }

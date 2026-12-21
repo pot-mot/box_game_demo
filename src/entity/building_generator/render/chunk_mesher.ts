@@ -1,5 +1,5 @@
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_IDS} from '../../../render/materials/ids.ts'
-import {CHUNK_SIZE, VOXEL_SIZE} from '../constants.ts'
+import {CORNER_SHADE, CHUNK_SIZE, VOXEL_SIZE} from '../constants.ts'
 import {chunkKey, getBlock, type ChunkStore} from '../grid/block_world.ts'
 
 /** 一个材质分组在索引缓冲中的区间（供 `BufferGeometry.addGroup`） */
@@ -14,6 +14,7 @@ export interface ChunkMeshData {
     positions: number[]
     normals: number[]
     uvs: number[]
+    colors: number[]
     indices: number[]
     groups: ChunkMeshGroup[]
 }
@@ -22,10 +23,11 @@ interface Bucket {
     positions: number[]
     normals: number[]
     uvs: number[]
+    colors: number[]
     indices: number[]
 }
 
-const createBucket = (): Bucket => ({positions: [], normals: [], uvs: [], indices: []})
+const createBucket = (): Bucket => ({positions: [], normals: [], uvs: [], colors: [], indices: []})
 
 /**
  * 通用贪心网格构建：把 `cells³` 的网格中「材质非空且邻居为空」的面贪心合并为四边形。
@@ -40,6 +42,7 @@ const greedyMesh = (
     sample: (x: number, y: number, z: number) => number,
     cellWorldSize: number,
     uvScale: number,
+    shadeCorners = false,
 ): ChunkMeshData | undefined => {
     const buckets = new Map<number, Bucket>()
     const bucketFor = (materialIndex: number): Bucket => {
@@ -56,12 +59,28 @@ const greedyMesh = (
     const normal = [0, 0, 0]
     const mask = new Int16Array(cells * cells)
 
+    // 低四位依次表示面外一层的 -u、+u、-v、+v 遮挡，只有相同遮挡的面才合并。
+    const edgeMask = (u: number, v: number): number => {
+        let result = 0
+        for (const axis of [u, v]) {
+            const at = coord[axis]
+            const bit = axis === u ? 1 : 4
+            coord[axis] = at - 1
+            if (sample(coord[0], coord[1], coord[2])) result |= bit
+            coord[axis] = at + 1
+            if (sample(coord[0], coord[1], coord[2])) result |= bit << 1
+            coord[axis] = at
+        }
+        return result
+    }
+
     const emitQuad = (
         d: number, u: number, v: number, sign: number,
-        materialIndex: number, slice: number,
+        encoded: number, slice: number,
         u0: number, u1: number, v0: number, v1: number,
     ): void => {
-        const bucket = bucketFor(materialIndex)
+        const bucket = bucketFor((encoded >> 4) - 1)
+        const edges = encoded & 15
         const plane = sign > 0 ? slice + 1 : slice
         const width = (u1 - u0) * uvScale
         const height = (v1 - v0) * uvScale
@@ -85,6 +104,12 @@ const greedyMesh = (
             normal[d] = sign
             bucket.normals.push(normal[0], normal[1], normal[2])
             bucket.uvs.push(tu, tv)
+            if (shadeCorners) {
+                const blockedU = (edges & (uc === u0 ? 1 : 2)) !== 0
+                const blockedV = (edges & (vc === v0 ? 4 : 8)) !== 0
+                const light = 1 - CORNER_SHADE * (Number(blockedU) + Number(blockedV))
+                bucket.colors.push(light, light, light)
+            }
         }
         bucket.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
     }
@@ -105,7 +130,7 @@ const greedyMesh = (
                         if (material === 0) continue
                         coord[d] = slice + sign
                         if (sample(coord[0], coord[1], coord[2]) !== 0) continue
-                        mask[ui * cells + vi] = material
+                        mask[ui * cells + vi] = (material << 4) | (shadeCorners ? edgeMask(u, v) : 0)
                         any = true
                     }
                 }
@@ -130,7 +155,7 @@ const greedyMesh = (
                         for (let a = 0; a < height; a++) {
                             for (let b = 0; b < width; b++) mask[(ui + a) * cells + vi + b] = 0
                         }
-                        emitQuad(d, u, v, sign, material - 1, slice, ui, ui + height, vi, vi + width)
+                        emitQuad(d, u, v, sign, material, slice, ui, ui + height, vi, vi + width)
                         vi += width
                     }
                 }
@@ -141,6 +166,7 @@ const greedyMesh = (
     const positions: number[] = []
     const normals: number[] = []
     const uvs: number[] = []
+    const colors: number[] = []
     const indices: number[] = []
     const groups: ChunkMeshGroup[] = []
     for (let materialIndex = 0; materialIndex < SURFACE_MATERIAL_IDS.length; materialIndex++) {
@@ -150,16 +176,17 @@ const greedyMesh = (
         positions.push(...bucket.positions)
         normals.push(...bucket.normals)
         uvs.push(...bucket.uvs)
+        colors.push(...bucket.colors)
         groups.push({start: indices.length, count: bucket.indices.length, materialIndex})
         for (const index of bucket.indices) indices.push(index + vertexOffset)
     }
 
     if (indices.length === 0) return undefined
-    return {positions, normals, uvs, indices, groups}
+    return {positions, normals, uvs, colors, indices, groups}
 }
 
 /** 全细节 chunk 网格（逐体素贪心合并） */
-export const buildChunkMeshData = (chunks: ChunkStore, cx: number, cy: number, cz: number): ChunkMeshData | undefined => {
+export const buildChunkMeshData = (chunks: ChunkStore, cx: number, cy: number, cz: number, shadeCorners = false): ChunkMeshData | undefined => {
     if (chunks.get(chunkKey(cx, cy, cz)) === undefined) return undefined
     return greedyMesh(
         [cx * CHUNK_SIZE, cy * CHUNK_SIZE, cz * CHUNK_SIZE],
@@ -170,6 +197,7 @@ export const buildChunkMeshData = (chunks: ChunkStore, cx: number, cy: number, c
         },
         VOXEL_SIZE,
         1,
+        shadeCorners,
     )
 }
 

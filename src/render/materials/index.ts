@@ -28,6 +28,15 @@ export const getSurfaceMaterials = (): MeshStandardMaterial[] => {
     return _materials
 }
 
+/** 带遮蔽顶点色的建筑材质共用原纹理，避免影响无顶点色的道具。 */
+let shadedMaterials: MeshStandardMaterial[] | undefined
+export const getShadedSurfaceMaterials = (): MeshStandardMaterial[] =>
+    shadedMaterials ??= getSurfaceMaterials().map(source => {
+        const material = source.clone()
+        material.vertexColors = true
+        return material
+    })
+
 /** 按材质 id 取共享材质单例 */
 export const getSurfaceMaterial = (id: SurfaceMaterialId): MeshStandardMaterial =>
     getSurfaceMaterials()[SURFACE_MATERIAL_INDEX[id] - 1]
@@ -49,6 +58,8 @@ export const getSurfaceGridTexture = (id: SurfaceMaterialId): CanvasTexture => {
 
 /** 释放共享材质与纹理（仅测试 / 销毁渲染器时调用） */
 export const disposeSurfaceMaterials = (): void => {
+    shadedMaterials?.forEach(material => material.dispose())
+    shadedMaterials = undefined
     if (_materials !== undefined) {
         for (const material of _materials) {
             const map = material.map as Texture | null

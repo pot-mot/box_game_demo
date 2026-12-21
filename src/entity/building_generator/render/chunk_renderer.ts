@@ -1,5 +1,5 @@
 import {BufferGeometry, Float32BufferAttribute, Mesh, Vector3, type Group} from 'three'
-import {getSurfaceMaterials} from '../../../render/materials/index.ts'
+import {getShadedSurfaceMaterials, getSurfaceMaterials} from '../../../render/materials/index.ts'
 import {
     CHUNK_SIZE, LOD_CHUNK_RADIUS, LOD_DETAIL_HYSTERESIS_CHUNKS, LOD_STRIDE,
     MAX_CHUNK_MESH_BUILDS_PER_FRAME, RENDER_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE,
@@ -55,12 +55,17 @@ const createChunkMesh = (data: ChunkMeshData): Mesh => {
     geometry.setAttribute('normal', new Float32BufferAttribute(data.normals, 3))
     geometry.setAttribute('uv', new Float32BufferAttribute(data.uvs, 2))
     geometry.setIndex(data.indices)
-    const materials = getSurfaceMaterials()
+    const shaded = data.colors.length > 0
+    if (shaded) geometry.setAttribute('color', new Float32BufferAttribute(data.colors, 3))
+    const materials = shaded ? getShadedSurfaceMaterials() : getSurfaceMaterials()
     for (const group of data.groups) geometry.addGroup(group.start, group.count, group.materialIndex)
     /* 单材质时直接传材质，避免多材质数组的额外分支开销 */
-    return data.groups.length === 1
+    const mesh = data.groups.length === 1
         ? new Mesh(geometry, materials[data.groups[0].materialIndex])
         : new Mesh(geometry, materials)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    return mesh
 }
 
 /**
@@ -85,7 +90,7 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
     const build = (key: string, tier: MeshTier): void => {
         const [cx, cy, cz] = parseChunkKey(key)
         const data = tier === 'detail'
-            ? buildChunkMeshData(chunks, cx, cy, cz)
+            ? buildChunkMeshData(chunks, cx, cy, cz, true)
             : buildLodChunkMeshData(chunks, cx, cy, cz, LOD_STRIDE)
         if (data === undefined) {
             emptyChunks.add(key)

@@ -32,6 +32,8 @@ export const groundingModule: ShowcaseModule = {
             .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), platform)
         const slab = new Mesh(new BoxGeometry(stage.width, stage.thickness, stage.depth),
             new MeshStandardMaterial({color: stage.color}))
+        slab.receiveShadow = true
+        slab.castShadow = true
         slab.position.y = stage.height
         scene.add(slab)
         orbit.target.set(0, stage.height + 1, 0)

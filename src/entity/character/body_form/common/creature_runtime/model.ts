@@ -1,3 +1,4 @@
+import {createSweeps, type SweepPath} from './sweep.ts'
 import {BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, DynamicDrawUsage, Euler, Float32BufferAttribute, Matrix4, type Object3D, Quaternion, Vector3, type Group, Mesh, MeshBasicMaterial, MeshStandardMaterial} from 'three'
 import type {SkeletonDefinition} from '../../../../../skeleton/anim/serialization.ts'
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
@@ -14,7 +15,7 @@ import type {BodyAppearance, ColliderSpec, EquipmentAppearanceBuilder} from '../
 import type {EquipSlotDef, EquipmentState} from '../../../../../character/equipment/types.ts'
 import {findLimbPreset} from '../../../../../character/armor/catalog.ts'
 
-/** 体形部件几何形状（半写实基元 + 自定义三角扇） */
+/** 体形部件几何形状（低多面体基元、连续截面和三角扇） */
 export type CreatureShape =
     | {readonly kind: 'box'; readonly w: number; readonly h: number; readonly d: number}
     | {readonly kind: 'frustum'; readonly wTop: number; readonly wBottom: number; readonly h: number; readonly depthRatio?: number}
@@ -22,6 +23,7 @@ export type CreatureShape =
     | {readonly kind: 'ellipsoid'; readonly rx: number; readonly ry: number; readonly rz: number; readonly widthSegments?: number; readonly heightSegments?: number}
     | {readonly kind: 'cone'; readonly r: number; readonly h: number; readonly segments?: number}
     | {readonly kind: 'sphere'; readonly r: number; readonly widthSegments?: number; readonly heightSegments?: number}
+    | {readonly kind: 'sweep'; readonly paths: readonly SweepPath[]}
     /** 三角扇（薄片）：`points` 为关节局部顶点，按首点扇形三角化 */
     | {readonly kind: 'fan'; readonly points: readonly (readonly [number, number, number])[]}
     /**
@@ -168,7 +170,7 @@ const applyTriplanarUvs = (geometry: BufferGeometry, tileSize: number): void => 
 }
 
 /** 按形状构建几何并登记到 builder（生命周期随 builder 统一释放） */
-const buildPartGeometry = (b: MeshBuilder, shape: CreatureShape): BufferGeometry => {
+const buildPartGeometry = (b: MeshBuilder, shape: Exclude<CreatureShape, {kind: 'sweep'}>): BufferGeometry => {
     switch (shape.kind) {
         case 'box': return b.box(shape.w, shape.h, shape.d)
         case 'frustum': return b.frustum(shape.wTop, shape.wBottom, shape.h, shape.depthRatio ?? 1)
@@ -231,6 +233,7 @@ const createWingMembrane = (
     geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
     const mesh = new Mesh(geometry, material)
     mesh.castShadow = true
+    mesh.receiveShadow = true
     mesh.userData.deform = 'wing_membrane'
     wrist.add(mesh)
 
@@ -292,7 +295,7 @@ export const createCreatureAppearance = (
     partSpecs: readonly CreaturePartSpec[],
     colliderLayout: readonly ColliderSpec[],
 ): BodyAppearance => {
-    const builder = createMeshBuilder()
+    const builder = createMeshBuilder('faceted')
     const partMeshes: Mesh[] = []
     const deformers: (() => void)[] = []
     for (const spec of partSpecs) {
@@ -308,7 +311,15 @@ export const createCreatureAppearance = (
             deformers.push(membrane.update)
             continue
         }
-        const geometry = buildPartGeometry(builder, spec.shape)
+        let geometry: BufferGeometry
+        if (spec.shape.kind === 'sweep') {
+            const sweep = createSweeps(spec.shape.paths, joint, groups)
+            geometry = sweep.geometry
+            builder.trackGeometry(geometry)
+            if (sweep.update) deformers.push(sweep.update)
+        } else {
+            geometry = buildPartGeometry(builder, spec.shape)
+        }
         applyTriplanarUvs(geometry, CREATURE_SURFACE_TILE_SIZE)
         const off = spec.offset ?? [0, 0, 0]
         const rot = spec.rot ?? [0, 0, 0]
@@ -346,8 +357,11 @@ interface TintablePart {
 }
 
 /** 用变体色 + **无彩色花纹贴图**创建材质：保留鳞片 / 毛发表面细节，同时不污染色相 */
-const createLimbVariantMaterial = (materialId: CharacterMaterialId, color: number): MeshStandardMaterial =>
-    createCharacterMaterial(materialId, color, {neutralPattern: true})
+const createLimbVariantMaterial = (materialId: CharacterMaterialId, color: number): MeshStandardMaterial => {
+    const material = createCharacterMaterial(materialId, color, {neutralPattern: true})
+    material.flatShading = true
+    return material
+}
 
 /**
  * 通用四足 / 飞龙体形模型构建器（跨体形复用，非人形）：按骨架定义建 Group 层级、装配低多面体部件、
@@ -506,7 +520,7 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         clearEquipmentVisuals()
         applyLimbVisuals(state.limb)
         if (spec.equipmentAppearance === undefined) return
-        const builder = createMeshBuilder()
+        const builder = createMeshBuilder('faceted')
         equipmentAppearance = spec.equipmentAppearance(state, {
             groups,
             builder,
