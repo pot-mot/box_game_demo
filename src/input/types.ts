@@ -146,7 +146,7 @@ export const FIXED_MOUSE_OPERATIONS: Record<MouseOperationsMode, readonly FixedM
 export interface InputRegistry {
     readonly isActionActive: (action: InputAction) => boolean
     readonly wasActionPressed: (action: InputAction) => boolean
-    readonly onActionDown: (action: InputAction, callback: () => void) => void
+    readonly onActionDown: (action: InputAction, callback: () => void) => () => void
     readonly setInputCapture: (handler: ((combo: KeyCombo) => void) | undefined) => void
     /** 鼠标按键是否命中该动作的绑定（组合中的其它键需处于按下状态） */
     readonly matchesMouseButton: (action: InputAction, button: number) => boolean

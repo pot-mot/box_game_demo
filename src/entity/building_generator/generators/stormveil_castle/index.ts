@@ -1,15 +1,22 @@
 import type {BuildingConfig} from '../../validation.ts'
 import type {BlockWriter} from '../structures.ts'
 import {createRng} from '../rng.ts'
-import {generateStormveilMacroGraph} from './macro_graph.ts'
-import {writeCliffFoundation, writeEntryApproach, writeExitPortalArch, writeMacroNodeArchitecture} from './module_writers.ts'
 import {
     buildAndVerifyParkourConnection,
     buildAndVerifyWalkConnection,
     buildDoorFrame,
     computeWalkReachability,
+    createVoxelCanvas,
     findVoxelPath,
-} from './voxel_nav.ts'
+    snapPropsToSurfaces,
+    verifyPropAttachment,
+    verifySlopeEdges,
+    type NavTrack,
+    type VoxelCanvas,
+    type WalkReachabilityField,
+} from '../composite/index.ts'
+import {generateStormveilMacroGraph} from './macro_graph.ts'
+import {writeCliffFoundation, writeEntryApproach, writeExitPortalArch, writeMacroNodeArchitecture} from './module_writers.ts'
 import type {
     ExternalPortalSpec,
     PlacedBonfireSpec,
@@ -17,16 +24,17 @@ import type {
     PlacedCharacterSpec,
     PlacedChestSpec,
     PlacedDoorSpec,
+    PlacedPhysicsBoxSpec,
+    PlacedPickupItemSpec,
     PlacedPropSpec,
     PlacedTeleportSpec,
     StormveilCompositeLayout,
     Vec3Tuple,
     VerifiedPathSpec,
 } from './types.ts'
-import {createVoxelCanvas, type VoxelCanvas} from './voxel_canvas.ts'
 
 export type {
-    CastleDoorPlacementKind,
+    DoorPlacementKind,
     CastleSpawnRole,
     ExternalPortalSpec,
     MacroCastleEdge,
@@ -38,16 +46,28 @@ export type {
     PlacedDoorSpec,
     PlacedElevatorSpec,
     PlacedLadderSpec,
+    PlacedPhysicsBoxSpec,
+    PlacedPickupItemSpec,
     PlacedPropSpec,
     PlacedSlopeSpec,
     PlacedTeleportSpec,
+    SocketDir,
     StormveilCompositeLayout,
     Vec3Tuple,
     VerifiedPathCategory,
     VerifiedPathSpec,
 } from './types.ts'
-export {computeWalkReachability, findVoxelPath, verifySlopeEdges, type NavTrack, type WalkReachabilityField} from './voxel_nav.ts'
-export {createVoxelCanvas, type VoxelCanvas} from './voxel_canvas.ts'
+export {
+    computeWalkReachability,
+    createVoxelCanvas,
+    findVoxelPath,
+    snapPropsToSurfaces,
+    verifyPropAttachment,
+    verifySlopeEdges,
+    type NavTrack,
+    type VoxelCanvas,
+    type WalkReachabilityField,
+}
 
 interface CompositeBuildCacheEntry {
     readonly key: string
@@ -55,16 +75,14 @@ interface CompositeBuildCacheEntry {
     readonly layout: StormveilCompositeLayout
 }
 
-/** 控制城堡装饰自由道具总数上限，确保大尺寸箱庭人口规则始终远低于安全护栏 */
-const MAX_COMPOSITE_PROPS = 96
+/** 装饰件数量预算上限（兼顾大尺寸室内火把/火盆视线引导与箱庭规则护栏） */
+const MAX_COMPOSITE_PROPS = 110
 
-/** 最近一次构建缓存（layout 查询与体素写入共用同一次计算，避免重复求解） */
 let lastBuild: CompositeBuildCacheEntry | undefined
 
 const cacheKeyOf = (config: BuildingConfig): string =>
     `${config.seed}|${config.sizeX}|${config.sizeY}|${config.sizeZ}`
 
-/** 在节点枢纽附近寻找一个未被斜坡/门占用的真实可站立点 */
 const findStandNear = (canvas: VoxelCanvas, center: Vec3Tuple, offsets: ReadonlyArray<readonly [number, number]>): Vec3Tuple => {
     for (const [dx, dz] of offsets) {
         const x = center[0] + dx
@@ -76,7 +94,8 @@ const findStandNear = (canvas: VoxelCanvas, center: Vec3Tuple, offsets: Readonly
 }
 
 /**
- * 统一 3D 体素画布构建完整类史东薇尔城（动态节点拼接 + 真实双轨体素寻路校验 + 全局 BFS 二次兜底修路）。
+ * 统一 3D 体素画布构建完整类史东薇尔城：
+ * 动态节点拼接 + 45° 斜面块与梯井保护 + 双轨真实体素连通性校验 + 终态表面装饰吸附 + 室内照明/视线引导。
  */
 export const buildStormveilComposite = (config: BuildingConfig): {readonly canvas: VoxelCanvas; readonly layout: StormveilCompositeLayout} => {
     const key = cacheKeyOf(config)
@@ -100,6 +119,8 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
     const bonfires: PlacedBonfireSpec[] = []
     const teleports: PlacedTeleportSpec[] = []
     const breakables: PlacedBreakableSpec[] = []
+    const physicsBoxes: PlacedPhysicsBoxSpec[] = []
+    const pickups: PlacedPickupItemSpec[] = []
     const verifiedPaths: VerifiedPathSpec[] = []
 
     /* ── 1. 写入海崖岩基 + 全部紧密咬合宏格节点建筑 ── */
@@ -115,7 +136,22 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
     const approach = writeEntryApproach(canvas, entryNode, graph.entryEdge)
     const exitPortal = writeExitPortalArch(canvas, exitNode, graph)
 
-    /* ── 3. 按宏格边修建真实 3D 通道（45° slope_block 斜坡 / 踢落梯 / 尖拱平廊 / 屋顶跑酷）并逐条实测 ── */
+    /* 正门前庭两侧夹道火盆（第一眼视线引导玩家迈向正门尖拱） */
+    const [sx, sy, sz] = approach.spawnPos
+    if (graph.entryEdge === '-z') {
+        rawProps.push(
+            {kind: 'brazier', material: 'wrought_iron', position: [sx - 2, sy, sz + 2], yawQuarter: 0},
+            {kind: 'brazier', material: 'wrought_iron', position: [sx + 2, sy, sz + 2], yawQuarter: 0},
+        )
+    } else {
+        const toward = graph.entryEdge === '-x' ? 2 : -2
+        rawProps.push(
+            {kind: 'brazier', material: 'wrought_iron', position: [sx + toward, sy, sz - 2], yawQuarter: 0},
+            {kind: 'brazier', material: 'wrought_iron', position: [sx + toward, sy, sz + 2], yawQuarter: 0},
+        )
+    }
+
+    /* ── 3. 按宏格边修建真实 3D 通道并逐条实测 ── */
     let repairedEdges = 0
     for (const edge of graph.edges) {
         const fromNode = nodeById.get(edge.fromId)
@@ -159,7 +195,7 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
             })
         }
 
-        /* 放置单向门 / 锁钥门并砌筑两侧门框（保证门立于实心地面、开启侧与走廊方向严格一致） */
+        /* 放置单向门 / 锁钥门、石质门框与门侧引导火把 */
         if (edge.kind === 'one_way') {
             const doorStand = fromNode.floorY === toNode.floorY
                 ? result.midDoorPos
@@ -168,7 +204,6 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
                     [2, 0], [-2, 0], [0, 2], [0, -2],
                 ])
             if (fromNode.floorY === toNode.floorY) buildDoorFrame(canvas, doorStand, result.spanAxis, 'dark_stone')
-            /* 与 population.ts + actorLocalSideOf 严格对齐：dir 为 ±x 时 fromNode 在局部 +z，dir 为 ±z 时在局部 -z */
             const oneWaySide: '+z' | '-z' = result.doorFromDir === '+x' || result.doorFromDir === '-x' ? '+z' : '-z'
             doors.push({
                 id: `door_${edge.id}`,
@@ -180,6 +215,17 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
                 width: 2.8,
                 height: 2.8,
                 oneWaySide,
+            })
+            /* 门框旁壁挂火把，远距离提示存在单向捷径门 */
+            rawProps.push({
+                kind: 'wall_torch',
+                material: 'wrought_iron',
+                position: [
+                    doorStand[0] + (result.spanAxis === 'x' ? 2 : 0),
+                    doorStand[1] + 2,
+                    doorStand[2] + (result.spanAxis === 'z' ? 2 : 0),
+                ],
+                yawQuarter: 0,
             })
         } else if (edge.kind === 'locked' && edge.requiredKeyId !== undefined) {
             const doorStand = fromNode.floorY === toNode.floorY
@@ -200,10 +246,12 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
                 height: 2.8,
                 requiredKeyId: edge.requiredKeyId,
             })
+            rawProps.push(
+                {kind: 'brazier', material: 'wrought_iron', position: [doorStand[0] + (result.spanAxis === 'x' ? 2 : 1), doorStand[1], doorStand[2] + (result.spanAxis === 'z' ? 2 : 1)], yawQuarter: 0},
+            )
         }
     }
 
-    /* 若本粒种子所有空间回环恰好均为同高差而未生成踢落梯，在任意有屋顶的高塔/民居补挂一具屋顶踢落捷径梯 */
     if (!canvas.ladders.some(l => !l.initiallyDeployed)) {
         const roofHost = graph.nodes.find(n => n.roofY !== undefined && n.id !== entryNode.id && n.id !== bossNode.id && n.id !== exitNode.id)
         if (roofHost !== undefined && roofHost.roofY !== undefined) {
@@ -219,7 +267,7 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
         }
     }
 
-    /* ── 4. 验证玩家出生点 → 入口节点，并执行全局精确 3D 体素 BFS 确保 100% 节点步行可达 ── */
+    /* ── 4. 验证出生点 → 入口节点与全局精确 3D 体素 BFS 确保 100% 节点步行可达 ── */
     const spawnToEntry = findVoxelPath(canvas, approach.spawnPos, entryNode.hub, 'walk')
     if (spawnToEntry === undefined) {
         const res = buildAndVerifyWalkConnection(canvas, 'spawn_entry', approach.spawnPos, entryNode.hub, 'dark_stone')
@@ -236,7 +284,6 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
         const unreachable = graph.nodes.filter(n => !reachField.isReachable(n.hub))
         if (unreachable.length === 0) break
         for (const node of unreachable) {
-            /* 寻找一个已可达的图邻接节点（若无则取已可达中最近的节点），打通实测步行连接 */
             const neighbor = graph.edges
                 .filter(e => e.kind !== 'parkour' && (e.fromId === node.id || e.toId === node.id))
                 .map(e => nodeById.get(e.fromId === node.id ? e.toId : e.fromId))
@@ -268,7 +315,30 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
     const exitFromBoss = computeWalkReachability(canvas, bossNode.hub).pathTo(exitNode.hub)
     const walkReachableCount = graph.nodes.filter(n => reachField.isReachable(n.hub)).length
 
-    /* ── 5. 在真实验证过的可站立点上投放开箱即玩实体（玩家 / 赐福 / 守卫 / 钥匙骑士 / Boss / 宝箱 / 传送碑） ── */
+    /* ── 5. 室内照明与视线引导灯具补充（斜坡入口火盆 + 室内四壁挂火把，确保所有房间明亮且有行进导引） ── */
+    const sightlineProps: PlacedPropSpec[] = []
+    for (const slope of canvas.slopes) {
+        const perpX = slope.axis === 'z' ? 2 : 0
+        const perpZ = slope.axis === 'x' ? 2 : 0
+        sightlineProps.push(
+            {kind: 'brazier', material: 'wrought_iron', position: [slope.lowStand[0] + perpX, slope.lowStand[1], slope.lowStand[2] + perpZ], yawQuarter: 0},
+            {kind: 'brazier', material: 'wrought_iron', position: [slope.highStand[0] - perpX, slope.highStand[1], slope.highStand[2] - perpZ], yawQuarter: 0},
+        )
+    }
+    for (const node of graph.nodes) {
+        const {x0, z0, sizeX: w, sizeZ: d, floorY} = node
+        const cx = x0 + Math.floor(w / 2)
+        const torchY = floorY + 2
+        /* 每座建筑内墙四角补充壁挂火把，彻底消除室内过暗问题（终态由 snapPropsToSurfaces 严格贴墙校验） */
+        sightlineProps.push(
+            {kind: 'wall_torch', material: 'wrought_iron', position: [x0 + 1, torchY, z0 + 3], yawQuarter: 1},
+            {kind: 'wall_torch', material: 'wrought_iron', position: [x0 + w - 2, torchY, z0 + d - 4], yawQuarter: 3},
+            {kind: 'wall_torch', material: 'wrought_iron', position: [cx - 3, torchY, z0 + 1], yawQuarter: 0},
+            {kind: 'wall_torch', material: 'wrought_iron', position: [cx + 3, torchY, z0 + d - 2], yawQuarter: 2},
+        )
+    }
+
+    /* ── 6. 在真实验证过的可站立点上投放开箱即玩实体（角色 / 赐福 / 宝箱 / 物理箱体 / 拾取掉落物） ── */
     characters.push({
         id: 'stormveil_player',
         role: 'player',
@@ -319,6 +389,8 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
         position: exitStand,
     })
 
+    let physicsBoxSeq = 0
+    let pickupSeq = 0
     for (const node of graph.nodes) {
         if (node.id === entryNode.id || node.id === bossNode.id || node.id === exitNode.id) continue
         const keyDrop = keyByHolder.get(node.id)
@@ -364,7 +436,35 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
                 position: findStandNear(canvas, node.hub, [[3, 1], [-3, -1]]),
             })
         }
+
+        /* 融合普通物理方块（可破坏碎裂箱 / 燃烧火油桶 / 可推动重石箱），增强物理交互感 */
+        if (physicsBoxSeq < 10 && (node.role === 'courtyard' || node.role === 'rampart' || node.role === 'rooftop_ward' || node.role === 'dark_wing')) {
+            const boxKind: PlacedPhysicsBoxSpec['kind'] = node.role === 'courtyard'
+                ? 'burning_barrel'
+                : node.role === 'rampart'
+                    ? 'heavy_block'
+                    : 'crate_destructible'
+            physicsBoxes.push({
+                id: `pbox_${node.id}_${physicsBoxSeq++}`,
+                kind: boxKind,
+                position: findStandNear(canvas, node.hub, [[-3, -2], [3, -3], [-2, 3]]),
+            })
+        }
+
+        /* 屋顶跑酷终点与临崖栈道投放闪光掉落物奖励 */
+        if (pickupSeq < 5 && node.roofHub !== undefined && (node.role === 'rooftop_ward' || node.role === 'cliff_walkway' || node.role === 'bell_tower')) {
+            const defId = pickupSeq === 0 ? 'consumable_flask' : pickupSeq === 1 ? 'weapon_longbow' : 'consumable_flask'
+            pickups.push({
+                id: `pickup_${node.id}_${pickupSeq++}`,
+                defId,
+                count: defId === 'consumable_flask' ? 2 : 1,
+                position: findStandNear(canvas, node.roofHub, [[3, 2], [-3, -2], [0, 3]]),
+            })
+        }
     }
+
+    /* ── 7. 终态装饰件严格表面吸附（先优先保留视线引导火盆/火把，再吸收建筑主题装饰，彻底杜绝浮空） ── */
+    const snappedProps = snapPropsToSurfaces(canvas, [...sightlineProps, ...rawProps], MAX_COMPOSITE_PROPS)
 
     const externalPortals: ExternalPortalSpec[] = [
         {
@@ -385,8 +485,6 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
         },
     ]
 
-    const props = rawProps.length <= MAX_COMPOSITE_PROPS ? rawProps : rawProps.slice(0, MAX_COMPOSITE_PROPS)
-
     const layout: StormveilCompositeLayout = {
         sizeX,
         sizeY,
@@ -398,12 +496,14 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
         ladders: canvas.ladders,
         elevators: canvas.elevators,
         doors,
-        props,
+        props: snappedProps,
         characters,
         chests,
         bonfires,
         teleports,
         breakables,
+        physicsBoxes,
+        pickups,
         externalPortals,
         verifiedPaths,
         connectivity: {

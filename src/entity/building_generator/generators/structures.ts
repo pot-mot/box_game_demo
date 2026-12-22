@@ -1,9 +1,9 @@
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
 import type {BuildingConfig} from '../validation.ts'
-import {corridor, dougong, floorSlab, pillar, pitchedRoof, spiralStairs, stairs} from './architecture.ts'
+import {corridor, dougong, fillBox, floorSlab, pillar, pitchedRoof, spiralStairs, stairs, wallShell} from './architecture.ts'
 import {writeDungeon} from './dungeon.ts'
 import {generateRoomBuildingLayout, writeRoomBuilding, HOUSE_ROOM_OPTIONS, TOWER_ROOM_OPTIONS, RUIN_ROOM_OPTIONS} from './rooms.ts'
-import {CASTLE_PREFAB_GENERATORS} from './castle_prefabs/index.ts'
+import {PREFAB_GENERATORS} from './prefabs/index.ts'
 import {writeStormveilComposite} from './stormveil_castle/index.ts'
 
 /** 体素写入器（生成器以局部坐标写入） */
@@ -13,36 +13,6 @@ export interface BlockWriter {
 }
 
 type GeneratorFn = (config: BuildingConfig, writer: BlockWriter) => void
-
-/** 实心长方体（含边界，局部坐标） */
-const fillBox = (
-    writer: BlockWriter,
-    x0: number, y0: number, z0: number,
-    x1: number, y1: number, z1: number,
-    material: SurfaceMaterialId,
-): void => {
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) writer.set(x, y, z, material)
-        }
-    }
-}
-
-/** 四周墙体（不含地板 / 屋顶） */
-const wallPerimeter = (
-    writer: BlockWriter, sx: number, sz: number, y0: number, y1: number, material: SurfaceMaterialId,
-): void => {
-    for (let y = y0; y <= y1; y++) {
-        for (let x = 0; x < sx; x++) {
-            writer.set(x, y, 0, material)
-            writer.set(x, y, sz - 1, material)
-        }
-        for (let z = 0; z < sz; z++) {
-            writer.set(0, y, z, material)
-            writer.set(sx - 1, y, z, material)
-        }
-    }
-}
 
 /** 平房：不规则房间布局 + 随机地板高度 + 砖墙 + 天花板 + 门洞 */
 const house: GeneratorFn = (config, writer) => {
@@ -122,7 +92,7 @@ const greatHall: GeneratorFn = (config, writer) => {
     fillBox(writer, 0, 0, 0, sx - 1, 0, sz - 1, 'rock')
     floorSlab(writer, 1, 1, 1, sx - 2, sz - 2, 'wood')
     const wallH = sy - 3
-    wallPerimeter(writer, sx, sz, 1, wallH, 'brick')
+    wallShell(writer, 0, 1, 0, sx - 1, wallH, sz - 1, 'brick')
     /* 门洞 */
     const doorX = Math.floor(sx / 2)
     writer.clear(doorX, 1, 0)
@@ -143,7 +113,7 @@ const keep: GeneratorFn = (config, writer) => {
     const sz = Math.max(9, config.sizeZ)
     const sy = Math.max(9, config.sizeY)
     fillBox(writer, 0, 0, 0, sx - 1, 0, sz - 1, 'rock')
-    wallPerimeter(writer, sx, sz, 1, sy - 2, 'rock')
+    wallShell(writer, 0, 1, 0, sx - 1, sy - 2, sz - 1, 'rock')
     for (let y = 4; y < sy - 2; y += 3) fillBox(writer, 1, y, 1, sx - 2, y, sz - 2, 'wood')
     /* 内部螺旋梯 */
     spiralStairs(writer, Math.floor(sx / 2), 1, Math.floor(sz / 2), 2.5, sy - 3, 'wood')
@@ -169,7 +139,7 @@ const RECIPES: Record<string, GeneratorFn> = {
     bridge: bridgeRecipe,
     great_hall: greatHall,
     keep,
-    ...CASTLE_PREFAB_GENERATORS,
+    ...PREFAB_GENERATORS,
     stormveil_castle: writeStormveilComposite,
 }
 /** 可用建筑配方 id 列表 */

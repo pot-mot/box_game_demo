@@ -1,13 +1,15 @@
 import {describe, it, expect} from 'vitest'
-import type {SurfaceMaterialId} from '../../../../render/materials/index.ts'
-import type {BlockWriter} from '../structures.ts'
+import type {SurfaceMaterialId} from '../../../../../render/materials/index.ts'
+import type {BlockWriter} from '../../structures.ts'
 import {
-    CASTLE_PREFAB_IDS,
-    CASTLE_PREFAB_SPECS,
-    findCastlePrefabSpec,
-    generateCastlePrefabLayout,
-    writeCastlePrefab,
-} from './index.ts'
+    ALL_PREFAB_SPECS,
+    STORMVEIL_PREFAB_IDS,
+    STORMVEIL_PREFAB_PACK,
+    findPrefabSpecByRecipe,
+    generatePrefabLayout,
+    generateSnappedPrefabProps,
+    writePrefab,
+} from '../index.ts'
 
 const makeRecorder = () => {
     const blocks = new Map<string, SurfaceMaterialId>()
@@ -18,16 +20,16 @@ const makeRecorder = () => {
     return {blocks, writer}
 }
 
-describe('城堡参数化预制结构库', () => {
-    it('全部 11 类预制结构均已注册且 recipeId 唯一', () => {
-        expect(CASTLE_PREFAB_SPECS.length).toBe(11)
-        expect(new Set(CASTLE_PREFAB_SPECS.map(s => s.id)).size).toBe(CASTLE_PREFAB_IDS.length)
-        expect(new Set(CASTLE_PREFAB_SPECS.map(s => s.recipeId)).size).toBe(CASTLE_PREFAB_IDS.length)
+describe('模块化预制结构包（史东薇尔哥特风格包）', () => {
+    it('全部 11 类预制结构均已登记于 STORMVEIL_PREFAB_PACK 且 recipeId 唯一', () => {
+        expect(STORMVEIL_PREFAB_PACK.specs.length).toBe(11)
+        expect(new Set(STORMVEIL_PREFAB_PACK.specs.map(s => s.id)).size).toBe(STORMVEIL_PREFAB_IDS.length)
+        expect(new Set(ALL_PREFAB_SPECS.map(s => s.recipeId)).size).toBe(ALL_PREFAB_SPECS.length)
     })
 
-    for (const id of CASTLE_PREFAB_IDS) {
-        it(`预制结构 ${id} 在默认尺寸下生成合法体素、接口与装饰且确定性`, () => {
-            const spec = findCastlePrefabSpec(id)
+    for (const spec of STORMVEIL_PREFAB_PACK.specs) {
+        it(`预制结构 ${spec.id} 在默认尺寸下生成合法体素、接口与表面吸附装饰且确定性`, () => {
+            expect(findPrefabSpecByRecipe(spec.recipeId)).toBe(spec)
             const config = {
                 recipe: spec.recipeId,
                 seed: 101,
@@ -35,7 +37,7 @@ describe('城堡参数化预制结构库', () => {
                 sizeY: spec.defaultSize.sizeY,
                 sizeZ: spec.defaultSize.sizeZ,
             }
-            const layout = generateCastlePrefabLayout(config)
+            const layout = generatePrefabLayout(config)
             expect(layout).toBeDefined()
             expect(layout!.sockets.length).toBeGreaterThan(0)
             expect(layout!.anchors.length).toBeGreaterThan(0)
@@ -43,8 +45,8 @@ describe('城堡参数化预制结构库', () => {
 
             const a = makeRecorder()
             const b = makeRecorder()
-            writeCastlePrefab(config, a.writer)
-            writeCastlePrefab(config, b.writer)
+            writePrefab(config, a.writer)
+            writePrefab(config, b.writer)
             expect(a.blocks.size).toBeGreaterThan(50)
             expect([...a.blocks.entries()]).toEqual([...b.blocks.entries()])
 
@@ -57,6 +59,10 @@ describe('城堡参数化预制结构库', () => {
                 expect(z).toBeGreaterThanOrEqual(0)
                 expect(z).toBeLessThan(config.sizeZ)
             }
+
+            /* 装饰件经表面吸附后仍为合法数组 */
+            const snapped = generateSnappedPrefabProps(config)
+            expect(Array.isArray(snapped)).toBe(true)
         })
     }
 })

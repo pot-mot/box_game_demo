@@ -1,8 +1,17 @@
 import {
     generateStormveilCompositeLayout,
+    type PlacedPhysicsBoxSpec,
     type StormveilCompositeLayout,
     type VerifiedPathSpec,
 } from '../../../../entity/building_generator/types/index.ts'
+import {boxPresetConfig} from '../../../../entity/box/presets.ts'
+import type {BoxConfig} from '../../../../entity/box/types/index.ts'
+import {clampDioramaSize} from '../../blueprint.ts'
+import {
+    verifyDioramaProgression,
+    type DioramaProgressionGraph,
+    type ProgressionEdge,
+} from '../../progression.ts'
 import {
     DIORAMA_BLUEPRINT_VERSION,
     MAX_POPULATION_RULES,
@@ -24,33 +33,38 @@ import {
     stormveilKeyGuardConfig,
     stormveilSniperConfig,
 } from './constants.ts'
-import {verifyStormveilReachability, type StormveilTopologyGraph, type TopologyEdge} from './verify.ts'
-
 export {STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS} from './constants.ts'
-export {verifyStormveilReachability, type ReachabilityReport, type StormveilTopologyGraph} from './verify.ts'
 
 const COMPOSITE_NODE_ID = 'stormveil_castle'
 
-const clampSize = (size?: DioramaSizeSpec): DioramaSizeSpec => {
-    const raw = size ?? STORMVEIL_SIZE_BOUNDS.defaultSize
-    const clamp = (v: number, min: number, max: number, def: number): number => {
-        const n = Number.isFinite(v) ? Math.round(v) : def
-        return Math.max(min, Math.min(max, n))
+const physicsBoxConfigOf = (kind: PlacedPhysicsBoxSpec['kind']): BoxConfig => {
+    if (kind === 'burning_barrel') {
+        return {
+            ...boxPresetConfig('burning', {width: 0.8, height: 0.95, depth: 0.8, mass: 4, friction: 0.75}),
+            material: 'aged_wood',
+            destructible: {maxHealth: 28, fragmentCount: 6},
+        }
+    }
+    if (kind === 'heavy_block') {
+        return {
+            ...boxPresetConfig('common', {width: 0.9, height: 0.9, depth: 0.9, mass: 12, friction: 0.85}),
+            material: 'dark_stone',
+        }
     }
     return {
-        sizeX: clamp(raw.sizeX, STORMVEIL_SIZE_BOUNDS.min.sizeX, STORMVEIL_SIZE_BOUNDS.max.sizeX, STORMVEIL_SIZE_BOUNDS.defaultSize.sizeX),
-        sizeY: clamp(raw.sizeY, STORMVEIL_SIZE_BOUNDS.min.sizeY, STORMVEIL_SIZE_BOUNDS.max.sizeY, STORMVEIL_SIZE_BOUNDS.defaultSize.sizeY),
-        sizeZ: clamp(raw.sizeZ, STORMVEIL_SIZE_BOUNDS.min.sizeZ, STORMVEIL_SIZE_BOUNDS.max.sizeZ, STORMVEIL_SIZE_BOUNDS.defaultSize.sizeZ),
+        ...boxPresetConfig('destructible', {width: 0.85, height: 0.85, depth: 0.85, mass: 3.5, friction: 0.7}),
+        material: 'aged_wood',
+        destructible: {maxHealth: 24, fragmentCount: 6},
     }
 }
 
-/** 从统一 3D 体素城堡布局提取锁钥/单向门拓扑图，供进度逻辑闭环校验使用 */
-export const buildStormveilTopologyGraph = (layout: StormveilCompositeLayout): StormveilTopologyGraph => {
+/** 从统一 3D 体素城堡布局提取锁钥/单向门推进拓扑图，交由通用 verifyDioramaProgression 校验 */
+export const buildStormveilProgressionGraph = (layout: StormveilCompositeLayout): DioramaProgressionGraph => {
     const entryNode = layout.nodes.find(n => n.role === 'gatehouse') ?? layout.nodes[0]
     const bossNode = layout.nodes.find(n => n.role === 'boss_citadel') ?? layout.nodes[layout.nodes.length - 1]
     const exitNode = layout.nodes.find(n => n.role === 'undercroft_exit') ?? layout.nodes[layout.nodes.length - 1]
 
-    const edges: TopologyEdge[] = layout.edges.map(e => ({
+    const edges: ProgressionEdge[] = layout.edges.map(e => ({
         from: e.fromId,
         to: e.toId,
         kind: e.kind === 'locked'
@@ -79,7 +93,7 @@ export const buildStormveilTopologyGraph = (layout: StormveilCompositeLayout): S
 
     return {
         startNode: entryNode.id,
-        bossNode: bossNode.id,
+        goalNode: bossNode.id,
         exitNode: exitNode.id,
         nodes: layout.nodes.map(n => n.id),
         edges,
@@ -92,7 +106,7 @@ export const solveStormveilCompositeLayout = (
     seed: number = STORMVEIL_PROTOTYPE_SEED,
     requestedSize?: DioramaSizeSpec,
 ): StormveilCompositeLayout => {
-    const size = clampSize(requestedSize)
+    const size = clampDioramaSize(requestedSize, STORMVEIL_SIZE_BOUNDS)
     return generateStormveilCompositeLayout({
         recipe: 'stormveil_castle',
         seed,
@@ -110,16 +124,16 @@ export const getStormveilVerifiedPaths = (
     solveStormveilCompositeLayout(seed, requestedSize).verifiedPaths
 
 /**
- * 构建完整的类史东薇尔城箱庭蓝图（统一 3D 体素画布 + 动态节点拼接 + 双轨真实体素连通性自检）：
+ * 构建完整的类史东薇尔城箱庭蓝图（体素建筑 + 地形 + 水/风物理区域 + 45° 斜面块 + 可破坏/燃烧物理箱 + 交互物 + 掉落物）：
  * - 支持自定义 (sizeX, sizeY, sizeZ) 并严格执行最小尺寸下限 (64×36×64)；
  * - 全部主路跨高差自动铺设精准 45° slope_block 斜面块或梯子并经真实 3D 体素 BFS 验证 100% 步行可达；
- * - 同步校验锁钥/单向门进度拓扑闭环，保证玩家开箱即玩可从出生点一路推进至 Boss 主殿并开启后山地下出口。
+ * - 融合海崖起伏地形、环崖水域浮力场、高空海风风场、可破坏/燃烧物理刚体箱与屋顶掉落物，完整串联全套引擎物理子系统。
  */
 export const createStormveilBlueprint = (
     seed: number = STORMVEIL_PROTOTYPE_SEED,
     requestedSize?: DioramaSizeSpec,
 ): DioramaBlueprint => {
-    const size = clampSize(requestedSize)
+    const size = clampDioramaSize(requestedSize, STORMVEIL_SIZE_BOUNDS)
     const layout = solveStormveilCompositeLayout(seed, size)
 
     if (!layout.connectivity.bossWalkReachable || !layout.connectivity.exitWalkReachable) {
@@ -130,14 +144,58 @@ export const createStormveilBlueprint = (
         )
     }
 
-    const topology = buildStormveilTopologyGraph(layout)
-    const reach = verifyStormveilReachability(topology)
+    const progression = buildStormveilProgressionGraph(layout)
+    const reach = verifyDioramaProgression(progression)
     if (!reach.ok) {
         throw new Error(`类史东薇尔城锁钥进度拓扑校验失败：${reach.issues.join('；')}`)
     }
 
+    const terrainGrid = 36
+    const terrainCell = Math.max(2, Math.ceil((Math.max(size.sizeX, size.sizeZ) + 44) / (terrainGrid - 1)))
+
     const nodes: DioramaNode[] = [
-        /* 1. 整座城堡的统一 3D 体素世界（海崖基座 + 紧密拼接哥特建筑群 + 跨区尖拱/通道/屋顶跑酷） */
+        /* 1. 环崖礁石海床地形（位于城堡崖基下方与外围，衬托立体海崖沙盘层次） */
+        {
+            nodeId: 'coastal_terrain',
+            kind: 'terrain',
+            position: [size.sizeX / 2, 0, size.sizeZ / 2],
+            yawQuarter: 0,
+            config: {
+                gridSize: terrainGrid,
+                cellSize: terrainCell,
+                minHeight: -3.2,
+                maxHeight: 0.8,
+                friction: 0.85,
+                generatorId: 'fbm',
+            },
+        },
+        /* 2. 环城海面水体区域（折射渲染 + 真实浮力物理场，包裹断崖岩脚与后山低地湖岸） */
+        {
+            nodeId: 'sea_moat_water',
+            kind: 'area',
+            position: [size.sizeX / 2, -0.3, size.sizeZ / 2],
+            yawQuarter: 0,
+            allowOverlap: true,
+            config: {
+                shape: {kind: 'box', width: size.sizeX + 36, height: 2.4, depth: size.sizeZ + 36},
+                material: 'water',
+                fields: {float: {density: 1.15, drag: 0.55}},
+            },
+        },
+        /* 3. 高空临崖疾风区域（沿高耸城墙与屋顶跑酷带施加风暴微风物理场） */
+        {
+            nodeId: 'storm_wind_zone',
+            kind: 'area',
+            position: [size.sizeX / 2, Math.round(size.sizeY * 0.56), size.sizeZ / 2],
+            yawQuarter: 0,
+            allowOverlap: true,
+            config: {
+                shape: {kind: 'box', width: Math.round(size.sizeX * 0.65), height: 9, depth: Math.round(size.sizeZ * 0.65)},
+                material: 'air',
+                fields: {wind: {speed: 5.5, dirX: 1, dirY: 0.12, dirZ: 0.35, drag: 0.25}},
+            },
+        },
+        /* 4. 整座城堡的统一 3D 体素世界（海崖基座 + 紧密拼接哥特建筑群 + 跨区尖拱/通道/屋顶跑酷） */
         {
             nodeId: COMPOSITE_NODE_ID,
             kind: 'building',
@@ -151,7 +209,7 @@ export const createStormveilBlueprint = (
                 sizeZ: size.sizeZ,
             },
         },
-        /* 2. 经真实净空验证的 45° 斜面块主坡道（与体素画布 slopeMask 精准咬合，步行无需跳跃） */
+        /* 5. 经真实净空验证的 45° 斜面块主坡道（与体素画布 slopeMask 精准咬合，步行无需跳跃） */
         ...layout.slopes.map(slope => ({
             nodeId: slope.id,
             kind: 'slope_block' as const,
@@ -168,7 +226,7 @@ export const createStormveilBlueprint = (
 
     const population: PopulationRule[] = []
 
-    /* 3. 角色（玩家出生点置顶，随后为 Boss、钥匙守卫、巡逻兵与高处弩手） */
+    /* 6. 角色（玩家出生点置顶，随后为 Boss、钥匙守卫、巡逻兵与高处弩手） */
     const orderedChars = [
         ...layout.characters.filter(c => c.role === 'player'),
         ...layout.characters.filter(c => c.role !== 'player'),
@@ -198,7 +256,7 @@ export const createStormveilBlueprint = (
         })
     }
 
-    /* 4. 赐福（存档点）与后山出口传送碑 */
+    /* 7. 赐福（存档点）与后山出口传送碑 */
     for (const bonfire of layout.bonfires) {
         population.push({
             id: `rule_bonfire_${bonfire.id}`,
@@ -238,7 +296,7 @@ export const createStormveilBlueprint = (
         })
     }
 
-    /* 5. 单向门、锁钥门与升降闸门 */
+    /* 8. 单向门、锁钥门与升降闸门 */
     for (const door of layout.doors) {
         if (door.kind === 'one_way') {
             population.push({
@@ -304,7 +362,7 @@ export const createStormveilBlueprint = (
         }
     }
 
-    /* 6. 梯子（含常规攀爬梯与高位踢落捷径梯）与升降梯 */
+    /* 9. 梯子（含常规攀爬梯与高位踢落捷径梯）与升降梯 */
     for (const ladder of layout.ladders) {
         const climbHeight = Math.max(2, ladder.topY - ladder.bottomY)
         population.push({
@@ -347,7 +405,7 @@ export const createStormveilBlueprint = (
         })
     }
 
-    /* 7. 分级战利品宝箱与可破坏掩体 */
+    /* 10. 分级战利品宝箱、可破坏掩体、物理刚体方块（可破坏/燃烧/重石）与屋顶拾取掉落物 */
     for (const chest of layout.chests) {
         const initialLoot = chest.tier === 'boss'
             ? LOOT_BOSS_TREASURE
@@ -395,8 +453,35 @@ export const createStormveilBlueprint = (
             },
         })
     }
+    for (const pb of layout.physicsBoxes) {
+        population.push({
+            id: `rule_pbox_${pb.id}`,
+            kind: 'box',
+            zoneId: COMPOSITE_NODE_ID,
+            placement: 'anchor',
+            anchorNodeId: COMPOSITE_NODE_ID,
+            anchorSlotId: `pbox:${pb.id}`,
+            count: 1,
+            minSpacing: 0,
+            config: physicsBoxConfigOf(pb.kind),
+        })
+    }
+    for (const pk of layout.pickups) {
+        population.push({
+            id: `rule_pickup_${pk.id}`,
+            kind: 'item',
+            zoneId: COMPOSITE_NODE_ID,
+            placement: 'anchor',
+            anchorNodeId: COMPOSITE_NODE_ID,
+            anchorSlotId: `pickup:${pk.id}`,
+            defId: pk.defId,
+            countPerSpawn: pk.count,
+            count: 1,
+            minSpacing: 0,
+        })
+    }
 
-    /* 8. 哥特自由装饰件（严格受 MAX_POPULATION_RULES 预算约束，避免超大城堡超限） */
+    /* 11. 经表面吸附校验的哥特装饰与室内照明火把/火盆（严格受 MAX_POPULATION_RULES 预算约束） */
     const propBudget = Math.max(0, MAX_POPULATION_RULES - population.length)
     const propLimit = Math.min(layout.props.length, propBudget)
     for (let idx = 0; idx < propLimit; idx++) {

@@ -56,6 +56,10 @@ export const GATE_DEFAULT_SPEED = 2
 export const LADDER_DEPLOY_SPEED = 2.5
 /** 角色攀爬梯子时的垂直移动速度（米/秒） */
 export const LADDER_CLIMB_SPEED = 3.2
+/** 攀爬时角色相对梯子中心沿梯前法线（+Z）的贴合偏移（米） */
+export const LADDER_CLIMB_OFFSET = 0.55
+/** 上下梯子结束跨出时的水平偏移（米） */
+export const LADDER_EXIT_OFFSET = 0.95
 /** 开关瞬时模式的保持时间（秒） */
 export const SWITCH_MOMENTARY_HOLD = 1.5
 /** 可破坏道具被翻滚破坏时每次造成的伤害 */

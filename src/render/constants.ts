@@ -160,7 +160,7 @@ export const FACET_CUT = {helmet: .76, plate: .68, organic: .49, head: .71, blad
 export const FACET_SEGMENTS = 8
 
 /** 动态光只分配给近处的发光体，不投射额外阴影。 */
-export const LOCAL_LIGHT_LIMIT = 4
+export const LOCAL_LIGHT_LIMIT = 10
 export const LOCAL_LIGHTS = {
     bullet: {color: 0xffbb52, intensity: 0.58, distance: 1.15},
     magic_orb: {color: 0xff9234, intensity: 3.5, distance: 3.4},
@@ -168,4 +168,8 @@ export const LOCAL_LIGHTS = {
     lightning: {color: 0x8fc8ff, intensity: 4.5, distance: 3.8},
     fire: {color: 0xff7921, intensity: 2.8, distance: 3.1},
     flash: {color: 0xffbe60, intensity: 6, distance: 4},
+    /** 室内照明与视线引导点光源（火把 / 火盆 / 赐福与传送碑） */
+    torch: {color: 0xffa652, intensity: 9.5, distance: 11},
+    brazier: {color: 0xff8c38, intensity: 14, distance: 15},
+    beacon: {color: 0xffd27a, intensity: 16, distance: 18},
 } as const

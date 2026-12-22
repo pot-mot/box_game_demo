@@ -1,35 +1,38 @@
-export interface TopologyEdge {
+export type ProgressionEdgeKind = 'open' | 'one_way' | 'key_locked' | 'switch_gated' | 'ladder_kickdown'
+
+export interface ProgressionEdge {
     readonly from: string
     readonly to: string
-    /** 通行条件：普通通行 / 单向（开启后双向） / 需指定钥匙 / 仅开启机关后 */
-    readonly kind: 'open' | 'one_way' | 'key_locked' | 'switch_gated' | 'ladder_kickdown'
+    /** 通行条件：普通通行 / 单向（开启后双向） / 需指定钥匙 / 仅开启机关后 / 高位踢落梯 */
+    readonly kind: ProgressionEdgeKind
     readonly keyId?: string
 }
 
-export interface StormveilTopologyGraph {
+/** 风格无关的箱庭推进拓扑图（可用于任意含锁钥 / 单向捷径 / 踢落梯机制的箱庭配方） */
+export interface DioramaProgressionGraph {
     readonly startNode: string
-    readonly bossNode: string
-    readonly exitNode: string
+    readonly goalNode: string
+    readonly exitNode?: string
     readonly nodes: readonly string[]
-    readonly edges: readonly TopologyEdge[]
+    readonly edges: readonly ProgressionEdge[]
     /** 在特定节点击败守卫/搜刮可获得的钥匙列表 */
     readonly keySources: Readonly<Record<string, readonly string[]>>
 }
 
-export interface ReachabilityReport {
+export interface ProgressionReport {
     readonly ok: boolean
     readonly reachableWithoutKeys: ReadonlySet<string>
     readonly reachableWithProgression: ReadonlySet<string>
-    readonly bossReachable: boolean
+    readonly goalReachable: boolean
     readonly exitReachable: boolean
     readonly issues: readonly string[]
 }
 
 /**
- * 确定性可达性校验（带锁钥/单向门/踢落梯状态迭代 BFS）：
- * 验证玩家无需作弊即可从出生点沿侧路/屋顶/正路抵达 Boss 主殿，击败 Boss 拿到密道钥匙后抵达后山低地出口。
+ * 确定性推进可达性校验（带锁钥 / 单向门 / 踢落梯状态不动点迭代 BFS）：
+ * 验证玩家无需作弊即可从出生点推进至主目标节点（如 Boss 主殿），并在拿到对应钥匙后抵达出口节点。
  */
-export const verifyStormveilReachability = (graph: StormveilTopologyGraph): ReachabilityReport => {
+export const verifyDioramaProgression = (graph: DioramaProgressionGraph): ProgressionReport => {
     const visited = new Set<string>([graph.startNode])
     const keys = new Set<string>()
     const openedOneWays = new Set<number>()
@@ -38,7 +41,7 @@ export const verifyStormveilReachability = (graph: StormveilTopologyGraph): Reac
     }
     collectKeysAt(graph.startNode)
 
-    /* 先计算无钥匙可达集（确保不需要钥匙就能推进到关键钥匙点与 Boss） */
+    /* 先计算无钥匙可达集（确保不需要钥匙就能推进到关键钥匙点与前期目标） */
     const bfsNoKeys = (): Set<string> => {
         const seen = new Set<string>([graph.startNode])
         const queue = [graph.startNode]
@@ -87,16 +90,16 @@ export const verifyStormveilReachability = (graph: StormveilTopologyGraph): Reac
     }
 
     const issues: string[] = []
-    const bossReachable = visited.has(graph.bossNode)
-    const exitReachable = visited.has(graph.exitNode)
-    if (!bossReachable) issues.push(`无法从起点 ${graph.startNode} 抵达 Boss 主殿 ${graph.bossNode}`)
-    if (!exitReachable) issues.push(`无法经主殿与钥匙闭环抵达后山出口 ${graph.exitNode}`)
+    const goalReachable = visited.has(graph.goalNode)
+    const exitReachable = graph.exitNode === undefined ? true : visited.has(graph.exitNode)
+    if (!goalReachable) issues.push(`无法从起点 ${graph.startNode} 抵达目标节点 ${graph.goalNode}`)
+    if (!exitReachable && graph.exitNode !== undefined) issues.push(`无法经推进闭环抵达出口节点 ${graph.exitNode}`)
 
     return {
         ok: issues.length === 0,
         reachableWithoutKeys,
         reachableWithProgression: visited,
-        bossReachable,
+        goalReachable,
         exitReachable,
         issues,
     }

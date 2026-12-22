@@ -22,8 +22,8 @@
 
 | 方案 | 模块 | 适用模式 |
 |------|------|----------|
-| **玩家主控** | `control/player_control.ts` `createPlayerControl` | play、showcase/交互物、showcase/背包 |
-| **纯摄像机** | `control/camera_control.ts` `createCameraControl` | edit、bone_edit、showcase/动作·外观·AI 地形·地形·图鉴、play 无玩家兜底 |
+| **玩家主控** | `control/player_control.ts` `createPlayerControl` | play、diorama_play（游玩态）、showcase/交互物、showcase/背包 |
+| **纯摄像机** | `control/camera_control.ts` `createCameraControl` | edit、bone_edit、diorama_play（全局预览态）、showcase/动作·外观·AI 地形·地形·图鉴、play 无玩家兜底 |
 
 ### 行为矩阵
 

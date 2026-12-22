@@ -44,22 +44,37 @@ export const setupLighting = (scene: Scene, camera: PerspectiveCamera, renderer:
     scene.add(...lights)
     const scores = new Float64Array(lights.length)
     const chosen: (Glow | undefined)[] = new Array(lights.length)
+    const chosenPos = Array.from({length: LOCAL_LIGHT_LIMIT}, () => new Vector3())
+    const scratchPos = new Vector3()
+    const isVisibleInScene = (obj: Object3D): boolean => {
+        let cur: Object3D | null = obj
+        while (cur !== null) {
+            if (!cur.visible) return false
+            if (cur === scene) return true
+            cur = cur.parent
+        }
+        return false
+    }
     const updateGlows = (): void => {
         scores.fill(0)
         chosen.fill(undefined)
         for (const glow of registry.values()) {
             const {source, kind, strength} = glow
-            if (!source.visible || source.parent !== scene || strength <= 0) continue
-            const score = LOCAL_LIGHTS[kind].intensity * strength / (1 + camera.position.distanceToSquared(source.position))
+            if (strength <= 0 || !isVisibleInScene(source)) continue
+            if (source.parent === scene) scratchPos.copy(source.position)
+            else source.getWorldPosition(scratchPos)
+            const score = LOCAL_LIGHTS[kind].intensity * strength / (1 + camera.position.distanceToSquared(scratchPos))
             let i = lights.length - 1
             if (score <= scores[i]) continue
             while (i > 0 && score > scores[i - 1]) {
                 chosen[i] = chosen[i - 1]
+                chosenPos[i].copy(chosenPos[i - 1])
                 scores[i] = scores[i - 1]
                 i--
             }
             scores[i] = score
             chosen[i] = glow
+            chosenPos[i].copy(scratchPos)
         }
         for (let i = 0; i < lights.length; i++) {
             const light = lights[i]
@@ -69,7 +84,7 @@ export const setupLighting = (scene: Scene, camera: PerspectiveCamera, renderer:
                 continue
             }
             const spec = LOCAL_LIGHTS[glow.kind]
-            light.position.copy(glow.source.position)
+            light.position.copy(chosenPos[i])
             light.color.setHex(glow.color)
             light.distance = spec.distance
             light.intensity = spec.intensity * glow.strength

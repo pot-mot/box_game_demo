@@ -1,9 +1,9 @@
 import {createRng} from '../rng.ts'
-import {gothicSpire, pillar, pitchedRoof, pointedArchOpening} from '../architecture.ts'
-import type {CastleSocketDir} from '../castle_prefabs/types.ts'
+import {gothicSpire, pillar, pitchedRoof, pointedArchOpening, wallShell} from '../architecture.ts'
+import type {SocketDir, VoxelCanvas} from '../composite/index.ts'
+import {mottlingStone} from '../prefabs/stormveil/helpers.ts'
 import type {MacroGraphResult} from './macro_graph.ts'
 import type {MacroCastleNode, PlacedPropSpec} from './types.ts'
-import type {VoxelCanvas} from './voxel_canvas.ts'
 
 /** 为所有活跃宏格铺设连续、带天然岩壁切面的微缩海崖基座，并在入口前方铺平出生前庭台地 */
 export const writeCliffFoundation = (
@@ -52,34 +52,17 @@ export const writeMacroNodeArchitecture = (
     const cz = z0 + Math.floor(d / 2)
     const wallTop = roofY !== undefined ? roofY - 1 : Math.min(canvas.sizeY - 6, floorY + 10)
     const writer = canvas.offsetWriter(x0, 0, z0)
+    const worldWriter = canvas.offsetWriter(0, 0, 0)
 
     /* 1. 夯实本节点完整底板并清空室内空间（绝不让下层或相邻残墙侵占内部） */
     canvas.fillBox(x0, floorY - 1, z0, x1, floorY - 1, z1, 'dark_stone')
     canvas.clearBox(x0 + 1, floorY, z0 + 1, x1 - 1, Math.min(canvas.sizeY - 1, wallTop + 6), z1 - 1)
 
-    /* 2. 外围城墙外壳 + 周期性苔藓/残砖风化 */
+    /* 2. 复用统一围墙外壳 + 哥特石墙苔藓/残砖风化斑驳（不破坏承重或通行面） */
     const buildPerimeterWalls = (topY: number, trim: 'cracked_brick' | 'gilded_stone' | 'mossy_stone' | 'dark_stone'): void => {
-        for (let y = floorY; y <= topY; y++) {
-            const mat = y === topY ? trim : 'dark_stone'
-            for (let x = x0; x <= x1; x++) {
-                canvas.set(x, y, z0, mat)
-                canvas.set(x, y, z1, mat)
-            }
-            for (let z = z0; z <= z1; z++) {
-                canvas.set(x0, y, z, mat)
-                canvas.set(x1, y, z, mat)
-            }
-        }
-        /* 风化表面斑驳（不破坏承重或通行面） */
-        for (let y = floorY; y < topY; y++) {
-            for (let x = x0; x <= x1; x++) {
-                if (rng() < 0.16) canvas.set(x, y, z0, y <= floorY + 2 ? 'mossy_stone' : 'cracked_brick')
-                if (rng() < 0.16) canvas.set(x, y, z1, y <= floorY + 2 ? 'mossy_stone' : 'cracked_brick')
-            }
-            for (let z = z0; z <= z1; z++) {
-                if (rng() < 0.16) canvas.set(x0, y, z, y <= floorY + 2 ? 'mossy_stone' : 'cracked_brick')
-                if (rng() < 0.16) canvas.set(x1, y, z, y <= floorY + 2 ? 'mossy_stone' : 'cracked_brick')
-            }
+        wallShell(worldWriter, x0, floorY, z0, x1, topY, z1, 'dark_stone', trim)
+        if (topY > floorY) {
+            mottlingStone(worldWriter, x0, floorY, z0, x1, topY - 1, z1, seed ^ (node.gx * 31337) ^ (node.gz * 17777), 0.1, 0.08)
         }
     }
 
@@ -303,7 +286,7 @@ export const writeMacroNodeArchitecture = (
 export const writeEntryApproach = (
     canvas: VoxelCanvas,
     entryNode: MacroCastleNode,
-    entryEdge: CastleSocketDir,
+    entryEdge: SocketDir,
 ): {readonly spawnPos: readonly [number, number, number]; readonly bonfirePos: readonly [number, number, number]; readonly portalPos: readonly [number, number, number]} => {
     const {x0, z0, sizeX: w, sizeZ: d, floorY} = entryNode
     const cx = x0 + Math.floor(w / 2)
@@ -349,7 +332,7 @@ export const writeExitPortalArch = (
     canvas: VoxelCanvas,
     exitNode: MacroCastleNode,
     graph: MacroGraphResult,
-): {readonly dir: CastleSocketDir; readonly position: readonly [number, number, number]} => {
+): {readonly dir: SocketDir; readonly position: readonly [number, number, number]} => {
     const {x0, z0, sizeX: w, sizeZ: d, floorY} = exitNode
     const x1 = x0 + w - 1
     const z1 = z0 + d - 1
@@ -357,7 +340,7 @@ export const writeExitPortalArch = (
     const cz = z0 + Math.floor(d / 2)
     const writer = canvas.offsetWriter(0, 0, 0)
 
-    const rawCandidates: Array<{dir: CastleSocketDir; dist: number}> = [
+    const rawCandidates: Array<{dir: SocketDir; dist: number}> = [
         {dir: '+z', dist: canvas.sizeZ - 1 - z1},
         {dir: '+x', dist: canvas.sizeX - 1 - x1},
         {dir: '-x', dist: x0},

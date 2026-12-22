@@ -1,7 +1,6 @@
 import type {SurfaceMaterialId} from '../../../../render/materials/index.ts'
-import type {CastleSocketDir} from '../castle_prefabs/types.ts'
-import type {PlacedSlopeSpec, Vec3Tuple} from './types.ts'
-import type {VoxelCanvas} from './voxel_canvas.ts'
+import type {PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
+import type {VoxelCanvas} from './canvas.ts'
 
 export type NavTrack = 'walk' | 'parkour'
 
@@ -13,14 +12,10 @@ interface SlopeEdge {
 
 const keyOf = (x: number, y: number, z: number): string => `${x},${y},${z}`
 
-/**
- * 校验斜面块全程净空是否真实无遮挡，并返回低端 ↔ 高端的可步行连接边。
- * 只有当斜面实体空间与上方 3 米净空在真实体素画布中全部为空时，才允许步行通过。
- */
+/** 校验斜面块全程净空是否真实无遮挡，并返回低端 ↔ 高端的可步行连接边 */
 export const verifySlopeEdges = (canvas: VoxelCanvas, slope: PlacedSlopeSpec): SlopeEdge[] => {
     const [bx, by, bz] = slope.boxMin
     const n = slope.size
-    /* 逐格验证斜面内与上方 3m 净空全空 */
     for (let k = 0; k < n; k++) {
         for (let w = 0; w < n; w++) {
             const x = slope.riseDir === '+x' ? bx + k : slope.riseDir === '-x' ? bx + (n - 1 - k) : bx + w
@@ -79,7 +74,6 @@ const buildSpecialNavEdges = (canvas: VoxelCanvas): Map<string, SpecialNavEntry[
         if (!clear) continue
         const mid: Vec3Tuple = [ladder.x, Math.round((ladder.bottomY + ladder.topY) / 2), ladder.z]
         const cost = (ladder.topY - ladder.bottomY) * 1.4
-        /* 未踢落的梯子从顶部可达底部（踢落后双向） */
         push(t, b, [mid], cost)
         if (ladder.initiallyDeployed) push(b, t, [mid], cost)
     }
@@ -97,7 +91,6 @@ const buildSpecialNavEdges = (canvas: VoxelCanvas): Map<string, SpecialNavEntry[
 
 const DIRS_4: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
-/** 收集跑酷跳跃轨允许的真实物理跳点（水平 1..3 格，向上 0..2 格，向下 0..4 格，校验跳跃弧线净空） */
 const parkourJumpNeighbors = (canvas: VoxelCanvas, x: number, y: number, z: number): Vec3Tuple[] => {
     const out: Vec3Tuple[] = []
     for (const [dx, dz] of DIRS_4) {
@@ -136,7 +129,6 @@ interface MinHeap<T> {
     readonly pop: () => T | undefined
 }
 
-/** 轻量二叉最小堆（3D 真实体素 A* 寻路使用） */
 const createMinHeap = <T>(): MinHeap<T> => {
     const items: Array<{f: number; value: T}> = []
     return {
@@ -174,7 +166,6 @@ const createMinHeap = <T>(): MinHeap<T> => {
     }
 }
 
-/** 简化折线：删除共线中间点，保留所有转弯、斜坡起止与跳跃弧点 */
 const simplifyPolyline = (pts: readonly Vec3Tuple[]): Vec3Tuple[] => {
     if (pts.length <= 2) return [...pts]
     const out: Vec3Tuple[] = [pts[0]]
@@ -182,13 +173,11 @@ const simplifyPolyline = (pts: readonly Vec3Tuple[]): Vec3Tuple[] => {
         const a = out[out.length - 1]
         const b = pts[i]
         const c = pts[i + 1]
-        const dx1 = Math.sign(b[0] - a[0])
-        const dy1 = Math.sign(b[1] - a[1])
-        const dz1 = Math.sign(b[2] - a[2])
-        const dx2 = Math.sign(c[0] - b[0])
-        const dy2 = Math.sign(c[1] - b[1])
-        const dz2 = Math.sign(c[2] - b[2])
-        if (dx1 !== dx2 || dy1 !== dy2 || dz1 !== dz2) out.push(b)
+        if (
+            Math.sign(b[0] - a[0]) !== Math.sign(c[0] - b[0]) ||
+            Math.sign(b[1] - a[1]) !== Math.sign(c[1] - b[1]) ||
+            Math.sign(b[2] - a[2]) !== Math.sign(c[2] - b[2])
+        ) out.push(b)
     }
     out.push(pts[pts.length - 1])
     return out
@@ -200,10 +189,7 @@ export interface WalkReachabilityField {
     readonly visitedCount: number
 }
 
-/**
- * 全局精确 3D 体素步行可达场（一次 BFS 扫完全城全部可站立格 + 实测净空斜坡/梯子/升降梯）：
- * 既避免对每个节点重复跑 A*，又彻底消除大型城堡因启发式步数上限导致的假阴性。
- */
+/** 全局精确 3D 体素步行可达场（一次 BFS 扫完全图全部可站立格 + 实测净空斜坡/梯子/升降梯） */
 export const computeWalkReachability = (canvas: VoxelCanvas, start: Vec3Tuple): WalkReachabilityField => {
     const s: Vec3Tuple = [Math.floor(start[0]), Math.floor(start[1]), Math.floor(start[2])]
     const startKey = keyOf(s[0], s[1], s[2])
@@ -264,12 +250,7 @@ export const computeWalkReachability = (canvas: VoxelCanvas, start: Vec3Tuple): 
     return {isReachable, pathTo, visitedCount: visited.size}
 }
 
-/**
- * 真实 3D 体素双轨寻路（直接读取 Uint8Array 体素场 + 实测斜面块/梯子/电梯）：
- * - track = 'walk'：稳健步行轨（仅允许平走 + 实测净空 45° slope_block + 梯子/电梯，不允许跳跃）；
- * - track = 'parkour'：跑酷跳跃轨（在步行轨基础上开放校验通过的跳跃与安全落差）。
- * 若两点真实可达，返回经过简化抽稀的 3D 坐标折线；否则返回 undefined。
- */
+/** 真实 3D 体素双轨寻路（'walk' 步行无需跳跃 / 'parkour' 开放真实跳跃弧线） */
 export const findVoxelPath = (
     canvas: VoxelCanvas,
     start: Vec3Tuple,
@@ -345,7 +326,6 @@ export const findVoxelPath = (
     return undefined
 }
 
-/** 在真实体素画布上沿水平曼哈顿折线凿通 3 格宽 × 4 格高通道并铺设石板与支撑柱 */
 const carveHorizontalRun = (
     canvas: VoxelCanvas,
     x0: number, z0: number,
@@ -371,7 +351,6 @@ const carveHorizontalRun = (
     }
 }
 
-/** 在门位两侧砌起石质门框与门楣，保证单向门/锁门关闭时无法绕边偷渡，同时保持 3m 门洞居中畅通 */
 export const buildDoorFrame = (
     canvas: VoxelCanvas,
     pos: Vec3Tuple,
@@ -392,7 +371,6 @@ export const buildDoorFrame = (
         if (spanAxis === 'x') canvas.set(cx + k, y + 3, cz, mat)
         else canvas.set(cx, y + 3, cz + k, mat)
     }
-    /* 确保门洞内部 3×3 净空与实心地板完好 */
     for (let k = -1; k <= 1; k++) {
         const x = spanAxis === 'x' ? cx + k : cx
         const z = spanAxis === 'z' ? cz + k : cz
@@ -401,7 +379,6 @@ export const buildDoorFrame = (
     }
 }
 
-/** 尝试沿主轴放置 45° 斜面块（遇已有斜面时沿侧向微调偏移，尽量避免降级成梯子） */
 const tryPlaceSlopeWithNudge = (
     canvas: VoxelCanvas,
     id: string,
@@ -409,7 +386,7 @@ const tryPlaceSlopeWithNudge = (
     baseY: number,
     baseZ: number,
     size: number,
-    riseDir: CastleSocketDir,
+    riseDir: SocketDir,
     material: SurfaceMaterialId,
 ): PlacedSlopeSpec | undefined => {
     const nudges = [0, 2, -2, 4, -4]
@@ -422,12 +399,6 @@ const tryPlaceSlopeWithNudge = (
     return undefined
 }
 
-/**
- * 在两相邻节点枢纽之间修建 100% 物理可直走（无需跳跃）的真实通道：
- * - 同高差：开凿 3×4 穿墙直道；
- * - 存在高差：优先自动铺设精准 45° slope_block 斜坡（配平地衔接与全净空）；空间不足或高差过大时自动落两段斜坡或梯子。
- * 修路完成后立即执行真实 3D 体素寻路验证，返回验证通过的 3D 折线。
- */
 export const buildAndVerifyWalkConnection = (
     canvas: VoxelCanvas,
     idPrefix: string,
@@ -439,15 +410,14 @@ export const buildAndVerifyWalkConnection = (
     readonly path: readonly Vec3Tuple[] | undefined
     readonly midDoorPos: Vec3Tuple
     readonly spanAxis: 'x' | 'z'
-    /** 从门位置指向 from 节点一侧的朝向（供单向门精确计算允许开启侧） */
-    readonly doorFromDir: CastleSocketDir
+    readonly doorFromDir: SocketDir
     readonly repaired: boolean
 } => {
     const dx = to[0] - from[0]
     const dz = to[2] - from[2]
     const majorAxis: 'x' | 'z' = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z'
     const spanAxis: 'x' | 'z' = majorAxis === 'x' ? 'z' : 'x'
-    const doorFromDir: CastleSocketDir = majorAxis === 'x'
+    const doorFromDir: SocketDir = majorAxis === 'x'
         ? (dx >= 0 ? '-x' : '+x')
         : (dz >= 0 ? '-z' : '+z')
     const midX = Math.round((from[0] + to[0]) / 2)
@@ -462,7 +432,7 @@ export const buildAndVerifyWalkConnection = (
     } else if (preferKickLadder && Math.abs(dy) >= 2) {
         const high = from[1] > to[1] ? from : to
         const low = from[1] > to[1] ? to : from
-        const facingDir: CastleSocketDir = majorAxis === 'x'
+        const facingDir: SocketDir = majorAxis === 'x'
             ? (low[0] >= high[0] ? '+x' : '-x')
             : (low[2] >= high[2] ? '+z' : '-z')
         const lx = majorAxis === 'x' ? midX : high[0]
@@ -476,7 +446,7 @@ export const buildAndVerifyWalkConnection = (
         const low = from[1] < to[1] ? from : to
         const high = from[1] < to[1] ? to : from
         const rise = high[1] - low[1]
-        const riseDir: CastleSocketDir = majorAxis === 'x'
+        const riseDir: SocketDir = majorAxis === 'x'
             ? (high[0] >= low[0] ? '+x' : '-x')
             : (high[2] >= low[2] ? '+z' : '-z')
         const horizSpan = majorAxis === 'x' ? Math.abs(high[0] - low[0]) : Math.abs(high[2] - low[2])
@@ -531,7 +501,7 @@ export const buildAndVerifyWalkConnection = (
             }
         }
         if (!placedSlope && rise >= 2) {
-            const facingDir: CastleSocketDir = majorAxis === 'x'
+            const facingDir: SocketDir = majorAxis === 'x'
                 ? (low[0] >= high[0] ? '+x' : '-x')
                 : (low[2] >= high[2] ? '+z' : '-z')
             const ladder = canvas.placeLadder(`${idPrefix}_ladder`, midX, midZ, low[1], high[1], facingDir, true)
@@ -540,7 +510,6 @@ export const buildAndVerifyWalkConnection = (
                 carveHorizontalRun(canvas, high[0], high[2], ladder.topStand[0], ladder.topStand[2], high[1], floorMat, 1)
             }
         } else if (!placedSlope && rise === 1) {
-            /* 极端 1m 高差兜底：铺一段 size=2 的 45° 坡道从 lowY-1 爬至 highY，两端平顺衔接 */
             const slope = tryPlaceSlopeWithNudge(canvas, `${idPrefix}_slope_step`, midX, Math.max(1, low[1] - 1), midZ, 2, riseDir, floorMat)
             if (slope !== undefined) {
                 carveHorizontalRun(canvas, low[0], low[2], slope.lowStand[0], slope.lowStand[2], low[1] - 1, floorMat, 1)
@@ -549,7 +518,6 @@ export const buildAndVerifyWalkConnection = (
         }
     }
 
-    /* ── 强制二次真实体素寻路验证 ── */
     let verified = findVoxelPath(canvas, from, to, 'walk')
     let repaired = false
     if (verified === undefined) {
@@ -559,7 +527,9 @@ export const buildAndVerifyWalkConnection = (
         if (high[1] === low[1]) {
             carveHorizontalRun(canvas, low[0], low[2], high[0], high[2], low[1], floorMat, 1)
         } else {
-            /* 在中点周围多点尝试落爬梯避开已有斜面占用 */
+            const repairFacing: SocketDir = majorAxis === 'x'
+                ? (low[0] >= high[0] ? '+x' : '-x')
+                : (low[2] >= high[2] ? '+z' : '-z')
             const candidates: ReadonlyArray<readonly [number, number]> = [
                 [midX, midZ],
                 [midX + 2, midZ],
@@ -568,9 +538,6 @@ export const buildAndVerifyWalkConnection = (
                 [midX, midZ - 2],
                 [low[0] + Math.sign(high[0] - low[0]) * 3, low[2] + Math.sign(high[2] - low[2]) * 3],
             ]
-            const repairFacing: CastleSocketDir = majorAxis === 'x'
-                ? (low[0] >= high[0] ? '+x' : '-x')
-                : (low[2] >= high[2] ? '+z' : '-z')
             for (const [cx, cz] of candidates) {
                 const lx = Math.max(2, Math.min(canvas.sizeX - 3, cx))
                 const lz = Math.max(2, Math.min(canvas.sizeZ - 3, cz))
@@ -594,10 +561,6 @@ export const buildAndVerifyWalkConnection = (
     }
 }
 
-/**
- * 在两座相邻屋顶之间铺设跑酷跳跃通道（屋檐木挑板 + 留出真实可跳间隙），
- * 并用真实体素跑酷轨寻路验证 100% 可跳过。
- */
 export const buildAndVerifyParkourConnection = (
     canvas: VoxelCanvas,
     fromRoof: Vec3Tuple,

@@ -1,14 +1,23 @@
 import type {ShowcaseModule} from '../module.ts'
-import {Vector3} from 'three'
-import type {Object3D} from 'three'
+import {Vector3, type Object3D} from 'three'
+import {ref, shallowRef} from 'vue'
 import {setupShowcaseStage} from '../scene.ts'
 import {setupClickFocus} from '../focus.ts'
 import {setupShowcasePlayer} from '../player.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
-import {setupCharacterEntities} from '../../../entity/character/physics/world.ts'
-import type {CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
-import {setupInteractables, defaultInteractableConfig, INTERACTABLE_LABELS} from '../../../entity/interactable/index.ts'
-import type {InteractableContext, InteractableKind} from '../../../entity/interactable/index.ts'
+import {setupCharacterEntities, type CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
+import {setupBuildingGenerator} from '../../../entity/building_generator/world.ts'
+import {setupItemEntities} from '../../../entity/item/physics/world.ts'
+import {createItemModel} from '../../play/inventory_ui/silhouette.ts'
+import {
+    buildLadderClimbState,
+    setupInteractables,
+    defaultInteractableConfig,
+    INTERACTABLE_LABELS,
+    type InteractableConfig,
+    type InteractableContext,
+} from '../../../entity/interactable/index.ts'
+import {addItem, consumeItemByDefId, createInventory, hasItem} from '../../../inventory/inventory.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 import {isTextEntryTarget} from '../../../input/registry.ts'
 import {
@@ -20,33 +29,112 @@ import {
     PLAYER_JUMP_HEIGHT,
     PLAYER_SPAWN_Z,
 } from '../constants.ts'
-import {ref, shallowRef} from 'vue'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import InteractablesPanel, {type InteractableShowcaseRow} from './InteractablesPanel.vue'
 
-/**
- * 演示摆放清单：7 类交互物，其中**传送点放两个**（可互相传送演示效果）。
- * 开关只控制**闸门**（同频道联动），不再触发所有交互物。
- */
-const SPAWN_LIST: readonly InteractableKind[] = [
-    'save_point',
-    'teleport',
-    'teleport',
-    'switch',
-    'push_door_single',
-    'push_door_double',
-    'gate',
-    'elevator',
-]
-
-/** 开关与其唯一联动物（闸门）共享的信号通道；其余交互物不联动 */
-const CHANNEL_OF: Partial<Record<InteractableKind, string>> = {
-    switch: 'showcase_gate',
-    gate: 'showcase_gate',
+interface ShowcaseInteractableDef {
+    readonly labelKey: StringLocaleKey
+    readonly config: InteractableConfig
+    /** 可选固定坐标（缺省按前排等距排布） */
+    readonly pos?: readonly [number, number, number]
+    readonly yawQuarter?: number
 }
 
-/** 玩家角色配置（无 AI、无锁定点，仅用于演示交互） */
+const DEMO_KEY_ID = 'key_stormveil_tower'
+
+const buildShowcaseDefs = (): readonly ShowcaseInteractableDef[] => [
+    {labelKey: INTERACTABLE_LABELS.save_point, config: defaultInteractableConfig('save_point')},
+    {labelKey: INTERACTABLE_LABELS.teleport, config: defaultInteractableConfig('teleport')},
+    {labelKey: INTERACTABLE_LABELS.teleport, config: defaultInteractableConfig('teleport')},
+    {labelKey: INTERACTABLE_LABELS.switch, config: {...defaultInteractableConfig('switch'), channel: 'showcase_gate'}},
+    {labelKey: INTERACTABLE_LABELS.push_door_single, config: defaultInteractableConfig('push_door_single')},
+    {labelKey: INTERACTABLE_LABELS.push_door_double, config: defaultInteractableConfig('push_door_double')},
+    {labelKey: INTERACTABLE_LABELS.gate, config: {...defaultInteractableConfig('gate'), channel: 'showcase_gate'}},
+    {labelKey: INTERACTABLE_LABELS.elevator, config: defaultInteractableConfig('elevator')},
+    /* 单向门（仅允许从 +Z 侧开启，开启后永久常开） */
+    {
+        labelKey: 'showcase.interact.one_way_door',
+        config: {
+            kind: 'push_door_double',
+            material: 'aged_wood',
+            size: [2.2, 2.5, 0.24],
+            channel: '',
+            hingeQuarter: 0,
+            oneWaySide: '+z',
+            lockOpen: true,
+        },
+    },
+    /* 锁钥门（需拾取前方地上的塔楼旧钥匙解锁） */
+    {
+        labelKey: 'showcase.interact.locked_door',
+        config: {
+            kind: 'push_door_double',
+            material: 'wrought_iron',
+            size: [2.2, 2.5, 0.24],
+            channel: '',
+            hingeQuarter: 0,
+            requiredKeyId: DEMO_KEY_ID,
+            consumeKey: false,
+            lockOpen: true,
+        },
+    },
+    /* 战利品宝箱与可破坏道具 */
+    {
+        labelKey: INTERACTABLE_LABELS.chest,
+        config: {
+            kind: 'chest',
+            material: 'aged_wood',
+            size: [1.1, 0.85, 0.75],
+            channel: '',
+            capacity: 12,
+            initialLoot: [
+                {defId: 'consumable_flask', count: 2},
+                {defId: 'weapon_longbow', count: 1},
+            ],
+        },
+    },
+    {
+        labelKey: INTERACTABLE_LABELS.breakable,
+        config: {
+            kind: 'breakable',
+            material: 'aged_wood',
+            size: [0.95, 0.95, 0.95],
+            channel: '',
+            health: 20,
+            breakableBy: ['melee', 'roll', 'explosion'],
+        },
+    },
+    /* 常规攀爬梯（挂在后方 4m 石台左侧，可上下攀爬） */
+    {
+        labelKey: INTERACTABLE_LABELS.ladder,
+        config: {
+            kind: 'ladder',
+            material: 'aged_wood',
+            size: [0.85, 4, 0.22],
+            channel: '',
+            climbHeight: 4,
+            initiallyDeployed: true,
+        },
+        pos: [-2.5, 0, INTERACTABLE_ROW_Z - 4.4],
+        yawQuarter: 0,
+    },
+    /* 可踢落捷径梯（挂在 4m 石台右侧：爬上左梯后在顶部按 F 踢落） */
+    {
+        labelKey: 'showcase.interact.kick_ladder',
+        config: {
+            kind: 'ladder',
+            material: 'aged_wood',
+            size: [0.85, 4, 0.22],
+            channel: '',
+            climbHeight: 4,
+            initiallyDeployed: false,
+        },
+        pos: [2.5, 0, INTERACTABLE_ROW_Z - 4.4],
+        yawQuarter: 0,
+    },
+]
+
 const PLAYER_CONFIG: CharacterSaveConfig = {
     speed: PLAYER_SPEED,
     jumpHeight: PLAYER_JUMP_HEIGHT,
@@ -60,67 +148,89 @@ const PLAYER_CONFIG: CharacterSaveConfig = {
     navEnabled: false,
 }
 
-/** 击杀玩家演示键（直接杀死当前玩家，观察存档点重生） */
 const KILL_KEY = 'KeyK'
 
 /**
- * 交互物交互效果子模块。
- *
- * 内容：摆放 7 类交互物（存档点 / **两个传送点** / 开关 / 单开门 / 双开门 / 升降闸门 / 升降梯），
- * **开关只联动闸门**。提供**游玩模式玩家**（`WASD` 移动 / 空格跳跃 / `Shift` 翻滚 / `F` 交互 / `K` 击杀）——走到交互物旁
- * 按 `F` 触发最近交互物（面板显示最近交互提示），相机**跟随玩家**（鼠标拖拽环绕观察），点击交互物可聚焦并显示呼吸环。
- *
- * 使用生产同一套 `InteractableContext` + `CharacterEntitySystem`（行为 / 动画 / 信号 / 破坏判定 / 状态机 / 物理），
- * 起到交互系统的人员测试效果。
+ * 交互物交互效果子模块（全套交互物统一展示）：
+ * 包含存档点 / 双传送点 / 开关联动闸门 / 单双推门 / 升降梯 / 单向门 / 锁钥门（配地上可拾取钥匙）/
+ * 宝箱 / 可破坏木箱 / 常规攀爬梯与可踢落捷径梯（配 4m 实心石台）。
  */
 export const interactablesModule: ShowcaseModule = {
     id: 'interactables',
     title: 'showcase.module.interactables.title',
     description: 'showcase.module.interactables.desc',
     setup: host => {
-        /* 玩家主控方案：WASD 交给玩家，相机第三人称跟随（鼠标环绕、点击聚焦交互物） */
         const stage = setupShowcaseStage(host.renderer)
         const shared = createSharedWorld()
         const interactables: InteractableContext = setupInteractables(stage.scene, shared)
+        const items = setupItemEntities(stage.scene, shared, createItemModel)
+        const building = setupBuildingGenerator(stage.scene, shared)
         const characterSystem: CharacterEntitySystem = setupCharacterEntities(stage.scene, shared)
 
-        /* —— 玩家：出生在交互物行前方，隐藏碰撞胶囊 —— */
+        /* 在交互物行后方搭建 8×4×4 石质高台，承托常规爬梯与可踢落捷径梯的顶部通道 */
+        const platformWorld = building.add(
+            {recipe: 'platform', seed: 1, sizeX: 8, sizeY: 4, sizeZ: 4},
+            -4, 0, INTERACTABLE_ROW_Z - 8.5,
+        )
+        for (let x = 0; x < 8; x++) {
+            for (let y = 0; y < 4; y++) {
+                for (let z = 0; z < 4; z++) {
+                    building.setBlock(platformWorld.id, x, y, z, 'dark_stone')
+                }
+            }
+        }
+
         let playerId = characterSystem.add(PLAYER_CONFIG, 0, 0.6, PLAYER_SPAWN_Z).id
         characterSystem.markPlayer(playerId)
         characterSystem.setCollisionVisible(false)
 
-        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INTERACTABLE_CAMERA_DISTANCE)
+        let showcaseBag = createInventory(6, 4)
+        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INTERACTABLE_CAMERA_DISTANCE, items)
 
-        /* —— 面板（左侧）：逐交互物激活按钮 + 击杀 / 重置 + 提示与事件状态 —— */
         const rowsRef = shallowRef<readonly InteractableShowcaseRow[]>([])
         const statusKey = ref<StringLocaleKey>('showcase.interact.hint')
-        const setStatus = (key: StringLocaleKey): void => {
-            statusKey.value = key
-        }
+        const setStatus = (key: StringLocaleKey): void => { statusKey.value = key }
 
-        interface Entry { id: number; kind: InteractableKind }
+        items.setPickupHandler((defId, count) => {
+            const added = addItem(showcaseBag, defId, count).ok
+            if (added) setStatus('showcase.interact.event_pickup_key')
+            return added
+        })
+
+        interface Entry { id: number; labelKey: StringLocaleKey }
         let entries: Entry[] = []
-        /* 传送点 id（≥2 时激活其一即传送到另一个）与玩家重生点（存档点激活后更新） */
         const teleportIds: number[] = []
+        let keyDropId: number | undefined
         let respawnPos = {x: 0, y: 0.6, z: PLAYER_SPAWN_Z}
 
         const spawnAll = (): void => {
             teleportIds.length = 0
-            entries = SPAWN_LIST.map((kind, i) => {
-                const base = defaultInteractableConfig(kind)
-                const channel = CHANNEL_OF[kind]
-                const config = channel === undefined ? base : {...base, channel}
-                const x = (i - (SPAWN_LIST.length - 1) / 2) * INTERACTABLE_SPACING
-                /* 交互物原点在**底面**（体素自 y=0 向上搭建，碰撞体上偏 h/2），故放地面 y=0 */
-                const {id} = interactables.add(config, x, 0, INTERACTABLE_ROW_Z, 0)
-                if (kind === 'teleport') teleportIds.push(id)
-                return {id, kind}
+            if (keyDropId !== undefined) {
+                items.remove(keyDropId)
+                keyDropId = undefined
+            }
+            showcaseBag = createInventory(6, 4)
+            const defs = buildShowcaseDefs()
+            const rowDefs = defs.filter(d => d.pos === undefined)
+            let rowIdx = 0
+            entries = defs.map(def => {
+                const pos: readonly [number, number, number] = def.pos ?? [
+                    (rowIdx++ - (rowDefs.length - 1) / 2) * (INTERACTABLE_SPACING * 0.88),
+                    0,
+                    INTERACTABLE_ROW_Z,
+                ]
+                const {id} = interactables.add(def.config, pos[0], pos[1], pos[2], def.yawQuarter ?? 0)
+                if (def.config.kind === 'teleport') teleportIds.push(id)
+                /* 在锁钥门正前方 2.2m 投放配套钥匙掉落物，走近按 F 拾取后即可解锁 */
+                if ((def.config.kind === 'push_door_double' || def.config.kind === 'push_door_single') && def.config.requiredKeyId === DEMO_KEY_ID) {
+                    keyDropId = items.drop(DEMO_KEY_ID, 1, pos[0], 0.35, pos[2] + 2.2)?.id
+                }
+                return {id, labelKey: def.labelKey}
             })
-            rowsRef.value = entries.map(entry => ({id: entry.id, labelKey: INTERACTABLE_LABELS[entry.kind]}))
+            rowsRef.value = entries.map(entry => ({id: entry.id, labelKey: entry.labelKey}))
         }
         spawnAll()
 
-        /* 领域钩子：状态行回写；传送移动到另一个传送点；存档点刷新重生点 */
         interactables.setHooks({
             onSavePoint: (e) => {
                 respawnPos = {x: e.base.x + 1.5, y: 0.6, z: e.base.z + 1.5}
@@ -137,9 +247,18 @@ export const interactablesModule: ShowcaseModule = {
                 p.body.setLinvel({x: 0, y: 0, z: 0}, true)
                 p.body.wakeUp()
             },
+            hasKey: (keyDefId) => hasItem(showcaseBag, keyDefId, 1),
+            consumeKey: (keyDefId) => consumeItemByDefId(showcaseBag, keyDefId, 1),
+            onUnlock: () => setStatus('showcase.interact.event_unlock'),
+            onBlocked: (_e, reason) => setStatus(reason === 'wrong_side' ? 'showcase.interact.event_one_way_blocked' : 'showcase.interact.event_locked'),
+            onUseLadder: (e, direction) => {
+                const climb = buildLadderClimbState(e)
+                if (climb !== undefined) {
+                    characterSystem.startPlayerLadderClimb(climb, direction === 'up' ? 'bottom' : 'top')
+                }
+            },
         })
 
-        /* —— 击杀玩家：清空生命触发死亡动画，延时在存档点重生（演示存档点） —— */
         let respawnTimer = 0
         const killPlayer = (): void => {
             const p = characterSystem.getPlayerCharacter()
@@ -166,14 +285,12 @@ export const interactablesModule: ShowcaseModule = {
             },
         })
 
-        /* 击杀快捷键（K）：独立事件监听，随模式释放 */
         const events = new AbortController()
         window.addEventListener('keydown', (e: KeyboardEvent) => {
             if (isTextEntryTarget(e.target)) return
             if (e.code === KILL_KEY && !e.repeat) killPlayer()
         }, {signal: events.signal})
 
-        /* 点击聚焦：命中交互物即把相机飞向其中部、并在脚下显示呼吸环（不触发激活） */
         const focusPoint = new Vector3()
         const markerPoint = new Vector3()
         const focus = setupClickFocus<number>({
@@ -208,6 +325,7 @@ export const interactablesModule: ShowcaseModule = {
         })
 
         const updater = (dt: number): void => {
+            building.updateView(stage.camera, dt)
             player.update(dt)
             if (respawnTimer > 0) {
                 respawnTimer -= dt

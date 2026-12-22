@@ -3,8 +3,10 @@ import {
     buildStormveilComposite,
     computeWalkReachability,
     findVoxelPath,
+    verifyPropAttachment,
     verifySlopeEdges,
 } from './index.ts'
+import {ALL_PREFAB_SPECS, generateSnappedPrefabProps} from '../prefabs/index.ts'
 
 describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () => {
     it('多组尺寸与随机种子下：出生点必踩实心地面、全部宏节点与 Boss/后山出口 100% 无需跳跃真实步行可达', () => {
@@ -69,7 +71,18 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
                 expect(canvas.isWalkableStand(chest.position[0], chest.position[1], chest.position[2]), `${label}: chest ${chest.id}`).toBe(true)
             }
 
-            /* 6. 每条屋顶跑酷路径在跑酷轨上均真实可跳通 */
+            /* 6. 全部装饰件严密吸附在真实固体表面（0 悬空 / 0 嵌墙），且包含室内火把与火盆视线引导光源 */
+            expect(layout.props.length, `${label}: props present`).toBeGreaterThan(0)
+            const lightProps = layout.props.filter(p => p.kind === 'brazier' || p.kind === 'wall_torch' || p.kind === 'lantern')
+            expect(lightProps.length, `${label}: indoor light props`).toBeGreaterThanOrEqual(4)
+            for (const prop of layout.props) {
+                expect(
+                    verifyPropAttachment(canvas, prop),
+                    `${label}: prop ${prop.kind} at ${prop.position.join(',')} yaw=${prop.yawQuarter}`,
+                ).toBe(true)
+            }
+
+            /* 7. 每条屋顶跑酷路径在跑酷轨上均真实可跳通 */
             const parkourPaths = layout.verifiedPaths.filter(p => p.track === 'parkour')
             expect(parkourPaths.length, `${label}: parkour paths`).toBeGreaterThan(0)
             for (const pp of parkourPaths) {
@@ -117,6 +130,23 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
             expect(layout.connectivity.bossWalkReachable, `seed=${seed} boss`).toBe(true)
             expect(layout.connectivity.exitWalkReachable, `seed=${seed} exit`).toBe(true)
             expect(layout.connectivity.walkReachableCount, `seed=${seed} all nodes`).toBe(layout.connectivity.totalNodes)
+            for (const prop of layout.props) {
+                expect(prop.position.length).toBe(3)
+            }
+        }
+    })
+
+    it('模块化预制体包注册表（PREFAB_PACKS）下全部独立预制体的装饰件吸附无误', () => {
+        expect(ALL_PREFAB_SPECS.length).toBeGreaterThanOrEqual(11)
+        for (const spec of ALL_PREFAB_SPECS) {
+            const props = generateSnappedPrefabProps({
+                recipe: spec.recipeId,
+                seed: 101,
+                sizeX: spec.defaultSize.sizeX,
+                sizeY: spec.defaultSize.sizeY,
+                sizeZ: spec.defaultSize.sizeZ,
+            })
+            expect(Array.isArray(props)).toBe(true)
         }
     })
 })

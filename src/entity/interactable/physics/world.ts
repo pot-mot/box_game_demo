@@ -1,5 +1,6 @@
 import {type Mesh, type Object3D, type Scene, Quaternion, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {removeSceneGlow, setSceneGlow} from '../../../render/lighting.ts'
 import {type SharedWorld, deleteMovingSupport, setMovingSupport} from '../../../physics/world.ts'
 import {INTERACTABLE_COLLISION_GROUP, INTERACTABLE_COLLISION_MASK} from '../../../physics/constants.ts'
 import {categoryCollisionGroups} from '../../../physics/collision_category.ts'
@@ -160,6 +161,8 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
             if (rungs !== undefined) rungs.scale.y = initialLadderDeployed ? 1 : 0.08
             for (const c of e.colliders) c.setEnabled(false)
         }
+        if (config.kind === 'save_point') setSceneGlow(scene, group, 'beacon', 0xffb852, 0.85)
+        else if (config.kind === 'teleport') setSceneGlow(scene, group, 'beacon', 0x6ec8ff, 0.9)
         entities.push(e)
         byId.set(id, e)
         rebuildPanelInfo()
@@ -173,6 +176,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         const wasSelected = selectedId === id
         sourceEvents.emit('delete', id, wasSelected)
         if (wasSelected) select(undefined)
+        removeSceneGlow(scene, e.group)
         scene.remove(e.group)
         e.meshDispose()
         /* 移动支撑注册表清理（避免 handle 复用/残留速度） */

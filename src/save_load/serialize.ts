@@ -301,10 +301,16 @@ export const collectWorldState = (
         if (cameraInfo) modeInfo.edit = {cameraInfo}
         // 不清除 play 数据
     } else if (mode === 'play') {
-        const playEntry: NonNullable<typeof modeInfo.play> = {}
+        const playEntry: NonNullable<typeof modeInfo.play> = {...(modeInfo.play ?? {})}
         if (cameraInfo) playEntry.cameraInfo = cameraInfo
-        if (playEntry.cameraInfo) modeInfo.play = playEntry
+        if (playEntry.cameraInfo || playEntry.inventory || playEntry.teleports) modeInfo.play = playEntry
         // 不清除 edit 数据
+    } else if (mode === 'diorama_play') {
+        /* 箱庭模式导出存档同时写入 edit 与 play 相机信息，便于直接导入编辑模式或游玩模式继续使用 */
+        if (cameraInfo) {
+            modeInfo.edit = {cameraInfo}
+            modeInfo.play = {...(modeInfo.play ?? {}), cameraInfo}
+        }
     } else if (mode === 'bone_edit') {
         if (cameraInfo) modeInfo.boneEdit = {cameraInfo}
         // 不清除 edit/play 数据

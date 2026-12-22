@@ -4,7 +4,7 @@ import type {StringLocaleKey} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
 import type {DioramaSizeBounds} from '../../composition/diorama/types.ts'
 
-export type DioramaPlayViewMode = 'overview' | 'first_person'
+export type DioramaPlayViewMode = 'overview' | 'play'
 
 export interface DioramaRecipeOption {
     readonly id: string
@@ -19,6 +19,7 @@ const props = defineProps<{
         expanded: boolean
         showPaths: boolean
         hasVerifiedPaths: boolean
+        canExportSave: boolean
         recipeId: string
         seed: string
         sizeX: string
@@ -27,6 +28,7 @@ const props = defineProps<{
     }
     readonly onSetViewMode: (mode: DioramaPlayViewMode) => void
     readonly onToggleShowPaths: () => void
+    readonly onExportSave: () => void
     readonly onSelectRecipe: (recipeId: string) => void
     readonly onApplyPreset: (preset: 'compact' | 'default' | 'grand') => void
     readonly onRegenerate: () => void
@@ -59,16 +61,16 @@ const blurTarget = (e: MouseEvent): void => {
                 {{ t('diorama_play.view_overview') }}
             </button>
             <button
-                id="diorama-play-view-fp"
+                id="diorama-play-view-play"
                 type="button"
                 class="dc-btn dp-pill"
-                :class="{'dc-btn--primary': state.viewMode === 'first_person'}"
-                @click="props.onSetViewMode('first_person'); blurTarget($event)"
+                :class="{'dc-btn--primary': state.viewMode === 'play'}"
+                @click="props.onSetViewMode('play'); blurTarget($event)"
             >
-                {{ t('diorama_play.view_first_person') }}
+                {{ t('diorama_play.view_play') }}
             </button>
             <button
-                v-if="state.hasVerifiedPaths"
+                v-if="state.hasVerifiedPaths && state.viewMode === 'overview'"
                 id="diorama-play-toggle-paths"
                 type="button"
                 class="dc-btn dp-pill"
@@ -76,6 +78,15 @@ const blurTarget = (e: MouseEvent): void => {
                 @click="props.onToggleShowPaths(); blurTarget($event)"
             >
                 {{ t('diorama_play.show_paths') }}
+            </button>
+            <button
+                v-if="state.canExportSave"
+                id="diorama-play-export"
+                type="button"
+                class="dc-btn dp-pill"
+                @click="props.onExportSave(); blurTarget($event)"
+            >
+                {{ t('diorama_play.export_save') }}
             </button>
             <button
                 id="diorama-play-random"
@@ -97,7 +108,7 @@ const blurTarget = (e: MouseEvent): void => {
         </div>
 
         <div class="dp-hint">
-            {{ t(state.viewMode === 'overview' ? 'diorama_play.hint_overview' : 'diorama_play.hint_first_person') }}
+            {{ t(state.viewMode === 'overview' ? 'diorama_play.hint_overview' : 'diorama_play.hint_play') }}
         </div>
 
         <div v-if="state.showPaths && state.hasVerifiedPaths && state.viewMode === 'overview'" id="diorama-play-path-legend" class="dp-legend">
@@ -223,7 +234,7 @@ const blurTarget = (e: MouseEvent): void => {
     left: var(--dc-space-3);
     z-index: 40;
     padding: var(--dc-space-2) var(--dc-space-3);
-    max-width: 760px;
+    max-width: 820px;
     font-family: var(--dc-font-body);
     font-size: var(--dc-fs-13);
     user-select: none;

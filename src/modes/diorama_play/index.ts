@@ -2,26 +2,26 @@ import {reactive} from 'vue'
 import type {PerspectiveCamera, Scene, WebGLRenderer} from 'three'
 import type {DioramaContext, DioramaSizeSpec} from '../../composition/diorama/types.ts'
 import {createDioramaBlueprint, DIORAMA_RECIPE_IDS, findDioramaRecipe} from '../../composition/diorama/recipes/index.ts'
-import {getStormveilVerifiedPaths} from '../../composition/diorama/recipes/stormveil/index.ts'
 import {STORMVEIL_PLAYER_CONFIG, STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS} from '../../composition/diorama/recipes/stormveil/constants.ts'
+import type {VerifiedPathSpec} from '../../entity/building_generator/types/index.ts'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
-import type {StringLocaleKey} from '../../i18n/index.ts'
 import {mountVue} from '../../ui/mount.ts'
 import {createCameraControl} from '../control/camera_control.ts'
 import type {PlayModeController} from '../play/index.ts'
+import type {HakoniwaSystems} from '../play/hakoniwa.ts'
 import DioramaPlayPanel, {type DioramaPlayViewMode, type DioramaRecipeOption} from './DioramaPlayPanel.vue'
-import {createVerifiedPathOverlay} from './path_overlay.ts'
-
-const RECIPE_LABELS: Record<string, StringLocaleKey> = {
-    stormveil: 'diorama.recipe.stormveil',
-    dungeon: 'diorama.recipe.dungeon',
-    fortress: 'diorama.recipe.fortress',
-}
+import {createVerifiedPathOverlay, type VerifiedPathOverlay} from './path_overlay.ts'
 
 const OVERVIEW_MAX_DISTANCE = 260
 const OVERVIEW_INITIAL_YAW = 0.48
 const OVERVIEW_INITIAL_PITCH = 0.56
+
+export interface DioramaPlaySession {
+    readonly playMode: PlayModeController
+    readonly hakoniwa?: HakoniwaSystems
+    readonly dispose: () => void
+}
 
 export interface DioramaPlayModeOptions {
     readonly scene: Scene
@@ -29,7 +29,12 @@ export interface DioramaPlayModeOptions {
     readonly renderer: WebGLRenderer
     readonly dioramas: DioramaContext
     readonly characterSystem: CharacterEntitySystem
-    readonly playMode: PlayModeController
+    /** 切入第三人称游玩态时按需创建游玩控制器与箱庭 HUD；切回预览态时立即销毁回收 */
+    readonly createPlaySession: () => DioramaPlaySession
+    /** 切回预览态或重生时清理瞬态战斗产物（子弹 / 碎裂碎片等） */
+    readonly clearTransientEffects?: () => void
+    /** 导出当前箱庭世界为标准存档 JSON（供编辑模式 / 游玩模式直接导入使用） */
+    readonly onExportSave?: () => void
     readonly clearWorld: () => void
     readonly signal?: AbortSignal
     /** 可选初始配方 / 种子 / 尺寸（缺省加载史东薇尔城标准原型） */
@@ -44,6 +49,9 @@ export interface DioramaPlayModeController {
     readonly getShowPaths: () => boolean
     readonly setShowPaths: (visible: boolean) => void
     readonly getVerifiedPathCount: () => number
+    readonly getPlayMode: () => PlayModeController | undefined
+    readonly getHakoniwa: () => HakoniwaSystems | undefined
+    readonly exportSave: () => void
     readonly regenerate: (params?: {recipeId?: string; seed?: number; size?: DioramaSizeSpec}) => void
     readonly renderOverview: (dt: number) => void
     readonly dispose: () => void
@@ -55,34 +63,43 @@ const isEditableElement = (el: EventTarget | null): boolean => {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
 
+interface OverviewSession {
+    readonly abort: AbortController
+    readonly camera: ReturnType<typeof createCameraControl>
+    readonly pathOverlay: VerifiedPathOverlay
+}
+
 /**
  * 【箱庭游玩】独立模式：
  * - 默认加载类史东薇尔城开箱即玩原型；
- * - 支持在「第三人称全局浏览」（共享纯摄像机 `createCameraControl`）与「第一人称游玩」（共享玩家主控 `createPlayerControl`）之间一键切换（快捷键 V）；
- * - 支持全局浏览时叠加真实 3D 体素验证通过的连通路径折线（主步行 / 屋顶跑酷 / 锁钥 / 捷径）；
- * - 支持按配方、种子与三轴尺寸（含最小限制校验）随时重新生成完整箱庭并立即游玩。
+ * - 支持在「全局预览」（`overview`，共享纯摄像机 + 可选 3D 连通路径调试叠加层）与「第三人称游玩」（`play`，与 Play 模式完全一致的第三人称跟踪游玩与背包/战斗/交互 HUD）间一键切换（快捷键 V）；
+ * - **严格互斥资产回收**：切入游玩态时彻底销毁预览相机监听与 3D 连通路径几何/材质；切回预览态时彻底销毁游玩 HUD、背包/地图面板、血条贴图、事件监听并清理子弹/碎片；
+ * - 支持按配方、种子与三轴尺寸重新生成，并一键导出标准 v23 存档供编辑模式与游玩模式继续使用。
  */
 export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPlayModeController => {
-    const {scene, camera, renderer, dioramas, characterSystem, playMode, clearWorld, signal} = options
+    const {
+        scene,
+        camera,
+        renderer,
+        dioramas,
+        characterSystem,
+        createPlaySession,
+        clearTransientEffects,
+        onExportSave,
+        clearWorld,
+        signal,
+    } = options
     const initialRecipeId = options.initialRecipeId ?? 'stormveil'
     const initialSeed = options.initialSeed ?? STORMVEIL_PROTOTYPE_SEED
     const initialBounds = findDioramaRecipe(initialRecipeId)?.sizeBounds ?? STORMVEIL_SIZE_BOUNDS
     const initialSize = options.initialSize ?? initialBounds.defaultSize
-
-    /* 共享纯摄像机：用于第三人称全局鸟瞰浏览整座城堡箱庭 */
-    const overviewCamera = createCameraControl(camera, renderer.domElement, {
-        pointerActions: MOUSE_ACTIONS_BY_MODE.showcase,
-        maxDistance: OVERVIEW_MAX_DISTANCE,
-        signal,
-    })
-
-    const pathOverlay = createVerifiedPathOverlay(scene)
 
     const state = reactive<{
         viewMode: DioramaPlayViewMode
         expanded: boolean
         showPaths: boolean
         hasVerifiedPaths: boolean
+        canExportSave: boolean
         recipeId: string
         seed: string
         sizeX: string
@@ -93,6 +110,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         expanded: false,
         showPaths: false,
         hasVerifiedPaths: false,
+        canExportSave: onExportSave !== undefined,
         recipeId: initialRecipeId,
         seed: String(initialSeed),
         sizeX: String(initialSize.sizeX),
@@ -101,50 +119,87 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     })
 
     let currentSpan: DioramaSizeSpec = initialSize
+    let currentVerifiedPaths: readonly VerifiedPathSpec[] = []
+    let overviewSession: OverviewSession | undefined
+    let playSession: DioramaPlaySession | undefined
 
-    const syncPlayerVisibility = (hideSelf: boolean): void => {
-        const player = characterSystem.getPlayerCharacter()
-        if (player !== undefined) player.appearanceGroup.visible = !hideSelf
+    const disposeOverviewSession = (): void => {
+        if (overviewSession === undefined) return
+        overviewSession.camera.setEnabled(false)
+        overviewSession.pathOverlay.dispose()
+        overviewSession.abort.abort()
+        overviewSession = undefined
     }
 
-    const syncPathOverlayVisibility = (): void => {
-        pathOverlay.setVisible(state.showPaths && state.hasVerifiedPaths && state.viewMode === 'overview')
+    const disposePlaySession = (): void => {
+        if (playSession === undefined) return
+        playSession.dispose()
+        playSession = undefined
+        characterSystem.setAIEnabled(false)
+        clearTransientEffects?.()
     }
 
-    const setShowPaths = (visible: boolean): void => {
-        state.showPaths = visible
-        syncPathOverlayVisibility()
-    }
-
-    const frameOverview = (size: DioramaSizeSpec): void => {
+    const frameOverview = (session: OverviewSession, size: DioramaSizeSpec): void => {
         const cx = size.sizeX / 2
         const cy = size.sizeY * 0.36
         const cz = size.sizeZ / 2
         const dist = Math.min(OVERVIEW_MAX_DISTANCE, Math.max(38, Math.max(size.sizeX, size.sizeZ) * 1.05))
-        overviewCamera.focusTo(null)
-        overviewCamera.target.set(cx, cy, cz)
-        overviewCamera.setOrientation(OVERVIEW_INITIAL_YAW, OVERVIEW_INITIAL_PITCH)
-        overviewCamera.setDistance(dist)
-        overviewCamera.update(0)
+        session.camera.focusTo(null)
+        session.camera.target.set(cx, cy, cz)
+        session.camera.setOrientation(OVERVIEW_INITIAL_YAW, OVERVIEW_INITIAL_PITCH)
+        session.camera.setDistance(dist)
+        session.camera.update(0)
+    }
+
+    const enterOverview = (): void => {
+        disposePlaySession()
+        disposeOverviewSession()
+        state.viewMode = 'overview'
+        const abort = new AbortController()
+        const onOuterAbort = (): void => { abort.abort() }
+        signal?.addEventListener('abort', onOuterAbort, {once: true})
+        abort.signal.addEventListener('abort', () => {
+            signal?.removeEventListener('abort', onOuterAbort)
+        }, {once: true})
+
+        const overviewCamera = createCameraControl(camera, renderer.domElement, {
+            pointerActions: MOUSE_ACTIONS_BY_MODE.showcase,
+            maxDistance: OVERVIEW_MAX_DISTANCE,
+            signal: abort.signal,
+        })
+        const pathOverlay = createVerifiedPathOverlay(scene)
+        pathOverlay.setPaths(currentVerifiedPaths)
+        pathOverlay.setVisible(state.showPaths && currentVerifiedPaths.length > 0)
+
+        overviewSession = {abort, camera: overviewCamera, pathOverlay}
+        overviewCamera.setEnabled(true)
+        frameOverview(overviewSession, currentSpan)
+    }
+
+    const enterPlay = (): void => {
+        disposeOverviewSession()
+        disposePlaySession()
+        state.viewMode = 'play'
+        const session = createPlaySession()
+        playSession = session
+        /* 直接复用 Play 模式标准第三人称跟踪游玩会话，玩家外观全程可见 */
+        const player = characterSystem.getPlayerCharacter()
+        if (player !== undefined) player.appearanceGroup.visible = true
+        characterSystem.setAIEnabled(true)
+        characterSystem.activateAI()
+        session.playMode.renderUpdate(0)
     }
 
     const applyViewMode = (mode: DioramaPlayViewMode): void => {
-        state.viewMode = mode
-        if (mode === 'overview') {
-            playMode.setControlEnabled?.(false)
-            playMode.setFirstPerson?.(false)
-            overviewCamera.setEnabled(true)
-            syncPlayerVisibility(false)
-            frameOverview(currentSpan)
-        } else {
-            overviewCamera.setEnabled(false)
-            playMode.setFirstPerson?.(true)
-            playMode.setControlEnabled?.(true)
-            syncPlayerVisibility(true)
-            /* 立即刷新一帧相机，避免切换瞬间保留全局鸟瞰视角 */
-            playMode.renderUpdate(0)
+        if (mode === 'overview') enterOverview()
+        else enterPlay()
+    }
+
+    const setShowPaths = (visible: boolean): void => {
+        state.showPaths = visible
+        if (overviewSession !== undefined) {
+            overviewSession.pathOverlay.setVisible(visible && currentVerifiedPaths.length > 0)
         }
-        syncPathOverlayVisibility()
     }
 
     const parseRequestedSize = (recipeId: string): DioramaSizeSpec | undefined => {
@@ -168,26 +223,21 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         const blueprint = createDioramaBlueprint(recipeId, seed, requestedSize)
         if (blueprint === undefined) return
 
+        const resumeMode = state.viewMode
+        /* 先完整回收当前模式的运行资产与瞬态产物，再清空并重建世界 */
+        disposePlaySession()
+        disposeOverviewSession()
+        clearTransientEffects?.()
         clearWorld()
-        playMode.resetDeathState?.()
 
         dioramas.add(blueprint, 0, 0, 0, 0)
-        /* 若所选配方（如要塞/地牢）本身未带玩家角色，在箱庭入口兜底生成玩家以便第一人称游玩 */
         if (characterSystem.getPlayerCharacter() === undefined) {
             characterSystem.add(STORMVEIL_PLAYER_CONFIG, 4, 2, 4)
         }
-        characterSystem.setAIEnabled(true)
-        characterSystem.activateAI()
 
-        /* 重建真实体素连通路径 3D 调试叠加层 */
-        if (blueprint.recipeId === 'stormveil') {
-            const verifiedPaths = getStormveilVerifiedPaths(blueprint.seed, blueprint.size)
-            pathOverlay.setPaths(verifiedPaths)
-            state.hasVerifiedPaths = verifiedPaths.length > 0
-        } else {
-            pathOverlay.setPaths([])
-            state.hasVerifiedPaths = false
-        }
+        const recipe = findDioramaRecipe(blueprint.recipeId)
+        currentVerifiedPaths = recipe?.getVerifiedPaths?.(blueprint.seed, blueprint.size) ?? []
+        state.hasVerifiedPaths = currentVerifiedPaths.length > 0
 
         state.recipeId = blueprint.recipeId
         state.seed = String(blueprint.seed)
@@ -199,7 +249,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         } else {
             currentSpan = {sizeX: 48, sizeY: 20, sizeZ: 48}
         }
-        applyViewMode(state.viewMode)
+        applyViewMode(resumeMode)
     }
 
     const onSelectRecipe = (recipeId: string): void => {
@@ -235,22 +285,29 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         regenerate({seed: nextSeed})
     }
 
-    /* 快捷键 V 快速切换全局浏览 ↔ 第一人称游玩 */
+    const exportSave = (): void => {
+        onExportSave?.()
+    }
+
+    /* 快捷键 V 快速切换全局预览 ↔ 第三人称游玩 */
     const onKeyDown = (e: KeyboardEvent): void => {
         if (e.code !== 'KeyV' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
         if (isEditableElement(e.target)) return
-        applyViewMode(state.viewMode === 'overview' ? 'first_person' : 'overview')
+        applyViewMode(state.viewMode === 'overview' ? 'play' : 'overview')
     }
     window.addEventListener('keydown', onKeyDown, {signal})
 
     const recipeOptions: DioramaRecipeOption[] = [
         ...DIORAMA_RECIPE_IDS.filter(id => id === 'stormveil'),
         ...DIORAMA_RECIPE_IDS.filter(id => id !== 'stormveil'),
-    ].map(id => ({
-        id,
-        labelKey: RECIPE_LABELS[id] ?? 'diorama.recipe.fortress',
-        sizeBounds: findDioramaRecipe(id)?.sizeBounds,
-    }))
+    ].map(id => {
+        const recipe = findDioramaRecipe(id)
+        return {
+            id,
+            labelKey: recipe?.labelKey ?? 'diorama.recipe.fortress',
+            sizeBounds: recipe?.sizeBounds,
+        }
+    })
 
     const host = document.createElement('div')
     document.body.appendChild(host)
@@ -259,13 +316,14 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         state,
         onSetViewMode: applyViewMode,
         onToggleShowPaths: () => setShowPaths(!state.showPaths),
+        onExportSave: exportSave,
         onSelectRecipe,
         onApplyPreset,
         onRegenerate: () => regenerate(),
         onRandomRegenerate,
     }, host)
 
-    /* 初始生成类史东薇尔城原型并切入全局浏览视角 */
+    /* 初始生成类史东薇尔城原型并切入全局预览视角 */
     regenerate({recipeId: initialRecipeId, seed: initialSeed, size: initialSize})
 
     return {
@@ -273,16 +331,18 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         setViewMode: applyViewMode,
         getShowPaths: () => state.showPaths,
         setShowPaths,
-        getVerifiedPathCount: () => pathOverlay.getLineCount(),
+        getVerifiedPathCount: () => overviewSession?.pathOverlay.getLineCount() ?? currentVerifiedPaths.length,
+        getPlayMode: () => playSession?.playMode,
+        getHakoniwa: () => playSession?.hakoniwa,
+        exportSave,
         regenerate,
         renderOverview: (dt: number) => {
-            if (state.viewMode === 'overview') overviewCamera.update(dt)
+            if (state.viewMode === 'overview') overviewSession?.camera.update(dt)
         },
         dispose: () => {
             window.removeEventListener('keydown', onKeyDown)
-            syncPlayerVisibility(false)
-            overviewCamera.setEnabled(false)
-            pathOverlay.dispose()
+            disposePlaySession()
+            disposeOverviewSession()
             panelHandle.unmount()
             host.remove()
         },

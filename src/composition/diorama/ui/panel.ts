@@ -13,6 +13,8 @@ import {AREA_MATERIAL_IDS, AREA_SHAPE_KINDS, type AreaMaterialId, type AreaShape
 import {DEFAULT_BOX_CONFIG} from '../../../entity/box/validation.ts'
 import {INTERACTABLE_KINDS, INTERACTABLE_LABELS, type InteractableKind} from '../../../entity/interactable/kinds.ts'
 import {defaultInteractableConfig} from '../../../entity/interactable/constants.ts'
+import {SLOPE_BLOCK_MAX_SIZE} from '../../../entity/slope_block/constants.ts'
+import type {SurfaceMaterialId} from '../../../render/materials/ids.ts'
 import type {BuildingNode, ConnectionNode, DioramaBlueprint, DioramaContext, DioramaNode, DioramaOptions, AreaNode, PopulationRule} from '../types.ts'
 import {cloneBlueprint} from '../blueprint.ts'
 import {createDioramaBlueprint, DIORAMA_RECIPE_IDS, findDioramaRecipe} from '../recipes/index.ts'
@@ -41,12 +43,6 @@ const createSection = (key: StringLocaleKey): HTMLElement => {
     const section = document.createElement('div')
     section.className = 'dc-section'
     return localizeText(section, key)
-}
-
-const RECIPE_LABELS: Record<string, StringLocaleKey> = {
-    fortress: 'diorama.recipe.fortress',
-    dungeon: 'diorama.recipe.dungeon',
-    stormveil: 'diorama.recipe.stormveil',
 }
 
 const NODE_KIND_LABELS: Record<DioramaNode['kind'], StringLocaleKey> = {
@@ -251,7 +247,7 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     localizeText(recipeText, 'diorama.panel.recipe')
     recipeRow.appendChild(recipeText)
     const recipeSelect = selectInput(
-        DIORAMA_RECIPE_IDS.map(id => ({value: id, label: () => translate(RECIPE_LABELS[id] ?? 'diorama.recipe.fortress')})),
+        DIORAMA_RECIPE_IDS.map(id => ({value: id, label: () => translate(findDioramaRecipe(id)?.labelKey ?? 'diorama.recipe.fortress')})),
         DIORAMA_RECIPE_IDS[0] ?? '',
         () => {
             recipeDirty = true
@@ -656,6 +652,29 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
                 patchNode(index, current => current.kind === 'connection' ? {...current, railing: checked} : current)
             }))
             detail.appendChild(railingRow)
+            return
+        }
+
+        if (node.kind === 'slope_block') {
+            detail.appendChild(createSection('panel.config'))
+            addRow(detail, 'panel.size', numberInput(node.config.size, value => {
+                patchNode(index, current => current.kind === 'slope_block'
+                    ? {...current, config: {...current.config, size: Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(value)))}}
+                    : current)
+            }, {min: '1', max: String(SLOPE_BLOCK_MAX_SIZE), step: '1'}))
+            addRow(detail, 'entity.slope_axis', selectInput([
+                {value: 'x', key: 'panel.x'},
+                {value: 'z', key: 'panel.z'},
+            ], node.config.axis, value => {
+                patchNode(index, current => current.kind === 'slope_block'
+                    ? {...current, config: {...current.config, axis: value === 'z' ? 'z' : 'x'}}
+                    : current)
+            }))
+            addRow(detail, 'panel.material', selectInput(materialEntries(), node.config.material, value => {
+                patchNode(index, current => current.kind === 'slope_block'
+                    ? {...current, config: {...current.config, material: value as SurfaceMaterialId}}
+                    : current)
+            }))
             return
         }
 

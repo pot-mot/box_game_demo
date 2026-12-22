@@ -171,9 +171,10 @@
 
 在体素系统之上提供楼梯、旋转楼梯、斗拱、斜屋顶、走道/廊桥、支柱等可复用结构原语，供配方与笔刷预制体组合使用。
 
-- **结构原语**（`generators/architecture.ts`）：`BlockWriter` 只有轴对齐 `set/clear`，所有旋转/镜像在结构函数内部做坐标变换；统一辅助 `rotateQuarter(x, z, q)`（局部 (x,z) 绕原点顺时针 q×90°）。函数：`stairs`、`spiralStairs`、`pillar`、`dougong`、`pitchedRoof`、`corridor`、`floorSlab`，以及哥特扩展原语 `pointedArchOpening`、`crenellationWall`、`flyingButtress`、`gothicSpire`、`weatheringErode`。
-- **城堡参数化预制结构库**（`generators/castle_prefabs/`）：11 类标志性史东薇尔结构（`cliff_base` / `gatehouse` / `rampart` / `bell_tower` / `rooftop_ward` / `cliff_walkway` / `courtyard` / `dark_wing` / `chapel` / `boss_citadel` / `undercroft_exit`），以 `castle_<id>` 注册到 `RECIPES` 并产出标准 Socket、语义锚点与哥特装饰道具（`props/kinds.ts` 扩展至 13 种）。
-- **类史东薇尔城整体配方**（`generators/stormveil_castle/`，注册名 `stormveil_castle`，支持单世界轴长放宽至 `BUILDING_MAX_AXIS_SIZE = 192`）：在统一 `Uint8Array` 3D 体素画布（含 `slopeMask` 斜面保护掩码与 `ladderShaftMask` 梯井保护掩码）内由动态紧致宏格节点图拼接海崖基座与哥特建筑群，自动铺设精准 45° `slope_block` 斜面块与靠墙爬梯，并经双轨真实 3D 体素寻路（步行轨全局 BFS + A* / 跑酷跳跃轨 A*）及自动修路兜底确保 100% 连通，同时向 `anchors.ts` 与 `types/index.ts` 公开布局与已验证 3D 路径折线。
+- **结构原语**（`generators/architecture.ts`）：`BlockWriter` 只有轴对齐 `set/clear`，所有旋转/镜像在结构函数内部做坐标变换；统一辅助 `rotateQuarter(x, z, q)`（局部 (x,z) 绕原点顺时针 q×90°）与通用盒/墙体原语 `fillBox`、`clearBox`、`wallShell`。函数：`stairs`、`spiralStairs`、`pillar`、`dougong`、`pitchedRoof`、`corridor`、`floorSlab`，以及哥特扩展原语 `pointedArchOpening`、`crenellationWall`、`flyingButtress`、`gothicSpire`、`weatheringErode`。
+- **通用复合体素构建层**（`generators/composite/`）：与主题风格解耦的通用 3D `VoxelCanvas`（`canvas.ts`，含 `slopeMask` / `ladderShaftMask` 防堵掩码）、双轨真实体素寻路与自动修路（`navigation.ts`）以及终态装饰表面吸附器（`prop_snapper.ts`：地面 / 尖顶 / 墙面背贴 / 吊顶四类严格校验，彻底杜绝装饰浮空），供史东薇尔城与未来任意多风格复合体素建筑生成器复用。
+- **模块化预制体包注册表**（`generators/prefabs/`，具体风格按子目录组织如 `prefabs/stormveil/`）：统一 `PrefabPack` / `PrefabModuleSpec` / `PrefabLayout` 契约（当前已注册 `stormveil` 11 类哥特城堡结构），并提供 `PREFAB_GENERATORS` 与 `generateSnappedPrefabProps` 确保独立预制体装饰同样严密贴合表面；`world.ts` 自动把火盆 / 壁挂火把 / 灯笼注册到 `render/lighting.ts` 的 `LOCAL_LIGHT_LIMIT = 10` 动态点光源池提供室内照明与视线引导。
+- **类史东薇尔城复合生成器**（`generators/stormveil_castle/`，注册名 `stormveil_castle`，支持单世界轴长放宽至 `BUILDING_MAX_AXIS_SIZE = 192`）：基于 `composite/` 与 `prefabs/stormveil/helpers.ts` 实现动态紧致宏格节点拼接、精准 45° 斜面块主坡道、物理刚体箱与掉落物锚点、室内照明与视线引导火盆，并向 `anchors.ts` 与 `types/index.ts` 公开布局与已验证 3D 路径折线。
 - **配方**（`generators/structures.ts`，`generateBuilding` 未知配方回退 `house`）：顶层配方共 12 种，包含 `house` / `tower` / `wall` / `platform` / `ruin` / `tree` / `stairs` / `spiral_stairs` / `bridge` / `great_hall` / `keep` / `dungeon`；新配方自动出现在编辑面板与笔刷下拉。
 - **地牢配方**（`generators/dungeon.ts`）：程序化不规则房间 / 地板高度 / 墙体 / 天花板 / 廊道 / 楼梯 / 门洞 / 升降梯竖井 / 旋转楼梯；布局可由 `generateDungeonLayout(config)` 读取，供箱庭组合层生成交互物锚点。
     - **严格按配置尺寸生成**：`sizeX` / `sizeZ` 独立生效（不再压成正方形、不再夹取 24..48），`sizeY` 决定层数与墙高上限；房间边距按尺寸自适应。

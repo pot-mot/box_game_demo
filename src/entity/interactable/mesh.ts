@@ -1,7 +1,23 @@
-import {Group, Mesh} from 'three'
+import {Group, Mesh, MeshStandardMaterial} from 'three'
 import {getSurfaceMaterial} from '../../render/materials/index.ts'
 import {createMeshBuilder} from '../common/render/mesh_builder.ts'
 import type {InteractableConfig} from './types.ts'
+
+/** 赐福与传送碑自发光引导材质单例（共享不随单实例释放） */
+const BEACON_FLAME_MAT = new MeshStandardMaterial({
+    color: 0xffd27a,
+    emissive: 0xffa030,
+    emissiveIntensity: 2.0,
+    roughness: 0.3,
+    metalness: 0,
+})
+const TELEPORT_RING_MAT = new MeshStandardMaterial({
+    color: 0xa8e0ff,
+    emissive: 0x4db8ff,
+    emissiveIntensity: 1.8,
+    roughness: 0.25,
+    metalness: 0.2,
+})
 
 export interface InteractableMesh {
     readonly group: Group
@@ -32,11 +48,11 @@ export const createInteractableMesh = (config: InteractableConfig): Interactable
             const flame = new Group()
             flame.name = 'flame'
             root.add(flame)
-            into(flame, builder.add(builder.cone(0.22, 0.5, 6), accent, 0, h * 0.85, 0))
+            into(flame, builder.add(builder.cone(0.22, 0.5, 6), BEACON_FLAME_MAT, 0, h * 0.85, 0))
             const glow = new Group()
             glow.name = 'glow'
             root.add(glow)
-            into(glow, builder.add(builder.sphere(0.35, 8, 6), accent, 0, h * 0.8, 0))
+            into(glow, builder.add(builder.sphere(0.35, 8, 6), BEACON_FLAME_MAT, 0, h * 0.8, 0))
             break
         }
         case 'teleport': {
@@ -45,7 +61,7 @@ export const createInteractableMesh = (config: InteractableConfig): Interactable
             const ring = new Group()
             ring.name = 'ring'
             root.add(ring)
-            into(ring, builder.add(builder.cylinder(0.5, 0.5, 0.08, 12), accent, 0, h * 0.75, 0))
+            into(ring, builder.add(builder.cylinder(0.5, 0.5, 0.08, 12), TELEPORT_RING_MAT, 0, h * 0.75, 0))
             break
         }
         case 'switch': {

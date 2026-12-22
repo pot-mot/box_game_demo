@@ -28,15 +28,8 @@ export type ShowcaseLocale = {
     'showcase.grounding.hint': string
     'showcase.module.terrain.title': string
     'showcase.module.terrain.desc': string
-    'showcase.module.castle_prefabs.title': string
-    'showcase.module.castle_prefabs.desc': string
-    'showcase.castle_prefabs.title': string
-    'showcase.castle_prefabs.subtitle': string
-    'showcase.castle_prefabs.gallery': string
-    'showcase.castle_prefabs.single': string
-    'showcase.castle_prefabs.show_sockets': string
-    'showcase.castle_prefabs.show_anchors': string
-    'showcase.castle_prefabs.list': string
+    'showcase.terrain.show_sockets': string
+    'showcase.terrain.show_anchors': string
     'showcase.module.interactables.title': string
     'showcase.module.interactables.desc': string
     'showcase.module.catalog.title': string
@@ -157,6 +150,10 @@ export type ShowcaseLocale = {
     'showcase.terrain.pause': string
     'showcase.terrain.reset': string
     'showcase.terrain.progress': (done: string, total: string) => string
+    'showcase.terrain.mode_single': string
+    'showcase.terrain.mode_gallery': string
+    'showcase.terrain.spawn_now': string
+    'showcase.terrain.prefab_pack': string
 
     /* ── 交互物交互效果 ── */
     'showcase.interact.title': string
@@ -168,6 +165,13 @@ export type ShowcaseLocale = {
     'showcase.interact.controls': string
     'showcase.interact.event_save': string
     'showcase.interact.event_teleport': string
+    'showcase.interact.one_way_door': string
+    'showcase.interact.locked_door': string
+    'showcase.interact.kick_ladder': string
+    'showcase.interact.event_pickup_key': string
+    'showcase.interact.event_unlock': string
+    'showcase.interact.event_locked': string
+    'showcase.interact.event_one_way_blocked': string
 
     /* ── 背包与格子交互 ── */
     'showcase.inventory.controls': string
@@ -216,10 +220,10 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.grounding.bones': '肢体骨架',
     'showcase.grounding.reset': '恢复动作默认值',
     'showcase.grounding.hint': '调整只用于本次预览。横轴为步态进度，纵轴为支撑权重。',
-    'showcase.module.terrain.title': '复杂地形与建筑',
-    'showcase.module.terrain.desc': 'FBM 起伏地形 + 全部建筑配方（可切换生成器 / 随机重建）',
+    'showcase.module.terrain.title': '复杂地形、建筑与预制体',
+    'showcase.module.terrain.desc': 'FBM 起伏地形 + 全建筑配方与模块化预制结构（支持单独生成、逐块回放与风格图鉴全景）',
     'showcase.module.interactables.title': '交互物',
-    'showcase.module.interactables.desc': '7 类交互物：门 / 闸门 / 升降梯 / 开关 / 传送 / 存档',
+    'showcase.module.interactables.desc': '全套交互物：门 / 单向门 / 锁钥门与钥匙 / 常规梯与踢落梯 / 闸门 / 升降梯 / 开关 / 宝箱 / 传送 / 存档',
     'showcase.module.catalog.title': '全物品图鉴',
     'showcase.module.catalog.desc': '全物品与装备清单预览（含模型装配）',
     'showcase.module.inventory.title': '背包与格子交互',
@@ -320,32 +324,43 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.ai.none': '无',
 
     /* ── 复杂地形与建筑 ── */
-    'showcase.terrain.title': '复杂地形与建筑',
-    'showcase.terrain.subtitle': '选择单个建筑，调整参数并单步观察体素生成过程',
+    'showcase.terrain.title': '复杂地形、建筑与预制体',
+    'showcase.terrain.subtitle': '单独生成任意建筑或预制结构（支持逐块回放），或切至图鉴总览全部风格预制包',
     'showcase.terrain.generator': '地形生成器',
     'showcase.terrain.reseed': '随机重建',
     'showcase.terrain.recipes': '建筑配方',
-    'showcase.terrain.building': '建筑',
+    'showcase.terrain.building': '建筑 / 预制体',
     'showcase.terrain.seed': '种子',
     'showcase.terrain.size': '尺寸',
     'showcase.terrain.ops_per_step': '每步块数',
-    'showcase.terrain.regenerate': '重新生成',
+    'showcase.terrain.regenerate': '逐块回放',
     'showcase.terrain.step': '单步',
     'showcase.terrain.play': '播放',
     'showcase.terrain.pause': '暂停',
     'showcase.terrain.reset': '重置',
     'showcase.terrain.progress': (done, total) => `生成进度 ${done} / ${total}`,
+    'showcase.terrain.mode_single': '单独生成',
+    'showcase.terrain.mode_gallery': '预制体图鉴',
+    'showcase.terrain.spawn_now': '立即生成',
+    'showcase.terrain.prefab_pack': '风格预制包',
 
     /* ── 交互物交互效果 ── */
     'showcase.interact.title': '交互物交互效果',
-    'showcase.interact.subtitle': '点击激活；开关联动同频道的门 / 闸门 / 升降梯',
+    'showcase.interact.subtitle': '支持走近按 F 实操：拾取钥匙开锁、单向门两侧判定、攀爬与踢落捷径梯、开关联动闸门',
     'showcase.interact.activate': '激活',
     'showcase.interact.kill': '击杀玩家',
     'showcase.interact.reset': '重置',
-    'showcase.interact.hint': '点击左侧交互物「激活」查看效果',
+    'showcase.interact.hint': '靠近交互物按 F 体验，或点击左侧「激活」触发效果',
     'showcase.interact.controls': '操作：WASD 移动 · 空格 跳跃 · Shift 翻滚 · F 交互 · K 击杀 · 左右键轻重击 · Ctrl 切换攻击模组',
     'showcase.interact.event_save': '存档点已点燃',
     'showcase.interact.event_teleport': '已触发传送',
+    'showcase.interact.one_way_door': '单向捷径门',
+    'showcase.interact.locked_door': '锁钥门（需塔楼旧钥匙）',
+    'showcase.interact.kick_ladder': '可踢落捷径梯',
+    'showcase.interact.event_pickup_key': '已拾取钥匙！可前往解锁锁钥门',
+    'showcase.interact.event_unlock': '已用钥匙解锁大门',
+    'showcase.interact.event_locked': '缺少配套钥匙，请先拾取门前掉落的钥匙',
+    'showcase.interact.event_one_way_blocked': '无法从这一侧打开（请绕至门另一侧开启）',
 
     /* ── 背包与格子交互 ── */
     'showcase.inventory.controls': 'WASD 移动 · 空格跳跃 · 双击空格飞行 · Shift 翻滚或冲刺 · 左右键轻重击 · Ctrl 切换攻击模组',
@@ -368,15 +383,8 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.catalog.subtitle': '点击格子预览物品外观（装备 / 方块）',
     'showcase.catalog.hint': '选择格子查看物品详情与外观',
     'showcase.catalog.all': '全部',
-    'showcase.module.castle_prefabs.title': '城堡预制结构图鉴',
-    'showcase.module.castle_prefabs.desc': '统一预览 11 类史东薇尔参数化预制结构、新增哥特材质与装饰模型，支持查看接口与语义锚点',
-    'showcase.castle_prefabs.title': '城堡预制结构图鉴',
-    'showcase.castle_prefabs.subtitle': '11 类标志性城堡结构 + 15 种表面材质 + 13 种装饰件',
-    'showcase.castle_prefabs.gallery': '全景展台',
-    'showcase.castle_prefabs.single': '单模块精览',
-    'showcase.castle_prefabs.show_sockets': '显示 Socket 接口线框',
-    'showcase.castle_prefabs.show_anchors': '显示语义锚点标记',
-    'showcase.castle_prefabs.list': '预制结构清单',
+    'showcase.terrain.show_sockets': '显示 Socket 接口线框',
+    'showcase.terrain.show_anchors': '显示语义锚点标记',
 }
 
 export const showcaseEn: ShowcaseLocale = {
@@ -403,10 +411,10 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.grounding.bones': 'Limb chains',
     'showcase.grounding.reset': 'Restore motion defaults',
     'showcase.grounding.hint': 'Preview only. Horizontal axis is gait progress, vertical axis is support weight.',
-    'showcase.module.terrain.title': 'Terrain & Buildings',
-    'showcase.module.terrain.desc': 'FBM rolling terrain + all building recipes (switch generator / reseed)',
+    'showcase.module.terrain.title': 'Terrain, Buildings & Prefabs',
+    'showcase.module.terrain.desc': 'FBM rolling terrain + all building recipes & modular prefab packs (standalone spawn, step replay & pack gallery)',
     'showcase.module.interactables.title': 'Interactables',
-    'showcase.module.interactables.desc': '7 kinds: doors / gate / elevator / switch / teleport / save',
+    'showcase.module.interactables.desc': 'Full suite: doors / one-way / key-locked + key / ladders + kick-down / gate / elevator / switch / chest / teleport / save',
     'showcase.module.catalog.title': 'Item Codex',
     'showcase.module.catalog.desc': 'All items and equipment with model preview',
     'showcase.module.inventory.title': 'Inventory Grid',
@@ -507,32 +515,43 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.ai.none': 'None',
 
     /* ── Complex terrain & buildings ── */
-    'showcase.terrain.title': 'Terrain & Buildings',
-    'showcase.terrain.subtitle': 'Select a single building, tune parameters and step through voxel generation',
+    'showcase.terrain.title': 'Terrain, Buildings & Prefabs',
+    'showcase.terrain.subtitle': 'Spawn any building or prefab standalone (with step replay), or switch to full prefab pack gallery',
     'showcase.terrain.generator': 'Terrain generator',
     'showcase.terrain.reseed': 'Reseed',
     'showcase.terrain.recipes': 'Building recipes',
-    'showcase.terrain.building': 'Building',
+    'showcase.terrain.building': 'Building / Prefab',
     'showcase.terrain.seed': 'Seed',
     'showcase.terrain.size': 'Size',
     'showcase.terrain.ops_per_step': 'Blocks per step',
-    'showcase.terrain.regenerate': 'Regenerate',
+    'showcase.terrain.regenerate': 'Step Replay',
     'showcase.terrain.step': 'Step',
     'showcase.terrain.play': 'Play',
     'showcase.terrain.pause': 'Pause',
     'showcase.terrain.reset': 'Reset',
     'showcase.terrain.progress': (done, total) => `Progress ${done} / ${total}`,
+    'showcase.terrain.mode_single': 'Standalone',
+    'showcase.terrain.mode_gallery': 'Prefab Gallery',
+    'showcase.terrain.spawn_now': 'Spawn Now',
+    'showcase.terrain.prefab_pack': 'Prefab Pack',
 
     /* ── Interactable effects ── */
     'showcase.interact.title': 'Interactable Effects',
-    'showcase.interact.subtitle': 'Click to activate; the switch drives linked doors / gate / elevator',
+    'showcase.interact.subtitle': 'Walk up and press F: pick up key to unlock, test one-way door sides, climb & kick down ladders, switch-linked gate',
     'showcase.interact.activate': 'Activate',
     'showcase.interact.kill': 'Kill player',
     'showcase.interact.reset': 'Reset',
-    'showcase.interact.hint': 'Click a row\u2019s Activate button to see its effect',
+    'showcase.interact.hint': 'Walk up and press F, or click Activate on the left',
     'showcase.interact.controls': 'Controls: WASD move \u00b7 Space jump \u00b7 Shift roll \u00b7 F interact \u00b7 K kill · Left/right click to attack · Ctrl cycle attack module',
     'showcase.interact.event_save': 'Save point lit',
     'showcase.interact.event_teleport': 'Teleport triggered',
+    'showcase.interact.one_way_door': 'One-Way Shortcut Door',
+    'showcase.interact.locked_door': 'Locked Door (Tower Key)',
+    'showcase.interact.kick_ladder': 'Kick-Down Shortcut Ladder',
+    'showcase.interact.event_pickup_key': 'Picked up key! Unlock the locked door now',
+    'showcase.interact.event_unlock': 'Unlocked door with key',
+    'showcase.interact.event_locked': 'Missing key — pick up the key dropped in front of the door',
+    'showcase.interact.event_one_way_blocked': 'Does not open from this side (walk around to the opposite side)',
 
     /* ── Inventory grid ── */
     'showcase.inventory.controls': 'WASD move · Space jump · Double-tap Space to fly · Shift roll or sprint · Left/right click to attack · Ctrl cycle attack module',
@@ -555,13 +574,6 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.catalog.subtitle': 'Click a cell to preview the item (equipment / block)',
     'showcase.catalog.hint': 'Select a cell to view item details and appearance',
     'showcase.catalog.all': 'All',
-    'showcase.module.castle_prefabs.title': 'Castle Prefab Gallery',
-    'showcase.module.castle_prefabs.desc': 'Preview all 11 parametric Stormveil castle prefabs, Gothic materials, and props with socket/anchor overlays',
-    'showcase.castle_prefabs.title': 'Castle Prefab Gallery',
-    'showcase.castle_prefabs.subtitle': '11 iconic castle modules + 15 surface materials + 13 props',
-    'showcase.castle_prefabs.gallery': 'Full Gallery',
-    'showcase.castle_prefabs.single': 'Single Inspector',
-    'showcase.castle_prefabs.show_sockets': 'Show Socket Wireframes',
-    'showcase.castle_prefabs.show_anchors': 'Show Semantic Anchors',
-    'showcase.castle_prefabs.list': 'Prefab Modules',
+    'showcase.terrain.show_sockets': 'Show Socket Wireframes',
+    'showcase.terrain.show_anchors': 'Show Semantic Anchors',
 }

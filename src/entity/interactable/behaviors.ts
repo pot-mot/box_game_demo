@@ -1,7 +1,17 @@
 import type {Object3D} from 'three'
+import type {LadderClimbState} from '../../character/state/types.ts'
 import type {DoorLockConfig, InteractableConfig, InteractableEntity, InteractableRuntimeContext} from './types.ts'
 import type {BreakableSource} from './kinds.ts'
-import {DOOR_OPEN_SPEED, GATE_DEFAULT_SPEED, LADDER_DEPLOY_SPEED, ROLL_BREAK_DAMAGE, SWITCH_MOMENTARY_HOLD} from './constants.ts'
+import {
+    DOOR_OPEN_SPEED,
+    GATE_DEFAULT_SPEED,
+    LADDER_CLIMB_OFFSET,
+    LADDER_CLIMB_SPEED,
+    LADDER_DEPLOY_SPEED,
+    LADDER_EXIT_OFFSET,
+    ROLL_BREAK_DAMAGE,
+    SWITCH_MOMENTARY_HOLD,
+} from './constants.ts'
 import {translate} from '../../i18n/index.ts'
 import {findItemDef, itemDisplayName} from '../../inventory/items.ts'
 
@@ -355,6 +365,27 @@ const ladderBehavior: InteractableBehavior = {
         /* 梯子为贴墙攀爬件，不阻挡角色靠墙进入梯口 */
         setCollidersEnabled(e, false)
     },
+}
+
+/* ── 梯子攀爬参数构造：主游玩链路与展示模式共用，消除几何公式重复 ── */
+export const buildLadderClimbState = (e: InteractableEntity): LadderClimbState | undefined => {
+    if (e.config.kind !== 'ladder') return undefined
+    const yaw = e.group.rotation.y
+    /* 梯子局部 +Z 指向梯前空间（角色面向 -Z 贴梯攀爬，到达顶部向前 -Z 跨上平台） */
+    const frontX = Math.sin(yaw)
+    const frontZ = Math.cos(yaw)
+    return {
+        x: e.base.x + frontX * LADDER_CLIMB_OFFSET,
+        z: e.base.z + frontZ * LADDER_CLIMB_OFFSET,
+        bottomY: e.base.y,
+        topY: e.base.y + e.config.climbHeight,
+        facingYaw: Math.atan2(-frontX, -frontZ),
+        exitTopX: e.base.x - frontX * LADDER_EXIT_OFFSET,
+        exitTopZ: e.base.z - frontZ * LADDER_EXIT_OFFSET,
+        exitBottomX: e.base.x + frontX * LADDER_EXIT_OFFSET,
+        exitBottomZ: e.base.z + frontZ * LADDER_EXIT_OFFSET,
+        speed: LADDER_CLIMB_SPEED,
+    }
 }
 
 /* ── 翻滚破坏：由 world 侧在玩家翻滚无敌窗口内投递 ── */

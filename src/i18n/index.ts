@@ -171,7 +171,8 @@ type CoreLocale = {
     'diorama.recipe.stormveil': string
     'diorama_play.title': string
     'diorama_play.view_overview': string
-    'diorama_play.view_first_person': string
+    'diorama_play.view_play': string
+    'diorama_play.export_save': string
     'diorama_play.regenerate_random': string
     'diorama_play.config': string
     'diorama_play.apply_regenerate': string
@@ -179,7 +180,7 @@ type CoreLocale = {
     'diorama_play.preset_default': string
     'diorama_play.preset_grand': string
     'diorama_play.hint_overview': string
-    'diorama_play.hint_first_person': string
+    'diorama_play.hint_play': string
     'diorama_play.min_size_hint': (x: string, y: string, z: string) => string
     'diorama_play.show_paths': string
     'diorama_play.legend_main': string

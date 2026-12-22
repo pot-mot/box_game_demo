@@ -128,9 +128,10 @@ class InputRegistryImpl implements InputRegistry {
         return false
     }
 
-    readonly onActionDown = (action: InputAction, callback: () => void): void => {
+    readonly onActionDown = (action: InputAction, callback: () => void): (() => void) => {
         const set = this.callbacks.get(action)
         set?.add(callback)
+        return () => { set?.delete(callback) }
     }
 
     readonly setInputCapture = (handler: ((combo: KeyCombo) => void) | undefined): void => {

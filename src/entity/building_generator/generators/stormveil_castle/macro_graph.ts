@@ -1,5 +1,6 @@
 import {createRng} from '../rng.ts'
-import type {CastlePrefabId, CastleSocketDir} from '../castle_prefabs/types.ts'
+import type {SocketDir} from '../composite/types.ts'
+import type {StormveilPrefabId} from '../prefabs/index.ts'
 import type {MacroCastleEdge, MacroCastleNode} from './types.ts'
 
 export interface MacroGraphResult {
@@ -14,7 +15,7 @@ export interface MacroGraphResult {
     readonly marginZ: number
     readonly baseY: number
     readonly tierRise: number
-    readonly entryEdge: CastleSocketDir
+    readonly entryEdge: SocketDir
     readonly entryNodeId: string
     readonly bossNodeId: string
     readonly exitNodeId: string
@@ -31,7 +32,7 @@ const clampInt = (v: number, min: number, max: number): number =>
 
 const cellKey = (gx: number, gz: number): string => `${gx},${gz}`
 
-const CARDINAL: ReadonlyArray<readonly [number, number, CastleSocketDir]> = [
+const CARDINAL: ReadonlyArray<readonly [number, number, SocketDir]> = [
     [1, 0, '+x'],
     [-1, 0, '-x'],
     [0, 1, '+z'],
@@ -44,7 +45,7 @@ interface CellDraft {
     readonly gz: number
     tier: number
     depth: number
-    role: CastlePrefabId
+    role: StormveilPrefabId
     readonly x0: number
     readonly z0: number
     readonly sizeX: number
@@ -83,7 +84,7 @@ export const generateStormveilMacroGraph = (
     const tierRise = clampInt(Math.floor((sizeY - baseY - 16) / Math.max(1, maxTier)), 4, 7)
 
     /* 随机选择入口边界（南 / 西 / 东），打破固定从 -Z 进入的模板感 */
-    const entryEdges: readonly CastleSocketDir[] = ['-z', '-x', '+x']
+    const entryEdges: readonly SocketDir[] = ['-z', '-x', '+x']
     const entryEdge = entryEdges[Math.floor(rng() * entryEdges.length)]
     const entryGx = entryEdge === '-x' ? 0 : entryEdge === '+x' ? cols - 1 : Math.floor(cols / 2)
     const entryGz = entryEdge === '-z' ? 0 : Math.floor(rows / 2)
@@ -257,8 +258,8 @@ export const generateStormveilMacroGraph = (
     }
 
     /* 其余节点按位置特征（外缘临崖 / 内部宽广 / 分支暗室 / 屋顶群落）与种子多样化装配 */
-    const parkourRoles: readonly CastlePrefabId[] = ['rooftop_ward', 'rampart', 'cliff_walkway']
-    const interiorRoles: readonly CastlePrefabId[] = ['courtyard', 'dark_wing', 'rooftop_ward']
+    const parkourRoles: readonly StormveilPrefabId[] = ['rooftop_ward', 'rampart', 'cliff_walkway']
+    const interiorRoles: readonly StormveilPrefabId[] = ['courtyard', 'dark_wing', 'rooftop_ward']
     let rooftopCount = 0
     for (const c of remaining) {
         if (assigned.has(c.id)) continue
@@ -363,7 +364,7 @@ export const generateStormveilMacroGraph = (
     }
 
     /* ── 7. 生成 MacroCastleNode（计算精确可站立 floorY / roofY 与枢纽点） ── */
-    const hasWalkableRoof = (role: CastlePrefabId): boolean =>
+    const hasWalkableRoof = (role: StormveilPrefabId): boolean =>
         role === 'rooftop_ward' || role === 'rampart' || role === 'gatehouse' || role === 'bell_tower' || role === 'courtyard' || role === 'cliff_walkway' || role === 'chapel'
 
     const nodes: MacroCastleNode[] = allCells.map(c => {

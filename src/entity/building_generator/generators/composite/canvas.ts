@@ -1,12 +1,11 @@
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_INDEX, type SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {BlockWriter} from '../structures.ts'
-import type {CastleSocketDir} from '../castle_prefabs/types.ts'
-import type {PlacedElevatorSpec, PlacedLadderSpec, PlacedSlopeSpec, Vec3Tuple} from './types.ts'
+import type {PlacedElevatorSpec, PlacedLadderSpec, PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
 
 /**
- * 统一 3D 体素画布接口：
- * 承载整座类史东薇尔城的所有结构方块、45° 斜面块占用、梯子与升降梯垂直连边，
- * 支持跨区域开凿净空、自动铺桥修路以及基于真实体素的 3D 寻路校验。
+ * 风格无关的通用 3D 复合体素建筑画布：
+ * 承载结构方块、45° 斜面块占用、梯井保护掩码与升降梯垂直连边，
+ * 供史东薇尔城及未来任意复合体素建筑生成器共用。
  */
 export interface VoxelCanvas {
     readonly sizeX: number
@@ -43,7 +42,7 @@ export interface VoxelCanvas {
         id: string,
         bx: number, by: number, bz: number,
         size: number,
-        riseDir: CastleSocketDir,
+        riseDir: SocketDir,
         material: SurfaceMaterialId,
         landingMat?: SurfaceMaterialId,
     ) => PlacedSlopeSpec | undefined
@@ -53,7 +52,7 @@ export interface VoxelCanvas {
         z: number,
         bottomY: number,
         topY: number,
-        facingDir: CastleSocketDir,
+        facingDir: SocketDir,
         initiallyDeployed: boolean,
     ) => PlacedLadderSpec | undefined
     readonly flushToWriter: (writer: BlockWriter) => void
@@ -62,9 +61,7 @@ export interface VoxelCanvas {
 export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): VoxelCanvas => {
     const total = sizeX * sizeY * sizeZ
     const data = new Uint8Array(total)
-    /** 标记被斜面块实体及其上方 4m 净空占据的体素格（渲染体素留空，碰撞由 slope_block 提供） */
     const slopeMask = new Uint8Array(total)
-    /** 标记被梯井净空占据的体素格（防止邻近走廊铺板堵死梯口） */
     const ladderShaftMask = new Uint8Array(total)
     const slopes: PlacedSlopeSpec[] = []
     const ladders: PlacedLadderSpec[] = []
@@ -100,7 +97,6 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const iz = Math.floor(z)
         if (!inBounds(ix, iy, iz)) return
         const i = idx(ix, iy, iz)
-        /* 保护已铺设的斜面块与梯井净空，不被后续装饰或走廊铺板堵住 */
         if (slopeMask[i] !== 0 || ladderShaftMask[i] !== 0) return
         data[i] = SURFACE_MATERIAL_INDEX[material]
     }
@@ -159,10 +155,6 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         clear: (x, y, z) => clear(ox + x, oy + y, oz + z),
     })
 
-    /**
-     * 严格可站立判定（对应角色物理尺寸）：
-     * 脚下 (y - 1) 为实心体素，且 (y, y+1, y+2) 至少 3 米连续净空，且不在斜面块实体内部。
-     */
     const isWalkableStand = (x: number, y: number, z: number): boolean => {
         const ix = Math.floor(x)
         const iy = Math.floor(y)
@@ -200,17 +192,11 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         }
     }
 
-    /**
-     * 精准放置一个 45° 斜面块并保证低端/高端平台与全斜面净空 100% 物理可直走：
-     * - 包围盒为 [bx, bx + size) × [by, by + size) × [bz, bz + size)；
-     * - 仅使用 yawQuarter = 0 或 2，与 entity/slope_block 几何顶点完全同源；
-     * - 严禁与已放置的斜面块区域重叠。
-     */
     const placeSlopeRamp = (
         id: string,
         bx: number, by: number, bz: number,
         size: number,
-        riseDir: CastleSocketDir,
+        riseDir: SocketDir,
         material: SurfaceMaterialId,
         landingMat: SurfaceMaterialId = 'dark_stone',
     ): PlacedSlopeSpec | undefined => {
@@ -218,12 +204,10 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const ix = Math.floor(bx)
         const iy = Math.floor(by)
         const iz = Math.floor(bz)
-        /* 校验斜面体本身、上方 3m 净空以及前后 1 格低/高衔接台均在画布合法范围内 */
         if (iy <= 0 || iy + n + 3 >= sizeY) return undefined
         if (ix <= 0 || ix + n >= sizeX || iz <= 0 || iz + n >= sizeZ) return undefined
 
         const clearTopY = Math.min(sizeY - 1, iy + n + 3)
-        /* 拒绝与既有斜面块重叠，避免相互覆盖或破坏净空 */
         for (let x = ix; x < ix + n; x++) {
             for (let y = iy; y <= clearTopY; y++) {
                 for (let z = iz; z < iz + n; z++) {
@@ -240,7 +224,6 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
                 }
             }
         }
-        /* 下方底座填实，避免斜面悬空 */
         fillBox(ix, iy - 1, iz, ix + n - 1, iy - 1, iz + n - 1, 'dark_stone')
 
         const axis: 'x' | 'z' = riseDir === '+x' || riseDir === '-x' ? 'x' : 'z'
@@ -297,14 +280,13 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         return spec
     }
 
-    /** 放置经过净空校验的垂直爬梯（带底/顶可站立平台与背后靠墙支柱） */
     const placeLadder = (
         id: string,
         x: number,
         z: number,
         bottomY: number,
         topY: number,
-        facingDir: CastleSocketDir,
+        facingDir: SocketDir,
         initiallyDeployed: boolean,
     ): PlacedLadderSpec | undefined => {
         const ix = Math.floor(x)
@@ -313,7 +295,6 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const ty = Math.min(sizeY - 4, Math.floor(topY))
         if (ty - by < 2 || !inBounds(ix, by, iz) || !inBounds(ix, ty + 2, iz)) return undefined
 
-        /* facingDir 为梯前空间方向（玩家站在梯前攀爬）；反方向为顶部出口与梯背靠墙 */
         const [fx, fz] = facingDir === '+x' ? [1, 0] : facingDir === '-x' ? [-1, 0] : facingDir === '+z' ? [0, 1] : [0, -1]
         const backX = ix - fx
         const backZ = iz - fz
@@ -322,7 +303,6 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         if (!inBounds(backX, ty, backZ) || !inBounds(frontX, by, frontZ)) return undefined
         if (isSlopeOccupied(ix, by, iz) || isSlopeOccupied(frontX, by, frontZ) || isSlopeOccupied(backX, ty, backZ)) return undefined
 
-        /* 梯背石柱承托到顶层地板（ty - 1），梯井全程清空并锁定防堵掩码 */
         fillBox(backX, Math.max(0, by - 1), backZ, backX, ty - 1, backZ, 'dark_stone')
         const shaftTopY = Math.min(sizeY - 1, ty + 3)
         clearBox(ix, by, iz, ix, shaftTopY, iz)
@@ -330,7 +310,6 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             ladderShaftMask[idx(ix, y, iz)] = 1
         }
         clearBox(frontX, by, frontZ, frontX, shaftTopY, frontZ)
-        /* 底部梯前站立平台 + 顶部梯后出口平台 */
         ensureWalkablePad(frontX, by, frontZ, 1, 'dark_stone', true)
         ensureWalkablePad(backX, ty, backZ, 1, 'dark_stone', true)
 

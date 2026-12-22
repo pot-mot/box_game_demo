@@ -32,12 +32,8 @@ export interface PlayModeController {
     renderUpdate: (dt: number) => void
     /** 注册交互目标提供者（交互物 / 掉落物等系统） */
     registerInteractionProvider: (provider: InteractionProvider) => void
-    /** 启用 / 禁用玩家输入与相机（用于箱庭游玩在全局浏览 / 第一人称间切换） */
-    setControlEnabled?: (enabled: boolean) => void
-    /** 切换第一人称 / 第三人称玩家跟随视角 */
-    setFirstPerson?: (firstPerson: boolean) => void
-    /** 重置死亡检测状态（重新生成箱庭后避免旧死亡画面残留） */
-    resetDeathState?: () => void
+    /** 释放游玩模式挂载的全部 HUD、监听、头顶血条与锁定标点（箱庭预览 ↔ 游玩切换回收用） */
+    dispose?: () => void
 }
 
 /** 游玩和可操控展示场景共用玩家输入、战斗、交互、镜头和状态条。 */
@@ -147,8 +143,6 @@ export const setupPlayPlayer = (
         fixedUpdate,
         renderUpdate,
         registerInteractionProvider: interaction.registerProvider,
-        setControlEnabled: playerControl.setEnabled,
-        setFirstPerson: playerControl.setFirstPerson,
     }
 }
 
@@ -166,31 +160,37 @@ export const setupPlayMode = (
     characterSystem.activateAI()
     characterSystem.registerBoxSpawner(boxSpawner)
 
-    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: options.signal})
+    const playAbort = new AbortController()
+    const onOuterAbort = (): void => { playAbort.abort() }
+    options.signal?.addEventListener('abort', onOuterAbort, {once: true})
+
+    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal})
     const cameraDir = new Vector3()
-    const healthBarUpdate = setupHealthBars(
+    const healthBars = setupHealthBars(
         scene,
         () => characterSystem.getPlayerCharacter(),
         () => characterSystem.getAll(),
-    ).update
+    )
 
     const debugHud = createPlayerDebugHUD()
     /* 调试 HUD 默认关闭，输入动作 toggle_debug_hud（默认 ~，可在按键设置中修改）控制显隐 */
     let debugHudVisible = false
-    getInputRegistry().onActionDown('toggle_debug_hud', () => {
+    const offDebugHud = getInputRegistry().onActionDown('toggle_debug_hud', () => {
         debugHudVisible = !debugHudVisible
         debugHud.setVisible(debugHudVisible)
     })
     let playerDied = false
     let hadPlayer = false
+    let disposed = false
     const deathScreen = createDeathScreen(
         () => { location.reload() },
         () => { location.reload() },
     )
 
     const renderUpdate = (dt: number): void => {
+        if (disposed) return
         controller.renderUpdate(dt)
-        healthBarUpdate(camera, dt)
+        healthBars.update(camera, dt)
 
         const player = characterSystem.getPlayerCharacter()
         if (player) {
@@ -280,14 +280,20 @@ export const setupPlayMode = (
         }
     }
 
-    const resetDeathState = (): void => {
-        hadPlayer = false
-        playerDied = false
+    const dispose = (): void => {
+        if (disposed) return
+        disposed = true
+        options.signal?.removeEventListener('abort', onOuterAbort)
+        offDebugHud()
+        playAbort.abort()
+        healthBars.dispose()
+        debugHud.destroy()
+        deathScreen.destroy()
     }
 
-    options.signal?.addEventListener('abort', () => {
-        debugHud.setVisible(false)
+    playAbort.signal.addEventListener('abort', () => {
+        if (!disposed) dispose()
     }, {once: true})
 
-    return {...controller, renderUpdate, resetDeathState}
+    return {...controller, renderUpdate, dispose}
 }

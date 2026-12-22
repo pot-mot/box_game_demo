@@ -8,7 +8,7 @@
 
 - 蓝图节点：`building` / `terrain` / `area` / `slope_block` / `connection`（含 `corridor` / `stairs` / `flying_buttress`） / `group`。
 - 布局求解：组变换叠加、**3D AABB 足迹**（支持不同标高层垂直叠放与 `allowOverlap`）、槽位与连接端点、重叠诊断。
-- 参数化配方：`DioramaRecipe` 支持声明三轴 `sizeBounds`（`min` / `defaultSize` / `max`）与对外世界接驳口 `externalPortals`；已内置类史东薇尔城配方 `stormveil`（最小 `64×36×64`，默认 `112×56×128`，最大 `176×80×176`，底层经 `building_generator` 统一 3D 体素画布 `stormveil_castle` 动态拼接节点、铺设 45° `slope_block` 主坡道并执行双轨真实 3D 体素连通性校验 + 锁钥进度闭环校验，同时向「箱庭游玩」提供 `getStormveilVerifiedPaths` 3D 调试折线）。
+- 参数化配方：`DioramaRecipe` 声明 `labelKey`（唯一文案真源，编辑面板与箱庭游玩共用）、`themeId`、`generatorKind`（`'composite_voxel' | 'multi_building' | 'dungeon'`）、三轴 `sizeBounds`、`getVerifiedPaths` 与对外世界接驳口 `externalPortals`；已内置类史东薇尔城配方 `stormveil`（最小 `64×36×64`，默认 `112×56×128`，最大 `176×80×176`），融合环崖 FBM 地形、环城海面浮力水体区域、高空风暴风场区域、统一体素画布建筑（含严格表面吸附装饰与室内火把/火盆点光源）、45° 斜面块主坡道、复用 `boxPresetConfig` 的可破坏/燃烧/重石物理刚体箱与屋顶掉落物，并执行双轨真实 3D 体素连通性校验与通用 `progression.ts` 锁钥进度闭环校验。
 - 规则式人口：确定性种子、最小间距、避开建筑 / 区域足迹、数量上限。
 - 实体创建：经各实体公开端口创建建筑世界、地形、区域、箱子、交互物、掉落物、角色、自由道具。
 - 归属索引：按 `type + runtimeId` 记录；`building_generator` 的 runtimeId 即建筑世界 id。
@@ -29,18 +29,19 @@
 composition/diorama/
 ├── diorama.md          # 本文档
 ├── types.ts            # 蓝图、节点、槽位、人口规则、诊断、上下文与端口
-├── blueprint.ts        # 运行时结构校验、默认空蓝图、深拷贝
+├── blueprint.ts        # 运行时结构校验、尺寸钳位（clampDioramaSize）、默认空蓝图、深拷贝
+├── progression.ts      # 风格无关的锁钥 / 单向门 / 踢落梯推进可达性校验（verifyDioramaProgression）
 ├── plan.ts             # 组变换 / 足迹 / 槽位 / 连接端点求解
 ├── population.ts       # 规则式小物件生成
 ├── materialize.ts      # 经实体端口创建并登记归属
 ├── ownership.ts        # 归属枚举、级联删除、整体变换
 ├── world.ts            # DioramaContext（EntityInfoSource 实现）
 ├── recipes/
-│   ├── index.ts        # 配方注册表
+│   ├── index.ts        # 配方注册表（含 labelKey 唯一文案真源）
 │   ├── fortress.ts     # 示例配方：台地 + 平房 + 主楼 + 廊桥
 │   ├── dungeon.ts      # 复杂地牢：不规则房间 / 多层 / 门闸 / 升降梯
-│   └── stormveil/      # 类史东薇尔城：统一 3D 体素画布装配、锁钥拓扑验证与开箱即玩人口
-└── ui/panel.ts         # 箱庭属性面板
+│   └── stormveil/      # 类史东薇尔城：统一 3D 体素画布多系统融合装配与开箱即玩人口
+└── ui/panel.ts         # 箱庭属性面板（含 building / terrain / area / slope_block / connection 编辑）
 ```
 
 ## 蓝图

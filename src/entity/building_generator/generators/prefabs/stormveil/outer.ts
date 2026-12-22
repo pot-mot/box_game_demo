@@ -1,8 +1,10 @@
-import type {BuildingConfig} from '../../validation.ts'
-import {clampBlockWriter} from '../bounds.ts'
-import {createRng} from '../rng.ts'
+import type {BuildingConfig} from '../../../validation.ts'
+import {clampBlockWriter} from '../../bounds.ts'
+import {createRng} from '../../rng.ts'
 import {
+    clearBox,
     crenellationWall,
+    fillBox,
     flyingButtress,
     gothicSpire,
     pillar,
@@ -10,34 +12,27 @@ import {
     pointedArchOpening,
     spiralStairs,
     stairs,
-} from '../architecture.ts'
+    wallShell,
+} from '../../architecture.ts'
+import type {PlacedPropSpec} from '../../composite/types.ts'
+import {
+    resolvePrefabSize,
+    type PrefabAnchor,
+    type PrefabLayout,
+    type PrefabModuleSpec,
+    type PrefabSocket,
+} from '../types.ts'
 import {
     addPerimeterCrenellations,
     applyGothicWeathering,
-    clampInt,
-    clearBox,
-    fillBox,
     mottlingStone,
-    wallShell,
 } from './helpers.ts'
-import {
-    castlePrefabRecipeId,
-    type CastlePrefabAnchor,
-    type CastlePrefabLayout,
-    type CastlePrefabProp,
-    type CastlePrefabSocket,
-    type CastlePrefabSpec,
-} from './types.ts'
 
-const resolveSize = (config: BuildingConfig, spec: Pick<CastlePrefabSpec, 'minSize' | 'maxSize'>) => ({
-    sx: clampInt(config.sizeX, spec.minSize.sizeX, spec.maxSize.sizeX),
-    sy: clampInt(config.sizeY, spec.minSize.sizeY, spec.maxSize.sizeY),
-    sz: clampInt(config.sizeZ, spec.minSize.sizeZ, spec.maxSize.sizeZ),
-})
+const PACK_ID = 'stormveil'
 
 /* ── 1. 断崖岩台基座（cliff_base） ── */
-const cliffBaseLayout = (config: BuildingConfig): CastlePrefabLayout => {
-    const {sx, sy, sz} = resolveSize(config, cliffBaseSpec)
+const cliffBaseLayout = (config: BuildingConfig): PrefabLayout => {
+    const {sx, sy, sz} = resolvePrefabSize(config, cliffBaseSpec)
     const cx = Math.floor(sx / 2)
     const cz = Math.floor(sz / 2)
     const topY = sy - 1
@@ -61,9 +56,10 @@ const cliffBaseLayout = (config: BuildingConfig): CastlePrefabLayout => {
     }
 }
 
-export const cliffBaseSpec: CastlePrefabSpec = {
+export const cliffBaseSpec: PrefabModuleSpec = {
+    packId: PACK_ID,
     id: 'cliff_base',
-    recipeId: castlePrefabRecipeId('cliff_base'),
+    recipeId: 'castle_cliff_base',
     category: 'base',
     minSize: {sizeX: 16, sizeY: 6, sizeZ: 16},
     defaultSize: {sizeX: 24, sizeY: 8, sizeZ: 24},
@@ -74,13 +70,11 @@ export const cliffBaseSpec: CastlePrefabSpec = {
         const {sizeX: sx, sizeY: sy, sizeZ: sz} = layout
         const writer = clampBlockWriter(rawWriter, sx, sy, sz)
         const rng = createRng(config.seed ^ 0x1357)
-        /* 底部向外削成陡峭海崖斜坡，上部为平整可建城堡台地 */
         for (let y = 0; y < sy; y++) {
             const inset = y === sy - 1 ? 0 : Math.max(0, Math.floor((sy - 1 - y) * 0.25))
             for (let x = inset; x < sx - inset; x++) {
                 for (let z = inset; z < sz - inset; z++) {
                     const edgeDist = Math.min(x - inset, sx - 1 - inset - x, z - inset, sz - 1 - inset - z)
-                    /* 外围留出天然岩体锯齿轮廓 */
                     if (y < sy - 1 && edgeDist === 0 && rng() < 0.28) continue
                     const mat = y === sy - 1
                         ? (rng() < 0.2 ? 'mossy_stone' : 'dark_stone')
@@ -96,17 +90,17 @@ export const cliffBaseSpec: CastlePrefabSpec = {
 }
 
 /* ── 2. 史东薇尔正门关隘（gatehouse） ── */
-const gatehouseLayout = (config: BuildingConfig): CastlePrefabLayout => {
-    const {sx, sy, sz} = resolveSize(config, gatehouseSpec)
+const gatehouseLayout = (config: BuildingConfig): PrefabLayout => {
+    const {sx, sy, sz} = resolvePrefabSize(config, gatehouseSpec)
     const cx = Math.floor(sx / 2)
     const deckY = Math.min(sy - 5, Math.max(6, Math.floor(sy * 0.55)))
-    const sockets: CastlePrefabSocket[] = [
+    const sockets: PrefabSocket[] = [
         {id: 'front_entry', position: [cx, 1, 0], dir: '-z', kind: 'world_portal', width: 4},
         {id: 'main_inner', position: [cx, 1, sz - 1], dir: '+z', kind: 'passage', width: 4},
         {id: 'side_breach', position: [sx - 2, 1, Math.floor(sz / 2)], dir: '+x', kind: 'passage', width: 3},
         {id: 'roof_walk', position: [cx, deckY + 1, sz - 1], dir: '+z', kind: 'rooftop', width: 3},
     ]
-    const anchors: CastlePrefabAnchor[] = [
+    const anchors: PrefabAnchor[] = [
         {id: 'main_gate', position: [cx, 1, 2], dir: '-z', kind: 'gate', spanY: 4},
         {id: 'gate_switch', position: [Math.max(2, cx - 4), 1, sz - 3], dir: '+z', kind: 'switch'},
         {id: 'gate_sniper_l', position: [2, deckY + 1, 2], dir: '-z', kind: 'sniper'},
@@ -114,7 +108,7 @@ const gatehouseLayout = (config: BuildingConfig): CastlePrefabLayout => {
         {id: 'breach_ambush', position: [sx - 3, 1, Math.floor(sz / 2)], dir: '-x', kind: 'ambush'},
         {id: 'gate_ladder', position: [2, 1, sz - 2], dir: '+z', kind: 'ladder', spanY: deckY},
     ]
-    const props: CastlePrefabProp[] = [
+    const props: PlacedPropSpec[] = [
         {kind: 'tattered_banner', material: 'banner_cloth', position: [cx - 3, deckY - 1, 0], yawQuarter: 2},
         {kind: 'tattered_banner', material: 'banner_cloth', position: [cx + 3, deckY - 1, 0], yawQuarter: 2},
         {kind: 'brazier', material: 'wrought_iron', position: [cx - 4, 1, 0], yawQuarter: 0},
@@ -126,9 +120,10 @@ const gatehouseLayout = (config: BuildingConfig): CastlePrefabLayout => {
     return {prefabId: 'gatehouse', sizeX: sx, sizeY: sy, sizeZ: sz, sockets, anchors, props}
 }
 
-export const gatehouseSpec: CastlePrefabSpec = {
+export const gatehouseSpec: PrefabModuleSpec = {
+    packId: PACK_ID,
     id: 'gatehouse',
-    recipeId: castlePrefabRecipeId('gatehouse'),
+    recipeId: 'castle_gatehouse',
     category: 'defense',
     minSize: {sizeX: 16, sizeY: 12, sizeZ: 10},
     defaultSize: {sizeX: 20, sizeY: 16, sizeZ: 12},
@@ -142,25 +137,19 @@ export const gatehouseSpec: CastlePrefabSpec = {
         const deckY = Math.min(sy - 5, Math.max(6, Math.floor(sy * 0.55)))
         const candidates: Array<readonly [number, number, number]> = []
 
-        /* 地基与城门主体 */
         fillBox(writer, 0, 0, 0, sx - 1, 0, sz - 1, 'dark_stone')
         wallShell(writer, 0, 1, 0, sx - 1, deckY, sz - 1, 'dark_stone', 'cracked_brick')
-        /* 上层守备台地板 */
         fillBox(writer, 1, deckY, 1, sx - 2, deckY, sz - 2, 'dark_stone')
-        /* 两侧凸出箭塔 */
         const towerW = Math.max(4, Math.floor(sx / 4))
         wallShell(writer, 0, 1, 0, towerW - 1, sy - 4, Math.min(sz - 1, towerW + 1), 'dark_stone', 'gilded_stone')
         wallShell(writer, sx - towerW, 1, 0, sx - 1, sy - 4, Math.min(sz - 1, towerW + 1), 'dark_stone', 'gilded_stone')
         gothicSpire(writer, 0, sy - 4, 0, towerW, Math.min(sz, towerW + 2), 4, 'slate', 'dark_stone')
         gothicSpire(writer, sx - towerW, sy - 4, 0, towerW, Math.min(sz, towerW + 2), 4, 'slate', 'dark_stone')
-        /* 前后主通道哥特尖拱 */
         pointedArchOpening(writer, cx, 1, 0, 'x', 4, 5, 2, 'gilded_stone')
         pointedArchOpening(writer, cx, 1, sz - 1, 'x', 4, 5, 2, 'dark_stone')
-        /* 侧翼潜入残破缺口（史东薇尔标志性“不走正门走侧洞”） */
         const breachZ = Math.floor(sz / 2)
         clearBox(writer, sx - 2, 1, breachZ - 1, sx - 1, 4, breachZ + 1)
         clearBox(writer, sx - 2, 1, 0, sx - 2, 3, breachZ)
-        /* 上层锯齿垛口 + 梯口 */
         addPerimeterCrenellations(writer, towerW, 0, sx - towerW - 1, sz - 1, deckY + 1, 'dark_stone', 'cracked_brick', candidates)
         clearBox(writer, 2, deckY, sz - 3, 3, deckY, sz - 2)
         mottlingStone(writer, 0, 1, 0, sx - 1, deckY, sz - 1, config.seed + 11)
@@ -170,8 +159,8 @@ export const gatehouseSpec: CastlePrefabSpec = {
 }
 
 /* ── 3. 城墙马道段（rampart） ── */
-const rampartLayout = (config: BuildingConfig): CastlePrefabLayout => {
-    const {sx, sy, sz} = resolveSize(config, rampartSpec)
+const rampartLayout = (config: BuildingConfig): PrefabLayout => {
+    const {sx, sy, sz} = resolvePrefabSize(config, rampartSpec)
     const walkY = sy - 3
     return {
         prefabId: 'rampart',
@@ -196,9 +185,10 @@ const rampartLayout = (config: BuildingConfig): CastlePrefabLayout => {
     }
 }
 
-export const rampartSpec: CastlePrefabSpec = {
+export const rampartSpec: PrefabModuleSpec = {
+    packId: PACK_ID,
     id: 'rampart',
-    recipeId: castlePrefabRecipeId('rampart'),
+    recipeId: 'castle_rampart',
     category: 'defense',
     minSize: {sizeX: 12, sizeY: 8, sizeZ: 5},
     defaultSize: {sizeX: 20, sizeY: 12, sizeZ: 6},
@@ -210,7 +200,6 @@ export const rampartSpec: CastlePrefabSpec = {
         const writer = clampBlockWriter(rawWriter, sx, sy, sz)
         const walkY = sy - 3
         crenellationWall(writer, 0, 0, 0, 0, sx, walkY + 1, sz, 'dark_stone', 'cracked_brick')
-        /* 底部尖拱通道 + 周期扶壁柱 */
         pointedArchOpening(writer, Math.floor(sx / 2), 1, Math.floor(sz / 2), 'x', 3, Math.min(4, walkY - 2), sz, 'dark_stone')
         for (let x = 2; x < sx - 2; x += 6) {
             pillar(writer, x, 0, 0, walkY, 'mossy_stone', 1)
@@ -224,8 +213,8 @@ export const rampartSpec: CastlePrefabSpec = {
 }
 
 /* ── 4. 哥特钟塔 / 升降梯塔（bell_tower） ── */
-const bellTowerLayout = (config: BuildingConfig): CastlePrefabLayout => {
-    const {sx, sy, sz} = resolveSize(config, bellTowerSpec)
+const bellTowerLayout = (config: BuildingConfig): PrefabLayout => {
+    const {sx, sy, sz} = resolvePrefabSize(config, bellTowerSpec)
     const cx = Math.floor(sx / 2)
     const cz = Math.floor(sz / 2)
     const midY = Math.floor(sy * 0.42)
@@ -256,9 +245,10 @@ const bellTowerLayout = (config: BuildingConfig): CastlePrefabLayout => {
     }
 }
 
-export const bellTowerSpec: CastlePrefabSpec = {
+export const bellTowerSpec: PrefabModuleSpec = {
+    packId: PACK_ID,
     id: 'bell_tower',
-    recipeId: castlePrefabRecipeId('bell_tower'),
+    recipeId: 'castle_bell_tower',
     category: 'defense',
     minSize: {sizeX: 10, sizeY: 18, sizeZ: 10},
     defaultSize: {sizeX: 12, sizeY: 26, sizeZ: 12},
@@ -275,22 +265,17 @@ export const bellTowerSpec: CastlePrefabSpec = {
 
         fillBox(writer, 0, 0, 0, sx - 1, 0, sz - 1, 'dark_stone')
         wallShell(writer, 0, 1, 0, sx - 1, roofY, sz - 1, 'dark_stone', 'cracked_brick')
-        /* 四角厚重扶壁柱 */
         for (const [px, pz] of [[0, 0], [sx - 2, 0], [0, sz - 2], [sx - 2, sz - 2]] as const) {
             pillar(writer, px, 0, pz, roofY + 1, 'dark_stone', 2)
         }
-        /* 中层与顶层楼板（中央留升降梯竖井与梯井） */
         fillBox(writer, 1, midY, 1, sx - 2, midY, sz - 2, 'aged_wood')
         clearBox(writer, cx - 1, midY, cz - 1, cx + 1, midY, cz + 1)
         fillBox(writer, 1, roofY, 1, sx - 2, roofY, sz - 2, 'dark_stone')
         clearBox(writer, 1, roofY, 1, 3, roofY, 2)
-        /* 上半层附带旋转石阶辅助可达 */
         spiralStairs(writer, cx, midY + 1, cz, Math.max(2, Math.floor(Math.min(sx, sz) / 2) - 2), Math.max(4, roofY - midY), 'dark_stone')
-        /* 各层拱门开口 */
         pointedArchOpening(writer, cx, 1, 0, 'x', 3, 4, 2, 'gilded_stone')
         pointedArchOpening(writer, cx, midY + 1, sz - 1, 'x', 3, 4, 2, 'dark_stone')
         pointedArchOpening(writer, sx - 1, roofY + 1, cz, 'z', 3, 4, 2, 'dark_stone')
-        /* 哥特高耸尖顶（地标轮廓） */
         gothicSpire(writer, 0, roofY + 1, 0, sx, sz, 6, 'slate', 'dark_stone')
         mottlingStone(writer, 0, 1, 0, sx - 1, roofY, sz - 1, config.seed + 53)
         return layout
@@ -298,8 +283,8 @@ export const bellTowerSpec: CastlePrefabSpec = {
 }
 
 /* ── 5. 破败民居与屋顶跑酷群落（rooftop_ward） ── */
-const rooftopWardLayout = (config: BuildingConfig): CastlePrefabLayout => {
-    const {sx, sy, sz} = resolveSize(config, rooftopWardSpec)
+const rooftopWardLayout = (config: BuildingConfig): PrefabLayout => {
+    const {sx, sy, sz} = resolvePrefabSize(config, rooftopWardSpec)
     const roofLow = Math.max(5, Math.floor(sy * 0.48))
     const roofHigh = Math.min(sy - 4, roofLow + 3)
     const splitX = Math.floor(sx / 2)
@@ -330,9 +315,10 @@ const rooftopWardLayout = (config: BuildingConfig): CastlePrefabLayout => {
     }
 }
 
-export const rooftopWardSpec: CastlePrefabSpec = {
+export const rooftopWardSpec: PrefabModuleSpec = {
+    packId: PACK_ID,
     id: 'rooftop_ward',
-    recipeId: castlePrefabRecipeId('rooftop_ward'),
+    recipeId: 'castle_rooftop_ward',
     category: 'parkour',
     minSize: {sizeX: 16, sizeY: 12, sizeZ: 16},
     defaultSize: {sizeX: 22, sizeY: 16, sizeZ: 20},
@@ -347,18 +333,14 @@ export const rooftopWardSpec: CastlePrefabSpec = {
         const splitX = Math.floor(sx / 2)
         const alleyHalf = 2
 
-        /* 鹅卵石/暗石街道基底 */
         fillBox(writer, 0, 0, 0, sx - 1, 0, sz - 1, 'dark_stone')
-        /* 左侧低檐民居（含平露台 + 哥特石板瓦坡屋顶） */
         const leftW = Math.max(5, splitX - alleyHalf)
         wallShell(writer, 0, 1, 1, leftW - 1, roofLow, sz - 2, 'cracked_brick', 'dark_stone')
         fillBox(writer, 1, roofLow, 2, leftW - 2, roofLow, sz - 3, 'aged_wood')
         pitchedRoof(writer, 0, roofLow + 1, 1, leftW, Math.max(4, Math.floor(sz * 0.45)), 3, 'slate', 'z')
-        /* 后半段做平屋顶露台供跑酷起跳 */
         fillBox(writer, 0, roofLow + 1, Math.floor(sz * 0.5), leftW - 1, roofLow + 1, sz - 2, 'slate')
         pointedArchOpening(writer, leftW - 1, 1, Math.floor(sz / 2), 'z', 2, 3, 1)
 
-        /* 右侧高檐兵营（屋顶比左侧高 2~3 格，经木挑板 / 跳台衔接） */
         const rightX0 = Math.min(sx - 6, splitX + alleyHalf)
         const rightW = sx - rightX0
         wallShell(writer, rightX0, 1, 1, sx - 1, roofHigh, sz - 2, 'dark_stone', 'cracked_brick')
@@ -367,11 +349,9 @@ export const rooftopWardSpec: CastlePrefabSpec = {
         fillBox(writer, rightX0, roofHigh + 1, 1, sx - 1, roofHigh + 1, Math.floor(sz * 0.5), 'slate')
         pointedArchOpening(writer, rightX0, 1, Math.floor(sz / 3), 'z', 2, 3, 1)
 
-        /* 跨巷木跳板（留出 2 格跳跃落差，形成经典屋顶跑酷路径） */
         const jumpZ = Math.floor(sz * 0.45)
         fillBox(writer, leftW, roofLow + 1, jumpZ - 1, leftW + 1, roofLow + 1, jumpZ + 1, 'aged_wood')
         fillBox(writer, rightX0 - 2, roofHigh, jumpZ - 1, rightX0 - 1, roofHigh, jumpZ + 1, 'aged_wood')
-        /* 街道一侧外置台阶，方便从屋顶前缘跃上 */
         stairs(writer, leftW - 1, roofLow + 1, Math.floor(sz * 0.55), 0, Math.max(2, roofHigh - roofLow), 2, 'aged_wood')
 
         mottlingStone(writer, 0, 1, 0, sx - 1, roofHigh, sz - 1, config.seed + 71)
@@ -380,8 +360,8 @@ export const rooftopWardSpec: CastlePrefabSpec = {
 }
 
 /* ── 6. 悬崖栈道与飞扶壁（cliff_walkway） ── */
-const cliffWalkwayLayout = (config: BuildingConfig): CastlePrefabLayout => {
-    const {sx, sy, sz} = resolveSize(config, cliffWalkwaySpec)
+const cliffWalkwayLayout = (config: BuildingConfig): PrefabLayout => {
+    const {sx, sy, sz} = resolvePrefabSize(config, cliffWalkwaySpec)
     const lowY = 2
     const highY = Math.max(lowY + 3, sy - 4)
     return {
@@ -405,9 +385,10 @@ const cliffWalkwayLayout = (config: BuildingConfig): CastlePrefabLayout => {
     }
 }
 
-export const cliffWalkwaySpec: CastlePrefabSpec = {
+export const cliffWalkwaySpec: PrefabModuleSpec = {
+    packId: PACK_ID,
     id: 'cliff_walkway',
-    recipeId: castlePrefabRecipeId('cliff_walkway'),
+    recipeId: 'castle_cliff_walkway',
     category: 'parkour',
     minSize: {sizeX: 14, sizeY: 8, sizeZ: 6},
     defaultSize: {sizeX: 20, sizeY: 12, sizeZ: 8},
@@ -420,12 +401,9 @@ export const cliffWalkwaySpec: CastlePrefabSpec = {
         const lowY = 2
         const highY = Math.max(lowY + 3, sy - 4)
         const cz = Math.floor(sz / 2)
-        /* 内侧陡峭断崖石壁（z = 0..1） */
         fillBox(writer, 0, 0, 0, sx - 1, sy - 1, 1, 'dark_stone')
         mottlingStone(writer, 0, 0, 0, sx - 1, sy - 1, 1, config.seed + 83, 0.25, 0.1)
-        /* 悬崖高空飞扶壁斜桥：从 lowY 一路攀升至 highY，外侧无护栏增强临崖压迫感 */
         flyingButtress(writer, 0, lowY, cz, 0, sx, highY - lowY, 3, 'dark_stone', 'aged_wood')
-        /* 下层悬挑木栈道隐藏拾取露台 */
         fillBox(writer, 2, lowY, cz + 1, Math.floor(sx * 0.5), lowY, sz - 1, 'aged_wood')
         pillar(writer, 3, 0, sz - 2, lowY, 'aged_wood', 1)
         pillar(writer, Math.floor(sx * 0.45), 0, sz - 2, lowY, 'aged_wood', 1)

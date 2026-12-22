@@ -122,8 +122,8 @@ export const setupHakoniwa = (
         panel.toggle()
     }
     const unbindTab = bindInventoryTab(openInventory)
-    input.onActionDown('open_inventory', openInventory)
-    input.onActionDown('open_equipment', openInventory)
+    const offInventory = input.onActionDown('open_inventory', openInventory)
+    const offEquipment = input.onActionDown('open_equipment', openInventory)
 
     /* ── 地图 / 传送点 ── */
     const getMarkers = (): MapMarker[] => {
@@ -186,7 +186,7 @@ export const setupHakoniwa = (
         teleportPlayer(best.x, best.z)
         return true
     }
-    input.onActionDown('open_map', () => map.toggle())
+    const offMap = input.onActionDown('open_map', () => map.toggle())
 
     const updater = (_dt: number): void => {
         if (!map.isVisible()) return
@@ -221,6 +221,10 @@ export const setupHakoniwa = (
         teleportToNearestSavePoint,
         dispose: () => {
             unbindTab()
+            offInventory()
+            offEquipment()
+            offMap()
+            itemEntities.setPickupHandler(() => false)
             panel.destroy()
             containerPanel.destroy()
             preview?.dispose()

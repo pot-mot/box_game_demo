@@ -1,7 +1,7 @@
 import type {BuildingConfig} from '../validation.ts'
 import {generateDungeonLayout} from './dungeon.ts'
 import {generateRoomBuildingLayout, HOUSE_ROOM_OPTIONS, TOWER_ROOM_OPTIONS, RUIN_ROOM_OPTIONS} from './rooms.ts'
-import {generateCastlePrefabLayout} from './castle_prefabs/index.ts'
+import {generatePrefabLayout} from './prefabs/index.ts'
 import {generateStormveilCompositeLayout} from './stormveil_castle/index.ts'
 
 /** 世界局部坐标系中的连接锚点：位置 + 朝向 */
@@ -23,11 +23,11 @@ export const buildingAnchors = (config: BuildingConfig): BuildingAnchor[] => {
     const sy = Math.max(1, config.sizeY)
     const cx = center(sx)
     const cz = center(sz)
-    const castleLayout = generateCastlePrefabLayout(config)
-    if (castleLayout !== undefined) {
+    const prefabLayout = generatePrefabLayout(config)
+    if (prefabLayout !== undefined) {
         return [
-            ...castleLayout.sockets.map(s => ({id: s.id, position: [s.position[0], s.position[1], s.position[2]] as [number, number, number], dir: s.dir})),
-            ...castleLayout.anchors.map(a => ({id: a.id, position: [a.position[0], a.position[1], a.position[2]] as [number, number, number], dir: a.dir})),
+            ...prefabLayout.sockets.map(s => ({id: s.id, position: [s.position[0], s.position[1], s.position[2]] as [number, number, number], dir: s.dir})),
+            ...prefabLayout.anchors.map(a => ({id: a.id, position: [a.position[0], a.position[1], a.position[2]] as [number, number, number], dir: a.dir})),
         ]
     }
     switch (config.recipe) {
@@ -108,7 +108,9 @@ export const buildingAnchors = (config: BuildingConfig): BuildingAnchor[] => {
                 ...layout.characters.map(ch => ({id: `char:${ch.id}`, position: centerPos(ch.position), dir: ch.dir})),
                 ...layout.teleports.map(t => ({id: `teleport:${t.id}`, position: centerPos(t.position), dir: '+z' as const})),
                 ...layout.breakables.map(br => ({id: `breakable:${br.id}`, position: centerPos(br.position), dir: '+z' as const})),
-                ...layout.props.map((p, idx) => ({id: `prop:${idx}`, position: centerPos(p.position), dir: '+z' as const})),
+                ...layout.physicsBoxes.map(pb => ({id: `pbox:${pb.id}`, position: centerPos(pb.position), dir: '+z' as const})),
+                ...layout.pickups.map(pk => ({id: `pickup:${pk.id}`, position: [pk.position[0] + 0.5, pk.position[1] + 0.35, pk.position[2] + 0.5] as [number, number, number], dir: '+z' as const})),
+                ...layout.props.map((p, idx) => ({id: `prop:${idx}`, position: [p.position[0] + 0.5, p.position[1] + 0.5, p.position[2] + 0.5] as [number, number, number], dir: '+z' as const})),
                 ...layout.externalPortals.map(pt => ({id: `portal:${pt.id}`, position: centerPos(pt.position), dir: pt.dir})),
             ]
         }

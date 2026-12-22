@@ -17,7 +17,6 @@ import {
     PLAYER_CAMERA_WHEEL_SENSITIVITY,
     PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR,
     PLAYER_CLICK_DRAG_THRESHOLD,
-    PLAYER_FIRST_PERSON_EYE_OFFSET,
     PLAYER_FLY_DOUBLE_TAP_WINDOW,
     PLAYER_ROLL_SPRINT_HOLD_THRESHOLD,
 } from './constants.ts'
@@ -79,10 +78,6 @@ export interface PlayerControlOptions {
 export interface PlayerControl extends FocusController {
     /** 返回当前偏航角（供外部计算移动 / 朝向基准） */
     readonly getYaw: () => number
-    /** 启用 / 禁用玩家相机与输入控制（多视角模式切换时让位给全局纯摄像机） */
-    readonly setEnabled: (enabled: boolean) => void
-    /** 切换第一人称 / 第三人称跟随视角 */
-    readonly setFirstPerson: (firstPerson: boolean) => void
     /** 读取移动输入并写入角色（每帧、角色状态机更新前调用） */
     move: () => void
     /** 更新相机（每帧、角色同步后调用） */
@@ -104,8 +99,6 @@ export const createPlayerControl = (
     let yaw = options.initialYaw ?? PLAYER_CAMERA_DEFAULT_YAW
     let pitch = options.initialPitch ?? PLAYER_CAMERA_DEFAULT_PITCH
     let distance = options.initialDistance ?? PLAYER_CAMERA_DEFAULT_DISTANCE
-    let enabled = true
-    let firstPerson = false
     /** 渲染距离：逐帧平滑逼近逻辑距离（`distance`），消除滚轮跳变 */
     let renderDistance = distance
 
@@ -165,7 +158,6 @@ export const createPlayerControl = (
     const isFocused = (): boolean => focusPoint !== null
 
     element.addEventListener('mousedown', (e: MouseEvent) => {
-        if (!enabled) return
         if (lock !== undefined
             && input.matchesMouseButton('lock_target', e.button)
             && !input.isMouseButtonOverridden(e.button, pointerActions, 'lock_target')) {
@@ -213,14 +205,6 @@ export const createPlayerControl = (
         combat?.onHeavyAttackCancel?.()
     }, {signal})
     window.addEventListener('mouseup', (e: MouseEvent) => {
-        if (!enabled) {
-            orbitButton = undefined
-            leftDownAt = undefined
-            rightDownAt = undefined
-            lightButton = undefined
-            heavyButton = undefined
-            return
-        }
         /* 本次拖拽是否达到点击阈值之外的位移（拖拽视角不触攻击） */
         // 交互物聚焦等操作可在画布上消费本次点击，仍需在此结束蓄力。
         const cancel = e.defaultPrevented || (e.button === orbitButton && dragDist >= PLAYER_CLICK_DRAG_THRESHOLD)
@@ -245,7 +229,7 @@ export const createPlayerControl = (
         }
     }, {signal})
     window.addEventListener('mousemove', (e: MouseEvent) => {
-        if (!enabled || orbitButton === undefined) return
+        if (orbitButton === undefined) return
         const mx = e.movementX
         const my = e.movementY
         dragDist += Math.hypot(mx, my)
@@ -257,7 +241,6 @@ export const createPlayerControl = (
     }, {signal})
 
     element.addEventListener('wheel', (e: WheelEvent) => {
-        if (!enabled || firstPerson) return
         const target = options.getTarget()
         if (target) {
             e.preventDefault()
@@ -277,7 +260,6 @@ export const createPlayerControl = (
     }, {signal})
 
     const readMove = (): void => {
-        if (!enabled) return
         /* 以相机偏航角为移动基准（水平前向 = -sin/-cos，右向 = cos/-sin） */
         const fwdX = -Math.sin(yaw)
         const fwdZ = -Math.cos(yaw)
@@ -349,7 +331,6 @@ export const createPlayerControl = (
     }
 
     const update = (dt: number): void => {
-        if (!enabled) return
         /* 「锁定目标」支持键盘改绑：鼠标绑定在 mousedown 中经 matchesMouseButton 处理，键盘走动作边沿 */
         if (input.wasActionPressed('lock_target')) lock?.onToggle()
         const target = options.getTarget()
@@ -406,18 +387,6 @@ export const createPlayerControl = (
         /* 渲染距离平滑逼近逻辑距离：滚轮 / 聚焦 / 回归改变距离时避免单帧跳变 */
         renderDistance += (distance - renderDistance) * (1 - Math.exp(-PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR * dt))
 
-        if (firstPerson && focusPoint === null) {
-            const eyeY = followTarget.y + PLAYER_FIRST_PERSON_EYE_OFFSET
-            camera.position.set(followTarget.x, eyeY, followTarget.z)
-            const fwdX = -Math.sin(yaw) * Math.cos(pitch)
-            const fwdY = -Math.sin(pitch)
-            const fwdZ = -Math.cos(yaw) * Math.cos(pitch)
-            lookPoint.set(followTarget.x + fwdX, eyeY + fwdY, followTarget.z + fwdZ)
-            if (lockViewBlend > 1e-4) lookPoint.lerp(lastAimPoint, lockViewBlend)
-            camera.lookAt(lookPoint)
-            return
-        }
-
         camera.position.set(
             followTarget.x + renderDistance * Math.sin(yaw) * Math.cos(pitch),
             followTarget.y + renderDistance * Math.sin(pitch),
@@ -432,28 +401,7 @@ export const createPlayerControl = (
         camera.lookAt(lookPoint)
     }
 
-    const setEnabled = (v: boolean): void => {
-        enabled = v
-        if (!v) {
-            orbitButton = undefined
-            leftDownAt = undefined
-            rightDownAt = undefined
-            lightButton = undefined
-            heavyButton = undefined
-        }
-    }
-
-    const setFirstPerson = (v: boolean): void => {
-        firstPerson = v
-        if (v) {
-            focusPoint = null
-            returning = false
-            /* 切入第一人称时将俯仰角拉平，避免沿用第三人称俯视角导致低头看脚 */
-            pitch = Math.max(-0.35, Math.min(0.35, pitch * 0.25))
-        }
-    }
-
-    return {focusTo, isFocused, getYaw: () => yaw, setEnabled, setFirstPerson, move: readMove, update}
+    return {focusTo, isFocused, getYaw: () => yaw, move: readMove, update}
 }
 
 /** 归一化角度到 (-π, π] */

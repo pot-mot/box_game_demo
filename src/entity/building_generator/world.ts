@@ -4,6 +4,7 @@ import type {SharedWorld} from '../../physics/world.ts'
 import {createEmitter, type SourceEventMap} from '../common/types/event_emitter.ts'
 import type {EntityPanelInfo} from '../common/types/entity_info.ts'
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_INDEX, type SurfaceMaterialId} from '../../render/materials/index.ts'
+import {removeSceneGlow, setSceneGlow} from '../../render/lighting.ts'
 import {CHUNK_SIZE, MAX_FILL_BLOCKS, VOXEL_SIZE} from './constants.ts'
 import {chunkCoordOf, chunkKey, chunkLocalOf, getBlock, parseChunkKey, setBlock as writeVoxel, type ChunkStore} from './grid/block_world.ts'
 import {decodeWorldChunks, encodeWorldChunks} from './grid/world_codec.ts'
@@ -72,9 +73,10 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         if (info !== undefined) info.rowText = world.rowText
     }
 
-    /** 依据道具数据重建道具网格（道具数量少，整体重建即可） */
+    /** 依据道具数据重建道具网格（道具数量少，整体重建即可；同步接入场景点光源池提供室内照明与视线引导） */
     const rebuildPropMeshes = (world: BuildingWorld): void => {
         for (const child of [...world.propGroup.children]) {
+            removeSceneGlow(scene, child)
             world.propGroup.remove(child)
             if (child instanceof Group) disposePropMesh(child)
         }
@@ -82,6 +84,8 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
             const mesh = createPropMesh(prop.kind, prop.material, prop.yawQuarter)
             mesh.position.set(prop.position[0], prop.position[1], prop.position[2])
             world.propGroup.add(mesh)
+            if (prop.kind === 'brazier') setSceneGlow(scene, mesh, 'brazier')
+            else if (prop.kind === 'wall_torch' || prop.kind === 'lantern') setSceneGlow(scene, mesh, 'torch')
         }
     }
 
@@ -324,6 +328,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         colliders.get(id)?.dispose()
         colliders.delete(id)
         for (const child of [...world.propGroup.children]) {
+            removeSceneGlow(scene, child)
             if (child instanceof Group) disposePropMesh(child)
         }
         overlays.delete(id)

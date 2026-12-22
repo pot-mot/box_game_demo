@@ -82,6 +82,7 @@ export const setupHealthBars = (
     getAllCharacters: () => readonly CharacterEntity[],
 ): {
     update: (camera: PerspectiveCamera, dt: number) => void
+    dispose: () => void
 } => {
     const bars = new Map<number, BarEntry>()
 
@@ -160,5 +161,15 @@ export const setupHealthBars = (
         }
     }
 
-    return {update}
+    const dispose = (): void => {
+        for (const entry of bars.values()) {
+            scene.remove(entry.sprite)
+            const mat = entry.sprite.material
+            if (mat instanceof SpriteMaterial && mat.map) mat.map.dispose()
+            mat.dispose()
+        }
+        bars.clear()
+    }
+
+    return {update, dispose}
 }

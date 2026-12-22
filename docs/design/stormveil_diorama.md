@@ -15,7 +15,7 @@
 | 核心体验优先级 | 1）屋顶 / 城墙 / 悬崖的立体高低差跑酷；2）破败哥特城堡的压迫感与高处地标远景；3）分岔绕路、锁钥闭环与单向捷径回环。 |
 | 尺度与节奏 | 面向 **10~15 分钟逐步推进、具探索迷失感的中大型城堡**；最小尺寸须完整保底“正门分岔 + 屋顶/城墙立体跑酷 + 中庭 + 锁钥/捷径 + 制高点主殿 + 后山地下出口”。 |
 | 生成哲学 | **完全程序驱动、非纯空白算法盒**：底层由参数化标志性预制结构库（Parametric Prefab Modules）按 3D 拓扑与地势场装配、协商开洞、风化雕琢，保证美术质感与任意合法尺寸适配。 |
-| 展示模式预览 | 新增展示模式子模块 `castle_prefabs`（城堡预制结构图鉴），类物品图鉴集中预览全部预制结构、新增材质与装饰道具，支持线框查看 Socket 与语义锚点。 |
+| 展示模式预览 | 模块化预制体包（`PREFAB_PACKS`）并入展示模式「复杂地形、建筑与预制体（`terrain`）」，支持单独生成、逐块回放与风格图鉴全景；单向门、锁钥门与钥匙、常规/踢落梯、宝箱与可破坏物并入「交互物（`interactables`）」统一实操测试。 |
 | 基座与大世界嵌入 | 自带微缩海崖/多级岩台基座（独立立体沙盘作品），同时声明标准化**对外世界接口（`ExternalPortal`）**——如正门前庭入口与击败主殿 Boss 后穿地底抵达的后方低地出口（可接驳湖区等后续箱庭）。 |
 | 开箱即玩 | 一次生成即包含出生点/赐福、完整双线与跑酷路径、锁钥与单向捷径、预置宝箱战利品、分梯队敌人与 Boss 掉落钥匙、火盆/旗帜视觉引导，无需手工编辑即可进 Play 游玩。 |
 | 依赖方向与红线 | 严格遵循 `AGENTS.md`：`modes/ → composition/ → entity/ → character/ / physics/ / render/ / inventory/`，`entity/` 禁止反向依赖 `composition/`，各具体 `entity` 之间不互引，所有新增存档字段向后兼容。 |
@@ -242,11 +242,9 @@ export interface DioramaRecipe {
 
 为防止 `entity/building_generator/` 反向依赖 `composition/diorama/`，同时让展示模式与箱庭配方共享同一套预制结构定义：
 
-- **预制体素生成与元数据层**落在 `src/entity/building_generator/generators/castle_prefabs/`：
-  - `types.ts`：`CastlePrefabId`、`CastlePrefabSpec`、`CastlePrefabSocket`、`CastlePrefabAnchor`、`CastlePrefabProp`、`CastlePrefabLayout`、`CastlePrefabOpening`（外部协商开洞指令）
-  - `registry.ts`：注册全部 11 类参数化预制结构（每类声明 `minSize / defaultSize / maxSize`、`generateLayout(config, openings)` 与 `write(config, writer, openings)`）
-  - 全部预制结构也支持作为 `BuildingConfig.recipe`（前缀 `castle_<id>`，或经统一 `castle_prefab` 配方入口），从而天然复用 `BuildingGeneratorContext` 的分块贪心渲染、粗 LOD、RLE 存档与近处物理。
-- **箱庭装配层**落在 `src/composition/diorama/recipes/stormveil/`：只通过 `building_generator/types/index.ts` 公开导出的预制布局查询与 `BuildingNode` 装配结构、交互物、敌人与掉落，不直接写体素。
+- **通用复合体素构建层（`src/entity/building_generator/generators/composite/`）**：与主题风格解耦的 `VoxelCanvas`（`canvas.ts`，含 `slopeMask` / `ladderShaftMask`）、双轨真实 3D 体素寻路与自动修路（`navigation.ts`）以及终态装饰表面吸附器（`prop_snapper.ts`：地面 / 尖顶 / 墙面背贴 / 吊顶 0 悬空校验），供史东薇尔及未来任意多风格复合体素建筑复用。
+- **模块化预制体包（`src/entity/building_generator/generators/prefabs/`，如 `prefabs/stormveil/`）**：统一 `PrefabPack` / `PrefabModuleSpec` / `PrefabLayout` 契约按风格包注册（当前内置 `stormveil` 11 类哥特结构，后续扩展新风格只需新增目录并登记新 Pack），并通过 `PREFAB_GENERATORS` 与 `generateSnappedPrefabProps` 确保独立预制体装饰同样严密贴合墙面与地面；火盆 / 壁挂火把 / 灯笼与赐福 / 传送碑均接入 `render/lighting.ts` 的 `LOCAL_LIGHT_LIMIT = 10` 动态点光源池与自发光焰心材质，提供室内照明与视线引导。
+- **箱庭多系统融合装配层（`src/composition/diorama/recipes/stormveil/` + 通用 `progression.ts`）**：融合环崖 FBM `TerrainNode`、环城浮力水域与高空风暴风场 `AreaNode`、统一体素 `BuildingNode`、45° `SlopeBlockNode`、复用 `boxPresetConfig` 的可破坏/燃烧/重石物理刚体 `box`、屋顶拾取 `item` 与全套交互物/角色；在「箱庭游玩（`diorama_play`）」中支持**全局预览 ↔ 第三人称游玩**互斥资产回收切换、3D 连通路径调试叠加及一键导出标准 v23 存档供编辑/游玩模式继续使用。
 
 ### 5.2 11 类史东薇尔参数化预制结构
 
@@ -264,13 +262,15 @@ export interface DioramaRecipe {
 | `boss_citadel` | 制高点王座主殿 | `24×22×22` | 全城最高哥特双尖塔 + 鎏金拱门 + 开阔 Boss 广场 + 王座后地底密道门 | `boss_entry`、`boss_spawn`、`throne_locked_exit` |
 | `undercroft_exit` | 后山地下密道出口 | `14×12×16` | 王座下方石阶向下穿过断崖岩体，通向城堡后方低地露台与世界出口 | `upper_from_throne`、`world_exit_lower` |
 
-### 5.3 展示模式子模块：`castle_prefabs`（城堡预制结构图鉴）
+### 5.3 展示模式整合：`terrain` 与 `interactables`
 
-按 `src/modes/showcase/showcase.md` 规范接入 `SHOWCASE_MODULE_IDS` 与 `SHOWCASE_MODULES`：
-- **布局模式**：
-  - 支持「全景展台（分排陈列全部 11 类预制结构 + 15 种材质柱 + 13 种装饰道具）」与「单模块精览（自由调节当前选中模块的 `seed`、`sizeX / sizeY / sizeZ`、风化度）」两种视角；
+按 `src/modes/showcase/showcase.md` 规范，不另立割裂的箱庭展示模块，而是统一融入既有展示子模块：
+- **`terrain`（复杂地形、建筑与预制体）**：
+  - 支持「单建筑 / 预制体」模式（在 FBM 起伏地形上单独生成任意基础建筑或 `PREFAB_PACKS` 预制结构，支持立即生成与逐块回放，装饰严格表面吸附）与「预制体图鉴」模式（按风格包全景陈列全部预制模块 + 15 种表面材质 + 13 种装饰道具）；
   - 复用 `createCameraControl` + 点击聚焦呼吸环（`focus.ts`）；
-  - 面板提供开关：**显示 Socket 接口线框**（青色=普通口、琥珀=锁钥/单向口、绿色=屋顶跑酷口、紫色=对外世界口）与**显示语义锚点**（赐福 / 敌人 / 宝箱 / Boss）。
+  - 面板提供开关：**显示 Socket 接口线框**（`showcase.terrain.show_sockets`）与**显示语义锚点**（`showcase.terrain.show_anchors`）。
+- **`interactables`（交互物交互效果）**：
+  - 统一纳入单向捷径门、锁钥门与地面钥匙掉落物、常规攀爬梯与可踢落捷径梯（背靠 4m 实心石台）、宝箱与可破坏物，与主游玩链路共用 `buildLadderClimbState` 进行实操演示。
 
 ---
 
@@ -315,14 +315,14 @@ $$\text{sizeX}_{\max} = 176, \quad \text{sizeY}_{\max} = 80, \quad \text{sizeZ}_
    - 根据 `(seed, sizeX, sizeY, sizeZ)` 划分 `3×3 .. 6×6` 零间隙紧密咬合宏格（单格 16..24m），按种子随机选择南/西/东外缘入口，向内生长不规则断崖城堡群落（非死板线性模板）。
    - 标高按单块 45° `slope_block` 可平滑直走的 `tierRise ∈ [4..7]` 逐级平滑分配（树边强制 `|Δtier| <= 1`），动态分配主城门、礼拜堂、高耸双钟塔、庭院、屋顶跑酷区、城墙、暗室、制高点 Boss 主殿与紧邻外缘的后山地下密室出口。
    - 自动识别跨深度空间回环（`depthGap >= 2`）生成单向门 / 踢落捷径梯，按支配关系配对支线与 Boss 锁钥（杜绝死锁），并在相邻高檐屋顶间编织高空跑酷边。
-2. **阶段 B：统一 3D 体素画布与跨区开凿（`voxel_canvas.ts` + `module_writers.ts`）**
-   - 整座城堡在单一 `Uint8Array` 3D 体素画布内写入海崖基座、正门外平庭出生台地（绝不悬空）、后山崖底观景大拱门与各节点破败哥特建筑，并维护 `slopeMask` 与 `ladderShaftMask` 防堵掩码保护斜坡净空与梯井贯通，最后一次刷写至单个分块 `BuildingWorld`（复用贪心网格、224m 粗 LOD、32m 物理分块与 RLE 存档）。
-3. **阶段 C：主路 45° `slope_block` 斜坡 / 梯子修建与自动修路（`voxel_nav.ts`）**
+2. **阶段 B：统一 3D 体素画布与跨区开凿（`composite/canvas.ts` + `stormveil_castle/module_writers.ts`）**
+   - 整座城堡在单一 `Uint8Array` 3D 体素画布内写入海崖基座、正门外平庭出生台地（绝不悬空）、后山崖底观景大拱门与各节点破败哥特建筑（复用 `architecture.ts` 的 `wallShell` 与 `prefabs/stormveil/helpers.ts` 的 `mottlingStone`），并维护 `slopeMask` 与 `ladderShaftMask` 防堵掩码保护斜坡净空与梯井贯通，最后一次刷写至单个分块 `BuildingWorld`（复用贪心网格、224m 粗 LOD、32m 物理分块与 RLE 存档）。
+3. **阶段 C：主路 45° `slope_block` 斜坡 / 梯子修建与自动修路（`composite/navigation.ts`）**
    - 同高差边开凿 `3×4` 穿墙直道（门位自动砌两侧门框与门楣防止绕边偷渡）；跨高差边优先沿主轴铺设精准 45° `slope_block` 斜面块（`yawQuarter ∈ {0, 2}` 与 `entity/slope_block` 几何严格同源，平地直走无需跳跃），大高差/紧凑段或踢落捷径自动落经净空校验的靠墙爬梯；屋顶跑酷边铺设带真实可跳间隙的屋檐木挑板。
 4. **阶段 D：双轨真实 3D 体素寻路校验 + 锁钥进度闭环 + 3D 路径可视化**
    - **步行轨（`walk`）**：直接读取真实 `Uint8Array` 体素 + 实测净空 `slope_block` + 梯子运行全局 3D BFS（`computeWalkReachability`）与独立 A*（`findVoxelPath`），任一节点未达即触发自动修路兜底并二次重验，强制保证 100% 宏节点、Boss 主殿与后山出口**无需跳跃即可步行抵达**。
    - **跑酷轨（`parkour`）**：开放水平 1..3 格、上 0..2 / 下 0..4 格且校验起跳弧线不撞头的跳跃边，验证全部屋顶跑酷线真实可跳通。
-   - **逻辑进度校验**：经 `verifyStormveilReachability` 二次校验单向门与锁钥先后顺序无死锁；所有验证通过的 3D 折线（`VerifiedPathSpec`）同步输出至「箱庭游玩」模式的 3D 连通路径调试叠加层。
+   - **逻辑进度校验**：经通用 `composition/diorama/progression.ts` 的 `verifyDioramaProgression` 二次校验单向门与锁钥先后顺序无死锁；所有验证通过的 3D 折线（`VerifiedPathSpec`）同步输出至「箱庭游玩」模式的 3D 连通路径调试叠加层。
 
 ### 6.3 独立沙盘与大世界嵌合
 
@@ -363,5 +363,5 @@ $$\text{sizeX}_{\max} = 176, \quad \text{sizeY}_{\max} = 80, \quad \text{sizeZ}_
 | **Phase 1** | 哥特材质（8 种）+ 装饰道具（9 种）+ 建筑原语（尖拱/垛口/飞扶壁/尖塔/风化） | 材质/道具/原语单测 + `pnpm type-check` |
 | **Phase 2** | 单向门 + 锁钥门 + 钥匙物品 + 宝箱预置掉落 + 角色死亡掉落 + 梯子（含踢落与攀爬）+ 存档 v23 | 交互物行为单测 + 存档往返单测 + `pnpm type-check` |
 | **Phase 3** | 箱庭 3D AABB 规划 + `slope_block` 节点 + 配方三轴尺寸与 `externalPortals` + 面板尺寸控件 | `plan.test.ts` / `blueprint.test.ts` / `world.test.ts` |
-| **Phase 4** | 11 类史东薇尔参数化预制结构库 + 展示模式 `castle_prefabs` 预览图鉴 | 预制体几何/接口单测 + `modules.test.ts` |
+| **Phase 4** | 模块化预制体包注册表（`generators/prefabs/stormveil/` 11 类结构）并入展示模式 `terrain` 与 `interactables` | 预制体几何/吸附单测 + `modules.test.ts` |
 | **Phase 5** | 类史东薇尔城生成器（`stormveil` 配方，含原型默认种子与多尺寸可达性自检）+ 文档与全量验证 | 多尺寸/多种子可达性单测 + 实体生成集成测试 + `pnpm verify` |

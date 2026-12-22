@@ -24,8 +24,7 @@ import {setupTerrain} from './entity/terrain/common/physics/world.ts'
 import {setupBuildingGenerator} from './entity/building_generator/world.ts'
 import {setupDioramas} from './composition/diorama/world.ts'
 import {setupSlopeBlocks} from './entity/slope_block/physics/world.ts'
-import {setupInteractables} from './entity/interactable/index.ts'
-import {LADDER_CLIMB_SPEED} from './entity/interactable/constants.ts'
+import {buildLadderClimbState, setupInteractables} from './entity/interactable/index.ts'
 import {createItemModel} from './modes/play/inventory_ui/silhouette.ts'
 import {setupItemEntities} from './entity/item/index.ts'
 import {setupHakoniwa} from './modes/play/hakoniwa.ts'
@@ -213,6 +212,36 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         showStartup()
     }
 
+    const clearTransientEffects = (): void => {
+        characterSystem.clearBullets()
+        for (const f of [...fragments.getAll()]) fragments.remove(f.id)
+    }
+
+    const activePlayMode = (): PlayModeController | undefined =>
+        mode === 'diorama_play' ? dioramaPlayMode?.getPlayMode() : playMode
+    const activeHakoniwa = () =>
+        mode === 'diorama_play' ? dioramaPlayMode?.getHakoniwa() : hakoniwa
+
+    /* 导出存档回调（提前声明，供箱庭游玩面板按钮与设置菜单共同复用） */
+    const exportSaveWorld = (): void => {
+        const cached = loadCachedSaveData()
+        const state = collectWorldState(
+            systemsByType,
+            allTerrainSources,
+            mode,
+            camera.position,
+            camera.rotation,
+            cached?.data.modeInfo,
+            ownership,
+        )
+        const currentHakoniwa = activeHakoniwa()
+        if (isPlayLike && currentHakoniwa !== undefined) {
+            state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...currentHakoniwa.getSaveData()}}
+        }
+        cacheSaveData(state)
+        saveWorldToFile(state)
+    }
+
     if (mode === 'edit') {
         editMode = setupEditMode(camera, renderer, scene, systems, allTerrainSources, terrainSource, building, excludeFromBackground, characterSystem, {
             ownership,
@@ -221,16 +250,30 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     } else if (mode === 'play') {
         playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
     } else if (mode === 'diorama_play') {
-        /* 箱庭游玩默认使用戏剧光照凸显哥特城堡氛围 */
+        /* 箱庭游玩默认使用戏剧光照凸显哥特城堡氛围与室内点光源对比 */
         selectLighting(renderer, 'dramatic')
-        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
         dioramaPlayMode = setupDioramaPlayMode({
             scene,
             camera,
             renderer,
             dioramas,
             characterSystem,
-            playMode,
+            createPlaySession: () => {
+                const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
+                sessionPlay.registerInteractionProvider(interactables)
+                sessionPlay.registerInteractionProvider(itemEntities)
+                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera)
+                return {
+                    playMode: sessionPlay,
+                    hakoniwa: sessionHakoniwa,
+                    dispose: () => {
+                        sessionHakoniwa.dispose()
+                        sessionPlay.dispose?.()
+                    },
+                }
+            },
+            clearTransientEffects,
+            onExportSave: exportSaveWorld,
             clearWorld,
             signal: viewportEvents.signal,
         })
@@ -246,39 +289,31 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    const hakoniwa = isPlayLike ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
+    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
     interactables.setHooks({
         onSavePoint: () => {
             const state = collectWorldState(systemsByType, allTerrainSources, mode, camera.position, camera.rotation, undefined, ownership)
-            if (isPlayLike && hakoniwa !== undefined) {
-                state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...hakoniwa.getSaveData()}}
+            const currentHakoniwa = activeHakoniwa()
+            if (isPlayLike && currentHakoniwa !== undefined) {
+                state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...currentHakoniwa.getSaveData()}}
             }
             cacheSaveData(state)
         },
-        onOpenChest: (e) => hakoniwa?.openChest(e),
-        onTeleport: (e) => hakoniwa?.onTeleport(e),
-        hasKey: (keyDefId) => hakoniwa === undefined ? true : hakoniwa.hasKey(keyDefId),
-        consumeKey: (keyDefId) => hakoniwa === undefined ? true : hakoniwa.consumeKey(keyDefId),
+        onOpenChest: (e) => activeHakoniwa()?.openChest(e),
+        onTeleport: (e) => activeHakoniwa()?.onTeleport(e),
+        hasKey: (keyDefId) => {
+            const currentHakoniwa = activeHakoniwa()
+            return currentHakoniwa === undefined ? true : currentHakoniwa.hasKey(keyDefId)
+        },
+        consumeKey: (keyDefId) => {
+            const currentHakoniwa = activeHakoniwa()
+            return currentHakoniwa === undefined ? true : currentHakoniwa.consumeKey(keyDefId)
+        },
         onUseLadder: (e, direction) => {
-            if (e.config.kind !== 'ladder') return
-            const yaw = e.group.rotation.y
-            /* 梯子局部 +Z 指向梯前空间（角色面向 -Z 贴梯攀爬，到达顶部向前 -Z 跨上平台） */
-            const frontX = Math.sin(yaw)
-            const frontZ = Math.cos(yaw)
-            const climbOffset = 0.55
-            const facingYaw = Math.atan2(-frontX, -frontZ)
-            characterSystem.startPlayerLadderClimb({
-                x: e.base.x + frontX * climbOffset,
-                z: e.base.z + frontZ * climbOffset,
-                bottomY: e.base.y,
-                topY: e.base.y + e.config.climbHeight,
-                facingYaw,
-                exitTopX: e.base.x - frontX * 0.9,
-                exitTopZ: e.base.z - frontZ * 0.9,
-                exitBottomX: e.base.x + frontX * 0.9,
-                exitBottomZ: e.base.z + frontZ * 0.9,
-                speed: LADDER_CLIMB_SPEED,
-            }, direction === 'up' ? 'bottom' : 'top')
+            const climb = buildLadderClimbState(e)
+            if (climb !== undefined) {
+                characterSystem.startPlayerLadderClimb(climb, direction === 'up' ? 'bottom' : 'top')
+            }
         },
     })
     characterSystem.setOnCharacterDeath((entity) => {
@@ -302,7 +337,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             if (id !== undefined) interactables.activate(id)
         })
     }
-    if (isPlayLike) {
+    if (mode === 'play') {
         playMode?.registerInteractionProvider(interactables)
         playMode?.registerInteractionProvider(itemEntities)
     }
@@ -392,26 +427,6 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     /* 独立相机读数面板仅用于骨骼动画编辑。 */
     const cameraInfoUpdate = mode === 'bone_edit' ? setupCameraInfo(camera) : undefined
 
-    // --- 存档（保存后立即下载为文件）---
-    const exportSaveWorld = (): void => {
-        const cached = loadCachedSaveData()
-        const state = collectWorldState(
-            systemsByType,
-            allTerrainSources,
-            mode,
-            camera.position,
-            camera.rotation,
-            cached?.data.modeInfo,
-            ownership,
-        )
-        /* play / diorama_play 模式的背包 / 传送点数据并入 modeInfo.play */
-        if (isPlayLike && hakoniwa !== undefined) {
-            state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...hakoniwa.getSaveData()}}
-        }
-        cacheSaveData(state)
-        saveWorldToFile(state)
-    }
-
     /* Ctrl+S 仅编辑模式生效：游玩模式与「Ctrl 单独按下切换持握」冲突，改由右上角菜单手动存档
      * （绑定保留以使 Ctrl+S 组合继续遮蔽浏览器默认保存，但不再触发存档回调）。
      * 展示模式无世界实体、骨骼动画模式走独立资产导入导出，均不注册。 */
@@ -443,7 +458,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     setupSettingsPanel(
         () => openOperationsPanel(mode),
         mode === 'showcase' ? () => showcaseMode?.exit() : mode === 'diorama_play' ? exitToStartup : undefined,
-        isPlayLike ? () => hakoniwa?.teleportToNearestSavePoint() : undefined,
+        isPlayLike ? () => activeHakoniwa()?.teleportToNearestSavePoint() : undefined,
         mode === 'edit' || isPlayLike ? exportSaveWorld : undefined,
         mode === 'edit' || mode === 'showcase' || mode === 'diorama_play' ? preset => selectLighting(renderer, preset) : undefined,
     )
@@ -462,7 +477,9 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         lastTime = time
 
         try {
-            const playSimActive = mode === 'play' || (mode === 'diorama_play' && dioramaPlayMode?.getViewMode() === 'first_person')
+            const currentPlayMode = activePlayMode()
+            const currentHakoniwa = activeHakoniwa()
+            const playSimActive = mode === 'play' || (mode === 'diorama_play' && dioramaPlayMode?.getViewMode() === 'play')
             const simActive = playSimActive || executing
             const pendingSteps = editMode?.execute.pendingSteps() ?? 0
             const stepActive = pendingSteps > 0 && !executing
@@ -470,7 +487,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             if (playSimActive) {
                 /* 固定 1/60 物理步 + 滞后一拍渲染插值：帧间隔只决定本帧步数（0..MAX），
                  * 游戏时间轴（状态机 / 计时器 / 动画）全部按物理步推进 */
-                playMode?.sampleInput()
+                currentPlayMode?.sampleInput()
                 const {steps, alpha} = playClock.advance(delta)
                 for (let s = 0; s < steps; s++) {
                     /* 移动平台先瞬移到位并注册速度，乘客在步进前对齐（避免顶起抖动） */
@@ -482,7 +499,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                     characterSystem.clearEnvironments()
                     for (const sys of systems) { if (sys !== interactables) sys.preSync?.(FIXED_TIME_STEP, simTime) }
                     /* 交互脉冲须早于角色状态机更新，保证同一步生效 */
-                    playMode?.fixedUpdate(FIXED_TIME_STEP)
+                    currentPlayMode?.fixedUpdate(FIXED_TIME_STEP)
                     /* 碰撞体同步需要真实物理位置（不能是插值位置） */
                     characterSystem.syncTrueTransforms()
                     characterSystem.update(FIXED_TIME_STEP)
@@ -557,13 +574,13 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 if (dioramaPlayMode?.getViewMode() === 'overview') {
                     dioramaPlayMode.renderOverview(delta)
                 } else {
-                    playMode?.renderUpdate(delta)
-                    hakoniwa?.updater(delta)
+                    currentPlayMode?.renderUpdate(delta)
+                    currentHakoniwa?.updater(delta)
                 }
             } else {
                 /* play 模式：物理已在固定步循环推进，此处只做渲染侧更新（相机 / HUD） */
-                playMode?.renderUpdate(delta)
-                hakoniwa?.updater(delta)
+                currentPlayMode?.renderUpdate(delta)
+                currentHakoniwa?.updater(delta)
             }
 
             if (mode !== 'showcase') {

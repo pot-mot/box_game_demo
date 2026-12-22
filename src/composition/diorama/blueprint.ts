@@ -9,6 +9,8 @@ import {
     type DioramaBlueprint,
     type DioramaDiagnostic,
     type DioramaNode,
+    type DioramaSizeBounds,
+    type DioramaSizeSpec,
     type PopulationRule,
 } from './types.ts'
 
@@ -189,6 +191,20 @@ export const validateBlueprint = (blueprint: DioramaBlueprint): DioramaDiagnosti
 /** 是否存在阻止生成的错误 */
 export const hasErrors = (diagnostics: readonly DioramaDiagnostic[]): boolean =>
     diagnostics.some(item => item.severity === 'error')
+
+/** 按配方尺寸上下限钳位三轴整数尺寸（配方注册与各具体配方共用） */
+export const clampDioramaSize = (size: DioramaSizeSpec | undefined, bounds: DioramaSizeBounds): DioramaSizeSpec => {
+    const raw = size ?? bounds.defaultSize
+    const clamp = (v: number, min: number, max: number, fallback: number): number => {
+        const n = Number.isFinite(v) ? Math.round(v) : fallback
+        return Math.max(min, Math.min(max, n))
+    }
+    return {
+        sizeX: clamp(raw.sizeX, bounds.min.sizeX, bounds.max.sizeX, bounds.defaultSize.sizeX),
+        sizeY: clamp(raw.sizeY, bounds.min.sizeY, bounds.max.sizeY, bounds.defaultSize.sizeY),
+        sizeZ: clamp(raw.sizeZ, bounds.min.sizeZ, bounds.max.sizeZ, bounds.defaultSize.sizeZ),
+    }
+}
 
 /** 深拷贝蓝图（只含 JSON-safe 数据；用于运行时隔离与存档） */
 export const cloneBlueprint = (blueprint: DioramaBlueprint): DioramaBlueprint =>

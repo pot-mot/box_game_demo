@@ -14,58 +14,71 @@ export {BUILDING_RECIPE_IDS} from '../generators/structures.ts'
 export {generateDungeonLayout} from '../generators/dungeon.ts'
 export type {DungeonLayout, DungeonDoor, DungeonElevator, DungeonSwitch, DungeonSpiral, DungeonAnchor, DungeonDoorKind} from '../generators/dungeon.ts'
 export {
-    CASTLE_PREFAB_IDS,
-    CASTLE_PREFAB_SPECS,
-    CASTLE_PREFAB_RECIPE_PREFIX,
-    castlePrefabRecipeId,
-    parseCastlePrefabRecipeId,
-    findCastlePrefabSpec,
-    findCastlePrefabByRecipe,
-    generateCastlePrefabLayout,
-} from '../generators/castle_prefabs/index.ts'
-export type {
-    CastleAnchorKind,
-    CastlePrefabAnchor,
-    CastlePrefabId,
-    CastlePrefabLayout,
-    CastlePrefabProp,
-    CastlePrefabSize,
-    CastlePrefabSocket,
-    CastlePrefabSpec,
-    CastleSocketDir,
-    CastleSocketKind,
-} from '../generators/castle_prefabs/index.ts'
-export {
-    buildStormveilComposite,
     computeWalkReachability,
     createVoxelCanvas,
     findVoxelPath,
-    generateStormveilCompositeLayout,
+    propAttachmentModeOf,
+    snapPropsToSurfaces,
+    verifyPropAttachment,
     verifySlopeEdges,
-} from '../generators/stormveil_castle/index.ts'
+} from '../generators/composite/index.ts'
 export type {
-    CastleDoorPlacementKind,
-    CastleSpawnRole,
-    ExternalPortalSpec,
-    MacroCastleEdge,
-    MacroCastleNode,
+    DoorPlacementKind,
     NavTrack,
-    PlacedBonfireSpec,
-    PlacedBreakableSpec,
-    PlacedCharacterSpec,
-    PlacedChestSpec,
     PlacedDoorSpec,
     PlacedElevatorSpec,
     PlacedLadderSpec,
     PlacedPropSpec,
     PlacedSlopeSpec,
-    PlacedTeleportSpec,
-    StormveilCompositeLayout,
+    PropAttachmentMode,
+    SocketDir,
     Vec3Tuple,
     VerifiedPathCategory,
     VerifiedPathSpec,
     VoxelCanvas,
     WalkReachabilityField,
+} from '../generators/composite/index.ts'
+export {
+    ALL_PREFAB_SPECS,
+    PREFAB_GENERATORS,
+    PREFAB_PACKS,
+    STORMVEIL_PREFAB_IDS,
+    STORMVEIL_PREFAB_PACK,
+    findPrefabPack,
+    findPrefabSpecByRecipe,
+    generatePrefabLayout,
+    generateSnappedPrefabProps,
+    writePrefab,
+} from '../generators/prefabs/index.ts'
+export type {
+    PrefabAnchor,
+    PrefabAnchorKind,
+    PrefabCategory,
+    PrefabLayout,
+    PrefabModuleSpec,
+    PrefabPack,
+    PrefabSize,
+    PrefabSocket,
+    PrefabSocketKind,
+    StormveilPrefabId,
+} from '../generators/prefabs/index.ts'
+export {
+    buildStormveilComposite,
+    generateStormveilCompositeLayout,
+} from '../generators/stormveil_castle/index.ts'
+export type {
+    CastleSpawnRole,
+    ExternalPortalSpec,
+    MacroCastleEdge,
+    MacroCastleNode,
+    PlacedBonfireSpec,
+    PlacedBreakableSpec,
+    PlacedCharacterSpec,
+    PlacedChestSpec,
+    PlacedPhysicsBoxSpec,
+    PlacedPickupItemSpec,
+    PlacedTeleportSpec,
+    StormveilCompositeLayout,
 } from '../generators/stormveil_castle/index.ts'
 
 export type {BuildingConfig} from '../validation.ts'

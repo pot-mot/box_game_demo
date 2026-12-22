@@ -1,6 +1,66 @@
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
 import type {BlockWriter} from './structures.ts'
 
+/** 填充轴对齐实心长方体（含端点，局部坐标） */
+export const fillBox = (
+    writer: BlockWriter,
+    x0: number, y0: number, z0: number,
+    x1: number, y1: number, z1: number,
+    material: SurfaceMaterialId,
+): void => {
+    const minX = Math.min(x0, x1)
+    const maxX = Math.max(x0, x1)
+    const minY = Math.min(y0, y1)
+    const maxY = Math.max(y0, y1)
+    const minZ = Math.min(z0, z1)
+    const maxZ = Math.max(z0, z1)
+    for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) writer.set(x, y, z, material)
+        }
+    }
+}
+
+/** 挖空轴对齐长方体（含端点，局部坐标） */
+export const clearBox = (
+    writer: BlockWriter,
+    x0: number, y0: number, z0: number,
+    x1: number, y1: number, z1: number,
+): void => {
+    const minX = Math.min(x0, x1)
+    const maxX = Math.max(x0, x1)
+    const minY = Math.min(y0, y1)
+    const maxY = Math.max(y0, y1)
+    const minZ = Math.min(z0, z1)
+    const maxZ = Math.max(z0, z1)
+    for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) writer.clear(x, y, z)
+        }
+    }
+}
+
+/** 建造中空墙体围合（不含地板/屋顶；可选底/顶缘装饰材质） */
+export const wallShell = (
+    writer: BlockWriter,
+    x0: number, y0: number, z0: number,
+    x1: number, y1: number, z1: number,
+    material: SurfaceMaterialId,
+    trimMaterial?: SurfaceMaterialId,
+): void => {
+    for (let y = y0; y <= y1; y++) {
+        const mat = trimMaterial !== undefined && (y === y0 || y === y1) ? trimMaterial : material
+        for (let x = x0; x <= x1; x++) {
+            writer.set(x, y, z0, mat)
+            writer.set(x, y, z1, mat)
+        }
+        for (let z = z0; z <= z1; z++) {
+            writer.set(x0, y, z, mat)
+            writer.set(x1, y, z, mat)
+        }
+    }
+}
+
 /** 把局部 (x,z) 绕原点顺时针旋转 q*90° */
 export const rotateQuarter = (x: number, z: number, q: number): [number, number] => {
     const k = ((q % 4) + 4) % 4
