@@ -6,7 +6,6 @@ import {categoryCollisionGroups} from './collision_category.ts'
 import {
     BUILDING_COLLISION_GROUP,
     BUILDING_COLLISION_MASK,
-    CAMERA_COLLISION_MIN_DISTANCE,
     CAMERA_COLLISION_PROBE_RADIUS,
     DEFAULT_COLLISION_GROUP,
     DEFAULT_COLLISION_MASK,
@@ -103,8 +102,58 @@ describe('第三人称镜头球扫防穿模（createCameraCollisionResolver）',
 
         /* 向外 (+Z) 看：不误夹紧 */
         expect(resolve(0, 2, 0, 0, 0, 1, 6)).toBeCloseTo(6, 5)
-        /* 向墙内 (-Z) 看：夹紧到最小保留距离 */
-        expect(resolve(0, 2, 0, 0, 0, -1, 6)).toBeCloseTo(CAMERA_COLLISION_MIN_DISTANCE, 5)
+        /* 向墙内 (-Z) 看：严格返回无穿模距离 0（不外扩把镜头推进墙后） */
+        expect(resolve(0, 2, 0, 0, 0, -1, 6)).toBeCloseTo(0, 5)
+    })
+
+    it('角色贴近 trimesh 墙面时平行/微斜方向不因 toi=0 噪声而把镜头拉进角色体内', () => {
+        const shared = createSharedWorld()
+        const resolve = createCameraCollisionResolver(shared)
+
+        /* 模拟建筑 trimesh 墙面位于 z = -0.125（人形胶囊半径贴墙，小于探测球 0.20） */
+        const verts = new Float32Array([-4, -1, -0.125, 4, -1, -0.125, 4, 5, -0.125, -4, 5, -0.125])
+        const indices = new Uint32Array([0, 1, 2, 0, 2, 3])
+        const wallBody = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+        shared.world.createCollider(
+            RAPIER.ColliderDesc.trimesh(verts, indices)
+                .setCollisionGroups(categoryCollisionGroups(BUILDING_COLLISION_GROUP, BUILDING_COLLISION_MASK, 'building')),
+            wallBody,
+        )
+        shared.world.step()
+
+        /* 平行墙面 (+X)：不误报 toi=0 */
+        expect(resolve(0, 2, 0, 1, 0, 0, 6)).toBeCloseTo(6, 5)
+        /* 微斜指向墙面（5°）：按射线命中减探测球半径，不瞬间归零 */
+        const angle = (5 * Math.PI) / 180
+        const expected = 0.125 / Math.sin(angle) - CAMERA_COLLISION_PROBE_RADIUS
+        expect(resolve(0, 2, 0, Math.cos(angle), 0, -Math.sin(angle), 6)).toBeCloseTo(expected, 2)
+        /* 正对墙面 (-Z)：仍严格返回 0 */
+        expect(resolve(0, 2, 0, 0, 0, -1, 6)).toBeCloseTo(0, 5)
+    })
+
+    it('角色穿过双方块狭缝时（缝宽小于探测球直径但视线无遮挡）不会把镜头卡进角色体内', () => {
+        const shared = createSharedWorld()
+        const resolve = createCameraCollisionResolver(shared)
+
+        /* 两个方块在 x = ±0.5，半宽 0.35 → 中间缝隙宽 0.30m（人形 0.25m 可通过，探测球 0.40m 会擦边） */
+        const leftBody = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(-0.5, 1, 0))
+        shared.world.createCollider(
+            RAPIER.ColliderDesc.cuboid(0.35, 1, 0.35)
+                .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'box')),
+            leftBody,
+        )
+        const rightBody = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0.5, 1, 0))
+        shared.world.createCollider(
+            RAPIER.ColliderDesc.cuboid(0.35, 1, 0.35)
+                .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'box')),
+            rightBody,
+        )
+        shared.world.step()
+
+        /* 站在狭缝正中或刚准备进入狭缝（castShape 命中约 0.02m）且中心视线穿过狭缝无遮挡 → 保持完整距离 */
+        expect(resolve(0, 1, 0, 0, 0.5, 0.866, 6)).toBeCloseTo(6, 5)
+        expect(resolve(0, 1, -0.5, 0, 0.5, 0.866, 6)).toBeCloseTo(6, 5)
+        expect(resolve(-0.05, 1, -0.5, 0.1, 0.5, 0.86, 6)).toBeCloseTo(6, 5)
     })
 
     it('向下俯视地面时镜头停在地面上方并保留探测球余量', () => {

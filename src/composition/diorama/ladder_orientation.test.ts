@@ -9,7 +9,9 @@ import {setupSlopeBlocks} from '../../entity/slope_block/physics/world.ts'
 import {setupCharacterEntities} from '../../entity/character/physics/world.ts'
 import {setupDioramas} from './world.ts'
 import {createStormveilBlueprint, solveStormveilCompositeLayout} from './recipes/stormveil/index.ts'
-import {STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS} from './recipes/stormveil/constants.ts'
+import {STORMVEIL_SIZE_BOUNDS} from './recipes/stormveil/constants.ts'
+
+const TEST_SEED = 20260501
 
 describe('箱庭梯子朝向与净空回归', () => {
     beforeAll(async () => {
@@ -26,8 +28,8 @@ describe('箱庭梯子朝向与净空回归', () => {
         const character = setupCharacterEntities(scene, shared)
         const dioramas = setupDioramas(scene, {building, ownership, interactable, slopeBlock, character})
 
-        const bp = createStormveilBlueprint(STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS.min)
-        const layout = solveStormveilCompositeLayout(STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS.min)
+        const bp = createStormveilBlueprint(TEST_SEED, STORMVEIL_SIZE_BOUNDS.min)
+        const layout = solveStormveilCompositeLayout(TEST_SEED, STORMVEIL_SIZE_BOUNDS.min)
         dioramas.add(bp, 0, 0, 0, 0)
 
         const ladders = interactable.getAll().filter(e => e.config.kind === 'ladder')

@@ -2,7 +2,7 @@ import {reactive} from 'vue'
 import type {PerspectiveCamera, Scene, WebGLRenderer} from 'three'
 import type {DioramaContext, DioramaSizeSpec} from '../../composition/diorama/types.ts'
 import {createDioramaBlueprint, DIORAMA_RECIPE_IDS, findDioramaRecipe} from '../../composition/diorama/recipes/index.ts'
-import {STORMVEIL_PLAYER_CONFIG, STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS} from '../../composition/diorama/recipes/stormveil/constants.ts'
+import {STORMVEIL_PLAYER_CONFIG, STORMVEIL_SIZE_BOUNDS} from '../../composition/diorama/recipes/stormveil/constants.ts'
 import type {VerifiedPathSpec} from '../../entity/building_generator/types/index.ts'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
@@ -12,6 +12,7 @@ import type {PlayModeController} from '../play/index.ts'
 import type {HakoniwaSystems} from '../play/hakoniwa.ts'
 import DioramaPlayPanel, {type DioramaPlayViewMode, type DioramaRecipeOption} from './DioramaPlayPanel.vue'
 import {createVerifiedPathOverlay, type VerifiedPathOverlay} from './path_overlay.ts'
+import {parseStrictInt} from './validation.ts'
 
 const OVERVIEW_MAX_DISTANCE = 260
 const OVERVIEW_INITIAL_YAW = 0.48
@@ -89,8 +90,9 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         clearWorld,
         signal,
     } = options
+    const randomSeed = (): number => (Math.floor(Math.random() * 0x7fffffff) + 1) >>> 0
     const initialRecipeId = options.initialRecipeId ?? 'stormveil'
-    const initialSeed = options.initialSeed ?? STORMVEIL_PROTOTYPE_SEED
+    const initialSeed = options.initialSeed ?? randomSeed()
     const initialBounds = findDioramaRecipe(initialRecipeId)?.sizeBounds ?? STORMVEIL_SIZE_BOUNDS
     const initialSize = options.initialSize ?? initialBounds.defaultSize
 
@@ -202,24 +204,24 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         }
     }
 
-    const parseRequestedSize = (recipeId: string): DioramaSizeSpec | undefined => {
+    const parseRequestedSize = (recipeId: string): DioramaSizeSpec | undefined | null => {
         const bounds = findDioramaRecipe(recipeId)?.sizeBounds
         if (bounds === undefined) return undefined
-        const sx = Number.parseInt(state.sizeX, 10)
-        const sy = Number.parseInt(state.sizeY, 10)
-        const sz = Number.parseInt(state.sizeZ, 10)
-        return {
-            sizeX: Number.isFinite(sx) ? sx : bounds.defaultSize.sizeX,
-            sizeY: Number.isFinite(sy) ? sy : bounds.defaultSize.sizeY,
-            sizeZ: Number.isFinite(sz) ? sz : bounds.defaultSize.sizeZ,
-        }
+        const sx = parseStrictInt(state.sizeX)
+        const sy = parseStrictInt(state.sizeY)
+        const sz = parseStrictInt(state.sizeZ)
+        if (sx === undefined || sy === undefined || sz === undefined) return null
+        return {sizeX: sx, sizeY: sy, sizeZ: sz}
     }
 
     const regenerate = (params?: {recipeId?: string; seed?: number; size?: DioramaSizeSpec}): void => {
         const recipeId = params?.recipeId ?? state.recipeId
-        const parsedSeed = Number.parseInt(state.seed, 10)
-        const seed = params?.seed ?? (Number.isFinite(parsedSeed) ? parsedSeed : STORMVEIL_PROTOTYPE_SEED)
-        const requestedSize = params?.size ?? parseRequestedSize(recipeId)
+        const seed = params?.seed !== undefined
+            ? (Number.isSafeInteger(params.seed) ? params.seed : undefined)
+            : parseStrictInt(state.seed)
+        if (seed === undefined) return
+        const requestedSize = params?.size !== undefined ? params.size : parseRequestedSize(recipeId)
+        if (requestedSize === null) return
         const blueprint = createDioramaBlueprint(recipeId, seed, requestedSize)
         if (blueprint === undefined) return
 
@@ -280,7 +282,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     }
 
     const onRandomRegenerate = (): void => {
-        const nextSeed = (Math.floor(Math.random() * 0x7fffffff) + 1) >>> 0
+        const nextSeed = randomSeed()
         state.seed = String(nextSeed)
         regenerate({seed: nextSeed})
     }

@@ -23,13 +23,14 @@ import {canMaterialize, solveDioramaPlan} from '../../plan.ts'
 import {verifyDioramaProgression} from '../../progression.ts'
 import {createDioramaBlueprint} from '../index.ts'
 import {
-    STORMVEIL_PROTOTYPE_SEED,
     STORMVEIL_SIZE_BOUNDS,
     buildStormveilProgressionGraph,
     createStormveilBlueprint,
     getStormveilVerifiedPaths,
     solveStormveilCompositeLayout,
 } from './index.ts'
+
+const TEST_SEED = 20260501
 
 describe('类史东薇尔城箱庭生成器', () => {
     beforeAll(async () => {
@@ -45,7 +46,7 @@ describe('类史东薇尔城箱庭生成器', () => {
             {label: 'max', size: STORMVEIL_SIZE_BOUNDS.max, expectSize: STORMVEIL_SIZE_BOUNDS.max},
         ]
         for (const item of cases) {
-            const bp = createDioramaBlueprint('stormveil', STORMVEIL_PROTOTYPE_SEED, item.size)
+            const bp = createDioramaBlueprint('stormveil', TEST_SEED, item.size)
             expect(bp).toBeDefined()
             expect(bp!.size).toEqual(item.expectSize)
             const validation = validateBlueprint(bp!)
@@ -54,7 +55,7 @@ describe('类史东薇尔城箱庭生成器', () => {
             expect(canMaterialize(plan), `${item.label} plan: ${JSON.stringify(plan.diagnostics)}`).toBe(true)
             expect(plan.diagnostics.filter(d => d.severity === 'error')).toEqual([])
 
-            const layout = solveStormveilCompositeLayout(STORMVEIL_PROTOTYPE_SEED, bp!.size!)
+            const layout = solveStormveilCompositeLayout(TEST_SEED, bp!.size!)
             expect(layout.connectivity.bossWalkReachable).toBe(true)
             expect(layout.connectivity.exitWalkReachable).toBe(true)
             expect(layout.connectivity.walkReachableCount).toBe(layout.connectivity.totalNodes)
@@ -64,7 +65,7 @@ describe('类史东薇尔城箱庭生成器', () => {
             expect(reach.goalReachable).toBe(true)
             expect(reach.exitReachable).toBe(true)
 
-            const paths = getStormveilVerifiedPaths(STORMVEIL_PROTOTYPE_SEED, bp!.size!)
+            const paths = getStormveilVerifiedPaths(TEST_SEED, bp!.size!)
             expect(paths.length).toBeGreaterThan(0)
         }
     })
@@ -114,7 +115,7 @@ describe('类史东薇尔城箱庭生成器', () => {
         const slopeBlock = setupSlopeBlocks(scene, shared)
         const dioramas = setupDioramas(scene, {terrain, area, box, item, building, ownership, interactable, slopeBlock})
 
-        const bp = createStormveilBlueprint(STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS.min)
+        const bp = createStormveilBlueprint(TEST_SEED, STORMVEIL_SIZE_BOUNDS.min)
         const entity = dioramas.add(bp, 0, 0, 0)
         expect(entity.diagnostics.filter(d => d.severity === 'error')).toEqual([])
         expect(terrain.getAll().length).toBe(1)

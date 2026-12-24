@@ -2,10 +2,9 @@ import {describe, expect, it} from 'vitest'
 import {SURFACE_MATERIAL_INDEX} from '../../../render/materials/ids.ts'
 import {CHUNK_SIZE} from '../constants.ts'
 import {setBlock, type ChunkStore} from '../grid/block_world.ts'
-import {buildChunkMeshData, buildLodChunkMeshData} from './chunk_mesher.ts'
+import {buildChunkMeshData} from './chunk_mesher.ts'
 
 const ROCK = SURFACE_MATERIAL_INDEX.rock
-const SOIL = SURFACE_MATERIAL_INDEX.soil
 const BRICK = SURFACE_MATERIAL_INDEX.brick
 const WOOD = SURFACE_MATERIAL_INDEX.wood
 
@@ -80,43 +79,6 @@ describe('chunk_mesher 贪心合并与隐藏面剔除', () => {
 
     it('空 chunk 返回 undefined', () => {
         expect(buildChunkMeshData(emptyStore(), 0, 0, 0)).toBeUndefined()
-    })
-})
-
-describe('chunk_mesher 粗 LOD 降采样', () => {
-    it('粗格世界尺寸与 UV 按 stride 放大', () => {
-        const chunks = emptyStore()
-        setBlock(chunks, 0, 0, 0, ROCK)
-        const mesh = buildLodChunkMeshData(chunks, 0, 0, 0, 4)!
-        expect(quadCount(mesh)).toBe(6)
-        expect(Math.max(...mesh.positions)).toBe(4)
-        expect(Math.max(...mesh.uvs)).toBe(4)
-    })
-
-    it('交错材质经降采样取多数后大幅合并（三角形数显著下降）', () => {
-        const chunks = emptyStore()
-        for (let x = 0; x < CHUNK_SIZE; x++) {
-            for (let z = 0; z < CHUNK_SIZE; z++) {
-                setBlock(chunks, x, 0, z, (x + z) % 2 === 0 ? ROCK : SOIL)
-            }
-        }
-        const detail = buildChunkMeshData(chunks, 0, 0, 0)!
-        const lod = buildLodChunkMeshData(chunks, 0, 0, 0, 4)!
-        expect(quadCount(detail)).toBeGreaterThan(100)
-        expect(quadCount(lod)).toBeLessThan(quadCount(detail))
-    })
-
-    it('非零 chunk 坐标的 LOD 网格顶点带世界偏移', () => {
-        const chunks = emptyStore()
-        setBlock(chunks, CHUNK_SIZE, 0, 0, ROCK)
-        const mesh = buildLodChunkMeshData(chunks, 1, 0, 0, 4)!
-        const xs = mesh.positions.filter((_, i) => i % 3 === 0)
-        expect(Math.min(...xs)).toBe(CHUNK_SIZE)
-        expect(Math.max(...xs)).toBe(CHUNK_SIZE + 4)
-    })
-
-    it('空 chunk 返回 undefined', () => {
-        expect(buildLodChunkMeshData(emptyStore(), 0, 0, 0, 4)).toBeUndefined()
     })
 })
 

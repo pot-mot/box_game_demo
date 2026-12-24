@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import {collisionCategoryMask, collisionCategoryOf, matchesCategoryMask} from './collision_category.ts'
-import {CAMERA_COLLISION_MIN_DISTANCE, CAMERA_COLLISION_PROBE_RADIUS} from './constants.ts'
+import {CAMERA_COLLISION_PROBE_RADIUS} from './constants.ts'
 import type {SharedWorld} from './world.ts'
 
 /** 第三人称镜头障碍探测函数：返回从 pivot 沿单位方向 dir 的安全最大距离 */
@@ -17,8 +17,6 @@ export type CameraDistanceResolver = (
 export interface CameraCollisionOptions {
     /** 探测球半径（米），默认 CAMERA_COLLISION_PROBE_RADIUS */
     readonly probeRadius?: number
-    /** 命中障碍时保留的最小镜头距离（米），默认 CAMERA_COLLISION_MIN_DISTANCE */
-    readonly minDistance?: number
 }
 
 /** 阻挡第三人称镜头的物理类别（排除角色、碎片、水域、掉落物与各类传感器） */
@@ -37,19 +35,22 @@ const isCameraObstacle = (collider: RAPIER.Collider): boolean => {
 
 /**
  * 创建零分配的第三人称镜头球扫防穿模解析器：
- * - 使用 `castShape(Ball)` 避免近平面四角贴墙穿模；
- * - 设 `stopAtPenetration = false`，防止角色贴墙向外看时因探测球略大于胶囊而被误判为 toi=0。
+ * - 使用纯 `castShape(Ball)` 避免近平面四角与斜角贴墙穿模，返回真实无穿模距离（不做最小距离外扩）；
+ * - 设 `stopAtPenetration = false`，防止角色贴墙向外看时因探测球略微大于胶囊而被误判为 toi=0；
+ * - 当 `toi <= probeRadius`（探测球在角色身体附近即擦到障碍，常见于贴墙 trimesh/cuboid 法线浮点噪声
+ *   或角色穿过宽度介于胶囊直径与探测球直径之间的双块狭缝），退回一次中心射线复核：
+ *   未命中返回 `maxDistance`，命中返回 `max(0, rayToi - probeRadius)`，避免镜头突然卡进角色模型。
  */
 export const createCameraCollisionResolver = (
     shared: SharedWorld,
     options: CameraCollisionOptions = {},
 ): CameraDistanceResolver => {
     const probeRadius = Math.max(0.01, options.probeRadius ?? CAMERA_COLLISION_PROBE_RADIUS)
-    const minDistance = Math.max(0, options.minDistance ?? CAMERA_COLLISION_MIN_DISTANCE)
     const probeShape = new RAPIER.Ball(probeRadius)
+    const fallbackRay = new RAPIER.Ray({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1})
 
     return (pivotX, pivotY, pivotZ, dirX, dirY, dirZ, maxDistance) => {
-        if (maxDistance <= minDistance) return Math.max(0, maxDistance)
+        if (maxDistance <= 0) return 0
         const dirLen = Math.hypot(dirX, dirY, dirZ)
         if (dirLen <= 1e-6) return maxDistance
         _shapePos.x = pivotX
@@ -73,6 +74,26 @@ export const createCameraCollisionResolver = (
             isCameraObstacle,
         )
         if (hit === null) return maxDistance
-        return Math.max(minDistance, Math.min(maxDistance, hit.time_of_impact))
+        if (hit.time_of_impact > probeRadius) {
+            return Math.max(0, Math.min(maxDistance, hit.time_of_impact))
+        }
+        fallbackRay.origin.x = pivotX
+        fallbackRay.origin.y = pivotY
+        fallbackRay.origin.z = pivotZ
+        fallbackRay.dir.x = _shapeVel.x
+        fallbackRay.dir.y = _shapeVel.y
+        fallbackRay.dir.z = _shapeVel.z
+        const rayHit = shared.world.castRay(
+            fallbackRay,
+            maxDistance,
+            true,
+            RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+            undefined,
+            undefined,
+            undefined,
+            isCameraObstacle,
+        )
+        if (rayHit === null) return maxDistance
+        return Math.max(0, Math.min(maxDistance, rayHit.timeOfImpact - probeRadius))
     }
 }

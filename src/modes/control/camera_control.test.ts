@@ -2,6 +2,8 @@ import {describe, it, expect, beforeEach, afterEach} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
 import {createInputRegistry} from '../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
+import {MOVE_STEP} from '../constants.ts'
+import {FREE_FLIGHT_ACCEL_DURATION, FREE_FLIGHT_MAX_SPEED_MULTIPLIER} from './constants.ts'
 import {createCameraControl} from './camera_control.ts'
 
 describe('纯摄像机：setOrientation / 缩放门控', () => {
@@ -59,5 +61,30 @@ describe('纯摄像机：setOrientation / 缩放门控', () => {
         control.setFollow(follow)
         for (let i = 0; i < 120; i++) control.update(1 / 60)
         expect(control.target.distanceTo(follow)).toBeLessThan(0.1)
+    })
+
+    it('自由浏览持续移动时速度从 1× 平滑加速至 4× 封顶，松开后重置', () => {
+        const {control} = make()
+        window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyW'}))
+
+        const startZ = control.target.z
+        control.update(0)
+        const firstStep = startZ - control.target.z
+        expect(firstStep).toBeCloseTo(MOVE_STEP, 5)
+
+        /* 持续按住达到加速时长后达到 4× 封顶 */
+        control.update(FREE_FLIGHT_ACCEL_DURATION)
+        const beforeCap = control.target.z
+        control.update(FREE_FLIGHT_ACCEL_DURATION)
+        const cappedStep = beforeCap - control.target.z
+        expect(cappedStep).toBeCloseTo(MOVE_STEP * FREE_FLIGHT_MAX_SPEED_MULTIPLIER, 5)
+
+        /* 松开后重置回 1× */
+        window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyW'}))
+        control.update(1 / 60)
+        window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyW'}))
+        const resetZ = control.target.z
+        control.update(0)
+        expect(resetZ - control.target.z).toBeCloseTo(MOVE_STEP, 5)
     })
 })

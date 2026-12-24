@@ -1,4 +1,5 @@
-import {describe, it, expect, beforeAll} from 'vitest'
+import {describe, it, expect, beforeAll, vi} from 'vitest'
+import {nextTick} from 'vue'
 import {PerspectiveCamera, Scene, type WebGLRenderer} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
@@ -124,5 +125,105 @@ describe('箱庭游玩模式（diorama_play）', () => {
         mode.dispose()
         expect(playDisposed).toBe(3)
         expect(scene.getObjectByName('diorama_verified_paths')).toBeUndefined()
+    })
+
+    it('未显式传入 initialSeed 时每次进入自动抽取随机种子，显式传入时保持确定性', async () => {
+        createInputRegistry()
+        const createRig = () => {
+            const scene = new Scene()
+            const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 500)
+            const domElement = document.createElement('canvas')
+            const renderer = {domElement} as unknown as WebGLRenderer
+            const shared = createSharedWorld()
+            const ownership = createOwnershipStore()
+            const building = setupBuildingGenerator(scene, shared)
+            const interactable = setupInteractables(scene, shared)
+            const slopeBlock = setupSlopeBlocks(scene, shared)
+            const character = setupCharacterEntities(scene, shared)
+            const dioramas = setupDioramas(scene, {building, ownership, interactable, slopeBlock, character})
+            const clearWorld = (): void => {
+                for (const d of [...dioramas.getAll()]) dioramas.removeCascade(d.id)
+                for (const c of [...character.getAll()]) character.remove(c.state.identity.id)
+                ownership.clear()
+            }
+            return {scene, camera, renderer, dioramas, character, clearWorld}
+        }
+
+        const rig = createRig()
+        const randomSpy = vi.spyOn(Math, 'random').mockReturnValueOnce(0.25).mockReturnValueOnce(0.75)
+        try {
+            const modeA = setupDioramaPlayMode({
+                ...rig,
+                characterSystem: rig.character,
+                createPlaySession: () => ({
+                    playMode: {sampleInput: () => {}, fixedUpdate: () => {}, renderUpdate: () => {}, registerInteractionProvider: () => {}},
+                    dispose: () => {},
+                }),
+                clearWorld: rig.clearWorld,
+                initialSize: STORMVEIL_SIZE_BOUNDS.min,
+            })
+            const seedA = rig.dioramas.getAll()[0].blueprint.seed
+            modeA.dispose()
+
+            const modeB = setupDioramaPlayMode({
+                ...rig,
+                characterSystem: rig.character,
+                createPlaySession: () => ({
+                    playMode: {sampleInput: () => {}, fixedUpdate: () => {}, renderUpdate: () => {}, registerInteractionProvider: () => {}},
+                    dispose: () => {},
+                }),
+                clearWorld: rig.clearWorld,
+                initialSize: STORMVEIL_SIZE_BOUNDS.min,
+            })
+            const seedB = rig.dioramas.getAll()[0].blueprint.seed
+            modeB.dispose()
+
+            expect(seedA).not.toBe(seedB)
+
+            const modeFixed = setupDioramaPlayMode({
+                ...rig,
+                characterSystem: rig.character,
+                createPlaySession: () => ({
+                    playMode: {sampleInput: () => {}, fixedUpdate: () => {}, renderUpdate: () => {}, registerInteractionProvider: () => {}},
+                    dispose: () => {},
+                }),
+                clearWorld: rig.clearWorld,
+                initialSeed: 12345,
+                initialSize: STORMVEIL_SIZE_BOUNDS.min,
+            })
+            expect(rig.dioramas.getAll()[0].blueprint.seed).toBe(12345)
+            /* 无效种子输入不回退默认也不触发随机重生 */
+            modeFixed.regenerate({seed: Number.NaN})
+            expect(rig.dioramas.getAll()[0].blueprint.seed).toBe(12345)
+
+            /* 面板输入无效种子或尺寸时显示提示并禁用重新生成按钮 */
+            document.querySelector<HTMLButtonElement>('#diorama-play-toggle-config')!.click()
+            await nextTick()
+            const seedInput = document.querySelector<HTMLInputElement>('#diorama-play-seed')!
+            const sizeXInput = document.querySelector<HTMLInputElement>('#diorama-play-size-x')!
+            const submitBtn = document.querySelector<HTMLButtonElement>('#diorama-play-regenerate')!
+
+            seedInput.value = ''
+            seedInput.dispatchEvent(new Event('input'))
+            await nextTick()
+            expect(document.querySelector('#diorama-play-error')?.textContent?.trim()).toBe('请输入有效的整数种子')
+            expect(submitBtn.disabled).toBe(true)
+
+            seedInput.value = '12345'
+            seedInput.dispatchEvent(new Event('input'))
+            await nextTick()
+            expect(document.querySelector('#diorama-play-error')).toBeNull()
+            expect(submitBtn.disabled).toBe(false)
+
+            sizeXInput.value = '12.5'
+            sizeXInput.dispatchEvent(new Event('input'))
+            await nextTick()
+            expect(document.querySelector('#diorama-play-error')?.textContent?.trim()).toBe('请输入有效的整数尺寸（X / Y / Z）')
+            expect(submitBtn.disabled).toBe(true)
+
+            modeFixed.dispose()
+        } finally {
+            randomSpy.mockRestore()
+        }
     })
 })

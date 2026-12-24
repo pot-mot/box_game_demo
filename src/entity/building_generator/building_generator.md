@@ -7,7 +7,7 @@
 ## 约定
 
 - 以「建筑世界」为实体、内部承载数万体素 block：数据为稀疏 `Map<chunkKey, Uint8Array>`（0=空，1..7 = `render/materials/` 的材质索引）。
-- 渲染按 `CHUNK_SIZE³` 分块做**贪心网格合并**（同材质矩形面合并，UV 以格展开配合可平铺纹理），每 chunk 一个 `Mesh` + 按材质分组的共享材质单例（draw call = chunk 内材质数）；两级绘制（近处全细节、中距离按 `LOD_STRIDE` 降采样为粗 LOD）、超出 `LOD_CHUNK_RADIUS + 滞回` 距离卸载（只释放 GPU 几何、保留体素数据）；近处 chunk 合并为 trimesh collider。
+- 渲染按 `CHUNK_SIZE³` 分块做**贪心网格合并**（同材质矩形面合并，UV 以格展开配合可平铺纹理），每 chunk 一个 `Mesh` + 按材质分组的共享材质单例（draw call = chunk 内材质数）；渲染距离内始终以全细节绘制、超出 `RENDER_CHUNK_RADIUS + 滞回` 距离直接卸载不显示（只释放 GPU 几何、保留体素数据）；近处 chunk 合并为 trimesh collider。
 - 静态建筑不参与物理步进；可见性更新由 `main.ts` 每帧调用 `updateView(camera, dt)`（对「帧内逻辑集中在 preSync」的有意例外）。
 - 生成配方仅用于创作期，存档以显式 RLE 体素数据为准。
 - 编辑模式提供体素拾取与笔刷（放置 / 擦除 / 道具 / 区域填充 / 区域替换 / 预制体，`edit/brush.ts`）；区域类工具第一次单击后显示预览线框、选中世界显示包围盒高亮（`render/overlay.ts`）。自由道具（门 / 窗 / 栅栏 / 灯笼，`props/kinds.ts` + `render/prop_mesh.ts`）为纯视觉装饰，不建碰撞体、不进 `getMeshes()`。
@@ -66,23 +66,22 @@
 
 ## 五、分块渲染（`entity/building_generator/render/`）
 
-### `chunk_mesher.ts` — 贪心合并 + 表面剔除 + 粗 LOD
+### `chunk_mesher.ts` — 贪心合并与表面剔除
 - `greedyMesh(cells, sample, cellWorldSize, uvScale)` 为通用核心：对 3 轴 × 2 方向逐切片标记「非空且邻居为空」的面，再把同材质矩形**贪心合并**为一个四边形（经典 voxel greedy meshing）。
 - `buildChunkMeshData`（全细节）：`cells = CHUNK_SIZE`、格边长 `VOXEL_SIZE`、UV 每格 1 张。
-- `buildLodChunkMeshData`（粗 LOD）：按 `LOD_STRIDE` 聚合，每 stride³ 取多数材质得到一个粗格，再做贪心合并；格边长与 UV 放缩均乘 stride。取样基于**世界对齐**的粗格坐标，相邻 chunk 聚合边界一致，接缝无缝。
 - 面朝向正确（逆时针、法线朝外）；UV 以「格」为单位展开（宽×高），配合材质的 `RepeatWrapping` 保持每块纹理密度。
-- 输出按材质分组（`ChunkMeshGroup[]`）；实测：孤立方块 6 面；相邻同材质合并为 6 个四边形；实心 3×3×3 外表面各合并为 1 个（共 6 个）；跨 chunk 邻居实心时接缝面被剔除；交错材质经 LOD 降采样后三角形数显著下降。
+- 输出按材质分组（`ChunkMeshGroup[]`）；实测：孤立方块 6 面；相邻同材质合并为 6 个四边形；实心 3×3×3 外表面各合并为 1 个（共 6 个）；跨 chunk 邻居实心时接缝面被剔除。
 - 三角形数正比于**外表面面积**而非体积。
 
-### `chunk_renderer.ts` — 两级绘制 + 距离卸载
-- 每个建筑世界一个 `WorldMeshRenderer`，其下 chunk 网格挂在世界的 `Group` 上；每个 chunk 记录当前层级（`detail` / `lod`）。
+### `chunk_renderer.ts` — 全细节绘制与距离卸载
+- 每个建筑世界一个 `WorldMeshRenderer`，其下 chunk 网格挂在世界的 `Group` 上。
 - 每帧 `update(cameraLocal)`：
   1. 消费 `dirty`：失效已渲染网格，交下一步重建；
-  2. 距离 > `LOD_CHUNK_RADIUS + 滞回` → 卸载（`geometry.dispose()`，**保留体素数据**）；跨过细节 / LOD 边界 → 切换层级（带滞回避免抖动）；
-  3. 收集可见距离内、尚无网格的 chunk，按距离由近到远、每帧最多 `MAX_CHUNK_MESH_BUILDS_PER_FRAME` 个重建（摊还构建，避免卡顿尖峰）。
-- **全细节**：距离 ≤ `RENDER_CHUNK_RADIUS`，逐体素贪心网格；**粗 LOD**：≤ `LOD_CHUNK_RADIUS`，`LOD_STRIDE` 降采样合并。
+  2. 距离 > `RENDER_CHUNK_RADIUS + 滞回` → 直接卸载不显示（`geometry.dispose()`，**保留体素数据**）；
+  3. 收集渲染距离内、尚无网格的 chunk，按距离由近到远、每帧最多 `MAX_CHUNK_MESH_BUILDS_PER_FRAME` 个重建（摊还构建，避免卡顿尖峰）。
+- **全细节**：距离 ≤ `RENDER_CHUNK_RADIUS`，逐体素贪心网格（`castShadow = true`）；缓存 chunk 坐标并在相机位移平方 `< CHUNK_UPDATE_MOVE_THRESHOLD_SQ` 且无脏块/待建队列时跳过全量扫描。
 - 视锥剔除由 Three 对每个 chunk `Mesh` 默认开启；无需自研。
-- `getPickMeshes()` 只返回全细节网格：体素拾取 / AI 感知不含粗 LOD。
+- `getPickMeshes()` 返回全部已渲染的全细节网格。
 - 空的 chunk 记入 `emptyChunks`，避免每帧重复尝试。
 
 ## 六、物理（`entity/building_generator/physics/colliders.ts`）
@@ -113,7 +112,7 @@
 
 ### 自由道具与编排工具
 
-- **自由道具**（`props/kinds.ts` + `render/prop_mesh.ts`）：门 / 窗 / 栅栏 / 灯笼，由若干长方体部件拼成，使用共享表面材质；挂在 `world.propGroup` 下随建筑世界变换。道具是**纯视觉装饰**，不建碰撞体、不进 `getMeshes()`。
+- **自由道具**（`props/kinds.ts` + `render/prop_mesh.ts`）：门 / 窗 / 栅栏 / 灯笼 / 哥特装饰等，由若干长方体部件拼成，使用共享表面材质；静态建筑世界经 `buildMergedPropMeshes` 按材质合并为少量 `BufferGeometry`（`castShadow = false`、`receiveShadow = true`），火盆/火把/灯笼另挂轻量 `Object3D` 锚点接入点光源池，挂在 `world.propGroup` 下随建筑世界变换。展示模式等独立预览仍复用 `createPropMesh` / `disposePropMesh`。道具是**纯视觉装饰**，不建碰撞体、不进 `getMeshes()`。
 - 笔刷工具（`edit/brush.ts`）：
   - **放置 / 擦除体素**：命中面外侧写入 / 清除当前材质；
   - **放置道具**：在命中面外侧格按当前道具种类 + 材质放置，偏航对齐面法线；
@@ -152,8 +151,8 @@
 1. **新增材质**：在 `ids.ts` 加入 id（保持追加顺序以兼容既有索引与材质数组下标）→ `defs.ts` 加定义 → 如需新图案在 `patterns.ts` 注册。注意体素索引上限为 `Uint8` 且 0 保留。
 2. **新增配方**：在 `structures.ts` 实现并登记；尺寸校验收敛在 `BuildingConfigSchema`。
 3. **编辑能力**：体素拾取（`pickBlock`，基于可见 chunk 网格射线 + 面法线内推取样）与全部笔刷工具（放置 / 擦除 / 道具 / 区域填充 / 区域替换 / 预制体，`edit/brush.ts`）已实现；写入统一经 `writeBlock`，会同时失效跨 chunk 边界的相邻 chunk（面剔除跨边界）。
-4. **性能调优**：`CHUNK_SIZE` 增大降低 chunk 数与构建频率但增大单次成本；`RENDER_CHUNK_RADIUS` / `LOD_CHUNK_RADIUS` 控制可见范围；预算常量控制摊还粒度。chunk 内材质越多 draw call 越多，可在创作时按材质分区以提升合批。
-5. **测试**：`world.test.ts` 覆盖增删改 / 拾取 / 道具 / 区域工具 / 存档往返；`chunk_renderer.test.ts` 覆盖两级绘制与距离卸载；`chunk_mesher.perf.test.ts` 为性能护栏（32³ 实心区域的网格构建与 RLE 编码耗时、三角数预算），阈值宽松，仅用于捕获数量级退化。
+4. **性能调优**：`CHUNK_SIZE` 增大降低 chunk 数与构建频率但增大单次成本；`RENDER_CHUNK_RADIUS` 控制可见范围（超出 + 滞回直接卸载不显示）；预算常量控制摊还粒度。chunk 内材质越多 draw call 越多，可在创作时按材质分区以提升合批。
+5. **测试**：`world.test.ts` 覆盖增删改 / 拾取 / 道具 / 区域工具 / 存档往返；`chunk_renderer.test.ts` 覆盖全细节绘制与距离卸载；`chunk_mesher.perf.test.ts` 为性能护栏（32³ 实心区域的网格构建与 RLE 编码耗时、三角数预算），阈值宽松，仅用于捕获数量级退化。
 
 ## 十一、陷阱
 

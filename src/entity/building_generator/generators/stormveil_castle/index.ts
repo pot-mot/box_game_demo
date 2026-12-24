@@ -451,14 +451,20 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
             })
         }
 
-        /* 屋顶跑酷终点与临崖栈道投放闪光掉落物奖励 */
-        if (pickupSeq < 5 && node.roofHub !== undefined && (node.role === 'rooftop_ward' || node.role === 'cliff_walkway' || node.role === 'bell_tower')) {
-            const defId = pickupSeq === 0 ? 'consumable_flask' : pickupSeq === 1 ? 'weapon_longbow' : 'consumable_flask'
+        /* 屋顶跑酷终点、临崖栈道、钟塔与庭院/城墙/地牢节点投放闪光掉落物（具体物品由配方按种子随机抽取） */
+        if (pickupSeq < 10 && node.roofHub !== undefined && (node.role === 'rooftop_ward' || node.role === 'cliff_walkway' || node.role === 'bell_tower')) {
             pickups.push({
                 id: `pickup_${node.id}_${pickupSeq++}`,
-                defId,
-                count: defId === 'consumable_flask' ? 2 : 1,
+                defId: 'consumable_flask',
+                count: 1,
                 position: findStandNear(canvas, node.roofHub, [[3, 2], [-3, -2], [0, 3]]),
+            })
+        } else if (pickupSeq < 10 && (node.role === 'courtyard' || node.role === 'rampart' || node.role === 'gatehouse' || node.role === 'undercroft_exit')) {
+            pickups.push({
+                id: `pickup_${node.id}_${pickupSeq++}`,
+                defId: 'consumable_flask',
+                count: 1,
+                position: findStandNear(canvas, node.hub, [[2, 3], [-3, 1], [3, -2]]),
             })
         }
     }

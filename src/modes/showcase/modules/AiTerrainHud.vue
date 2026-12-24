@@ -6,6 +6,7 @@ import type {DebugViewSource} from '../../../ui/DebugViewPanel.vue'
 import type {ElementRowSnapshot} from '../../../ui/ElementListPanel.vue'
 import EntitySidebar from '../../../ui/EntitySidebar.vue'
 import PanelDisclosure from '../../../ui/PanelDisclosure.vue'
+import InlineNotice from '../../../ui/components/InlineNotice.vue'
 import CharacterDetails, {type CharacterDetailsSnapshot} from './CharacterDetails.vue'
 import {
     AI_TERRAIN_SPAWN_CAPACITY,
@@ -89,9 +90,9 @@ const restart = (): void => {
                     <input v-model="randomLimbs" class="dc-check" name="random-limbs" type="checkbox">
                     {{ t('showcase.ai.random_limbs') }}
                 </label>
-                <p v-if="generation === undefined" class="sch-ai-error" role="status">
+                <InlineNotice v-if="generation === undefined" class="sch-ai-error" tone="danger">
                     {{ t({key: 'showcase.ai.invalid_generation', args: [AI_TERRAIN_SPAWN_CAPACITY]}) }}
-                </p>
+                </InlineNotice>
                 <button type="submit" class="dc-btn sch-ai-reset" :disabled="generation === undefined">
                     {{ t('showcase.ai.reset') }}
                 </button>
@@ -134,11 +135,5 @@ const restart = (): void => {
     display: flex;
     align-items: center;
     gap: var(--dc-space-2);
-}
-
-.sch-ai-error {
-    margin: 0;
-    color: var(--dc-red-bright);
-    font-size: var(--dc-fs-12);
 }
 </style>

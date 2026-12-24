@@ -43,8 +43,8 @@ export interface AiTerrainGeneration {
 export const DEFAULT_FACTION_SPAWN_RANGE: FactionSpawnRange = {min: AI_DEFAULT_FACTION_SIZE, max: AI_DEFAULT_FACTION_SIZE}
 export const DEFAULT_AI_TERRAIN_GENERATION: AiTerrainGeneration = {
     factions: Array.from({length: AI_DEFAULT_FACTION_COUNT}, () => DEFAULT_FACTION_SPAWN_RANGE),
-    randomEquipment: false,
-    randomLimbs: false,
+    randomEquipment: true,
+    randomLimbs: true,
 }
 
 const spawnPositions = (): {x: number; z: number}[] => {
@@ -104,10 +104,12 @@ export const planAiTerrainSpawns = (
     const available = spawnPositions()
     const spawns: AiTerrainSpawn[] = []
     const weapons = HUMANOID_BODY_FORM.weapons
+    /* 每次生成随机旋转阵营初始方位，保持各阵营均匀分布 */
+    const baseAngle = random() * Math.PI * 2
     for (const [faction, range] of factions.entries()) {
         const count = range.min + Math.floor(random() * (range.max - range.min + 1))
         if (count === 0) continue
-        const angle = Math.PI + faction * 2 * Math.PI / factions.length
+        const angle = baseAngle + faction * 2 * Math.PI / factions.length
         const centerX = Math.cos(angle) * AI_TEAM_SPAWN_RADIUS
         const centerZ = Math.sin(angle) * AI_TEAM_SPAWN_RADIUS
         const distanceSq = ({x, z}: {x: number; z: number}): number => (x - centerX) ** 2 + (z - centerZ) ** 2

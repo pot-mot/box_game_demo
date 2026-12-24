@@ -20,7 +20,7 @@
 
 - **挂载桥接**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)`，对外保留原有 `setupXxx` / `createXxx` / `showXxx` 函数签名。
 - **响应式 i18n**：`src/i18n/vue.ts` 提供 `useI18n()`，语言切换时自动重渲染。
-- **通用组件**：`src/ui/icons/Icon.vue`（SVG sprite 图标）、`src/ui/components/`（`EntityPanelShell.vue`、`Section.vue`、`NumberField.vue`、`ActionRow.vue`、`MessageDialog.vue`）。
+- **通用组件**：`src/ui/icons/Icon.vue`（SVG sprite 图标）、`src/ui/components/`（`EntityPanelShell.vue`、`Section.vue`、`NumberField.vue`、`ActionRow.vue`、`InlineNotice.vue`、`MessageDialog.vue`）。
 - **仿真状态隔离**：**禁止**将 `CharacterState` 或 Three / Rapier 对象传入 Vue `reactive()`；高频刷新面板使用轻量不可变快照 + `shallowRef` 变更比对，避免无变化帧触发重渲染。
 
 ## 文档

@@ -46,8 +46,8 @@ it('各阵营独立抽取含端点的角色数，零角色阵营不占用出生�
 
 it('装备和肢体分别随机，抽出的内容均属于人形槽位', () => {
     const generation = {...DEFAULT_AI_TERRAIN_GENERATION, factions: [{min: 1, max: 1}]}
-    const equipment = planAiTerrainSpawns({...generation, randomEquipment: true}, () => 0)?.[0]?.config.equipment
-    const limbs = planAiTerrainSpawns({...generation, randomLimbs: true}, () => 0)?.[0]?.config.equipment
+    const equipment = planAiTerrainSpawns({...generation, randomEquipment: true, randomLimbs: false}, () => 0)?.[0]?.config.equipment
+    const limbs = planAiTerrainSpawns({...generation, randomEquipment: false, randomLimbs: true}, () => 0)?.[0]?.config.equipment
     expect(equipment?.limb).toEqual({})
     expect(equipment?.weapon.main_hand).toBe(HUMANOID_BODY_FORM.weapons[0].id)
     expect(equipment?.armor.head).toBe(HUMANOID_BODY_FORM.armorPieces?.find(piece => piece.slot === 'head')?.id)
@@ -107,7 +107,7 @@ it('展示面板可折叠和选择实体，详情只读，重开时提交有效�
         await nextTick()
         expect(submit.disabled).toBe(false)
         form.dispatchEvent(new Event('submit', {cancelable: true}))
-        expect(onReset).toHaveBeenCalledExactlyOnceWith({factions: [], randomEquipment: false, randomLimbs: true})
+        expect(onReset).toHaveBeenCalledExactlyOnceWith({factions: [], randomEquipment: true, randomLimbs: false})
     } finally {
         unmount()
     }

@@ -1,5 +1,4 @@
 import type {CharacterAddConfig, DioramaSizeBounds} from '../../types.ts'
-import type {ChestLootEntry} from '../../../../entity/interactable/types.ts'
 
 /** 类史东薇尔城三轴尺寸限制（1 格 = 1 米） */
 export const STORMVEIL_SIZE_BOUNDS: DioramaSizeBounds = {
@@ -7,9 +6,6 @@ export const STORMVEIL_SIZE_BOUNDS: DioramaSizeBounds = {
     defaultSize: {sizeX: 112, sizeY: 56, sizeZ: 128},
     max: {sizeX: 176, sizeY: 80, sizeZ: 176},
 }
-
-/** 默认史东薇尔城原型场景种子（固定种子保证标杆场景稳定复现） */
-export const STORMVEIL_PROTOTYPE_SEED = 20260501
 
 /** 玩家开箱即玩初始角色配置 */
 export const STORMVEIL_PLAYER_CONFIG: CharacterAddConfig = {
@@ -134,26 +130,3 @@ export const stormveilBossConfig = (): CharacterAddConfig => ({
     navEnabled: true,
     aiEnabled: true,
 })
-
-/** 分级宝箱战利品表 */
-export const LOOT_ROOFTOP: readonly ChestLootEntry[] = [
-    {defId: 'weapon_longbow', count: 1},
-    {defId: 'consumable_flask', count: 2},
-]
-
-export const LOOT_TOWER: readonly ChestLootEntry[] = [
-    {defId: 'armor_scale_mail', count: 1},
-    {defId: 'consumable_flask', count: 2},
-]
-
-export const LOOT_VAULT: readonly ChestLootEntry[] = [
-    {defId: 'weapon_heavy_sword', count: 1},
-    {defId: 'armor_iron_plate', count: 1},
-    {defId: 'consumable_flask', count: 3},
-]
-
-export const LOOT_BOSS_TREASURE: readonly ChestLootEntry[] = [
-    {defId: 'weapon_war_hammer', count: 1},
-    {defId: 'armor_wind_boots', count: 1},
-    {defId: 'consumable_flask', count: 3},
-]

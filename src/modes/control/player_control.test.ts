@@ -147,7 +147,7 @@ describe('玩家主控：相机与移动', () => {
         expect(camera.position.distanceTo(target)).toBeCloseTo(initialDistance, 1)
     })
 
-    it('物理避障：遇障碍立即拉近、解除遮挡平滑恢复且不改写逻辑缩放距离', () => {
+    it('物理避障：退入障碍高速平滑拉近且保留最小距离 0.9m、离开遮挡防抖限速恢复且不改写逻辑缩放距离', () => {
         const camera = new PerspectiveCamera()
         const target = new Vector3(0, 0.5, 0)
         let allowedDistance = 6
@@ -162,24 +162,91 @@ describe('玩家主控：相机与移动', () => {
         control.update(1 / 60)
         expect(camera.position.distanceTo(target)).toBeCloseTo(6, 3)
 
-        /* 突然被墙挡住：单帧立即拉近到 1.5m */
+        /* 角色退入障碍：高速平滑拉近（单帧不瞬跳到 1.5m，多帧后收敛到 1.5m） */
         allowedDistance = 1.5
         control.update(1 / 60)
-        expect(camera.position.distanceTo(target)).toBeCloseTo(1.5, 3)
+        const firstPullDist = camera.position.distanceTo(target)
+        expect(firstPullDist).toBeLessThan(6)
+        expect(firstPullDist).toBeGreaterThan(1.5)
+        for (let i = 0; i < 30; i++) control.update(1 / 60)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(1.5, 2)
 
-        /* 遮挡消失：先平滑拉远（不单帧跳回 6m），多帧后恢复到原始 6m */
+        /* 墙角边缘短暂脱离遮挡（防抖延迟内）不立即抽搐回弹 */
         allowedDistance = 6
         control.update(1 / 60)
+        control.update(1 / 60)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(1.5, 1)
+
+        /* 持续脱离遮挡超过延迟后限速平滑拉远，最终恢复到原始 6m */
+        for (let i = 0; i < 15; i++) control.update(1 / 60)
         const midDist = camera.position.distanceTo(target)
         expect(midDist).toBeGreaterThan(1.5)
         expect(midDist).toBeLessThan(6)
         for (let i = 0; i < 120; i++) control.update(1 / 60)
         expect(camera.position.distanceTo(target)).toBeCloseTo(6, 2)
 
+        /* 极近障碍（<0.9m）：始终保留最小安全距离 0.9m，绝不钻进角色体内 */
+        allowedDistance = 0.1
+        for (let i = 0; i < 40; i++) control.update(1 / 60)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(0.9, 2)
+
         /* focusTo 聚焦不触发防穿模截断 */
         allowedDistance = 0.5
         control.focusTo(new Vector3(10, 1, 10), 4)
         for (let i = 0; i < 120; i++) control.update(1 / 60)
         expect(camera.position.distanceTo(new Vector3(10, 1, 10))).toBeCloseTo(4, 1)
+    })
+
+    it('贴墙旋转：近墙（<0.9m）拦截不缩放且保持俯仰自由，中距窄廊继续用力拖拽缓慢缩近转身', () => {
+        const camera = new PerspectiveCamera()
+        const element = document.createElement('div')
+        const target = new Vector3(0, 0.5, 0)
+        /* 墙位于 yaw < Math.PI - 0.1 方向：返回 safeDist */
+        let wallSafeDist = 0.3
+        const resolve = (_px: number, _py: number, _pz: number, dx: number, _dy: number, dz: number, maxDist: number): number => {
+            const rayYaw = Math.atan2(dx, dz)
+            const normalized = Math.atan2(Math.sin(rayYaw), Math.cos(rayYaw))
+            return normalized > 0 && normalized < Math.PI - 0.1 ? Math.min(maxDist, wallSafeDist) : maxDist
+        }
+        const control = createPlayerControl(camera, element, {
+            getTarget: () => target,
+            move: vi.fn<MoveFn>(),
+            pointerActions: MOUSE_ACTIONS_BY_MODE.play,
+            initialYaw: Math.PI,
+            initialPitch: 0.2,
+            initialDistance: 6,
+            resolveCameraDistance: resolve,
+        })
+        control.update(1 / 60)
+
+        /* 1. 近墙（0.3m < 0.9m）：向墙方向拖拽被拦在墙边，距离仍维持 6m；俯仰仍可自由调整 */
+        element.dispatchEvent(new MouseEvent('mousedown', {button: 0, bubbles: true, cancelable: true}))
+        window.dispatchEvent(moveEvent(80, 10))
+        control.update(1 / 60)
+        const blockedYaw = control.getYaw()
+        expect(blockedYaw).toBeGreaterThanOrEqual(Math.PI - 0.105)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(6, 2)
+
+        /* 反向远离墙体立刻可转 */
+        window.dispatchEvent(moveEvent(-20, 0))
+        control.update(1 / 60)
+        expect(control.getYaw()).toBeGreaterThan(blockedYaw)
+        window.dispatchEvent(new MouseEvent('mouseup', {button: 0, bubbles: true}))
+
+        /* 2. 中距窄廊（3.0m >= 0.9m）：轻拖停在墙边不缩近；继续用力拖拽超过阈值后缓慢缩近到墙内可用距离 */
+        wallSafeDist = 3.0
+        element.dispatchEvent(new MouseEvent('mousedown', {button: 0, bubbles: true, cancelable: true}))
+        window.dispatchEvent(moveEvent(60, 0))
+        control.update(1 / 60)
+        const distBeforePush = camera.position.distanceTo(target)
+        expect(distBeforePush).toBeGreaterThan(5.5)
+
+        /* 持续大幅度往墙内推，触发缓慢缩近（但绝不瞬跳到 3.0m 以下） */
+        for (let i = 0; i < 6; i++) window.dispatchEvent(moveEvent(25, 0))
+        control.update(1 / 60)
+        const distAfterPush = camera.position.distanceTo(target)
+        expect(distAfterPush).toBeLessThan(distBeforePush)
+        expect(distAfterPush).toBeGreaterThanOrEqual(0.9)
+        window.dispatchEvent(new MouseEvent('mouseup', {button: 0, bubbles: true}))
     })
 })

@@ -32,5 +32,5 @@ export const ITEM_COLLISION_MASK = 0
 // --- 第三人称镜头防穿模 ---
 /** 镜头探测球半径（需大于近平面 0.1 + 命中震动 0.05，避免斜角与震动穿墙） */
 export const CAMERA_COLLISION_PROBE_RADIUS = 0.20
-/** 镜头被障碍物推近时的最小保留距离（米） */
-export const CAMERA_COLLISION_MIN_DISTANCE = 0.22
+/** 镜头遇墙自动缩近的最小保留距离（米）：避免贴脸或穿进角色模型 */
+export const CAMERA_COLLISION_MIN_DISTANCE = 0.9

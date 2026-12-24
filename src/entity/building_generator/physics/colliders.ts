@@ -3,7 +3,7 @@ import {Vector3} from 'three'
 import {categoryCollisionGroups} from '../../../physics/collision_category.ts'
 import {createColliderForBody} from '../../../physics/rapier_utils.ts'
 import {BUILDING_COLLISION_GROUP, BUILDING_COLLISION_MASK} from '../../../physics/constants.ts'
-import {CHUNK_SIZE, MAX_CHUNK_COLLIDER_BUILDS_PER_FRAME, PHYSICS_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE} from '../constants.ts'
+import {CHUNK_SIZE, CHUNK_UPDATE_MOVE_THRESHOLD_SQ, MAX_CHUNK_COLLIDER_BUILDS_PER_FRAME, PHYSICS_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE} from '../constants.ts'
 import {parseChunkKey, type ChunkStore} from '../grid/block_world.ts'
 import {buildChunkMeshData} from '../render/chunk_mesher.ts'
 
@@ -38,7 +38,19 @@ export const createWorldColliderManager = (
     const colliders = new Map<string, RAPIER.Collider>()
     /** 已知无可见面的 chunk，避免每帧重复尝试构建（数据变更时清除） */
     const emptyChunks = new Set<string>()
+    /** 缓存解析后的 chunk 坐标，避免每帧重复 split 字符串 */
+    const coordsCache = new Map<string, readonly [number, number, number]>()
+    const coordsOf = (key: string): readonly [number, number, number] => {
+        let coords = coordsCache.get(key)
+        if (coords === undefined) {
+            coords = parseChunkKey(key)
+            coordsCache.set(key, coords)
+        }
+        return coords
+    }
     const center = new Vector3()
+    const lastCameraLocal = new Vector3(NaN, NaN, NaN)
+    let hasPendingBuilds = false
 
     const removeCollider = (key: string): void => {
         const collider = colliders.get(key)
@@ -48,7 +60,7 @@ export const createWorldColliderManager = (
     }
 
     const build = (key: string): void => {
-        const [cx, cy, cz] = parseChunkKey(key)
+        const [cx, cy, cz] = coordsOf(key)
         const data = buildChunkMeshData(chunks, cx, cy, cz)
         if (data === undefined) {
             emptyChunks.add(key)
@@ -63,6 +75,10 @@ export const createWorldColliderManager = (
     }
 
     const update = (cameraLocal: Vector3, dirty: Set<string>): void => {
+        if (dirty.size === 0 && !hasPendingBuilds && cameraLocal.distanceToSquared(lastCameraLocal) < CHUNK_UPDATE_MOVE_THRESHOLD_SQ) {
+            return
+        }
+        lastCameraLocal.copy(cameraLocal)
         const physicsDistSq = PHYSICS_DISTANCE * PHYSICS_DISTANCE
         const unloadDistSq = UNLOAD_DISTANCE * UNLOAD_DISTANCE
 
@@ -73,7 +89,7 @@ export const createWorldColliderManager = (
         dirty.clear()
 
         for (const key of colliders.keys()) {
-            const [cx, cy, cz] = parseChunkKey(key)
+            const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
             if (center.distanceToSquared(cameraLocal) > unloadDistSq) removeCollider(key)
         }
@@ -81,15 +97,19 @@ export const createWorldColliderManager = (
         const candidates: Array<{key: string; distSq: number}> = []
         for (const key of chunks.keys()) {
             if (colliders.has(key) || emptyChunks.has(key)) continue
-            const [cx, cy, cz] = parseChunkKey(key)
+            const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
             const distSq = center.distanceToSquared(cameraLocal)
             if (distSq <= physicsDistSq) candidates.push({key, distSq})
         }
-        if (candidates.length === 0) return
+        if (candidates.length === 0) {
+            hasPendingBuilds = false
+            return
+        }
         candidates.sort((a, b) => a.distSq - b.distSq)
         const budget = Math.min(candidates.length, MAX_CHUNK_COLLIDER_BUILDS_PER_FRAME)
         for (let i = 0; i < budget; i++) build(candidates[i].key)
+        hasPendingBuilds = candidates.length > budget
     }
 
     return {
@@ -97,9 +117,13 @@ export const createWorldColliderManager = (
         clear: () => {
             for (const key of Array.from(colliders.keys())) removeCollider(key)
             emptyChunks.clear()
+            coordsCache.clear()
+            lastCameraLocal.set(NaN, NaN, NaN)
+            hasPendingBuilds = false
         },
         dispose: () => {
             for (const key of Array.from(colliders.keys())) removeCollider(key)
+            coordsCache.clear()
         },
     }
 }

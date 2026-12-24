@@ -34,21 +34,31 @@ const fbm = (x: number, y: number, octaves: number): number => {
     return value / maxVal
 }
 
+/** 生成带可选噪声偏移的 FBM 高度图（默认偏移 0 保持既有确定性行为） */
+export const generateFbmHeights = (
+    gridSize: number,
+    minHeight: number,
+    maxHeight: number,
+    offsetX = 0,
+    offsetZ = 0,
+): number[][] => {
+    const heights: number[][] = []
+    for (let x = 0; x < gridSize; x++) {
+        const row: number[] = []
+        for (let z = 0; z < gridSize; z++) {
+            const n = fbm((x + offsetX) * 0.08, (z + offsetZ) * 0.08, 4)
+            row.push(Math.round((minHeight + n * (maxHeight - minHeight)) * 100) / 100)
+        }
+        heights.push(row)
+    }
+    return heights
+}
+
 const fbmNoiseGenerator: HeightGenerator = {
     id: 'fbm',
     label: 'FBM 噪声',
-    generate: (gridSize: number, _cellSize: number, minHeight: number, maxHeight: number): number[][] => {
-        const heights: number[][] = []
-        for (let x = 0; x < gridSize; x++) {
-            const row: number[] = []
-            for (let z = 0; z < gridSize; z++) {
-                const n = fbm(x * 0.08, z * 0.08, 4)
-                row.push(Math.round((minHeight + n * (maxHeight - minHeight)) * 100) / 100)
-            }
-            heights.push(row)
-        }
-        return heights
-    },
+    generate: (gridSize: number, _cellSize: number, minHeight: number, maxHeight: number): number[][] =>
+        generateFbmHeights(gridSize, minHeight, maxHeight, 0, 0),
 }
 
 export default fbmNoiseGenerator

@@ -6,8 +6,13 @@ import {applyFreeFlightMovement} from './free_flight.ts'
 import {
     CAMERA_ORBIT_FOCUS_DISTANCE,
     CAMERA_ORBIT_FOCUS_LERP,
+    FREE_FLIGHT_ACCEL_DURATION,
+    FREE_FLIGHT_MAX_SPEED_MULTIPLIER,
     LOCK_ON_BLEND_FACTOR,
     LOCK_ON_TURN_FACTOR,
+    PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED,
+    PLAYER_CAMERA_COLLISION_PULL_IN_FACTOR,
+    PLAYER_CAMERA_COLLISION_RECOVER_DELAY,
     PLAYER_CAMERA_COLLISION_RECOVER_FACTOR,
     PLAYER_CAMERA_DEFAULT_DISTANCE,
     PLAYER_CAMERA_DEFAULT_PITCH,
@@ -15,12 +20,17 @@ import {
     PLAYER_CAMERA_MAX_DISTANCE,
     PLAYER_CAMERA_MIN_DISTANCE,
     PLAYER_CAMERA_RETURN_MAX_TIME,
+    PLAYER_CAMERA_ROTATE_BLOCK_EPS,
+    PLAYER_CAMERA_ROTATE_SEARCH_STEPS,
+    PLAYER_CAMERA_WALL_PUSH_SHRINK_PER_PX,
+    PLAYER_CAMERA_WALL_PUSH_THRESHOLD,
     PLAYER_CAMERA_WHEEL_SENSITIVITY,
     PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR,
     PLAYER_CLICK_DRAG_THRESHOLD,
     PLAYER_FLY_DOUBLE_TAP_WINDOW,
     PLAYER_ROLL_SPRINT_HOLD_THRESHOLD,
 } from './constants.ts'
+import {CAMERA_COLLISION_MIN_DISTANCE} from '../../physics/constants.ts'
 import type {CameraDistanceResolver} from '../../physics/camera_collision.ts'
 import type {FocusController} from './camera_control.ts'
 
@@ -105,9 +115,33 @@ export const createPlayerControl = (
     let distance = options.initialDistance ?? PLAYER_CAMERA_DEFAULT_DISTANCE
     /** 渲染距离：逐帧平滑逼近逻辑距离（`distance`），消除滚轮跳变 */
     let renderDistance = distance
-    /** 避障距离：被物理障碍阻挡时即时拉近、解除遮挡后平滑恢复，不改写逻辑 `distance` */
+    /** 避障距离：旋转撞墙时拦截不缩放，角色退入障碍时即时硬夹紧，离开遮挡防抖后限速平滑恢复 */
     let collisionDistance = distance
     let collisionWasActive = false
+    let collisionRecoverDelay = 0
+    /** 撞墙后继续水平拖拽的累计像素与方向（用于有意识地缓慢缩近以在窄廊转身） */
+    let wallPushAccum = 0
+    let wallPushSign = 0
+
+    const isOrientationClear = (testYaw: number, testPitch: number, checkDist: number): boolean => {
+        const resolve = options.resolveCameraDistance
+        if (resolve === undefined || checkDist <= 0) return true
+        const dx = Math.sin(testYaw) * Math.cos(testPitch)
+        const dy = Math.sin(testPitch)
+        const dz = Math.cos(testYaw) * Math.cos(testPitch)
+        return resolve(followTarget.x, followTarget.y, followTarget.z, dx, dy, dz, checkDist) >= checkDist - PLAYER_CAMERA_ROTATE_BLOCK_EPS
+    }
+
+    const findClosestClearAngle = (from: number, to: number, isClear: (angle: number) => boolean): number => {
+        let lo = from
+        let hi = to
+        for (let i = 0; i < PLAYER_CAMERA_ROTATE_SEARCH_STEPS; i++) {
+            const mid = (lo + hi) * 0.5
+            if (isClear(mid)) lo = mid
+            else hi = mid
+        }
+        return lo
+    }
 
     /** 正在按住「旋转视角」绑定的鼠标按键（undefined = 未按下） */
     let orbitButton: number | undefined
@@ -143,6 +177,8 @@ export const createPlayerControl = (
     /** 取消聚焦后是否正在回归快照距离 */
     let returning = false
     let returnDistance = distance
+    /** 无玩家兜底自由飞行持续移动计时（秒）：平滑加速至 4× */
+    let freeFlightHoldTime = 0
     /** 回归过渡已用时长：玩家持续移动时用时间上限保证过渡结束 */
     let returnTimer = 0
 
@@ -208,6 +244,9 @@ export const createPlayerControl = (
         rightDownAt = undefined
         lightButton = undefined
         heavyButton = undefined
+        freeFlightHoldTime = 0
+        wallPushAccum = 0
+        wallPushSign = 0
         combat?.onLightAttackCancel?.()
         combat?.onHeavyAttackCancel?.()
     }, {signal})
@@ -215,7 +254,11 @@ export const createPlayerControl = (
         /* 本次拖拽是否达到点击阈值之外的位移（拖拽视角不触攻击） */
         // 交互物聚焦等操作可在画布上消费本次点击，仍需在此结束蓄力。
         const cancel = e.defaultPrevented || (e.button === orbitButton && dragDist >= PLAYER_CLICK_DRAG_THRESHOLD)
-        if (e.button === orbitButton) orbitButton = undefined
+        if (e.button === orbitButton) {
+            orbitButton = undefined
+            wallPushAccum = 0
+            wallPushSign = 0
+        }
         if (e.button === lightButton && combat !== undefined) {
             if (!cancel && leftDownAt !== undefined) {
                 combat.onLightAttack((performance.now() - leftDownAt) / 1000)
@@ -242,9 +285,56 @@ export const createPlayerControl = (
         dragDist += Math.hypot(mx, my)
         /* 达到点击阈值才算真实拖拽才解除锁定（与 click/drag 判定一致），避免攻击点击时的指针抖动误解除 */
         if (dragDist >= PLAYER_CLICK_DRAG_THRESHOLD) lock?.onOrbit()
-        yaw -= mx * ORBIT_SENSITIVITY
-        pitch -= my * ORBIT_SENSITIVITY
-        pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch))
+        const desiredYaw = yaw - mx * ORBIT_SENSITIVITY
+        const desiredPitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch - my * ORBIT_SENSITIVITY))
+        if (focusPoint === null && hasFollowTarget && options.resolveCameraDistance !== undefined) {
+            let checkDist = Math.min(renderDistance, collisionDistance)
+            if (desiredYaw !== yaw) {
+                if (isOrientationClear(desiredYaw, pitch, checkDist)) {
+                    yaw = desiredYaw
+                    wallPushAccum = 0
+                    wallPushSign = 0
+                } else {
+                    const flushYaw = findClosestClearAngle(yaw, desiredYaw, a => isOrientationClear(a, pitch, checkDist))
+                    if (flushYaw !== yaw) yaw = flushYaw
+                    const sign = Math.sign(mx)
+                    if (sign !== 0) {
+                        if (sign !== wallPushSign) {
+                            wallPushAccum = 0
+                            wallPushSign = sign
+                        }
+                        const prevOver = Math.max(0, wallPushAccum - PLAYER_CAMERA_WALL_PUSH_THRESHOLD)
+                        wallPushAccum += Math.abs(mx)
+                        const nextOver = Math.max(0, wallPushAccum - PLAYER_CAMERA_WALL_PUSH_THRESHOLD)
+                        const pushPx = nextOver - prevOver
+                        if (pushPx > 0 && checkDist > CAMERA_COLLISION_MIN_DISTANCE) {
+                            const shrunkDist = Math.max(CAMERA_COLLISION_MIN_DISTANCE, checkDist - pushPx * PLAYER_CAMERA_WALL_PUSH_SHRINK_PER_PX)
+                            const pushedYaw = isOrientationClear(desiredYaw, pitch, shrunkDist)
+                                ? desiredYaw
+                                : findClosestClearAngle(yaw, desiredYaw, a => isOrientationClear(a, pitch, shrunkDist))
+                            if (Math.abs(pushedYaw - desiredYaw) < Math.abs(yaw - desiredYaw)) {
+                                collisionDistance = shrunkDist
+                                collisionRecoverDelay = 0
+                                checkDist = shrunkDist
+                                yaw = pushedYaw
+                            }
+                        }
+                    }
+                }
+            }
+            if (desiredPitch !== pitch) {
+                if (isOrientationClear(yaw, desiredPitch, checkDist)) {
+                    pitch = desiredPitch
+                } else {
+                    pitch = findClosestClearAngle(pitch, desiredPitch, p => isOrientationClear(yaw, p, checkDist))
+                }
+            }
+        } else {
+            yaw = desiredYaw
+            pitch = desiredPitch
+            wallPushAccum = 0
+            wallPushSign = 0
+        }
     }, {signal})
 
     element.addEventListener('wheel', (e: WheelEvent) => {
@@ -342,12 +432,15 @@ export const createPlayerControl = (
         if (input.wasActionPressed('lock_target')) lock?.onToggle()
         const target = options.getTarget()
         if (target === undefined) {
-            /* 无玩家：退化为自由飞行（与纯摄像机一致） */
+            /* 无玩家：退化为自由飞行（与纯摄像机一致，持续移动平滑加速至 4×） */
             camera.rotation.order = 'YXZ'
             camera.rotation.set(pitch, yaw, 0)
-            applyFreeFlightMovement(camera, input)
+            const nextHold = Math.min(FREE_FLIGHT_ACCEL_DURATION, freeFlightHoldTime + Math.max(0, dt))
+            const accel = 1 + (FREE_FLIGHT_MAX_SPEED_MULTIPLIER - 1) * (nextHold / FREE_FLIGHT_ACCEL_DURATION)
+            freeFlightHoldTime = applyFreeFlightMovement(camera, input, accel) ? nextHold : 0
             return
         }
+        freeFlightHoldTime = 0
 
         const focusK = 1 - Math.exp(-CAMERA_ORBIT_FOCUS_LERP * dt)
         if (!hasFollowTarget) {
@@ -399,24 +492,36 @@ export const createPlayerControl = (
         const dirZ = Math.cos(yaw) * Math.cos(pitch)
         let actualDistance = renderDistance
         if (focusPoint === null && options.resolveCameraDistance !== undefined) {
-            if (!collisionWasActive) {
-                collisionDistance = renderDistance
-                collisionWasActive = true
-            }
-            const safeDist = options.resolveCameraDistance(
+            const rawSafeDist = options.resolveCameraDistance(
                 followTarget.x, followTarget.y, followTarget.z,
                 dirX, dirY, dirZ,
                 renderDistance,
             )
-            if (safeDist <= collisionDistance) {
+            /* 始终保留最小距角色距离（0.9m）：避免窄缝/门框/矮顶/死角等任何场景下镜头钻进角色模型 */
+            const minSafeDist = Math.min(renderDistance, CAMERA_COLLISION_MIN_DISTANCE)
+            const safeDist = Math.max(minSafeDist, rawSafeDist)
+            if (!collisionWasActive) {
+                /* 首次激活直接对齐安全距离，避免出生帧卡在墙内 */
                 collisionDistance = safeDist
+                collisionWasActive = true
+                collisionRecoverDelay = 0
+            } else if (safeDist <= collisionDistance) {
+                /* 拉近采用高速平滑而非单帧硬跳，消除擦过细柱/门框/箱子角时的瞬移抽搐 */
+                const pullK = dt > 0 ? 1 - Math.exp(-PLAYER_CAMERA_COLLISION_PULL_IN_FACTOR * dt) : 1
+                collisionDistance += (safeDist - collisionDistance) * pullK
+                collisionRecoverDelay = 0
             } else {
-                const recoverK = dt > 0 ? (1 - Math.exp(-PLAYER_CAMERA_COLLISION_RECOVER_FACTOR * dt)) : 0
-                collisionDistance = Math.min(safeDist, collisionDistance + (safeDist - collisionDistance) * recoverK)
+                collisionRecoverDelay += Math.max(0, dt)
+                if (collisionRecoverDelay >= PLAYER_CAMERA_COLLISION_RECOVER_DELAY && dt > 0) {
+                    const expStep = (safeDist - collisionDistance) * (1 - Math.exp(-PLAYER_CAMERA_COLLISION_RECOVER_FACTOR * dt))
+                    const maxStep = PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED * dt
+                    collisionDistance = Math.min(safeDist, collisionDistance + Math.min(expStep, maxStep))
+                }
             }
             actualDistance = collisionDistance
         } else {
             collisionWasActive = false
+            collisionRecoverDelay = 0
             collisionDistance = renderDistance
         }
         camera.position.set(

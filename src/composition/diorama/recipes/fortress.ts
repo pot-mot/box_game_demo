@@ -1,8 +1,24 @@
 import type {DioramaBlueprint} from '../types.ts'
 import {DIORAMA_BLUEPRINT_VERSION} from '../types.ts'
+import {createLootRng, rollChestLoot, rollPickupItem} from './loot.ts'
 
-/** 示例箱庭：平坦台地 + 平房 + 主楼 + 廊桥 + 小物件 */
-export const createFortressBlueprint = (seed: number): DioramaBlueprint => ({
+/** 示例箱庭：平坦台地 + 平房 + 主楼 + 廊桥 + 随机战利品与小物件 */
+export const createFortressBlueprint = (seed: number): DioramaBlueprint => {
+    const lootRng = createLootRng((seed ^ 0x2f6e2b1) >>> 0)
+    const groundItems = Array.from({length: 3}, (_, idx) => {
+        const rolled = rollPickupItem(lootRng)
+        return {
+            id: `pickup_${idx}`,
+            kind: 'item' as const,
+            zoneId: '',
+            placement: 'ground' as const,
+            count: 1,
+            minSpacing: 1.5,
+            defId: rolled.defId,
+            countPerSpawn: rolled.count,
+        }
+    })
+    return {
     version: DIORAMA_BLUEPRINT_VERSION,
     recipeId: 'fortress',
     seed,
@@ -69,16 +85,7 @@ export const createFortressBlueprint = (seed: number): DioramaBlueprint => ({
             count: 1,
             config: {width: 0.8, height: 0.8, depth: 0.8, mass: 2, friction: 0.4, material: 'wood'},
         },
-        {
-            id: 'stones',
-            kind: 'item',
-            zoneId: '',
-            placement: 'ground',
-            count: 3,
-            minSpacing: 1.5,
-            defId: 'material_stone',
-            countPerSpawn: 2,
-        },
+        ...groundItems,
         {
             id: 'supply',
             kind: 'interactable',
@@ -92,6 +99,7 @@ export const createFortressBlueprint = (seed: number): DioramaBlueprint => ({
                 size: [1, 0.8, 0.7],
                 channel: '',
                 capacity: 12,
+                initialLoot: rollChestLoot('tower', lootRng),
             },
         },
         {
@@ -106,4 +114,5 @@ export const createFortressBlueprint = (seed: number): DioramaBlueprint => ({
             yawQuarter: 0,
         },
     ],
-})
+    }
+}

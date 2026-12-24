@@ -2,6 +2,7 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mountVue} from '../mount.ts'
 import NumberField from './NumberField.vue'
 import ActionRow from './ActionRow.vue'
+import InlineNotice from './InlineNotice.vue'
 import {setLocale} from '../../i18n/index.ts'
 
 describe('共享面板基础组件', () => {
@@ -96,5 +97,27 @@ describe('共享面板基础组件', () => {
         expect(onlyBtns[0]?.classList.contains('dc-btn--danger')).toBe(true)
         expect(onlyBtns[0]?.classList.contains('dc-actions__btn')).toBe(true)
         deleteOnly.unmount()
+    })
+
+    it('InlineNotice 默认渲染 info/status，支持 tone、role 与 text 属性', () => {
+        const defaultNotice = mountVue(InlineNotice, {text: '提示文案'})
+        const p = defaultNotice.host.firstElementChild
+        expect(p?.tagName).toBe('P')
+        expect(p?.classList.contains('dc-notice')).toBe(true)
+        expect(p?.classList.contains('dc-notice--info')).toBe(true)
+        expect(p?.getAttribute('role')).toBe('status')
+        expect(p?.textContent).toBe('提示文案')
+        defaultNotice.unmount()
+
+        const warnNotice = mountVue(InlineNotice, {tone: 'warning', text: '注意'})
+        expect(warnNotice.host.firstElementChild?.classList.contains('dc-notice--warning')).toBe(true)
+        warnNotice.unmount()
+
+        const dangerNotice = mountVue(InlineNotice, {tone: 'danger', role: 'alert', text: '输入无效'})
+        const el = dangerNotice.host.firstElementChild
+        expect(el?.classList.contains('dc-notice--danger')).toBe(true)
+        expect(el?.getAttribute('role')).toBe('alert')
+        expect(el?.textContent).toBe('输入无效')
+        dangerNotice.unmount()
     })
 })

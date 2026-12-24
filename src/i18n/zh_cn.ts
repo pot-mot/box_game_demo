@@ -168,6 +168,8 @@ export const localeZhCn: MainLocale = {
     'diorama_play.regenerate_random': '随机重生',
     'diorama_play.config': '配置',
     'diorama_play.apply_regenerate': '按配置重新生成',
+    'diorama_play.invalid_seed': '请输入有效的整数种子',
+    'diorama_play.invalid_size': '请输入有效的整数尺寸（X / Y / Z）',
     'diorama_play.preset_compact': '紧凑',
     'diorama_play.preset_default': '标准原型',
     'diorama_play.preset_grand': '宏大',

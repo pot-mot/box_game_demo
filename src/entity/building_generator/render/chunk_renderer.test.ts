@@ -49,27 +49,29 @@ const createFloorChunk = (): ChunkStore => {
     return chunks
 }
 
-describe('chunk_renderer 两级绘制与距离卸载', () => {
-    it('近处 detail、中距离 lod、远处卸载', () => {
+describe('chunk_renderer 全细节绘制与距离卸载', () => {
+    it('渲染半径内全细节显示、滞回带保持、超出卸载不显示', () => {
         const chunks = createFloorChunk()
         const dirty = new Set<string>(chunks.keys())
         const group = new Group()
         const renderer = createWorldMeshRenderer(group, chunks, dirty)
 
-        /* 近处：全细节网格，可拾取 */
+        /* 近处（<= 96m）：全细节网格，可拾取，投射太阳阴影 */
         renderer.update(new Vector3(8, 1, 8))
         expect(renderer.getPickMeshes().length).toBe(1)
         expect(group.children.length).toBe(1)
+        expect(group.children[0].castShadow).toBe(true)
 
-        /* 中距离（96 < d < 224）：粗 LOD，无细节拾取网格 */
-        const mid = new Vector3(0, 1, 150)
-        for (let i = 0; i < 5; i++) renderer.update(mid)
-        expect(renderer.getPickMeshes().length).toBe(0)
+        /* 滞回带（96 < d <= 128）：保留已加载全细节网格，避免边界反复闪烁 */
+        renderer.update(new Vector3(0, 1, 110))
+        expect(renderer.getPickMeshes().length).toBe(1)
         expect(group.children.length).toBe(1)
+        expect(group.children[0].castShadow).toBe(true)
 
-        /* 远处（> 256）：卸载 */
-        renderer.update(new Vector3(0, 1, 400))
+        /* 远处（> 128m）：直接卸载不显示 */
+        renderer.update(new Vector3(0, 1, 160))
         expect(group.children.length).toBe(0)
+        expect(renderer.getPickMeshes().length).toBe(0)
 
         renderer.dispose()
     })

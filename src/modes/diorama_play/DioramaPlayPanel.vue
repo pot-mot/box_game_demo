@@ -2,7 +2,9 @@
 import {computed} from 'vue'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
+import InlineNotice from '../../ui/components/InlineNotice.vue'
 import type {DioramaSizeBounds} from '../../composition/diorama/types.ts'
+import {parseStrictInt} from './validation.ts'
 
 export type DioramaPlayViewMode = 'overview' | 'play'
 
@@ -41,6 +43,18 @@ const state = props.state
 const currentBounds = computed(() =>
     props.recipes.find(r => r.id === state.recipeId)?.sizeBounds,
 )
+
+const invalidMessageKey = computed((): 'diorama_play.invalid_seed' | 'diorama_play.invalid_size' | undefined => {
+    if (parseStrictInt(state.seed) === undefined) return 'diorama_play.invalid_seed'
+    if (currentBounds.value !== undefined) {
+        if (
+            parseStrictInt(state.sizeX) === undefined
+            || parseStrictInt(state.sizeY) === undefined
+            || parseStrictInt(state.sizeZ) === undefined
+        ) return 'diorama_play.invalid_size'
+    }
+    return undefined
+})
 
 const blurTarget = (e: MouseEvent): void => {
     ;(e.currentTarget as HTMLElement | null)?.blur()
@@ -215,10 +229,15 @@ const blurTarget = (e: MouseEvent): void => {
                 </div>
             </template>
 
+            <InlineNotice v-if="invalidMessageKey !== undefined" id="diorama-play-error" tone="danger">
+                {{ t(invalidMessageKey) }}
+            </InlineNotice>
+
             <button
                 id="diorama-play-regenerate"
                 type="button"
                 class="dc-btn dc-btn--primary dp-submit"
+                :disabled="invalidMessageKey !== undefined"
                 @click="props.onRegenerate(); blurTarget($event)"
             >
                 {{ t('diorama_play.apply_regenerate') }}

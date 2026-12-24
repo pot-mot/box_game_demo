@@ -161,6 +161,8 @@ export const FACET_SEGMENTS = 8
 
 /** 动态光只分配给近处的发光体，不投射额外阴影。 */
 export const LOCAL_LIGHT_LIMIT = 10
+/** 水面折射离屏渲染目标相对主画布的分辨率倍率（法线扰动下半分辨率几乎无感，片元开销降为 1/4） */
+export const REFRACTION_RESOLUTION_SCALE = 0.5
 export const LOCAL_LIGHTS = {
     bullet: {color: 0xffbb52, intensity: 0.58, distance: 1.15},
     magic_orb: {color: 0xff9234, intensity: 3.5, distance: 3.4},

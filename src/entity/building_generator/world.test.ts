@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest'
-import {PerspectiveCamera, Raycaster, Scene, Vector3} from 'three'
+import {Mesh, PerspectiveCamera, Raycaster, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
 import {collectWorldState} from '../../save_load/serialize.ts'
@@ -66,13 +66,13 @@ describe('building_generator 建筑世界', () => {
         expect(ctx.getMeshes().length).toBeGreaterThan(0)
     })
 
-    it('远处 chunk 渲染粗 LOD（细节拾取网格为空但场景有网格）', () => {
+    it('远处 chunk 超出渲染半径后直接不显示（无 LOD 降级网格）', () => {
         const world = ctx.add({recipe: 'platform', seed: 1, sizeX: 4, sizeY: 1, sizeZ: 4}, 0, 0, 0)
         const camera = new PerspectiveCamera()
         camera.position.set(0, 1, 150)
         for (let i = 0; i < 10; i++) ctx.updateView(camera, 0.016)
         expect(ctx.getMeshes().length).toBe(0)
-        expect(world.group.children.length).toBeGreaterThan(0)
+        expect(world.group.children.filter(child => child instanceof Mesh).length).toBe(0)
     })
 
     it('存档往返（编码 → 解码）保持体素数据一致', () => {
@@ -154,6 +154,20 @@ describe('building_generator 建筑世界', () => {
         expect(world.props[0].material).toBe('rusty_iron')
         expect(world.props[0].yawQuarter).toBe(2)
         expect(world.propGroup.children.length).toBe(1)
+    })
+
+    it('同材质静态道具合并为单个关闭阴影投射的 Mesh，发光道具挂载轻量锚点', () => {
+        const world = ctx.add({recipe: 'platform', seed: 1, sizeX: 2, sizeY: 1, sizeZ: 2}, 0, 0, 0)
+        ctx.placeProp(world.id, 'door', 'wood', 0.5, 0.5, 0.5, 0)
+        ctx.placeProp(world.id, 'fence', 'wood', 2.5, 0.5, 0.5, 1)
+        const mergedMeshes = world.propGroup.children.filter(child => child instanceof Mesh)
+        expect(mergedMeshes.length).toBe(1)
+        expect(mergedMeshes[0].castShadow).toBe(false)
+        expect(mergedMeshes[0].receiveShadow).toBe(true)
+
+        ctx.placeProp(world.id, 'brazier', 'wrought_iron', 1.5, 0.5, 1.5, 0)
+        const anchors = world.propGroup.children.filter(child => !(child instanceof Mesh))
+        expect(anchors.length).toBe(1)
     })
 
     it('选中高亮与区域预览线框可见性', () => {

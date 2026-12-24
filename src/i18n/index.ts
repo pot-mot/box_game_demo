@@ -176,6 +176,8 @@ type CoreLocale = {
     'diorama_play.regenerate_random': string
     'diorama_play.config': string
     'diorama_play.apply_regenerate': string
+    'diorama_play.invalid_seed': string
+    'diorama_play.invalid_size': string
     'diorama_play.preset_compact': string
     'diorama_play.preset_default': string
     'diorama_play.preset_grand': string

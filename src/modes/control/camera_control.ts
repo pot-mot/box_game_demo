@@ -20,7 +20,9 @@ import {
     CAMERA_ORBIT_ROTATE_SENSITIVITY,
     CAMERA_ORBIT_WHEEL_SENSITIVITY,
     CAMERA_ZOOM_SMOOTH_FACTOR,
+    FREE_FLIGHT_ACCEL_DURATION,
     FREE_FLIGHT_BOOST_MULTIPLIER,
+    FREE_FLIGHT_MAX_SPEED_MULTIPLIER,
 } from './constants.ts'
 
 /** 聚焦控制最小接口（`setupClickFocus` 与玩家相机 / 纯摄像机均实现它） */
@@ -240,32 +242,50 @@ export const createCameraControl = (
 
     const getYaw = (): number => yaw
 
+    /** 自由浏览持续移动计时（秒）：用于从 1× 平滑加速至 4× */
+    let moveHoldTime = 0
+
     /** 键盘自由飞行式平移（第一人称语义）：按相机偏航角计算世界位移，施加到 target（相机随 applyCamera 跟随）。 */
-    const applyKeyboardFreeFlight = (): void => {
-        if (!enabled || !keyboardFreeFlight || focusPoint !== null || followPoint !== null) return
+    const applyKeyboardFreeFlight = (dt: number): void => {
+        if (!enabled || !keyboardFreeFlight || focusPoint !== null || followPoint !== null) {
+            moveHoldTime = 0
+            return
+        }
+        const fwd = input.isActionActive('move_forward')
+        const bwd = input.isActionActive('move_backward')
+        const left = input.isActionActive('move_left')
+        const right = input.isActionActive('move_right')
+        const up = input.isActionActive('move_up')
+        const down = input.isActionActive('move_down')
+        if (!fwd && !bwd && !left && !right && !up && !down) {
+            moveHoldTime = 0
+            return
+        }
+        moveHoldTime = Math.min(FREE_FLIGHT_ACCEL_DURATION, moveHoldTime + Math.max(0, dt))
+        const accel = 1 + (FREE_FLIGHT_MAX_SPEED_MULTIPLIER - 1) * (moveHoldTime / FREE_FLIGHT_ACCEL_DURATION)
         /* 水平前向 = 相机看向 target 的方向 (-sin, -cos)，右向 = (cos, -sin) */
         const fwdX = -Math.sin(yaw)
         const fwdZ = -Math.cos(yaw)
         const rightX = Math.cos(yaw)
         const rightZ = -Math.sin(yaw)
-        const step = MOVE_STEP * (input.isActionActive('boost') ? FREE_FLIGHT_BOOST_MULTIPLIER : 1)
+        const step = MOVE_STEP * accel * (input.isActionActive('boost') ? FREE_FLIGHT_BOOST_MULTIPLIER : 1)
 
         let dx = 0
         let dz = 0
-        if (input.isActionActive('move_forward')) { dx += fwdX * step; dz += fwdZ * step }
-        if (input.isActionActive('move_backward')) { dx -= fwdX * step; dz -= fwdZ * step }
-        if (input.isActionActive('move_left')) { dx -= rightX * step; dz -= rightZ * step }
-        if (input.isActionActive('move_right')) { dx += rightX * step; dz += rightZ * step }
+        if (fwd) { dx += fwdX * step; dz += fwdZ * step }
+        if (bwd) { dx -= fwdX * step; dz -= fwdZ * step }
+        if (left) { dx -= rightX * step; dz -= rightZ * step }
+        if (right) { dx += rightX * step; dz += rightZ * step }
 
         let dy = 0
-        if (input.isActionActive('move_up')) dy += step
-        if (input.isActionActive('move_down')) dy -= step
+        if (up) dy += step
+        if (down) dy -= step
 
         if (dx !== 0 || dy !== 0 || dz !== 0) translateTargetBy(dx, dy, dz)
     }
 
     const update = (dt: number): void => {
-        applyKeyboardFreeFlight()
+        applyKeyboardFreeFlight(dt)
         const k = 1 - Math.exp(-CAMERA_ORBIT_FOCUS_LERP * dt)
         if (focusPoint !== null) {
             target.lerp(focusPoint, k)
@@ -286,7 +306,10 @@ export const createCameraControl = (
     const pointerActions = options.pointerActions
     const signal = options.signal
     let dragging: 'orbit' | 'pan' | null = null
-    const clearDragging = (): void => { dragging = null }
+    const clearDragging = (): void => {
+        dragging = null
+        moveHoldTime = 0
+    }
     domElement.addEventListener('mousedown', (e: MouseEvent) => {
         if (!enabled) return
         /* 按键被本模式「修饰键+鼠标」的其它动作覆盖时让位（如聚焦键加了修饰键组合） */
@@ -332,7 +355,7 @@ export const createCameraControl = (
         translateTargetBy,
         getYaw,
         setOrientation,
-        setEnabled: (v: boolean) => { enabled = v; if (!v) dragging = null },
+        setEnabled: (v: boolean) => { enabled = v; if (!v) { dragging = null; moveHoldTime = 0 } },
         setZoomEnabled: (v: boolean) => { zoomEnabled = v },
         update,
     }

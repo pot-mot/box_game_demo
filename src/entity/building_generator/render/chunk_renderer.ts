@@ -1,38 +1,24 @@
 import {BufferGeometry, Float32BufferAttribute, Mesh, Vector3, type Group} from 'three'
 import {getShadedSurfaceMaterials, getSurfaceMaterials} from '../../../render/materials/index.ts'
 import {
-    CHUNK_SIZE, LOD_CHUNK_RADIUS, LOD_DETAIL_HYSTERESIS_CHUNKS, LOD_STRIDE,
+    CHUNK_SIZE, CHUNK_UPDATE_MOVE_THRESHOLD_SQ,
     MAX_CHUNK_MESH_BUILDS_PER_FRAME, RENDER_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE,
 } from '../constants.ts'
 import {parseChunkKey, type ChunkStore} from '../grid/block_world.ts'
-import {buildChunkMeshData, buildLodChunkMeshData, type ChunkMeshData} from './chunk_mesher.ts'
+import {buildChunkMeshData, type ChunkMeshData} from './chunk_mesher.ts'
 
-/** 全细节距离（世界单位） */
-const DETAIL_DISTANCE = RENDER_CHUNK_RADIUS * CHUNK_SIZE * VOXEL_SIZE
-/** 细节 / LOD 切换内边界（世界单位，含滞回） */
-const DETAIL_INNER_DISTANCE = Math.max(0, DETAIL_DISTANCE - LOD_DETAIL_HYSTERESIS_CHUNKS * CHUNK_SIZE * VOXEL_SIZE)
-/** 可见（粗 LOD）距离（世界单位） */
-const LOD_DISTANCE = LOD_CHUNK_RADIUS * CHUNK_SIZE * VOXEL_SIZE
+/** 渲染加载距离（世界单位） */
+const RENDER_DISTANCE = RENDER_CHUNK_RADIUS * CHUNK_SIZE * VOXEL_SIZE
 /** 卸载距离（世界单位，含滞回） */
-const UNLOAD_DISTANCE = (LOD_CHUNK_RADIUS + UNLOAD_HYSTERESIS_CHUNKS) * CHUNK_SIZE * VOXEL_SIZE
+const UNLOAD_DISTANCE = (RENDER_CHUNK_RADIUS + UNLOAD_HYSTERESIS_CHUNKS) * CHUNK_SIZE * VOXEL_SIZE
 
-const DETAIL_DISTANCE_SQ = DETAIL_DISTANCE * DETAIL_DISTANCE
-const DETAIL_INNER_DISTANCE_SQ = DETAIL_INNER_DISTANCE * DETAIL_INNER_DISTANCE
-const LOD_DISTANCE_SQ = LOD_DISTANCE * LOD_DISTANCE
+const RENDER_DISTANCE_SQ = RENDER_DISTANCE * RENDER_DISTANCE
 const UNLOAD_DISTANCE_SQ = UNLOAD_DISTANCE * UNLOAD_DISTANCE
-
-/** 网格层级：全细节 / 粗 LOD */
-type MeshTier = 'detail' | 'lod'
-
-interface ChunkRecord {
-    tier: MeshTier
-    mesh: Mesh
-}
 
 /** 单个建筑世界的分块网格渲染器 */
 export interface WorldMeshRenderer {
     update: (cameraLocal: Vector3) => void
-    /** 全细节层网格（体素拾取 / AI 感知用；不含粗 LOD） */
+    /** 当前已渲染的全细节网格（体素拾取 / AI 感知用） */
     getPickMeshes: () => Mesh[]
     /** 释放全部已构建网格与空缓存（重建体素前调用） */
     clear: () => void
@@ -69,93 +55,103 @@ const createChunkMesh = (data: ChunkMeshData): Mesh => {
 }
 
 /**
- * 创建分块网格渲染器：近处全细节、中距离粗 LOD（降采样合并）、远处卸载（保留数据）。
- * 每帧构建数量受预算限制以摊还构建开销；层级切换与半径均带滞回避免边界抖动。
+ * 创建分块网格渲染器：渲染距离内始终以全细节贪心网格绘制，超出距离 + 滞回直接卸载不显示（保留体素数据）。
+ * 每帧构建数量受预算限制以摊还构建开销；相机位移低于阈值且无脏块/待建队列时跳过扫描。
  */
 export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty: Set<string>): WorldMeshRenderer => {
-    const records = new Map<string, ChunkRecord>()
+    const meshes = new Map<string, Mesh>()
     /** 已知无可见面的 chunk，避免每帧重复尝试构建 */
     const emptyChunks = new Set<string>()
+    /** 缓存解析后的 chunk 坐标，避免每帧重复 split 字符串 */
+    const coordsCache = new Map<string, readonly [number, number, number]>()
+    const coordsOf = (key: string): readonly [number, number, number] => {
+        let coords = coordsCache.get(key)
+        if (coords === undefined) {
+            coords = parseChunkKey(key)
+            coordsCache.set(key, coords)
+        }
+        return coords
+    }
     const center = new Vector3()
+    const lastCameraLocal = new Vector3(NaN, NaN, NaN)
+    let hasPendingBuilds = false
 
-    const disposeRecord = (key: string): void => {
-        const record = records.get(key)
-        if (record === undefined) return
-        parent.remove(record.mesh)
+    const disposeMesh = (key: string): void => {
+        const mesh = meshes.get(key)
+        if (mesh === undefined) return
+        parent.remove(mesh)
         /* 材质为共享单例，只释放几何体 */
-        record.mesh.geometry.dispose()
-        records.delete(key)
+        mesh.geometry.dispose()
+        meshes.delete(key)
     }
 
-    const build = (key: string, tier: MeshTier): void => {
-        const [cx, cy, cz] = parseChunkKey(key)
-        const data = tier === 'detail'
-            ? buildChunkMeshData(chunks, cx, cy, cz, true)
-            : buildLodChunkMeshData(chunks, cx, cy, cz, LOD_STRIDE)
+    const build = (key: string): void => {
+        const [cx, cy, cz] = coordsOf(key)
+        const data = buildChunkMeshData(chunks, cx, cy, cz, true)
         if (data === undefined) {
             emptyChunks.add(key)
             return
         }
         const mesh = createChunkMesh(data)
         parent.add(mesh)
-        records.set(key, {tier, mesh})
+        meshes.set(key, mesh)
     }
 
-    const tierFor = (current: MeshTier, distSq: number): MeshTier =>
-        current === 'detail'
-            ? (distSq <= DETAIL_DISTANCE_SQ ? 'detail' : 'lod')
-            : (distSq <= DETAIL_INNER_DISTANCE_SQ ? 'detail' : 'lod')
-
     const update = (cameraLocal: Vector3): void => {
+        if (dirty.size === 0 && !hasPendingBuilds && cameraLocal.distanceToSquared(lastCameraLocal) < CHUNK_UPDATE_MOVE_THRESHOLD_SQ) {
+            return
+        }
+        lastCameraLocal.copy(cameraLocal)
         /* 数据变更：失效已渲染网格与空缓存，交由下方按需重建 */
         for (const key of dirty) {
-            disposeRecord(key)
+            disposeMesh(key)
             emptyChunks.delete(key)
         }
         dirty.clear()
 
-        /* 卸载超出阈值 / 切换层级的网格 */
-        for (const [key, record] of records) {
-            const [cx, cy, cz] = parseChunkKey(key)
+        /* 卸载超出阈值（含滞回）的网格 */
+        for (const key of meshes.keys()) {
+            const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
-            const distSq = center.distanceToSquared(cameraLocal)
-            if (distSq > UNLOAD_DISTANCE_SQ || tierFor(record.tier, distSq) !== record.tier) {
-                disposeRecord(key)
+            if (center.distanceToSquared(cameraLocal) > UNLOAD_DISTANCE_SQ) {
+                disposeMesh(key)
             }
         }
 
-        /* 收集可见距离内、尚无网格的 chunk，按距离由近到远构建 */
-        const candidates: Array<{key: string; tier: MeshTier; distSq: number}> = []
+        /* 收集渲染距离内、尚无网格的 chunk，按距离由近到远构建 */
+        const candidates: Array<{key: string; distSq: number}> = []
         for (const key of chunks.keys()) {
-            if (records.has(key) || emptyChunks.has(key)) continue
-            const [cx, cy, cz] = parseChunkKey(key)
+            if (meshes.has(key) || emptyChunks.has(key)) continue
+            const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
             const distSq = center.distanceToSquared(cameraLocal)
-            if (distSq > LOD_DISTANCE_SQ) continue
-            candidates.push({key, tier: distSq <= DETAIL_DISTANCE_SQ ? 'detail' : 'lod', distSq})
+            if (distSq > RENDER_DISTANCE_SQ) continue
+            candidates.push({key, distSq})
         }
-        if (candidates.length === 0) return
+        if (candidates.length === 0) {
+            hasPendingBuilds = false
+            return
+        }
         candidates.sort((a, b) => a.distSq - b.distSq)
         const budget = Math.min(candidates.length, MAX_CHUNK_MESH_BUILDS_PER_FRAME)
-        for (let i = 0; i < budget; i++) build(candidates[i].key, candidates[i].tier)
+        for (let i = 0; i < budget; i++) build(candidates[i].key)
+        hasPendingBuilds = candidates.length > budget
     }
 
     return {
         update,
-        getPickMeshes: () => {
-            const meshes: Mesh[] = []
-            for (const record of records.values()) {
-                if (record.tier === 'detail') meshes.push(record.mesh)
-            }
-            return meshes
-        },
+        getPickMeshes: () => Array.from(meshes.values()),
         clear: () => {
-            for (const key of Array.from(records.keys())) disposeRecord(key)
+            for (const key of Array.from(meshes.keys())) disposeMesh(key)
             emptyChunks.clear()
+            coordsCache.clear()
             dirty.clear()
+            lastCameraLocal.set(NaN, NaN, NaN)
+            hasPendingBuilds = false
         },
         dispose: () => {
-            for (const key of Array.from(records.keys())) disposeRecord(key)
+            for (const key of Array.from(meshes.keys())) disposeMesh(key)
+            coordsCache.clear()
             dirty.clear()
         },
     }

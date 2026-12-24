@@ -34,6 +34,10 @@ export const CAMERA_ORBIT_FOCUS_LERP = 6
 
 /** 纯摄像机自由飞行加速倍率（按住 boost 动作时叠加到每帧步长） */
 export const FREE_FLIGHT_BOOST_MULTIPLIER = 3
+/** 自由浏览持续移动时的最高渐进加速倍率 */
+export const FREE_FLIGHT_MAX_SPEED_MULTIPLIER = 4
+/** 自由浏览从 1× 平滑加速到最高倍率所需按住时长（秒） */
+export const FREE_FLIGHT_ACCEL_DURATION = 2
 
 // ── 玩家主控相机常量 ──
 
@@ -46,8 +50,22 @@ export const PLAYER_CAMERA_DEFAULT_DISTANCE = 6
 export const PLAYER_CAMERA_WHEEL_SENSITIVITY = 1 / 3000
 /** 玩家相机缩放平滑速率（1/s）：渲染距离逐帧逼近目标距离，消除滚轮跳变 */
 export const PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR = 14
-/** 镜头避障解除后的拉远恢复速率（1/s）：拉近即时响应，拉远平滑过渡 */
-export const PLAYER_CAMERA_COLLISION_RECOVER_FACTOR = 10
+/** 镜头避障触发时的快速拉近速率（1/s）：避免瞬时擦边/柱子/狭缝导致单帧瞬跳 */
+export const PLAYER_CAMERA_COLLISION_PULL_IN_FACTOR = 18
+/** 镜头避障解除后的拉远恢复速率（1/s）：拉远平滑过渡 */
+export const PLAYER_CAMERA_COLLISION_RECOVER_FACTOR = 4.5
+/** 镜头避障解除后的最大拉远速度（m/s）：防止离开墙角猛烈回弹 */
+export const PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED = 8
+/** 镜头离开遮挡后开始拉远前的防抖延迟（秒）：消除墙角边缘反复抽搐 */
+export const PLAYER_CAMERA_COLLISION_RECOVER_DELAY = 0.12
+/** 旋转防穿墙判定的距离容差（米） */
+export const PLAYER_CAMERA_ROTATE_BLOCK_EPS = 0.02
+/** 贴墙旋转二分贴边迭代次数 */
+export const PLAYER_CAMERA_ROTATE_SEARCH_STEPS = 5
+/** 撞墙后继续用力拖拽触发自动缩近的累计像素阈值 */
+export const PLAYER_CAMERA_WALL_PUSH_THRESHOLD = 28
+/** 超过阈值后每像素水平拖拽缓慢缩近的距离（米/像素） */
+export const PLAYER_CAMERA_WALL_PUSH_SHRINK_PER_PX = 0.008
 /** 玩家相机距离范围 */
 export const PLAYER_CAMERA_MIN_DISTANCE = 1
 export const PLAYER_CAMERA_MAX_DISTANCE = 30

@@ -16,6 +16,8 @@ interface Glow {
     readonly kind: GlowKind
     readonly color: number
     strength: number
+    /** 嵌套对象首次读取后复用 matrixWorld 位置，避免每帧回溯父链 */
+    worldReady: boolean
 }
 
 const emitters = new WeakMap<Scene, Map<Object3D, Glow>>()
@@ -26,8 +28,12 @@ export const setSceneGlow = (scene: Scene, source: Object3D, kind: GlowKind, col
     if (!registry) return
     const glow = registry.get(source)
     const tint = color ?? LOCAL_LIGHTS[kind].color
-    if (glow && glow.kind === kind && glow.color === tint) glow.strength = strength
-    else registry.set(source, {source, kind, color: tint, strength})
+    if (glow && glow.kind === kind && glow.color === tint) {
+        glow.strength = strength
+        glow.worldReady = false
+    } else {
+        registry.set(source, {source, kind, color: tint, strength, worldReady: false})
+    }
 }
 
 export const removeSceneGlow = (scene: Scene, source: Object3D): void => {
@@ -62,7 +68,11 @@ export const setupLighting = (scene: Scene, camera: PerspectiveCamera, renderer:
             const {source, kind, strength} = glow
             if (strength <= 0 || !isVisibleInScene(source)) continue
             if (source.parent === scene) scratchPos.copy(source.position)
-            else source.getWorldPosition(scratchPos)
+            else if (glow.worldReady && !source.matrixWorldNeedsUpdate) scratchPos.setFromMatrixPosition(source.matrixWorld)
+            else {
+                source.getWorldPosition(scratchPos)
+                glow.worldReady = true
+            }
             const score = LOCAL_LIGHTS[kind].intensity * strength / (1 + camera.position.distanceToSquared(scratchPos))
             let i = lights.length - 1
             if (score <= scores[i]) continue

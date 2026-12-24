@@ -7,7 +7,7 @@
 
 - 所有具备操作能力的模式只归入两套共享方案：**玩家主控** `createPlayerControl`（`player_control.ts`：play、showcase 含玩家子模块；`WASD` 相对相机移动 + `roll` 翻滚 + 空格跳跃 + 第三人称环绕，可选攻击/锁定/聚焦，**不提供右键平移**）与**纯摄像机** `createCameraControl`（`camera_control.ts`：edit / bone_edit / showcase 相机类模块 / play 无玩家兜底；`WASD`+`Z/X` 自由飞行 + `boost` 加速 + 左键旋转 + 右键 `mouse_pan` 平移 + 滚轮缩放 + 可选聚焦/跟随）。
 - **玩家主控的跟随点不做 EMA 平滑**：`getTarget` 返回角色渲染插值位置（滞后一拍），相机直接跟随；仅聚焦进出过渡、滚轮距离、锁定转向保留平滑。纯摄像机方案不变。
-- **第三人称物理防穿模**：`PlayerControlOptions.resolveCameraDistance` 由游玩与展示模式注入 `physics/camera_collision.ts` 的 `createCameraCollisionResolver`。独立维护 `collisionDistance`（不改写逻辑 `distance`）：被障碍遮挡时单帧即时拉近，解除遮挡后按 `PLAYER_CAMERA_COLLISION_RECOVER_FACTOR` 指数平滑恢复；`focusTo` 聚焦模式下不启用避障截断。
+- **第三人称物理防穿模**：`PlayerControlOptions.resolveCameraDistance` 由游玩与展示模式注入 `physics/camera_collision.ts` 的 `createCameraCollisionResolver`（`castShape(Ball)` 球扫防穿模，在 `toi <= probeRadius` 时用中心 `castRay` 复核消除贴墙噪声与狭缝误触发）。独立维护 `collisionDistance`（不改写逻辑 `distance`）：**旋转撞墙时**按 `yaw` / `pitch` 分别二分贴边拦住不继续转入墙体（保持当前距角色距离，俯仰与反向旋转自由）；水平撞墙后继续用力拖拽超过 `PLAYER_CAMERA_WALL_PUSH_THRESHOLD` 时允许按 `PLAYER_CAMERA_WALL_PUSH_SHRINK_PER_PX` 缓慢缩近（下限 `CAMERA_COLLISION_MIN_DISTANCE = 0.9m`）以便在窄廊转身。`update(dt)` 始终对安全距离施加下限 `CAMERA_COLLISION_MIN_DISTANCE = 0.9m`（保证任何窄缝/门框/矮顶/死角下镜头都不钻进角色模型），遇遮挡时按 `PLAYER_CAMERA_COLLISION_PULL_IN_FACTOR` 高速平滑拉近（避免瞬时擦边单帧闪跳）；解除遮挡先等待 `PLAYER_CAMERA_COLLISION_RECOVER_DELAY` 防抖延迟，再以 `PLAYER_CAMERA_COLLISION_RECOVER_FACTOR` 指数收敛并受 `PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED` 限速平滑恢复；`focusTo` 聚焦模式下不启用避障截断。
 - 新增模式按其是否主控角色选用其一，**不得另写相机/移动逻辑**；`free_flight.ts` 为自由飞行。
 - `roll` 与 `boost` 默认均绑定 `Shift`，分属两套方案，运行时不会同时消费。
 
@@ -45,7 +45,7 @@
 - `roll`：玩家主控翻滚 + 跑步保持，由 `createPlayerControl().move()` 读取；按住超过 `PLAYER_ROLL_SPRINT_HOLD_THRESHOLD`（0.3s）直接跑步，短按松开才触发翻滚。
 - `jump`：玩家主控跳跃；同一按键在 `PLAYER_FLY_DOUBLE_TAP_WINDOW` 内再次按下产生飞行切换边沿（角色 `flightEnabled` 为真时生效）。
 - `move_up` / `move_down`：`Z` / `X`，玩家主控在飞行状态作为升降意图；纯摄像机方案仍用于自由飞行升降。
-- `boost`：纯摄像机自由飞行加速（`applyKeyboardFreeFlight` / `applyFreeFlightMovement` 每帧读取）。
+- `boost`：纯摄像机自由飞行加速（`applyKeyboardFreeFlight` / `applyFreeFlightMovement` 每帧读取）；持续按住移动键时还会按 `FREE_FLIGHT_ACCEL_DURATION`（2s）从 `1×` 平滑渐进加速至 `FREE_FLIGHT_MAX_SPEED_MULTIPLIER`（`4×`），松开/失焦/禁用后重置回 `1×`。
 - 二者默认均绑定 `Shift`，但分属不同方案，运行时不会同时消费。
 - `mouse_pan`：所有纯摄像机模式（含 edit / bone_edit）共用，默认右键。
 

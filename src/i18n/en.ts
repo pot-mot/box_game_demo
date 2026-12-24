@@ -168,6 +168,8 @@ export const localeEn: MainLocale = {
     'diorama_play.regenerate_random': 'Randomize',
     'diorama_play.config': 'Config',
     'diorama_play.apply_regenerate': 'Regenerate',
+    'diorama_play.invalid_seed': 'Enter a valid integer seed',
+    'diorama_play.invalid_size': 'Enter valid integer dimensions (X / Y / Z)',
     'diorama_play.preset_compact': 'Compact',
     'diorama_play.preset_default': 'Prototype',
     'diorama_play.preset_grand': 'Grand',

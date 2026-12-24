@@ -6,6 +6,7 @@ import {weaponDisplayName} from '../../../character/weapon/catalog.ts'
 import type {EntityType} from '../../../entity/constants.ts'
 import type {EntityInfoSource} from '../../../entity/common/types/entity_info.ts'
 import {setupTerrain} from '../../../entity/terrain/common/physics/world.ts'
+import {generateFbmHeights} from '../../../entity/terrain/base/generators/fbm_noise.ts'
 import {setupBoxes} from '../../../entity/box/physics/world.ts'
 import {boxPresetConfig} from '../../../entity/box/presets.ts'
 import {setupFragmentEntities} from '../../../entity/fragment/common/physics/world.ts'
@@ -41,6 +42,7 @@ import {
     AI_TERRAIN_GRID_SIZE,
     AI_TERRAIN_MAX_HEIGHT,
     AI_TERRAIN_MIN_HEIGHT,
+    AI_TERRAIN_NOISE_OFFSET_RANGE,
     AI_TERRAIN_QUERY_HEIGHT,
 } from '../constants.ts'
 
@@ -84,7 +86,7 @@ export const aiTerrainModule: ShowcaseModule = {
         const velocitySnapshots = createVelocitySnapshots(shared.eventBus, () => physicsEnv.getAllBodies())
 
         const terrain = setupTerrain(sceneCtx.scene, shared, () => [])
-        terrain.add({
+        const terrainEntity = terrain.add({
             gridSize: AI_TERRAIN_GRID_SIZE,
             cellSize: AI_TERRAIN_CELL_SIZE,
             minHeight: AI_TERRAIN_MIN_HEIGHT,
@@ -92,6 +94,13 @@ export const aiTerrainModule: ShowcaseModule = {
             friction: AI_TERRAIN_FRICTION,
             generatorId: AI_TERRAIN_GENERATOR,
         }, 0, 0, 0)
+        /* 每次进入随机偏移 FBM 噪声采样原点，保证地形起伏与中央障碍墙落点每次不同 */
+        const noiseOffsetX = (Math.random() - 0.5) * AI_TERRAIN_NOISE_OFFSET_RANGE
+        const noiseOffsetZ = (Math.random() - 0.5) * AI_TERRAIN_NOISE_OFFSET_RANGE
+        terrain.setHeights(
+            terrainEntity.id,
+            generateFbmHeights(AI_TERRAIN_GRID_SIZE, AI_TERRAIN_MIN_HEIGHT, AI_TERRAIN_MAX_HEIGHT, noiseOffsetX, noiseOffsetZ),
+        )
 
         const fragments = setupFragmentEntities(sceneCtx.scene, shared)
         const boxes = setupBoxes(sceneCtx.scene, shared, {fragmentCtx: fragments, velocitySnapshots, physicsEnv})

@@ -27,7 +27,7 @@ export const createRenderContext = (parent: HTMLElement, signal: AbortSignal): R
     const camera = new PerspectiveCamera(FOV, 1, NEAR, FAR)
     camera.position.y = CAMERA_Y
     camera.rotation.order = 'YXZ' // 先偏航、后俯仰，避免万向锁
-    const renderer = new WebGLRenderer()
+    const renderer = new WebGLRenderer({powerPreference: 'high-performance'})
     bindViewport(camera, signal, renderer)
     // 避免行内画布在文字基线下方留白，撑出页面滚动条。
     renderer.domElement.style.display = 'block'

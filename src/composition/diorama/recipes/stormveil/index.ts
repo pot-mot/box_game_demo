@@ -21,19 +21,15 @@ import {
     type PopulationRule,
 } from '../../types.ts'
 import {
-    LOOT_BOSS_TREASURE,
-    LOOT_ROOFTOP,
-    LOOT_TOWER,
-    LOOT_VAULT,
     STORMVEIL_PLAYER_CONFIG,
-    STORMVEIL_PROTOTYPE_SEED,
     STORMVEIL_SIZE_BOUNDS,
     stormveilBossConfig,
     stormveilGuardConfig,
     stormveilKeyGuardConfig,
     stormveilSniperConfig,
 } from './constants.ts'
-export {STORMVEIL_PROTOTYPE_SEED, STORMVEIL_SIZE_BOUNDS} from './constants.ts'
+import {createLootRng, rollChestLoot, rollEnemyBonusDrops, rollPickupItem} from '../loot.ts'
+export {STORMVEIL_SIZE_BOUNDS} from './constants.ts'
 
 const COMPOSITE_NODE_ID = 'stormveil_castle'
 
@@ -103,7 +99,7 @@ export const buildStormveilProgressionGraph = (layout: StormveilCompositeLayout)
 
 /** 求解完整类史东薇尔城统一体素布局（供单测与箱庭游玩 3D 连通路径可视化复用，内部带同参数缓存） */
 export const solveStormveilCompositeLayout = (
-    seed: number = STORMVEIL_PROTOTYPE_SEED,
+    seed: number,
     requestedSize?: DioramaSizeSpec,
 ): StormveilCompositeLayout => {
     const size = clampDioramaSize(requestedSize, STORMVEIL_SIZE_BOUNDS)
@@ -118,7 +114,7 @@ export const solveStormveilCompositeLayout = (
 
 /** 取得类史东薇尔城经真实 3D 体素双轨验证通过的全部路径折线 */
 export const getStormveilVerifiedPaths = (
-    seed: number = STORMVEIL_PROTOTYPE_SEED,
+    seed: number,
     requestedSize?: DioramaSizeSpec,
 ): readonly VerifiedPathSpec[] =>
     solveStormveilCompositeLayout(seed, requestedSize).verifiedPaths
@@ -130,7 +126,7 @@ export const getStormveilVerifiedPaths = (
  * - 融合海崖起伏地形、环崖水域浮力场、高空海风风场、可破坏/燃烧物理刚体箱与屋顶掉落物，完整串联全套引擎物理子系统。
  */
 export const createStormveilBlueprint = (
-    seed: number = STORMVEIL_PROTOTYPE_SEED,
+    seed: number,
     requestedSize?: DioramaSizeSpec,
 ): DioramaBlueprint => {
     const size = clampDioramaSize(requestedSize, STORMVEIL_SIZE_BOUNDS)
@@ -225,6 +221,7 @@ export const createStormveilBlueprint = (
     ]
 
     const population: PopulationRule[] = []
+    const lootRng = createLootRng((seed ^ 0x51a7c3d1) >>> 0)
 
     /* 6. 角色（玩家出生点置顶，随后为 Boss、钥匙守卫、巡逻兵与高处弩手） */
     const orderedChars = [
@@ -232,7 +229,7 @@ export const createStormveilBlueprint = (
         ...layout.characters.filter(c => c.role !== 'player'),
     ]
     for (const ch of orderedChars) {
-        const config = ch.role === 'player'
+        const baseConfig = ch.role === 'player'
             ? STORMVEIL_PLAYER_CONFIG
             : ch.role === 'boss'
                 ? stormveilBossConfig()
@@ -243,6 +240,24 @@ export const createStormveilBlueprint = (
                         : ch.role === 'ambush'
                             ? stormveilGuardConfig('aggressive')
                             : stormveilGuardConfig((seed & 1) === 0 ? 'tactical' : 'aggressive')
+        const config = ch.role === 'player'
+            ? baseConfig
+            : {
+                ...baseConfig,
+                drops: [
+                    ...(baseConfig.drops ?? []),
+                    ...rollEnemyBonusDrops(
+                        ch.role === 'boss'
+                            ? 'boss'
+                            : ch.role === 'key_guard'
+                                ? 'key_guard'
+                                : ch.role === 'sniper'
+                                    ? 'sniper'
+                                    : 'guard',
+                        lootRng,
+                    ),
+                ],
+            }
         population.push({
             id: `rule_char_${ch.id}`,
             kind: 'character',
@@ -407,13 +422,7 @@ export const createStormveilBlueprint = (
 
     /* 10. 分级战利品宝箱、可破坏掩体、物理刚体方块（可破坏/燃烧/重石）与屋顶拾取掉落物 */
     for (const chest of layout.chests) {
-        const initialLoot = chest.tier === 'boss'
-            ? LOOT_BOSS_TREASURE
-            : chest.tier === 'vault'
-                ? LOOT_VAULT
-                : chest.tier === 'tower'
-                    ? LOOT_TOWER
-                    : LOOT_ROOFTOP
+        const initialLoot = rollChestLoot(chest.tier, lootRng)
         population.push({
             id: `rule_chest_${chest.id}`,
             kind: 'interactable',
@@ -467,6 +476,7 @@ export const createStormveilBlueprint = (
         })
     }
     for (const pk of layout.pickups) {
+        const rolled = rollPickupItem(lootRng)
         population.push({
             id: `rule_pickup_${pk.id}`,
             kind: 'item',
@@ -474,8 +484,8 @@ export const createStormveilBlueprint = (
             placement: 'anchor',
             anchorNodeId: COMPOSITE_NODE_ID,
             anchorSlotId: `pickup:${pk.id}`,
-            defId: pk.defId,
-            countPerSpawn: pk.count,
+            defId: rolled.defId,
+            countPerSpawn: rolled.count,
             count: 1,
             minSpacing: 0,
         })

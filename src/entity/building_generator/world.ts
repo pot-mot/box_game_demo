@@ -1,4 +1,4 @@
-import {Euler, Group, Quaternion, Vector3, type Camera, type Intersection, type LineSegments, type Raycaster, type Scene} from 'three'
+import {Euler, Group, Mesh, Quaternion, Vector3, type Camera, type Intersection, type LineSegments, type Raycaster, type Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../physics/world.ts'
 import {createEmitter, type SourceEventMap} from '../common/types/event_emitter.ts'
@@ -24,7 +24,7 @@ import {
     stairs,
 } from './generators/architecture.ts'
 import {createWorldMeshRenderer, type WorldMeshRenderer} from './render/chunk_renderer.ts'
-import {createPropMesh, disposePropMesh} from './render/prop_mesh.ts'
+import {buildMergedPropMeshes, disposePropMesh} from './render/prop_mesh.ts'
 import {createBoxOutline, hideBoxOutline, setBoxOutline} from './render/overlay.ts'
 import {createWorldColliderManager, type WorldColliderManager} from './physics/colliders.ts'
 import {BUILDING_PROP_KINDS, type BuildingPropKind} from './props/kinds.ts'
@@ -73,19 +73,23 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         if (info !== undefined) info.rowText = world.rowText
     }
 
-    /** 依据道具数据重建道具网格（道具数量少，整体重建即可；同步接入场景点光源池提供室内照明与视线引导） */
-    const rebuildPropMeshes = (world: BuildingWorld): void => {
+    const clearPropGroup = (world: BuildingWorld): void => {
         for (const child of [...world.propGroup.children]) {
             removeSceneGlow(scene, child)
             world.propGroup.remove(child)
-            if (child instanceof Group) disposePropMesh(child)
+            if (child instanceof Mesh) child.geometry.dispose()
+            else if (child instanceof Group) disposePropMesh(child)
         }
-        for (const prop of world.props) {
-            const mesh = createPropMesh(prop.kind, prop.material, prop.yawQuarter)
-            mesh.position.set(prop.position[0], prop.position[1], prop.position[2])
-            world.propGroup.add(mesh)
-            if (prop.kind === 'brazier') setSceneGlow(scene, mesh, 'brazier')
-            else if (prop.kind === 'wall_torch' || prop.kind === 'lantern') setSceneGlow(scene, mesh, 'torch')
+    }
+
+    /** 依据道具数据重建按材质合并的静态道具网格与轻量点光源锚点 */
+    const rebuildPropMeshes = (world: BuildingWorld): void => {
+        clearPropGroup(world)
+        const {meshes, glowAnchors} = buildMergedPropMeshes(world.props)
+        for (const mesh of meshes) world.propGroup.add(mesh)
+        for (const {anchor, kind} of glowAnchors) {
+            world.propGroup.add(anchor)
+            setSceneGlow(scene, anchor, kind)
         }
     }
 
@@ -327,10 +331,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         renderers.delete(id)
         colliders.get(id)?.dispose()
         colliders.delete(id)
-        for (const child of [...world.propGroup.children]) {
-            removeSceneGlow(scene, child)
-            if (child instanceof Group) disposePropMesh(child)
-        }
+        clearPropGroup(world)
         overlays.delete(id)
         bounds.delete(id)
         boundsDirty.delete(id)

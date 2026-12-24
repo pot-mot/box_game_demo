@@ -62,6 +62,25 @@
     font-size: var(--dc-fs-11);
 }
 
+.dc-notice {
+    margin: 0;
+    font-size: var(--dc-fs-11);
+    line-height: 1.4;
+    color: var(--dc-text-dim);
+}
+
+.dc-notice--info {
+    color: var(--dc-info);
+}
+
+.dc-notice--warning {
+    color: var(--dc-warning);
+}
+
+.dc-notice--danger {
+    color: var(--dc-danger);
+}
+
 /* 只读公式文本（结果 / 括号 / 加值 / 乘区）：与输入框同字号、同前景色，便于核对数值 */
 .dc-formula {
     color: var(--dc-text);

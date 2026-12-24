@@ -303,6 +303,8 @@ export const AI_TERRAIN_MAX_HEIGHT = 5
 export const AI_TERRAIN_FRICTION = 0.3
 /** 地形生成器 id（`GENERATORS`） */
 export const AI_TERRAIN_GENERATOR = 'fbm'
+/** 每次进入展示场景时 FBM 噪声采样的随机偏移跨度（格） */
+export const AI_TERRAIN_NOISE_OFFSET_RANGE = 1000
 
 /** 阵营出生区域中心到战场中心的距离（m）。 */
 export const AI_TEAM_SPAWN_RADIUS = 7
