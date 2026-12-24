@@ -5,10 +5,12 @@ import type {BreakableSource} from './kinds.ts'
 import {
     DOOR_OPEN_SPEED,
     GATE_DEFAULT_SPEED,
-    LADDER_CLIMB_OFFSET,
     LADDER_CLIMB_SPEED,
+    LADDER_DEFAULT_CLEARANCE,
     LADDER_DEPLOY_SPEED,
-    LADDER_EXIT_OFFSET,
+    LADDER_EXIT_BOTTOM_EXTRA,
+    LADDER_EXIT_TOP_OFFSET,
+    LADDER_MIN_HALF_DEPTH,
     ROLL_BREAK_DAMAGE,
     SWITCH_MOMENTARY_HOLD,
 } from './constants.ts'
@@ -368,23 +370,40 @@ const ladderBehavior: InteractableBehavior = {
 }
 
 /* ── 梯子攀爬参数构造：主游玩链路与展示模式共用，消除几何公式重复 ── */
-export const buildLadderClimbState = (e: InteractableEntity): LadderClimbState | undefined => {
+export const buildLadderClimbState = (e: InteractableEntity, clearance?: number): LadderClimbState | undefined => {
     if (e.config.kind !== 'ladder') return undefined
     const yaw = e.group.rotation.y
     /* 梯子局部 +Z 指向梯前空间（角色面向 -Z 贴梯攀爬，到达顶部向前 -Z 跨上平台） */
     const frontX = Math.sin(yaw)
     const frontZ = Math.cos(yaw)
+    const ladderHalfDepth = Math.max(LADDER_MIN_HALF_DEPTH, e.config.size[2] * 0.5)
+    const climbOffset = ladderHalfDepth + (clearance ?? LADDER_DEFAULT_CLEARANCE)
+    const climbX = e.base.x + frontX * climbOffset
+    const climbZ = e.base.z + frontZ * climbOffset
+    const bottomY = e.base.y
+    const topY = e.base.y + e.config.climbHeight
     return {
-        x: e.base.x + frontX * LADDER_CLIMB_OFFSET,
-        z: e.base.z + frontZ * LADDER_CLIMB_OFFSET,
-        bottomY: e.base.y,
-        topY: e.base.y + e.config.climbHeight,
+        x: climbX,
+        z: climbZ,
+        bottomY,
+        topY,
         facingYaw: Math.atan2(-frontX, -frontZ),
-        exitTopX: e.base.x - frontX * LADDER_EXIT_OFFSET,
-        exitTopZ: e.base.z - frontZ * LADDER_EXIT_OFFSET,
-        exitBottomX: e.base.x + frontX * LADDER_EXIT_OFFSET,
-        exitBottomZ: e.base.z + frontZ * LADDER_EXIT_OFFSET,
+        exitTopX: e.base.x - frontX * LADDER_EXIT_TOP_OFFSET,
+        exitTopZ: e.base.z - frontZ * LADDER_EXIT_TOP_OFFSET,
+        exitBottomX: e.base.x + frontX * (climbOffset + LADDER_EXIT_BOTTOM_EXTRA),
+        exitBottomZ: e.base.z + frontZ * (climbOffset + LADDER_EXIT_BOTTOM_EXTRA),
         speed: LADDER_CLIMB_SPEED,
+        phase: 'mounting',
+        entryEnd: 'bottom',
+        exitEnd: 'top',
+        transitionStartX: 0,
+        transitionStartY: 0,
+        transitionStartZ: 0,
+        transitionEndX: climbX,
+        transitionEndY: bottomY,
+        transitionEndZ: climbZ,
+        verticalSpeed: 0,
+        centerOffsetY: 0,
     }
 }
 

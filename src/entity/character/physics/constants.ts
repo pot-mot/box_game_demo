@@ -4,3 +4,11 @@ export const GROUND_VELOCITY_THRESHOLD = 0.05
 export const CHARACTER_SEPARATION_SPEED = 8
 /** 分离坡面补偿生效的支撑面法线 Y 下限（0.5 → 60°；更陡的坡不补偿，避免法线噪声放大位移） */
 export const SEPARATION_SLOPE_MIN_NY = 0.5
+/** 武器 / 攻击模组切换过渡动画时长（秒） */
+export const WEAPON_SWITCH_DURATION = 0.36
+/** 切换动画中触发视觉武器挂点切换的归一化进度（0.5 = 手探到背部 / 切换中点） */
+export const WEAPON_SWITCH_SWAP_PROGRESS = 0.5
+/** 角色贴梯攀爬时的最小体型净空偏移（米，未乘角色缩放） */
+export const LADDER_MIN_CLEARANCE = 0.28
+/** 角色贴梯攀爬时相对半宽额外预留的净空边距（米，未乘角色缩放） */
+export const LADDER_CLEARANCE_PADDING = 0.16

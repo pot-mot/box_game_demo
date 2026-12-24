@@ -93,4 +93,54 @@ describe('游泳 / 漂浮状态转换', () => {
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('falling')
     })
+
+    it('swimming / floating 触发攻击进入 swim_attacking，结束后回到水中态', () => {
+        const e = makeMock(false)
+        e.state.environment.fluidFraction = 0.6
+        e.stateMachine.setInput(0, 0, false, false)
+        e.stateMachine.update(DT, e)
+        expect(e.stateMachine.currentState).toBe('floating')
+
+        e.stateMachine.setInput(0, 0, false, true, false, 'light')
+        e.stateMachine.update(DT, e)
+        expect(e.stateMachine.currentState).toBe('swim_attacking')
+        expect(e.state.combat.attackActive).toBe(true)
+
+        e.stateMachine.setInput(1, 0, false, false)
+        for (let i = 0; i < 120; i++) {
+            e.stateMachine.update(DT, e)
+            if (e.stateMachine.currentState !== 'swim_attacking') break
+        }
+        expect(e.stateMachine.currentState).toBe('swimming')
+        expect(e.state.combat.attackActive).toBe(false)
+
+        /* 从 swimming 再次出招并静止结束 → 回到 floating */
+        e.stateMachine.setInput(0, 0, false, true, false, 'light')
+        e.stateMachine.update(DT, e)
+        expect(e.stateMachine.currentState).toBe('swim_attacking')
+        e.stateMachine.setInput(0, 0, false, false)
+        for (let i = 0; i < 120; i++) {
+            e.stateMachine.update(DT, e)
+            if (e.stateMachine.currentState !== 'swim_attacking') break
+        }
+        expect(e.stateMachine.currentState).toBe('floating')
+    })
+
+    it('swim_attacking 离开水域结束后回到陆地态', () => {
+        const e = makeMock(true)
+        e.state.environment.fluidFraction = 0.6
+        e.stateMachine.setInput(0, 0, false, false)
+        e.stateMachine.update(DT, e)
+        e.stateMachine.setInput(0, 0, false, true, false, 'light')
+        e.stateMachine.update(DT, e)
+        expect(e.stateMachine.currentState).toBe('swim_attacking')
+
+        e.state.environment.fluidFraction = 0
+        e.stateMachine.setInput(0, 0, false, false)
+        for (let i = 0; i < 120; i++) {
+            e.stateMachine.update(DT, e)
+            if (e.stateMachine.currentState !== 'swim_attacking') break
+        }
+        expect(e.stateMachine.currentState).toBe('idle')
+    })
 })

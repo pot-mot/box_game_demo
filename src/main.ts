@@ -310,7 +310,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             return currentHakoniwa === undefined ? true : currentHakoniwa.consumeKey(keyDefId)
         },
         onUseLadder: (e, direction) => {
-            const climb = buildLadderClimbState(e)
+            const climb = buildLadderClimbState(e, characterSystem.getPlayerLadderClearance())
             if (climb !== undefined) {
                 characterSystem.startPlayerLadderClimb(climb, direction === 'up' ? 'bottom' : 'top')
             }

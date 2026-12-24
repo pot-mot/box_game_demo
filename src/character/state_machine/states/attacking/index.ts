@@ -4,8 +4,9 @@ import {segmentTotalDuration} from '../../../weapon/attack_chain.ts'
 import {isWindupStrike, phaseDurationOf, resolvePhases} from '../../../combat/attack_phases.ts'
 import {inRecoveryWindow} from '../../../combat/attack_runtime.ts'
 import {fireSegmentImpulses} from '../../../combat/attack_impulses.ts'
-import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY} from '../../constants.ts'
+import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SWIM_ENTER_FLUID} from '../../constants.ts'
 import {shouldFall, isSupportedOn, projectToSlope, projectToSlopeAtSpeed, applySlopeAntiGravity, applySlopeSink} from '../../ground.ts'
+import {fluidFractionOf} from '../../fluid.ts'
 import {moveSpeedOf} from '../../../types.ts'
 import {canAffordStaminaEntry, spendStaminaEntry} from '../../../stamina/runtime.ts'
 import {advanceSegmentPhases, enterAttackSegment, resolveSegmentNextState, type SegmentInput} from './segment.ts'
@@ -194,6 +195,19 @@ export const attackingHandler: StateHandler = {
                 }
                 return phases[entity.state.combat.phaseIndex].cancellable
             },
+        },
+        {
+            to: 'swimming',
+            guard: (input, entity) =>
+                segmentFinished(entity.state.combat)
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
+                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
+        },
+        {
+            to: 'floating',
+            guard: (_input, entity) =>
+                segmentFinished(entity.state.combat)
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {
             to: 'walking',

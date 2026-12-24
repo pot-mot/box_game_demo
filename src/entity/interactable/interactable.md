@@ -5,6 +5,7 @@
 ## 约定
 
 - 10 类交互物行为（新增 `ladder` 梯子，支持未放下时顶端踢落与顶/底端上下攀爬）+ 门/闸门单向约束（`oneWaySide` / `lockOpen`，开启后不可再关闭）与锁钥关系（`requiredKeyId` / `consumeKey` / `unlocked`）+ 宝箱预置战利品（`initialLoot`）+ 信号联动 + 可破坏战斗集成 + 程序化网格 + 编辑面板；实现 `InteractionProvider`（见 `src/character/interaction/interaction.md`）。
+- **梯子方向与防隔墙交互**：梯子局部 `+Z`（世界 `(sin yaw, cos yaw)`）指向梯前开放空间；`collectInteractionTargets` 按局部坐标过滤，底端仅允许梯前开放侧触发、顶端允许后侧平台触发且限制横向范围，防止隔墙上梯；编辑面板 `InteractablePanel.vue` 保留既有 `climbHeight` / `initiallyDeployed`。
 - 可破坏道具按来源类别（`BreakableSource` = melee/ranged/explosion/roll）过滤：角色系统 `registerWorldDamageTargets` 注册提供者，近战/远程/爆炸/翻滚命中路径投递，行为侧按 `breakableBy` 决定是否扣血。
 - 外观经 `mesh_builder` 的 `add(geometry, material, ...)` 传入**共享表面材质**（`getSurfaceMaterial`）；行为层通过 `group.getObjectByName('door' | 'gate' | 'platform' | 'lid' | ...)` 取可动子节点。
 

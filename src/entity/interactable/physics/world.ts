@@ -285,11 +285,22 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
             if (!behavior.interactable) continue
             if (e.config.kind === 'ladder') {
                 const topY = e.base.y + e.config.climbHeight
+                const yaw = e.group.rotation.y
+                const relX = actorX - e.base.x
+                const relZ = actorZ - e.base.z
+                /* Three.js 局部 +Z（梯前开放空间）= (sin yaw, cos yaw)，局部 +X = (cos yaw, -sin yaw) */
+                const localZ = Math.sin(yaw) * relX + Math.cos(yaw) * relZ
+                const localX = Math.cos(yaw) * relX - Math.sin(yaw) * relZ
+                const lateralLimit = e.config.size[0] * 0.5 + 1.2
+                if (Math.abs(localX) > lateralLimit) continue
                 const ends: ReadonlyArray<{end: 'bottom' | 'top'; y: number}> = [
                     {end: 'bottom', y: e.base.y},
                     {end: 'top', y: topY},
                 ]
                 for (const item of ends) {
+                    /* 底端仅允许从梯前开放侧触发（防隔墙上梯）；顶端允许从后侧出口平台触发下梯 */
+                    if (item.end === 'bottom' && localZ < -0.15) continue
+                    if (item.end === 'top' && localZ > 0.85) continue
                     const prompt = behavior.prompt(e, {ladderEnd: item.end, hasKey: hooks.hasKey})
                     if (prompt === undefined) continue
                     const dx = e.base.x - actorX

@@ -1,6 +1,7 @@
 import type {StateHandler} from '../types.ts'
-import {SLOPE_WALK_THRESHOLD} from '../constants.ts'
+import {SLOPE_WALK_THRESHOLD, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn} from '../ground.ts'
+import {fluidFractionOf} from '../fluid.ts'
 import {FLINCH_IMMUNITY_DURATION} from '../../combat/attack_phases.ts'
 import {canAffordStaminaEntry} from '../../stamina/runtime.ts'
 
@@ -26,6 +27,19 @@ export const flinchingHandler: StateHandler = {
         {
             to: 'dying',
             guard: (_input, entity) => entity.state.combat.health <= 0,
+        },
+        {
+            to: 'swimming',
+            guard: (input, entity, ctx) =>
+                ctx.stateTime >= entity.state.combat.flinchDuration
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
+                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
+        },
+        {
+            to: 'floating',
+            guard: (_input, entity, ctx) =>
+                ctx.stateTime >= entity.state.combat.flinchDuration
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {
             to: 'walking',

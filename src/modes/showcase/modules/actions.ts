@@ -7,7 +7,8 @@ import type {PanelRowInfo} from '../panel.ts'
 import {attackModuleDefOf, defaultAttackModule, weaponAttacksOf, weaponPresetOrDefault, weaponDisplayName} from '../../../character/weapon/catalog.ts'
 import {composeWithHeavySlot} from '../../../character/combat/attack_modules.ts'
 import {createWeaponRuntime} from '../../../character/weapon/weapon_runtime.ts'
-import {HOLD_MODES, type HoldMode} from '../../../character/weapon/hold_mode.ts'
+import {type HoldMode} from '../../../character/weapon/hold_mode.ts'
+const COMBAT_HOLD_MODES = ['one_handed', 'two_handed', 'dual_wield'] as const satisfies readonly HoldMode[]
 import {factionColorOf} from '../../../entity/character/appearance/constants.ts'
 import type {WeaponConfig} from '../../../character/weapon/catalog.ts'
 import type {WeaponAttacks} from '../../../character/weapon/attack_chain.ts'
@@ -136,7 +137,7 @@ export const actionsModule: ShowcaseModule = {
                     }
                 }
                 const spacing = showcaseFormSpacingOf('humanoid')
-                for (const [index, mode] of HOLD_MODES.entries()) {
+                for (const [index, mode] of COMBAT_HOLD_MODES.entries()) {
                     placeRow('melee', mode, MELEE_ROW_Z - index * spacing.z, spacing.x)
                 }
                 placeRow('ranged', undefined, RANGED_ROW_Z, RANGED_SPACING)

@@ -252,7 +252,7 @@ export const interactablesModule: ShowcaseModule = {
             onUnlock: () => setStatus('showcase.interact.event_unlock'),
             onBlocked: (_e, reason) => setStatus(reason === 'wrong_side' ? 'showcase.interact.event_one_way_blocked' : 'showcase.interact.event_locked'),
             onUseLadder: (e, direction) => {
-                const climb = buildLadderClimbState(e)
+                const climb = buildLadderClimbState(e, characterSystem.getPlayerLadderClearance())
                 if (climb !== undefined) {
                     characterSystem.startPlayerLadderClimb(climb, direction === 'up' ? 'bottom' : 'top')
                 }

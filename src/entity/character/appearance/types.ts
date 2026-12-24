@@ -4,6 +4,7 @@ import type {WeaponAttackBoxSpec} from '../../../character/weapon/mesh_config.ts
 import type {EquipmentMountSpec} from '../../../character/equipment/types.ts'
 import type {TrackedBoxPart} from '../../../render/box_parts.ts'
 import type {AttackPhaseName} from '../../../character/combat/attack_phases.ts'
+import type {WeaponSwitchKind} from '../../../character/combat/types.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
 import type {HoldMode} from '../../../character/weapon/hold_mode.ts'
 import type {Handedness} from '../../../character/handedness.ts'
@@ -15,13 +16,26 @@ import type {CharacterStateName} from '../../../character/state_machine/types.ts
 /** 角色配色 palette（方块人部件共享，见 render/box_parts） */
 export type CharacterColorPalette = BoxPartPalette
 
+/** 非激活武器槽的额外挂载配置（非人形多武器槽并存用，如狼口咬剑 + 爪刃） */
+export interface ExtraWeaponSlotEquip {
+    readonly slotId: string
+    readonly mesh: WeaponMeshConfig
+    readonly mountJointId?: string
+    readonly mountRotation?: readonly [number, number, number]
+    readonly mounts?: readonly EquipmentMountSpec<WeaponMeshConfig>[]
+    /** 是否收到背部挂点（若模型有 backMount） */
+    readonly stowed?: boolean
+}
+
 /** 武器装配：主手（右手）必备，副手（左手）仅单持 / 双持时提供 */
 export interface WeaponEquipConfig {
     /** 主手武器网格；undefined = 空手（卸下） */
     readonly main: WeaponMeshConfig | undefined
-    /** 副手武器网格（单持 / 双持；双手共持挂背）；undefined = 无副手武器 */
+    /** 主手是否挂背（收起武器 = true；缺省 = 握在主手） */
+    readonly mainStowed?: boolean
+    /** 副手武器网格（单持 / 双持；双手共持 / 收起挂背）；undefined = 无副手武器 */
     readonly offhand?: WeaponMeshConfig
-    /** 副手是否挂背（双手共持 = true；缺省 = 握在左手） */
+    /** 副手是否挂背（双手共持 / 收起武器 = true；缺省 = 握在左手） */
     readonly offhandStowed?: boolean
     /** 主手武器挂点关节 id 覆盖（生物体形用；缺省 = 模型默认主挂点） */
     readonly mainMountJointId?: string
@@ -35,6 +49,8 @@ export interface WeaponEquipConfig {
     readonly mainAttackBoxes?: readonly WeaponAttackBoxSpec[]
     /** 副手攻击箱数组（显式声明优先；缺省由武器网格生成） */
     readonly offhandAttackBoxes?: readonly WeaponAttackBoxSpec[]
+    /** 非当前激活槽位的额外实体武器渲染（非人形切模组时不丢失其他槽位装备） */
+    readonly extraSlots?: readonly ExtraWeaponSlotEquip[]
 }
 
 /**
@@ -54,6 +70,9 @@ export interface CreatureModel {
 
     /** 装配武器（主手 + 可选副手，会先移除旧武器；offhandStowed = 副手挂背） */
     equipWeapon: (config: WeaponEquipConfig) => void
+
+    /** 主手武器挂背 / 回手（仅换父节点，不重建几何；无此能力的体形可省略） */
+    setMainStowed?: (stowed: boolean) => void
 
     /** 副手武器挂背 / 回手（仅换父节点，不重建几何；无副手武器时可省略） */
     setOffhandStowed?: (stowed: boolean) => void
@@ -192,6 +211,12 @@ export interface AnimationContext {
     readonly attackHolding: boolean
     /** 是否持有武器（idle/walking 据此降低持械臂摆幅） */
     readonly weaponHeld: boolean
+    /** 当前激活攻击模组 id（供兽形区分模组切换） */
+    readonly attackModule?: string
+    /** 武器 / 模组切换过渡进度 [0, 1]（undefined = 未处于切换过渡） */
+    readonly weaponSwitchProgress?: number
+    /** 武器 / 模组切换过渡类型 */
+    readonly weaponSwitchKind?: WeaponSwitchKind
 }
 
 /** 攻击动画事件回调（hitbox_on/off → 近战命中窗口开关） */

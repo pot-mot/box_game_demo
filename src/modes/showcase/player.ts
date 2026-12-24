@@ -25,6 +25,7 @@ export const setupShowcasePlayer = (
         initialDistance,
         signal: stage.signal,
         hudBottomRight: true,
+        shared,
     })
     player.registerInteractionProvider(interactables)
     if (items) player.registerInteractionProvider(items)

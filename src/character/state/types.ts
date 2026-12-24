@@ -1,5 +1,5 @@
 import type {BodyEnvironment} from '../../physics/environment.ts'
-import type {CombatComponent} from '../combat/types.ts'
+import type {CombatComponent, WeaponSwitchKind} from '../combat/types.ts'
 import type {HurtBlockProfile, WorldHurtBlock} from '../hurt_blocks.ts'
 import type {LockPointConfig} from '../lock_point.ts'
 import type {CharacterStateName} from '../state_machine/state_names.ts'
@@ -35,6 +35,20 @@ export interface LadderClimbState {
     readonly exitBottomX: number
     readonly exitBottomZ: number
     readonly speed: number
+    phase: 'mounting' | 'climbing' | 'dismounting'
+    entryEnd: 'bottom' | 'top'
+    exitEnd: 'bottom' | 'top'
+    /** 上梯 / 下梯 L 型过渡的脚底起止坐标 */
+    transitionStartX: number
+    transitionStartY: number
+    transitionStartZ: number
+    transitionEndX: number
+    transitionEndY: number
+    transitionEndZ: number
+    /** 当前实际垂直攀爬速度（供动画进度驱动） */
+    verticalSpeed: number
+    /** 角色脚底到刚体中心的偏移（由 physics/world.ts 按体形尺寸填入） */
+    centerOffsetY: number
 }
 
 export interface CharacterConfig {
@@ -148,6 +162,12 @@ export interface CharacterAnimationParams {
     handedness?: Handedness
     weaponClassId?: string
     shieldHands?: Readonly<{main: boolean; off: boolean}>
+    /** 当前激活攻击模组 id（供兽形等非人形区分模组切换） */
+    attackModule?: string
+    /** 武器 / 模组切换过渡进度 [0, 1]（undefined = 未切换） */
+    weaponSwitchProgress?: number
+    /** 武器 / 模组切换过渡类型 */
+    weaponSwitchKind?: WeaponSwitchKind
 }
 
 /** 动画当前信息：由动画系统写入，供 UI / AI / 调试读取 */

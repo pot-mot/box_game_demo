@@ -113,13 +113,17 @@ export const createEquipmentPreview = (onProject: (anchors: SlotAnchors, initial
         model.setHandedness?.(hand)
         applyEquipmentVisuals(model, player)
         const weapon = combat.weapon
+        const curHold = holdModeOf(player)
+        const mainWeapon = combat.weapons.get('main_hand')?.weapon ?? weapon
+        const offWeapon = combat.weapons.get('off_hand')?.weapon ?? combat.offhand?.weapon
         model.equipWeapon({
-            main: weapon.mesh,
-            mainMountJointId: weapon.mountJointId,
-            mainMountRotation: weapon.mountRotation,
-            mainMounts: weapon.mounts,
-            offhand: weapon.type === 'melee' ? combat.offhand?.weapon.mesh : undefined,
-            offhandStowed: holdModeOf(player) === 'two_handed',
+            main: mainWeapon.mesh,
+            mainStowed: curHold === 'sheathed' && mainWeapon.mesh.id !== 'none',
+            mainMountJointId: mainWeapon.mountJointId,
+            mainMountRotation: mainWeapon.mountRotation,
+            mainMounts: mainWeapon.mounts,
+            offhand: offWeapon?.mesh,
+            offhandStowed: curHold === 'two_handed' || curHold === 'sheathed' || mainWeapon.type === 'ranged',
         })
         render()
     }

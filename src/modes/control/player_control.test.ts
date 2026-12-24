@@ -146,4 +146,40 @@ describe('玩家主控：相机与移动', () => {
         for (let i = 0; i < 300; i++) control.update(1 / 60)
         expect(camera.position.distanceTo(target)).toBeCloseTo(initialDistance, 1)
     })
+
+    it('物理避障：遇障碍立即拉近、解除遮挡平滑恢复且不改写逻辑缩放距离', () => {
+        const camera = new PerspectiveCamera()
+        const target = new Vector3(0, 0.5, 0)
+        let allowedDistance = 6
+        const control = createPlayerControl(camera, document.createElement('div'), {
+            getTarget: () => target,
+            move: vi.fn<MoveFn>(),
+            pointerActions: MOUSE_ACTIONS_BY_MODE.play,
+            initialDistance: 6,
+            resolveCameraDistance: (_px, _py, _pz, _dx, _dy, _dz, maxDist) => Math.min(maxDist, allowedDistance),
+        })
+
+        control.update(1 / 60)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(6, 3)
+
+        /* 突然被墙挡住：单帧立即拉近到 1.5m */
+        allowedDistance = 1.5
+        control.update(1 / 60)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(1.5, 3)
+
+        /* 遮挡消失：先平滑拉远（不单帧跳回 6m），多帧后恢复到原始 6m */
+        allowedDistance = 6
+        control.update(1 / 60)
+        const midDist = camera.position.distanceTo(target)
+        expect(midDist).toBeGreaterThan(1.5)
+        expect(midDist).toBeLessThan(6)
+        for (let i = 0; i < 120; i++) control.update(1 / 60)
+        expect(camera.position.distanceTo(target)).toBeCloseTo(6, 2)
+
+        /* focusTo 聚焦不触发防穿模截断 */
+        allowedDistance = 0.5
+        control.focusTo(new Vector3(10, 1, 10), 4)
+        for (let i = 0; i < 120; i++) control.update(1 / 60)
+        expect(camera.position.distanceTo(new Vector3(10, 1, 10))).toBeCloseTo(4, 1)
+    })
 })

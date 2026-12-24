@@ -31,6 +31,8 @@ export const createCharacterRegistry = (scene: Scene, shared: SharedWorld) => {
     const facingAngles = new Map<number, number>()
     const previousFacingAngles = new Map<number, number>()
     const smoothedTurnRates = new Map<number, number>()
+    /** 竖直体形游泳俯卧视觉平滑倾角（消除 swimming ↔ floating / swim_attacking 瞬切抖动） */
+    const swimPitchAngles = new Map<number, number>()
     /** 盾遮挡体系统（每持盾角色的无父刚体 sensor 碰撞体 + handle → 持盾角色 id 反查） */
     const shields = createShieldColliders(world, id => facingAngles.get(id) ?? 0)
     /** 角色调试可视化（碰撞 / 攻击 / 受击 / 攻击检测区 / 视线调试；由各模式开关驱动） */
@@ -56,7 +58,7 @@ export const createCharacterRegistry = (scene: Scene, shared: SharedWorld) => {
     return {
         processing: createPoseProcessing(shared),
         scene, shared, world, characters, aiMap, bodyCharMap, charById, meshBodyHandle, aiTargetDirs,
-        appearanceModels, appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates,
+        appearanceModels, appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates, swimPitchAngles,
         shields, debugViews, equipmentColliderSpecs, debugVisibility, events, panelInfos, contactTracker,
         materialEffects,
     }

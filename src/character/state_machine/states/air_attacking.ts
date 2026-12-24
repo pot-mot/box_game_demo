@@ -6,8 +6,9 @@ import {DEFAULT_MELEE_AIR_ATTACK, type MeleeAirAttackConfig} from '../../weapon/
 import {resolvePhases} from '../../combat/attack_phases.ts'
 import {canStartAttack, inRecoveryWindow} from '../../combat/attack_runtime.ts'
 import {fireSegmentImpulses} from '../../combat/attack_impulses.ts'
-import {SLOPE_WALK_THRESHOLD} from '../constants.ts'
+import {SLOPE_WALK_THRESHOLD, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn} from '../ground.ts'
+import {fluidFractionOf} from '../fluid.ts'
 import {moveSpeedOf} from '../../types.ts'
 import {canAffordStaminaEntry, spendStaminaEntry} from '../../stamina/runtime.ts'
 import {advanceSegmentPhases, enterAttackSegment, resolveSegmentNextState, type SegmentInput} from './attacking/segment.ts'
@@ -137,6 +138,19 @@ export const airAttackingHandler: StateHandler = {
         {
             to: 'flinching',
             guard: (_input, entity) => entity.state.combat.pendingFlinch && entity.state.combat.health > 0,
+        },
+        {
+            to: 'swimming',
+            guard: (input, entity) =>
+                segmentFinished(entity.state.combat)
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
+                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
+        },
+        {
+            to: 'floating',
+            guard: (_input, entity) =>
+                segmentFinished(entity.state.combat)
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {
             to: 'walking',

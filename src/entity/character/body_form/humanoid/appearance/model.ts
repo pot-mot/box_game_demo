@@ -123,7 +123,8 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     const mirrorScale = (): number => currentHandedness === 'left' ? -1 : 1
 
     const clearSlot = (slot: WeaponSlot): void => {
-        if (slot.group !== null) slot.mountJoint.remove(slot.group)
+        /* 武器可能处于挂背状态（父节点是 backWeaponMount），用 removeFromParent 确保彻底卸载 */
+        if (slot.group !== null) slot.group.removeFromParent()
         slot.cleanup?.()
         slot.group = null
         slot.hitCenter = null
@@ -169,25 +170,56 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         clearSlot(leftSlot)
     }
 
-    /** 副手武器挂背 / 回手：只换父节点，不重建几何（双手共持时挂背，其余模式握在副手） */
-    const setOffhandStowed = (stowed: boolean): void => {
-        const slot = offSlot()
+    /** 当前主/副手是否挂背（用于双武器同时挂背时的交叉错位，避免重叠穿模） */
+    let mainStowedFlag = false
+    let offhandStowedFlag = false
+
+    const applySlotStowTransform = (slot: WeaponSlot, stowed: boolean, isOffhand: boolean): void => {
         const group = slot.group
         if (group === null) return
         const target = stowed ? backWeaponMount : slot.mountJoint
         if (group.parent !== target) target.add(group)
-        /* 盾挂背：叠加绕武器本地 X 的倾角，使盾面法线水平、盾面竖直贴背；其余武器沿用固有握持角 */
         const id = slot.meshConfig?.id
         const grip = id !== undefined ? WEAPON_MESH_GRIPS[id] : undefined
-        const tilt = stowed && id !== undefined && isShieldMeshId(id) ? SHIELD_STOW_TILT_X : 0
-        group.quaternion.setFromEuler(new Euler((grip?.rx ?? 0) + tilt, grip?.ry ?? 0, grip?.rz ?? 0))
+        const isShield = id !== undefined && isShieldMeshId(id)
+        const tilt = stowed && isShield ? SHIELD_STOW_TILT_X : 0
+        if (stowed && isOffhand && mainStowedFlag) {
+            if (isShield) {
+                /* 盾牌置于主手武器外侧 */
+                group.position.set(0, 0, -0.06)
+                group.quaternion.setFromEuler(new Euler((grip?.rx ?? 0) + tilt, grip?.ry ?? 0, grip?.rz ?? 0))
+            } else {
+                /* 双武器交叉挂背（绕背部法线反向倾角 + 深度错位） */
+                group.position.set(0.04, 0, -0.045)
+                group.quaternion.setFromEuler(new Euler(grip?.rx ?? 0, grip?.ry ?? 0, (grip?.rz ?? 0) + 0.92))
+            }
+        } else {
+            group.position.set(0, 0, 0)
+            group.quaternion.setFromEuler(new Euler((grip?.rx ?? 0) + tilt, grip?.ry ?? 0, grip?.rz ?? 0))
+        }
+    }
+
+    /** 主手武器挂背 / 回手：只换父节点，不重建几何 */
+    const setMainStowed = (stowed: boolean): void => {
+        mainStowedFlag = stowed
+        applySlotStowTransform(mainSlot(), stowed, false)
+        if (offhandStowedFlag) applySlotStowTransform(offSlot(), true, true)
+    }
+
+    /** 副手武器挂背 / 回手：只换父节点，不重建几何（双手共持 / 收起武器时挂背，其余模式握在副手） */
+    const setOffhandStowed = (stowed: boolean): void => {
+        offhandStowedFlag = stowed
+        applySlotStowTransform(offSlot(), stowed, true)
     }
 
     const equipWeapon = (equipConfig: WeaponEquipConfig): void => {
         equipSlot(mainSlot(), equipConfig.main, equipConfig.mainAttackBoxes)
         equipSlot(offSlot(), equipConfig.offhand, equipConfig.offhandAttackBoxes)
-        /* 缺省 = 握在副手；显式 offhandStowed = 挂背（双手共持） */
-        setOffhandStowed(equipConfig.offhandStowed === true)
+        /* 缺省 = 持握；显式 mainStowed / offhandStowed = 挂背 */
+        mainStowedFlag = equipConfig.mainStowed === true
+        offhandStowedFlag = equipConfig.offhandStowed === true
+        applySlotStowTransform(mainSlot(), mainStowedFlag, false)
+        applySlotStowTransform(offSlot(), offhandStowedFlag, true)
     }
 
     /* ── 护甲 / 肢体：纯视觉部件，逐槽挂到对应关节（骨架编辑后缺失的关节安全跳过） ── */
@@ -420,6 +452,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         leftLegKnee: requireGroup(groups, 'leftLegKnee'),
         leftShin: leftShinMesh,
         equipWeapon,
+        setMainStowed,
         setOffhandStowed,
         setHandedness,
         removeWeapon,

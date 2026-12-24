@@ -2,6 +2,8 @@ import type {StateHandler} from '../types.ts'
 import {SWIM_H_DAMPING, SWIM_EXIT_FLUID, SWIM_KICK_IMPULSE, SLOPE_RECOVER_THRESHOLD} from '../constants.ts'
 import {shouldFall, isSupportedOn} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
+import {canStartAttack} from '../../combat/attack_runtime.ts'
+import {canAffordStaminaEntry} from '../../stamina/runtime.ts'
 
 /**
  * 漂浮（floating）—— 对应陆地的 idle：无移动输入时浸没于流体中。
@@ -19,6 +21,18 @@ export const floatingHandler: StateHandler = {
     transitions: [
         {to: 'dying', guard: (_input, entity) => entity.state.combat.health <= 0},
         {to: 'flinching', guard: (_input, entity) => entity.state.combat.pendingFlinch && entity.state.combat.health > 0},
+        {
+            to: 'swim_attacking',
+            guard: (input, entity) =>
+                input.attack
+                && canAffordStaminaEntry(entity.state.stamina, 'attack')
+                && canStartAttack(entity.state.combat, {
+                    dx: input.dx,
+                    dz: input.dz,
+                    holdDuration: input.attackHoldDuration,
+                    attackKey: input.attackKey,
+                }),
+        },
         {
             to: 'swimming',
             guard: (input, _entity) => Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0,

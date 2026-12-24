@@ -46,6 +46,8 @@ export const PLAYER_CAMERA_DEFAULT_DISTANCE = 6
 export const PLAYER_CAMERA_WHEEL_SENSITIVITY = 1 / 3000
 /** 玩家相机缩放平滑速率（1/s）：渲染距离逐帧逼近目标距离，消除滚轮跳变 */
 export const PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR = 14
+/** 镜头避障解除后的拉远恢复速率（1/s）：拉近即时响应，拉远平滑过渡 */
+export const PLAYER_CAMERA_COLLISION_RECOVER_FACTOR = 10
 /** 玩家相机距离范围 */
 export const PLAYER_CAMERA_MIN_DISTANCE = 1
 export const PLAYER_CAMERA_MAX_DISTANCE = 30

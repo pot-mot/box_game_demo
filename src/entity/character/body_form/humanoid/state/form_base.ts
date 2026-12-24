@@ -8,6 +8,7 @@ import {FLINCH_DURATION} from '../../../../../character/combat/attack_phases.ts'
 import {DEFAULT_GET_UP_DURATION, DEFAULT_KNOCKDOWN_DURATION} from '../../../../../character/combat/constants.ts'
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
 import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
+import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../../../character/state_machine/constants.ts'
 import {WALK_CYCLE_FREQ, SWIM_CYCLE_FREQ, JUMP_EXTEND_END, FALL_END} from './constants.ts'
 
 /** 人形基础尺寸（scale=1）：人形是几何真源，其余体形各自声明自己的尺寸 */
@@ -27,6 +28,9 @@ export const HUMANOID_CLIP_STATE_META: Readonly<Record<BaseClipState, {duration:
     flying: {duration: (Math.PI * 2) / 1.4, loop: true},
     swimming: {duration: (Math.PI * 2) / SWIM_CYCLE_FREQ, loop: true},
     floating: {duration: (Math.PI * 2) / 1.6, loop: true},
+    ladder_mount: {duration: LADDER_MOUNT_DURATION, loop: false},
+    ladder_climb: {duration: 1.0, loop: true},
+    ladder_dismount: {duration: LADDER_DISMOUNT_DURATION, loop: false},
     dying: {duration: FALL_END, loop: false},
     rolling: {duration: ROLL_DURATION, loop: false},
     flinching: {duration: FLINCH_DURATION, loop: false},

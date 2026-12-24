@@ -3,6 +3,7 @@ import {FLINCH_DURATION} from '../../../../../character/combat/attack_phases.ts'
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
 import {DEFAULT_GET_UP_DURATION, DEFAULT_KNOCKDOWN_DURATION, DYING_DURATION} from '../../../../../character/combat/constants.ts'
 import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
+import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../../../character/state_machine/constants.ts'
 import {BLOCKING_POSE_PERIOD, GUARD_BROKEN_POSE_DURATION} from '../../../appearance/constants.ts'
 
 /** 生物体形自带视觉时长的状态（其余状态与玩法时长一致） */
@@ -27,6 +28,9 @@ export const creatureStateMeta = (visual: CreatureVisualTiming): Readonly<Record
     flying: {duration: visual.flying, loop: true},
     swimming: {duration: visual.swimming, loop: true},
     floating: {duration: visual.floating, loop: true},
+    ladder_mount: {duration: LADDER_MOUNT_DURATION, loop: false},
+    ladder_climb: {duration: 1.0, loop: true},
+    ladder_dismount: {duration: LADDER_DISMOUNT_DURATION, loop: false},
     dying: {duration: DYING_DURATION, loop: false},
     rolling: {duration: ROLL_DURATION, loop: false},
     flinching: {duration: FLINCH_DURATION, loop: false},

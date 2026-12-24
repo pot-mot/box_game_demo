@@ -43,6 +43,9 @@ export interface CharacterInput {
     fly: boolean
     /** 飞行升降意图（-1..1：Z 上升 / X 下降；0 = 悬停） */
     flyLift: number
+    /** 相机水平前向单位向量（供攀爬输入投影，使 W 恒定上爬、S 恒定下爬） */
+    forwardX: number
+    forwardZ: number
 }
 
 export interface MachineContext {
@@ -70,7 +73,7 @@ export interface CharacterStateMachine {
     readonly stateTime: number
     onStateChange: ((from: CharacterStateName, to: CharacterStateName) => void) | null
 
-    setInput(dx: number, dz: number, jump: boolean, attack: boolean, roll?: boolean, attackKey?: AttackKey, attackHoldDuration?: number, attackHeld?: boolean, interact?: boolean, block?: boolean, swimLift?: number, sprint?: boolean, fly?: boolean, flyLift?: number): void
+    setInput(dx: number, dz: number, jump: boolean, attack: boolean, roll?: boolean, attackKey?: AttackKey, attackHoldDuration?: number, attackHeld?: boolean, interact?: boolean, block?: boolean, swimLift?: number, sprint?: boolean, fly?: boolean, flyLift?: number, forwardX?: number, forwardZ?: number): void
     update(dt: number, entity: CharacterEntity): void
     reset(entity?: CharacterEntity): void
 }

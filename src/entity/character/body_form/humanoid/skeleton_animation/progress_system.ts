@@ -45,17 +45,25 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
     let lastProgress = 0
     let lastHolding = false
     let supportProgress: number | undefined
+    let climbProgress = 0
 
     return {
         get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
+            if (state === 'ladder_climb') {
+                const vSpeed = ctx.verticalSpeed ?? 0
+                climbProgress += vSpeed * dt * 0.45
+                climbProgress = climbProgress - Math.floor(climbProgress)
+            } else {
+                climbProgress = 0
+            }
             if (bridge === undefined || currentModel !== model) {
                 bridge = createCharacterSkeletonBridge(model, buildCharacterSkeletonDefinition())
                 currentModel = model
                 currentKey = undefined
                 blendFrom = null
             }
-            const frame = resolveHumanoidFrame(state, ctx)
+            const frame = resolveHumanoidFrame(state, ctx, state === 'ladder_climb' ? climbProgress : undefined)
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
                 : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= ENGAGED_WALK_MIN_SPEED
                     && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined

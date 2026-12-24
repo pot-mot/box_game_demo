@@ -152,8 +152,14 @@ export const generatePopulation = (
             }
             const surfaceY = anchor !== undefined ? anchor.position[1] : groundY(plan, x, z, terrainQuery)
             const position: Vec3 = {x, y: surfaceY, z}
+            const isLadder = rule.kind === 'interactable' && rule.config.kind === 'ladder'
+            const baseYawQuarter = anchor !== undefined
+                ? (anchor.dir === '+z' ? 0 : anchor.dir === '+x' ? 1 : anchor.dir === '-z' ? 2 : 3)
+                : 0
+            /* 梯子锚点 dir 即梯前开放空间方向（与 Three 局部 +Z 对齐，不得再翻转 180°）；
+             * 其余锚点沿用既有 +2 约定以免破坏门/开关/升降梯。 */
             const yawQuarter = anchor !== undefined
-                ? (((anchor.dir === '+z' ? 0 : anchor.dir === '+x' ? 1 : anchor.dir === '-z' ? 2 : 3) + 2) % 4)
+                ? (isLadder ? baseYawQuarter : (baseYawQuarter + 2) % 4)
                 : rule.kind === 'decor' ? 0 : Math.floor(rng() * 4)
             const ownerNodeId = rule.zoneId === '' ? '@root' : rule.zoneId
             switch (rule.kind) {

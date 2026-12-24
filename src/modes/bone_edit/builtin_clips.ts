@@ -110,6 +110,9 @@ const BASE_STATE_LABELS: Record<BaseState, StringLocaleKey> = {
     flying: 'bone_edit.state.flying',
     swimming: 'bone_edit.state.swimming',
     floating: 'bone_edit.state.floating',
+    ladder_mount: 'bone_edit.state.ladder_mount',
+    ladder_climb: 'bone_edit.state.ladder_climb',
+    ladder_dismount: 'bone_edit.state.ladder_dismount',
     dying: 'bone_edit.state.dying',
     rolling: 'bone_edit.state.rolling',
     flinching: 'bone_edit.state.flinching',
@@ -123,8 +126,9 @@ const BASE_STATE_LABELS: Record<BaseState, StringLocaleKey> = {
 /** 基础状态展示优先级：Record 保证新增状态漏配时编译失败（待机 → 移动 → 受击/倒地） */
 const BASE_STATE_PRIORITY: Record<BaseState, number> = {
     idle: 0, walking: 1, sprinting: 2, jumping: 3, falling: 4, flying: 5, swimming: 6, floating: 7,
-    rolling: 8, flinching: 9, dying: 10, knockdown: 11, getting_up: 12,
-    interacting: 13, blocking: 14, guard_broken: 15,
+    ladder_mount: 8, ladder_climb: 9, ladder_dismount: 10,
+    rolling: 11, flinching: 12, dying: 13, knockdown: 14, getting_up: 15,
+    interacting: 16, blocking: 17, guard_broken: 18,
 }
 
 /** 基础状态展示顺序（导出供测试校验覆盖全部 `BASE_CLIP_STATES`） */

@@ -29,3 +29,8 @@ export const INTERACTABLE_COLLISION_MASK = 1 | 2 | 8
 // 组 32 — 掉落物：sensor（mask 0），不参与物理碰撞，仅靠邻近判定拾取
 export const ITEM_COLLISION_GROUP = 32
 export const ITEM_COLLISION_MASK = 0
+// --- 第三人称镜头防穿模 ---
+/** 镜头探测球半径（需大于近平面 0.1 + 命中震动 0.05，避免斜角与震动穿墙） */
+export const CAMERA_COLLISION_PROBE_RADIUS = 0.20
+/** 镜头被障碍物推近时的最小保留距离（米） */
+export const CAMERA_COLLISION_MIN_DISTANCE = 0.22

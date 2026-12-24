@@ -1,5 +1,6 @@
 import {MathUtils, Vector3, type Scene, type PerspectiveCamera, type WebGLRenderer} from 'three'
 import type {SharedWorld} from '../../physics/world.ts'
+import {createCameraCollisionResolver} from '../../physics/camera_collision.ts'
 import type {TerrainContext} from '../../entity/terrain/base/types'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
 import type {SpawnBoxCallback} from '../../entity/character/ai/types.ts'
@@ -47,6 +48,7 @@ export const setupPlayPlayer = (
         readonly initialDistance?: number
         readonly initialYaw?: number
         readonly hudBottomRight?: boolean
+        readonly shared?: SharedWorld
     } = {},
 ): PlayModeController & {readonly orbit: FocusController} => {
     const interaction = setupPlayInteraction(camera, characterSystem, renderer.domElement)
@@ -81,6 +83,7 @@ export const setupPlayPlayer = (
         signal: options.signal,
         initialDistance: options.initialDistance,
         initialYaw: options.initialYaw,
+        ...(options.shared !== undefined ? {resolveCameraDistance: createCameraCollisionResolver(options.shared)} : {}),
     })
     const lockMarker = setupLockMarker(scene)
     const hud = createPlayerHUD(options.hudBottomRight)
@@ -150,7 +153,7 @@ export const setupPlayMode = (
     scene: Scene,
     camera: PerspectiveCamera,
     renderer: WebGLRenderer,
-    _shared: SharedWorld,
+    shared: SharedWorld,
     _terrainSources: TerrainContext[],
     characterSystem: CharacterEntitySystem,
     boxSpawner: SpawnBoxCallback,
@@ -164,7 +167,7 @@ export const setupPlayMode = (
     const onOuterAbort = (): void => { playAbort.abort() }
     options.signal?.addEventListener('abort', onOuterAbort, {once: true})
 
-    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal})
+    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal, shared})
     const cameraDir = new Vector3()
     const healthBars = setupHealthBars(
         scene,

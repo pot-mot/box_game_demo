@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../../physics/world.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
 import type {LadderClimbState} from '../../../character/state/types.ts'
+import {LADDER_BOTTOM_START_OFFSET, LADDER_TOP_START_OFFSET} from '../../../character/state_machine/constants.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
 import type {TendencyConfig} from '../../../character/faction.ts'
 import type {AttackResult} from '../../../character/combat/types.ts'
@@ -30,6 +31,9 @@ import {createCombatStep} from './combat_step.ts'
 import {createCharacterLifecycle} from './lifecycle.ts'
 import {createCharacterConfiguration} from './configuration.ts'
 import {createPoseStep} from './pose_step.ts'
+import {originToCenterY} from './collider_desc.ts'
+import {bodyFormOf} from '../body_form/index.ts'
+import {LADDER_CLEARANCE_PADDING, LADDER_MIN_CLEARANCE} from './constants.ts'
 
 /** Rapier 带 body/bodyHandle 反查的超类型 */
 type CharacterRigidBody = RAPIER.RigidBody
@@ -138,6 +142,8 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     registerWorldDamageTargets: (provider: WorldDamageTargetProvider) => void
     /** 注册角色死亡回调（在进入死亡态时触发一次，用于生成击败掉落物等） */
     setOnCharacterDeath: (listener: ((entity: CharacterEntity) => void) | null) => void
+    /** 返回当前玩家角色按体形与缩放计算的贴梯净空偏移（米）；无玩家时返回 undefined */
+    getPlayerLadderClearance: () => number | undefined
     /** 让玩家开始攀爬梯子（垂直引导移动；返回是否成功进入） */
     startPlayerLadderClimb: (climb: LadderClimbState, startAt: 'bottom' | 'top') => boolean
     /** 结束玩家攀爬梯子状态 */
@@ -164,62 +170,50 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         onCharacterDeath = listener
     }
 
+    const getPlayerLadderClearance = (): number | undefined => {
+        const entity = player.getPlayerCharacter()
+        if (entity === undefined) return undefined
+        const form = bodyFormOf(entity.state.config.bodyFormId)
+        return Math.max(LADDER_MIN_CLEARANCE, form.base.size.width * 0.5 + LADDER_CLEARANCE_PADDING) * entity.state.config.scale
+    }
+
     const startPlayerLadderClimb = (climb: LadderClimbState, startAt: 'bottom' | 'top'): boolean => {
         const entity = player.getPlayerCharacter()
         if (entity === undefined || entity.state.combat.isDead) return false
-        const halfH = entity.body.translation().y - entity.mesh.position.y
-        const startY = startAt === 'top' ? Math.max(climb.bottomY + 0.2, climb.topY - 0.35) : climb.bottomY + 0.15
-        entity.state.interaction.ladder = climb
-        entity.body.setTranslation({x: climb.x, y: startY + halfH, z: climb.z}, true)
+        const st = entity.stateMachine.currentState
+        if (st === 'ladder_mount' || st === 'ladder_climb' || st === 'ladder_dismount') return false
+        const halfH = originToCenterY(entity.state.config)
+        const curPos = entity.body.translation()
+        const startY = startAt === 'top'
+            ? Math.max(climb.bottomY + 0.2, climb.topY - LADDER_TOP_START_OFFSET)
+            : climb.bottomY + LADDER_BOTTOM_START_OFFSET
+        const nextClimb: LadderClimbState = {
+            ...climb,
+            phase: 'mounting',
+            entryEnd: startAt,
+            exitEnd: startAt === 'top' ? 'bottom' : 'top',
+            transitionStartX: curPos.x,
+            transitionStartY: curPos.y - halfH,
+            transitionStartZ: curPos.z,
+            transitionEndX: climb.x,
+            transitionEndY: startY,
+            transitionEndZ: climb.z,
+            verticalSpeed: 0,
+            centerOffsetY: halfH,
+        }
+        entity.state.interaction.ladder = nextClimb
+        entity.state.interaction.active = false
         entity.body.setLinvel({x: 0, y: 0, z: 0}, true)
         registry.facingAngles.set(entity.state.identity.id, climb.facingYaw)
-        view.resetRenderState(entity.state.identity.id)
         return true
     }
 
     const stopPlayerLadderClimb = (): void => {
         const entity = player.getPlayerCharacter()
-        if (entity !== undefined) entity.state.interaction.ladder = undefined
-    }
-
-    const stepLadderClimb = (entity: CharacterEntity, dt: number): boolean => {
-        const ladder = entity.state.interaction.ladder
-        if (ladder === undefined) return false
-        if (entity.state.combat.health <= 0 || entity.stateMachine.currentState === 'dying' || entity.stateMachine.currentState === 'flinching') {
+        if (entity !== undefined) {
             entity.state.interaction.ladder = undefined
-            return false
+            entity.body.setGravityScale(1, true)
         }
-        /* 按梯子面朝方向投影玩家水平输入：朝向梯子方向前进即向上，后退即向下 */
-        const dx = player.moveX()
-        const dz = player.moveZ()
-        const fx = Math.sin(ladder.facingYaw)
-        const fz = Math.cos(ladder.facingYaw)
-        const climbInput = dx * fx + dz * fz
-        const halfH = Math.max(0.5, entity.body.translation().y - entity.mesh.position.y)
-        const curFootY = entity.body.translation().y - halfH
-        const nextFootY = curFootY + Math.max(-1, Math.min(1, climbInput)) * ladder.speed * dt
-        entity.state.animation.params.verticalSpeed = climbInput * ladder.speed
-        entity.state.animation.params.horizontalSpeed = 0
-        registry.facingAngles.set(entity.state.identity.id, ladder.facingYaw)
-
-        if (nextFootY >= ladder.topY) {
-            entity.state.interaction.ladder = undefined
-            entity.body.setTranslation({x: ladder.exitTopX, y: ladder.topY + halfH + 0.08, z: ladder.exitTopZ}, true)
-            entity.body.setLinvel({x: 0, y: 0, z: 0}, true)
-            view.resetRenderState(entity.state.identity.id)
-            return true
-        }
-        if (nextFootY <= ladder.bottomY && climbInput < -0.05) {
-            entity.state.interaction.ladder = undefined
-            entity.body.setTranslation({x: ladder.exitBottomX, y: ladder.bottomY + halfH + 0.05, z: ladder.exitBottomZ}, true)
-            entity.body.setLinvel({x: 0, y: 0, z: 0}, true)
-            view.resetRenderState(entity.state.identity.id)
-            return true
-        }
-        const clampedY = Math.max(ladder.bottomY, Math.min(ladder.topY, nextFootY))
-        entity.body.setTranslation({x: ladder.x, y: clampedY + halfH, z: ladder.z}, true)
-        entity.body.setLinvel({x: 0, y: 0, z: 0}, true)
-        return true
     }
 
     const getCharacterByBody = (body: CharacterRigidBody): CharacterEntity | undefined => bodyCharMap.get(body.handle)
@@ -248,15 +242,18 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             ground.checkGround(entity, dt)
 
             const aiCtx = aiMap.get(entity.state.identity.id)
-            if (entity.state.identity.isPlayer && stepLadderClimb(entity, dt)) {
-                pose.updatePose(entity, dt, aiCtx)
-                shields.sync(entity)
-                continue
-            }
             if (entity.state.identity.isPlayer) player.applyInput(entity, dt)
             else if (aiCtx !== undefined) ai.applyInput(entity, dt, aiCtx)
 
             entity.stateMachine.update(dt, entity)
+            /* 梯子状态直接改写刚体坐标：同步回 mesh 避免 captureRenderState 滞后一拍 */
+            const curSt = entity.stateMachine.currentState
+            if (curSt === 'ladder_mount' || curSt === 'ladder_climb' || curSt === 'ladder_dismount') {
+                const lp = entity.body.translation()
+                const lHalfH = originToCenterY(entity.state.config)
+                entity.mesh.position.set(lp.x, lp.y - lHalfH, lp.z)
+                entity.appearanceGroup.position.set(lp.x, lp.y - lHalfH, lp.z)
+            }
             if (entity.stateMachine.currentState === 'dying' && entity.state.timers.dropsSpawned !== true) {
                 entity.state.timers.dropsSpawned = true
                 onCharacterDeath?.(entity)
@@ -264,6 +261,8 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             /* 环境场（area）在状态机之后叠加，避免被状态机水平速度覆写抹掉 */
             ground.applyEnvironment(entity, dt)
             attacks.applyRollDamage(entity)
+            /* 推进武器 / 模组切换过渡（中点进度时切换视觉挂点） */
+            config.tickWeaponSwitch(entity, dt)
             /* 翻滚无敌帧视觉：材质统一效果层切换为半透明白（与受击闪红共用快照/还原） */
             materialEffects.get(entity.state.identity.id)?.setInvincible(entity.state.combat.invincibleTimer > 0)
 
@@ -353,6 +352,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         setOnMeleeImpact: attacks.setOnMeleeImpact,
         registerWorldDamageTargets: attacks.registerWorldDamageTargets,
         setOnCharacterDeath,
+        getPlayerLadderClearance,
         startPlayerLadderClimb,
         stopPlayerLadderClimb,
         clearBullets: attacks.clearBullets,

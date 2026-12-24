@@ -271,8 +271,51 @@ const gettingUp: PoseFunction = (t) => {
     }
 }
 
+const ladderMount: PoseFunction = (t) => {
+    const k = smoothstep(clamp01(t / 0.38))
+    return {
+        body: poseAt([-0.82 * k, 0, 0], [0, BODY_Y + 0.14 * k, BODY_Z]),
+        withers: [0.35 * k, 0, 0], neck: [0.28 * k, 0, 0], head: [0.22 * k, 0, 0],
+        ...freeTail(t, 1.5, 0.08 * k),
+        flHip: [-0.82 * k, 0, 0], flKnee: [0.65 * k, 0, 0], flFetlock: [0.2 * k, 0, 0], flFoot: [0.12 * k, 0, 0],
+        frHip: [-0.55 * k, 0, 0], frKnee: [0.8 * k, 0, 0], frFetlock: [0.18 * k, 0, 0], frFoot: [0.1 * k, 0, 0],
+        rlHip: [-0.28 * k, 0, 0], rlKnee: [0.65 * k, 0, 0], rlHock: [0.2 * k, 0, 0], rlFoot: [0.12 * k, 0, 0],
+        rrHip: [0.12 * k, 0, 0], rrKnee: [0.35 * k, 0, 0], rrHock: [0.1 * k, 0, 0], rrFoot: [0.08 * k, 0, 0],
+    }
+}
+
+const ladderClimb: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    const w = loopSin(phase, 1)
+    return {
+        body: poseAt([-0.88, w * 0.03, 0], [0, BODY_Y + 0.16, BODY_Z]),
+        withers: [0.38, -w * 0.04, 0], neck: [0.32, w * 0.04, 0], head: [0.24, -w * 0.04, 0],
+        ...loopTail(phase, -0.3, w * 0.06, 1),
+        flHip: [-0.72 + w * 0.36, 0, 0], flKnee: [0.68 - w * 0.28, 0, 0], flFetlock: [0.2, 0, 0], flFoot: [0.1, 0, 0],
+        frHip: [-0.72 - w * 0.36, 0, 0], frKnee: [0.68 + w * 0.28, 0, 0], frFetlock: [0.2, 0, 0], frFoot: [0.1, 0, 0],
+        rlHip: [-0.22 - w * 0.36, 0, 0], rlKnee: [0.62 + w * 0.28, 0, 0], rlHock: [0.18, 0, 0], rlFoot: [0.1, 0, 0],
+        rrHip: [-0.22 + w * 0.36, 0, 0], rrKnee: [0.62 - w * 0.28, 0, 0], rrHock: [0.18, 0, 0], rrFoot: [0.1, 0, 0],
+    }
+}
+
+const ladderDismount: PoseFunction = (t) => {
+    const p = clamp01(t / 0.42)
+    const stand = 1 - smoothstep(p)
+    const push = Math.sin(Math.PI * p)
+    return {
+        body: poseAt([-0.82 * stand + 0.14 * push, 0, 0], [0, BODY_Y + 0.14 * stand, BODY_Z]),
+        withers: [0.35 * stand, 0, 0], neck: [0.28 * stand, 0, 0], head: [0.22 * stand - 0.12 * push, 0, 0],
+        ...freeTail(t, 1.5, 0.08 * stand),
+        flHip: [-0.72 * stand - 0.3 * push, 0, 0], flKnee: [0.65 * stand + 0.35 * push, 0, 0], flFetlock: [0.18 * stand, 0, 0], flFoot: [0.1 * stand, 0, 0],
+        frHip: [-0.72 * stand - 0.3 * push, 0, 0], frKnee: [0.65 * stand + 0.35 * push, 0, 0], frFetlock: [0.18 * stand, 0, 0], frFoot: [0.1 * stand, 0, 0],
+        rlHip: [-0.22 * stand, 0, 0], rlKnee: [0.5 * stand + 0.25 * push, 0, 0], rlHock: [0.16 * stand, 0, 0], rlFoot: [0.08 * stand, 0, 0],
+        rrHip: [-0.22 * stand, 0, 0], rrKnee: [0.5 * stand + 0.25 * push, 0, 0], rrHock: [0.16 * stand, 0, 0], rrFoot: [0.08 * stand, 0, 0],
+    }
+}
+
 const POSES: Partial<Record<CharacterStateName, PoseFunction>> = {
     walking, sprinting, jumping, falling, flying, swimming, floating, dying, rolling, flinching,
+    ladder_mount: ladderMount, ladder_climb: ladderClimb, ladder_dismount: ladderDismount,
     interacting: () => IDLE_BASE,
     blocking: () => IDLE_BASE,
     guard_broken: () => IDLE_BASE,

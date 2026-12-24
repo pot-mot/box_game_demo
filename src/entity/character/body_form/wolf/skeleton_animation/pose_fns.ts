@@ -296,9 +296,55 @@ const gettingUp: PoseFunction = (t) => {
     }
 }
 
+const ladderMount: PoseFunction = (t) => {
+    const k = smoothstep(clamp01(t / 0.38))
+    return {
+        body: poseAt([-0.92 * k, 0, 0], [0, BODY_Y + 0.08 * k, BODY_Z]),
+        neck: [0.45 * k, 0, 0],
+        head: [0.35 * k, 0, 0],
+        ...freeTail(t, 1.8, 0.08 * k),
+        flHip: [-0.85 * k, 0, 0], flKnee: [0.55 * k, 0, 0], flFoot: [0.2 * k, 0, 0],
+        frHip: [-0.65 * k, 0, 0], frKnee: [0.75 * k, 0, 0], frFoot: [0.15 * k, 0, 0],
+        rlHip: [-0.35 * k, 0, 0], rlKnee: [0.7 * k, 0, 0], rlFoot: [0.15 * k, 0, 0],
+        rrHip: [0.1 * k, 0, 0], rrKnee: [0.35 * k, 0, 0], rrFoot: [0.1 * k, 0, 0],
+    }
+}
+
+const ladderClimb: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    const w = loopSin(phase, 1)
+    return {
+        body: poseAt([-0.98, loopSin(phase, 1) * 0.04, 0], [0, BODY_Y + 0.1, BODY_Z]),
+        neck: [0.5, -w * 0.05, 0],
+        head: [0.38, w * 0.06, 0],
+        ...loopTail(phase, -0.35, w * 0.08, 1),
+        flHip: [-0.75 + w * 0.42, 0, 0], flKnee: [0.65 - w * 0.32, 0, 0], flFoot: [0.18, 0, 0],
+        frHip: [-0.75 - w * 0.42, 0, 0], frKnee: [0.65 + w * 0.32, 0, 0], frFoot: [0.18, 0, 0],
+        rlHip: [-0.25 - w * 0.42, 0, 0], rlKnee: [0.65 + w * 0.32, 0, 0], rlFoot: [0.16, 0, 0],
+        rrHip: [-0.25 + w * 0.42, 0, 0], rrKnee: [0.65 - w * 0.32, 0, 0], rrFoot: [0.16, 0, 0],
+    }
+}
+
+const ladderDismount: PoseFunction = (t) => {
+    const p = clamp01(t / 0.42)
+    const stand = 1 - smoothstep(p)
+    const push = Math.sin(Math.PI * p)
+    return {
+        body: poseAt([-0.92 * stand + 0.18 * push, 0, 0], [0, BODY_Y + 0.08 * stand, BODY_Z]),
+        neck: [0.45 * stand, 0, 0],
+        head: [0.35 * stand - 0.12 * push, 0, 0],
+        ...freeTail(t, 1.8, 0.08 * stand),
+        flHip: [-0.75 * stand - 0.35 * push, 0, 0], flKnee: [0.6 * stand + 0.4 * push, 0, 0], flFoot: [0.15 * stand, 0, 0],
+        frHip: [-0.75 * stand - 0.35 * push, 0, 0], frKnee: [0.6 * stand + 0.4 * push, 0, 0], frFoot: [0.15 * stand, 0, 0],
+        rlHip: [-0.25 * stand, 0, 0], rlKnee: [0.5 * stand + 0.3 * push, 0, 0], rlFoot: [0.12 * stand, 0, 0],
+        rrHip: [-0.25 * stand, 0, 0], rrKnee: [0.5 * stand + 0.3 * push, 0, 0], rrFoot: [0.12 * stand, 0, 0],
+    }
+}
+
 /** 状态 → 姿态函数（未列出的状态回退 idle） */
 const POSES: Partial<Record<CharacterStateName, PoseFunction>> = {
     walking, sprinting, jumping, falling, flying, swimming, floating, dying, rolling, flinching,
+    ladder_mount: ladderMount, ladder_climb: ladderClimb, ladder_dismount: ladderDismount,
     interacting: () => IDLE_BASE,
     blocking: () => IDLE_BASE,
     guard_broken: () => IDLE_BASE,

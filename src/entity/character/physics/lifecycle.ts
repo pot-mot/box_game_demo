@@ -31,7 +31,7 @@ import {createCharacterDebugView} from '../render/debug_view.ts'
 import {cleanupWireframe} from '../../common/render/index.ts'
 import {FLINCH_DURATION, HEAVY_FLINCH_DURATION} from '../../../character/combat/attack_phases.ts'
 import {isWeakFlinchReceptive} from '../../../character/combat/impact.ts'
-import {applyEquipmentVisuals, primaryWeaponSlotOf, resolveWeaponIdForSlot, resolveWeaponLoadout} from './equipment_runtime.ts'
+import {applyEquipmentVisuals, primaryWeaponSlotOf, resolveWeaponIdForSlot, resolveWeaponLoadout, sheathedFallbackForPlan, syncWeaponAppearanceForEntity} from './equipment_runtime.ts'
 import {makeColliderDescForSpec, originToCenterY} from './collider_desc.ts'
 import {factionBadgeColor} from './panel_labels.ts'
 import type {CharacterRegistry} from './character_registry.ts'
@@ -50,7 +50,7 @@ export const createCharacterLifecycle = (
     registry: Pick<CharacterRegistry,
         'scene' | 'world' | 'characters' | 'aiMap' | 'bodyCharMap' | 'charById' | 'meshBodyHandle'
         | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails' | 'facingAngles'
-        | 'previousFacingAngles' | 'smoothedTurnRates' | 'shields' | 'debugViews' | 'equipmentColliderSpecs'
+        | 'previousFacingAngles' | 'smoothedTurnRates' | 'swimPitchAngles' | 'shields' | 'debugViews' | 'equipmentColliderSpecs'
         | 'events' | 'panelInfos' | 'materialEffects'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'getSelectedId' | 'forgetSelection' | 'select' | 'refreshPlayerLabel' | 'placeDebugBoxes' | 'applyDebugVisibility'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildEquipmentPhysics' | 'syncCollidersFromNodes'>,
@@ -58,7 +58,7 @@ export const createCharacterLifecycle = (
 ) => {
     const {
         scene, world, characters, aiMap, bodyCharMap, charById, meshBodyHandle, aiTargetDirs, appearanceModels,
-        appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates, shields,
+        appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates, swimPitchAngles, shields,
         debugViews, equipmentColliderSpecs, events, panelInfos, materialEffects,
     } = registry
 
@@ -178,7 +178,7 @@ export const createCharacterLifecycle = (
         combat.weapons.clear()
         for (const [slot, slotRuntime] of runtimes) combat.weapons.set(slot, slotRuntime)
         combat.offhand = offhandRuntime
-        refreshCombatAttackModules(combat, desiredModule.length > 0 ? desiredModule : undefined)
+        refreshCombatAttackModules(combat, desiredModule.length > 0 ? desiredModule : undefined, sheathedFallbackForPlan(plan))
         const breathRuntime = runtimes.get('breath')
         const breathModule = breathRuntime !== undefined ? breathModuleOf(breathRuntime.weapon.id) : undefined
         combat.breath = breathModule !== undefined ? {module: breathModule, attacks: weaponAttacksOf(breathModule)} : undefined
@@ -238,6 +238,8 @@ export const createCharacterLifecycle = (
         meshBodyHandle.set(entity.mesh, body.handle)
         characters.push(entity)
         appearanceModels.set(entity.state.identity.id, model)
+        /* 按解析后的实际攻击模组与全部武器槽重新同步外观（确保存档 bodyState.attackModule 与非人形多槽位一致） */
+        syncWeaponAppearanceForEntity(model, entity)
         /* 装备碰撞 / 受击扩展（天然默认武器也可能带扩展；现有装备为空数组） */
         collision.rebuildEquipmentPhysics(entity)
         /* 体形专属动画系统（每个体形分包自带 base_clips/pose_fns 与调度实现） */
@@ -355,6 +357,7 @@ export const createCharacterLifecycle = (
         facingAngles.delete(entity.state.identity.id)
         previousFacingAngles.delete(entity.state.identity.id)
         smoothedTurnRates.delete(entity.state.identity.id)
+        swimPitchAngles.delete(entity.state.identity.id)
         shields.destroy(entity.state.identity.id)
 
         characters.splice(idx, 1)

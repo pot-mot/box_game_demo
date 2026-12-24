@@ -443,7 +443,8 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
     const backJoint = spec.backMountId !== undefined ? groups.get(spec.backMountId) : undefined
 
     const clearSlot = (slot: WeaponSlot): void => {
-        if (slot.group !== null) slot.mountJoint.remove(slot.group)
+        /* 武器可能已重挂至 backJoint，使用 removeFromParent 确保彻底移除 */
+        if (slot.group !== null) slot.group.removeFromParent()
         slot.cleanup?.()
         for (const extra of slot.extraGroups) {
             extra.group.removeFromParent()
@@ -528,6 +529,78 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         })
     }
 
+    /** 额外武器槽渲染（非人形多槽位武器并存，如狼同时装备口咬剑与爪刃） */
+    const extraSlotEntries = new Map<string, {groups: Group[]; cleanups: (() => void)[]; signature: string}>()
+    const clearExtraSlots = (): void => {
+        for (const entry of extraSlotEntries.values()) {
+            for (const g of entry.groups) g.removeFromParent()
+            for (const c of entry.cleanups) c()
+        }
+        extraSlotEntries.clear()
+    }
+    const syncExtraSlots = (extraSlots: WeaponEquipConfig['extraSlots']): void => {
+        const nextIds = new Set<string>()
+        for (const item of extraSlots ?? []) {
+            nextIds.add(item.slotId)
+            const sig = `${item.mesh.id}:${item.mountJointId ?? ''}:${item.stowed ? 1 : 0}:${item.mountRotation?.join(',') ?? ''}:${item.mounts?.length ?? 0}`
+            const existing = extraSlotEntries.get(item.slotId)
+            if (existing !== undefined && existing.signature === sig) continue
+            if (existing !== undefined) {
+                for (const g of existing.groups) g.removeFromParent()
+                for (const c of existing.cleanups) c()
+                extraSlotEntries.delete(item.slotId)
+            }
+            const createdGroups: Group[] = []
+            const createdCleanups: (() => void)[] = []
+            if (item.mounts !== undefined && item.mounts.length > 0 && !item.stowed) {
+                for (const mount of item.mounts) {
+                    const joint = groups.get(mount.jointId)
+                    if (joint === undefined) continue
+                    const res = createWeaponMesh(mount.mesh)
+                    res.group.position.set(mount.offset?.x ?? 0, mount.offset?.y ?? 0, mount.offset?.z ?? 0)
+                    res.group.rotation.set(mount.rotation?.x ?? 0, mount.rotation?.y ?? 0, mount.rotation?.z ?? 0)
+                    res.group.scale.set(mount.scale?.x ?? 1, mount.scale?.y ?? 1, mount.scale?.z ?? 1)
+                    joint.add(res.group)
+                    createdGroups.push(res.group)
+                    createdCleanups.push(res.cleanup)
+                }
+            } else if (item.mesh.id !== 'none') {
+                const target = item.stowed && backJoint !== undefined
+                    ? backJoint
+                    : item.mountJointId !== undefined
+                        ? (groups.get(item.mountJointId) ?? mainSlot.defaultMountJoint)
+                        : mainSlot.defaultMountJoint
+                const res = createWeaponMesh(item.mesh)
+                if (item.stowed && backJoint !== undefined) {
+                    const grip = WEAPON_MESH_GRIPS[item.mesh.id]
+                    res.group.quaternion.setFromEuler(new Euler(grip?.rx ?? 0, grip?.ry ?? 0, grip?.rz ?? 0))
+                } else if (item.mountRotation !== undefined) {
+                    res.group.rotation.set(item.mountRotation[0], item.mountRotation[1], item.mountRotation[2])
+                }
+                target.add(res.group)
+                createdGroups.push(res.group)
+                createdCleanups.push(res.cleanup)
+            }
+            extraSlotEntries.set(item.slotId, {groups: createdGroups, cleanups: createdCleanups, signature: sig})
+        }
+        for (const [slotId, entry] of [...extraSlotEntries.entries()]) {
+            if (nextIds.has(slotId)) continue
+            for (const g of entry.groups) g.removeFromParent()
+            for (const c of entry.cleanups) c()
+            extraSlotEntries.delete(slotId)
+        }
+    }
+
+    const setMainStowed = (stowed: boolean): void => {
+        const slotGroup = mainSlot.group
+        if (slotGroup === null) return
+        const target = stowed && backJoint !== undefined ? backJoint : mainSlot.mountJoint
+        if (slotGroup.parent !== target) target.add(slotGroup)
+        const id = mainSlot.meshConfig?.id
+        const grip = id !== undefined ? WEAPON_MESH_GRIPS[id] : undefined
+        slotGroup.quaternion.setFromEuler(new Euler(grip?.rx ?? 0, grip?.ry ?? 0, grip?.rz ?? 0))
+    }
+
     const setOffhandStowed = (stowed: boolean): void => {
         if (offSlot === undefined) return
         const slotGroup = offSlot.group
@@ -541,11 +614,14 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
     const equipWeapon = (equipConfig: WeaponEquipConfig): void => {
         equipSlot(mainSlot, equipConfig.main, equipConfig.mainMountJointId, equipConfig.mainMountRotation, equipConfig.mainAttackBoxes, equipConfig.mainMounts)
         if (offSlot !== undefined) equipSlot(offSlot, equipConfig.offhand, equipConfig.offMountJointId, undefined, equipConfig.offhandAttackBoxes, undefined)
+        setMainStowed(equipConfig.mainStowed === true)
         setOffhandStowed(equipConfig.offhandStowed === true)
+        syncExtraSlots(equipConfig.extraSlots)
     }
     const removeWeapon = (): void => {
         clearSlot(mainSlot)
         if (offSlot !== undefined) clearSlot(offSlot)
+        clearExtraSlots()
     }
     const dispose = (): void => {
         clearEquipmentVisuals()
@@ -563,6 +639,7 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         ...(appearance.update !== undefined ? {updateDeform: appearance.update} : {}),
         equipWeapon,
         equipEquipmentState,
+        setMainStowed,
         setOffhandStowed,
         removeWeapon,
         get weaponMesh() { return mainSlot.hitCenter },

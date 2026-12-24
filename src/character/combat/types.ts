@@ -32,6 +32,33 @@ export interface CombatAttributes {
     readonly getUpDuration?: number
 }
 
+/** 武器 / 攻击模组切换过渡动画类型（运行期，不入档） */
+export type WeaponSwitchKind = 'sheath' | 'draw' | 'regrip' | 'creature_stance'
+
+/** 武器 / 攻击模组切换过渡状态（运行期，不入档；progress>=0.5 时切换视觉挂点） */
+export interface WeaponSwitchState {
+    active: boolean
+    fromModule: AttackModuleId
+    toModule: AttackModuleId
+    fromHoldMode?: HoldMode
+    toHoldMode?: HoldMode
+    kind: WeaponSwitchKind
+    timer: number
+    duration: number
+    /** 是否已在中点完成视觉武器挂点切换 */
+    swapped: boolean
+}
+
+const createIdleWeaponSwitchState = (): WeaponSwitchState => ({
+    active: false,
+    fromModule: '',
+    toModule: '',
+    kind: 'regrip',
+    timer: 0,
+    duration: 0,
+    swapped: true,
+})
+
 /** 攻击结果码 */
 export const ATTACK_RESULT_CODES = ['ok', 'cooldown', 'dead', 'already_attacking', 'no_valid_skill'] as const
 export type AttackResult = typeof ATTACK_RESULT_CODES[number]
@@ -52,6 +79,10 @@ export interface CombatComponent {
     attackModule: AttackModuleId
     /** 当前全部可用攻击模组（由全部武器槽解析） */
     attackModules: ReadonlyMap<AttackModuleId, AttackModuleRuntime>
+    /** 收起武器模组使用的天然空手回退运行时（仅含 holdMode 的体形注入） */
+    sheathedFallback: WeaponRuntime | undefined
+    /** 武器 / 攻击模组切换过渡状态（不入档） */
+    weaponSwitch: WeaponSwitchState
     /** 当前驱动攻击链的主武器（= 当前模组主槽武器） */
     weapon: WeaponConfig
     /**
@@ -219,7 +250,7 @@ export const holdModeOfCombat = (c: CombatComponent): HoldMode | undefined =>
 
 /** 用当前解析出的模组表刷新当前模组；preferred 不可用时回退第一个 */
 const applyResolvedModules = (c: CombatComponent, preferred?: AttackModuleId): void => {
-    const modules = resolveAttackModules(c.weapons)
+    const modules = resolveAttackModules(c.weapons, 'off_hand', c.sheathedFallback)
     c.attackModules = modules
     const nextId = preferred !== undefined && modules.has(preferred)
         ? preferred
@@ -235,7 +266,12 @@ const applyResolvedModules = (c: CombatComponent, preferred?: AttackModuleId): v
     setCombatAttackModule(c, nextId)
 }
 
-export const refreshCombatAttackModules = (c: CombatComponent, preferred?: AttackModuleId): void => {
+export const refreshCombatAttackModules = (
+    c: CombatComponent,
+    preferred?: AttackModuleId,
+    sheathedFallback?: WeaponRuntime,
+): void => {
+    if (sheathedFallback !== undefined) c.sheathedFallback = sheathedFallback
     applyResolvedModules(c, preferred)
 }
 
@@ -308,9 +344,16 @@ export const guardMaxOf = (c: CombatComponent): number => c.block?.guardMax ?? 0
  * 解析当前装备的盾牌格挡配置（主手盾优先，其次副手盾）并写入 `c.block`，
  * 同时把 `guard` 夹到 `[0, 上限]`（卸下 / 换更小盾时安全收敛，无盾则归零）。
  * 装备（主手 / 副手）或持握模式变更后必须调用，保证格挡状态与盾碰撞体读取到一致数据。
- * `holdMode === 'two_handed'` 时副手武器挂背、其盾不参与格挡（仅主手盾仍有效）。
+ * `holdMode === 'two_handed'` 时副手武器挂背、其盾不参与格挡（仅主手盾仍有效）；
+ * `holdMode === 'sheathed'` 时主副手武器全部挂背，均不参与格挡。
  */
 export const updateShieldBlock = (c: CombatComponent, holdMode?: HoldMode): void => {
+    if (holdMode === 'sheathed') {
+        const previous = c.block
+        c.block = undefined
+        if (previous !== undefined || c.guard > 0) c.guard = 0
+        return
+    }
     const mainBlock = c.weapon.type === 'melee' ? c.weapon.block : undefined
     const offhandActive = holdMode !== 'two_handed'
     const offBlock = offhandActive && c.offhand !== undefined && c.offhand.weapon.type === 'melee' ? c.offhand.weapon.block : undefined
@@ -362,6 +405,8 @@ export const createCombatComponent = (
         weapons: new Map(),
         attackModule: runtime.attackModule,
         attackModules: new Map(),
+        sheathedFallback: undefined,
+        weaponSwitch: createIdleWeaponSwitchState(),
         weapon: runtime.weapon,
         offhand: undefined,
         attacks: runtime.attacks,

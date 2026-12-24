@@ -83,11 +83,14 @@ export const createPlayerInput = (
      * 副手盾仅重击键控盾（长按=格挡、短按不出招，副手盾无攻击能力）。
      */
     const shieldHoldKeysOf = (player: CharacterEntity): readonly GroundAttackKey[] => {
+        const holdMode = holdModeOf(player)
+        /* 收起武器时主副手盾牌均挂背，不接管攻击键 */
+        if (holdMode === 'sheathed') return []
         const main = player.state.combat.weapon
         if (main !== undefined && main.type === 'melee' && main.block !== undefined) return ['light', 'heavy']
         /* 副手盾仅在单持 / 双持时握在手中；双手共持时挂背，不接管按键 */
         const off = player.state.combat.offhand
-        if (off !== undefined && holdModeOf(player) !== 'two_handed'
+        if (off !== undefined && holdMode !== 'two_handed'
             && off.weapon.type === 'melee' && off.weapon.block !== undefined) return ['heavy']
         return []
     }
@@ -196,8 +199,9 @@ export const createPlayerInput = (
     const applyInput = (entity: CharacterEntity, dt: number): void => {
         /* 盾长按计时：按住盾键期间累计时长，供阈值判定举盾 */
         if (playerShieldHoldKey !== undefined) playerShieldHoldTime += dt
-        /* 交互目标活跃：本帧按下交互键，或正处于 interacting（供转换守卫与转身朝向使用） */
-        entity.state.interaction.active = playerInteractPending || entity.stateMachine.currentState === 'interacting'
+        /* 交互目标活跃：本帧按下交互键，或正处于 interacting（攀爬梯子期间屏蔽重复交互目标） */
+        entity.state.interaction.active = entity.state.interaction.ladder === undefined
+            && (playerInteractPending || entity.stateMachine.currentState === 'interacting')
         if (playerInteractPending) {
             entity.state.interaction.targetX = playerInteractTargetX
             entity.state.interaction.targetZ = playerInteractTargetZ
@@ -209,7 +213,7 @@ export const createPlayerInput = (
             && !entity.state.combat.isDead
             && entity.stateMachine.currentState !== 'guard_broken'
             && playerShieldHoldTime >= block.holdThreshold
-        entity.stateMachine.setInput(playerDx, playerDz, playerJump, playerAttackPending, playerRoll, playerAttackKey, playerAttackHoldDuration, playerAttackHeld, playerInteractPending, playerBlockHeld, playerSwimLift, playerSprint, playerFly, playerFlyLift)
+        entity.stateMachine.setInput(playerDx, playerDz, playerJump, playerAttackPending, playerRoll, playerAttackKey, playerAttackHoldDuration, playerAttackHeld, playerInteractPending, playerBlockHeld, playerSwimLift, playerSprint, playerFly, playerFlyLift, playerForwardX, playerForwardZ)
         /* 攻击期间（含待起手帧）瞄准方向持续取相机前方：角色随之转向瞄准方向，
          * 弹道也按该瞄准方向发射（不随武器骨骼姿态偏差偏轴） */
         if (playerAttackPending || entity.state.combat.attackActive) {

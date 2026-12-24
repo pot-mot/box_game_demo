@@ -1,7 +1,8 @@
 import type {StateHandler} from '../types.ts'
 import type {CharacterEntity} from '../../types.ts'
-import {SLOPE_WALK_THRESHOLD} from '../constants.ts'
+import {SLOPE_WALK_THRESHOLD, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn} from '../ground.ts'
+import {fluidFractionOf} from '../fluid.ts'
 import {GET_UP_PLANT_END, GET_UP_PUSH_END, GET_UP_TURN_180_DURATION} from '../../combat/constants.ts'
 
 /** 伏地角度（rad） */
@@ -70,6 +71,19 @@ export const gettingUpHandler: StateHandler = {
         {
             to: 'dying',
             guard: (_input, entity) => entity.state.combat.health <= 0,
+        },
+        {
+            to: 'swimming',
+            guard: (input, entity, ctx) =>
+                ctx.stateTime >= getUpTotalDuration(entity)
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
+                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
+        },
+        {
+            to: 'floating',
+            guard: (_input, entity, ctx) =>
+                ctx.stateTime >= getUpTotalDuration(entity)
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {
             to: 'walking',

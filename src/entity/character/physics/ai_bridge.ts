@@ -14,6 +14,7 @@ import {processNav} from '../ai/nav/machine.ts'
 import {targetHitBoxHalves, testAttackDetect} from '../combat/melee_executor.ts'
 import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 import {originToCenterY} from './collider_desc.ts'
+import {bodyFormOf} from '../body_form/index.ts'
 import type {CharacterRegistry} from './character_registry.ts'
 
 /** 管理感知器和策略，向状态机注入导航过滤后的意图。 */
@@ -81,9 +82,19 @@ export const createAIBridge = (
                         }
                         const model = appearanceModels.get(character.state.identity.id)
                         if (model === undefined) return false
+                        const uprightRoot = bodyFormOf(character.state.config.bodyFormId).uprightRoot !== false
+                        const uprightRootPose = uprightRoot
+                            ? {
+                                x: cPos.x,
+                                y: cPos.y - originToCenterY(character.state.config),
+                                z: cPos.z,
+                                yaw: facingAngles.get(character.state.identity.id) ?? 0,
+                            }
+                            : undefined
                         return testAttackDetect(
-                            model.jointGroups, weapon.detectBoxes, 1,
+                            model.jointGroups, weapon.detectBoxes, character.state.config.scale,
                             tPos, targetHitBoxHalves(target.state.config), facingAngles.get(target.state.identity.id) ?? 0,
+                            uprightRootPose,
                         )
                     },
                     /* 实时朝向用于 AI 点积视野门控 */

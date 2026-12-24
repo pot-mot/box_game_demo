@@ -8,6 +8,7 @@ import type {WeaponConfig} from '../../../character/weapon/catalog.ts'
 import {findWeaponLike, weaponDisplayName} from '../../../character/weapon/catalog.ts'
 import {createWeaponRuntime, type WeaponRuntime} from '../../../character/weapon/weapon_runtime.ts'
 import {resolveAttackModules} from '../../../character/combat/attack_modules.ts'
+import {sheathedFallbackForPlan} from '../physics/equipment_runtime.ts'
 import {HANDEDNESS, HANDEDNESS_LABELS, isHandedness} from '../../../character/handedness.ts'
 import {segmentDisplayName} from '../../../character/weapon/attack_chain.ts'
 import {equipBodyPartLabelKey} from '../../../character/equipment/types.ts'
@@ -239,7 +240,7 @@ const availableModules = computed(() => {
         const wId = extraWeapons[slot.bodyPart]
         if (wId !== undefined && wId.length > 0) slots.set(slot.bodyPart, createWeaponRuntime(wId))
     }
-    return resolveAttackModules(slots)
+    return resolveAttackModules(slots, 'off_hand', sheathedFallbackForPlan(form))
 })
 
 const moduleOptions = computed(() =>

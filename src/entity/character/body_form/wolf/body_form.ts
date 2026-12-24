@@ -38,6 +38,7 @@ export const WOLF_BODY_FORM: BodyForm = {
         skeleton: buildWolfSkeleton(),
         parts: WOLF_PARTS,
         mainMountId: 'mouthMount',
+        backMountId: 'backWeaponMount',
         colliderLayout: WOLF_COLLIDER_LAYOUT,
         equipSlots: WOLF_EQUIP_SLOTS,
         equipmentAppearance: createWolfEquipmentAppearance,

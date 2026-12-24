@@ -7,6 +7,7 @@ export type CharacterLocale = {
     'hold_mode.one_handed': string
     'hold_mode.two_handed': string
     'hold_mode.dual_wield': string
+    'hold_mode.sheathed': string
     'handedness.right': string
     'handedness.left': string
     'damage.physical': string
@@ -316,6 +317,7 @@ export const characterZh: CharacterLocale = {
     'hold_mode.one_handed': '单持',
     'hold_mode.two_handed': '双手共持',
     'hold_mode.dual_wield': '双持',
+    'hold_mode.sheathed': '收起武器',
     'handedness.right': '右撇子',
     'handedness.left': '左撇子',
     'damage.physical': '物理',
@@ -628,6 +630,7 @@ export const characterEn: CharacterLocale = {
     'hold_mode.one_handed': 'One-handed',
     'hold_mode.two_handed': 'Two-handed',
     'hold_mode.dual_wield': 'Dual wield',
+    'hold_mode.sheathed': 'Sheathed',
     'handedness.right': 'Right-handed',
     'handedness.left': 'Left-handed',
     'damage.physical': 'Physical',

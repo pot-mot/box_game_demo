@@ -51,3 +51,15 @@ export const FLY_VERTICAL_SPEED = 4
 export const FLY_TAKEOFF_SPEED = 2.5
 /** 起飞阶段时长（秒）：该阶段未按下降时保持上升，之后才允许落地退出 */
 export const FLY_TAKEOFF_TIME = 0.3
+
+/* ── 攀爬梯子（上梯 / 爬梯 / 下梯） ── */
+/** 上梯过渡动画时长（秒） */
+export const LADDER_MOUNT_DURATION = 0.38
+/** 下梯过渡动画时长（秒） */
+export const LADDER_DISMOUNT_DURATION = 0.42
+/** 触发顶/底端脱梯的最小输入阈值 */
+export const LADDER_EXIT_INPUT_THRESHOLD = 0.05
+/** 顶部入梯后的初始脚底下降偏移（米） */
+export const LADDER_TOP_START_OFFSET = 0.35
+/** 底部入梯后的初始脚底抬升偏移（米） */
+export const LADDER_BOTTOM_START_OFFSET = 0.12

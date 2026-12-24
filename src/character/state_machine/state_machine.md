@@ -31,5 +31,10 @@
 
 - 新增状态 `swimming`（对应 walking）/ `floating`（对应 idle），由 `entity.environment.fluidFraction`（area 的 `float` 场逐帧写入）滞回判定：`SWIM_ENTER_FLUID` 进、`SWIM_EXIT_FLUID` 出。`idle`/`walking`/`jumping`/`falling` 的转换守卫**置顶**入水转换（有输入→swimming，无→floating），彻底消除水体中因流体拖拽悬空而永续 `falling`。
 - `floating`：水平阻尼趋零、**竖直保留**（由浮力场 / 拖拽决定上浮 / 下潜 / 悬浮，与 AI 一致）。`swimming`：水平沿输入以 `SWIM_SPEED_MULTIPLIER × moveSpeedOf` 游动；竖直取镜头俯仰意图 `swimLift`（玩家，经 `setPlayerMove`/`CharacterInput` 透传）或跳跃蹬水冲量，AI 传 0（回退浮力）。
-- 俯卧视觉由 `entity/character/physics/world.ts` 的根姿态分支合成（绕本地 X 轴前倾 `SWIM_PRONE_PITCH`，绕身体中心补偿），并同步让上/下半身碰撞节点前倾 → 半胶囊碰撞箱随之俯卧。仅 `uprightRoot !== false` 的竖直体形（人形）叠加；狼 / 马 / 飞龙骨架本身已水平，不再前倾。
-- 水中禁战斗 / 翻滚（swimming/floating 无 attack/roll 转换）。动画：`skeleton_animation/pose_fns.ts` 的 `floatingPose`（直立踩水）/ `swimmingPose`（俯卧划水）+ `BASE_CLIP_STATES`/`CHARACTER_STATES` + i18n。
+- 俯卧视觉由 `entity/character/physics/pose_step.ts` 的根姿态分支合成（绕本地 X 轴前倾 `SWIM_PRONE_PITCH` 并以 `swimPitchAngles` 平滑过渡，绕身体中心补偿），并同步让上/下半身碰撞节点前倾 → 半胶囊碰撞箱随之俯卧。仅 `uprightRoot !== false` 的竖直体形（人形）叠加；狼 / 马 / 飞龙骨架本身已水平，不再前倾。
+- **水中攻击 `swim_attacking`**（属于 `ATTACK_STATES`，不污染 `BASE_CLIP_STATES`）：`swimming` / `floating` 支持按攻击键进入 `swim_attacking`（复用 `attacking/segment.ts` 段调度与蓄力 / 体力消耗，运动采用水中阻尼、泳速缩放与 `swimLift`/蹬水冲量）；`attacking` / `air_attacking` / `flinching` / `rolling` / `getting_up` 结束时身处水中直接回 `swimming` / `floating`。动画由各体形组合树将 `floating` 下肢 / 尾部划水层与攻击上半身叠加组合。
+
+## 攀爬梯子（上梯 / 爬梯 / 下梯）
+
+- 新增三个独立基础状态：`ladder_mount`（上梯过渡，底部直线跨上、顶部 L 型先水平退出净空再下降防擦撞墙角）、`ladder_climb`（持续攀爬，优先按相机水平前向 `input.forwardX/Z` 投影使 `W` 恒定向上、`S` 恒定向下，达顶/底边界进入下梯）、`ladder_dismount`（下梯过渡，顶部 L 型先攀升至台面以上再水平跨上平台、底部平滑落地）。
+- 攀爬期间关闭刚体重力并在退出非梯子状态 / 死亡 / 硬直 / `reset` 时可靠恢复 `gravityScale = 1` 与清理 `state.interaction.ladder`；`pose_step.ts` 强锁面朝梯子并传递 `ladder.verticalSpeed` 给四体形双向循环进度驱动器（静止定帧）。四体形（人形 / 狼 / 马 / 双足飞龙）均提供独立三态姿态采样器并跳过武器覆盖与 `turnAim`。

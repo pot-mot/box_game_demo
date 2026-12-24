@@ -209,6 +209,8 @@ export const getHumanoidOverlayClip = (
     handedness: Handedness = DEFAULT_HANDEDNESS,
     weaponClassId?: string,
 ): BoneAnimationClip | undefined => {
+    /* 攀爬三状态与收起武器状态不叠加武器持握 / 双手支撑手 / 盾臂覆盖 */
+    if (holdMode === 'sheathed' || state === 'ladder_mount' || state === 'ladder_climb' || state === 'ladder_dismount') return undefined
     const support = weaponHeld && holdMode === 'two_handed' && weaponClassId !== undefined
         ? getBaseSupportHandClip(state, weaponClassId, handedness)
         : undefined

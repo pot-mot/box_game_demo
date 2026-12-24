@@ -47,23 +47,23 @@ describe('角色编辑面板：武器持握 / 攻击模组选项', () => {
         /* 默认双手空手：空手武器只声明单持 / 双持（无双手共持动作） */
         expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'dual_wield'])
 
-        /* 主手换长剑、副手仍空手：双持不可用，仅单持 / 双手共持 */
+        /* 主手换长剑、副手仍空手：双持不可用，单持 / 双手共持 + 收起武器 */
         weaponSelect.value = 'long_sword'
         weaponSelect.dispatchEvent(new Event('change'))
         await nextTick()
-        expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed'])
+        expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed', 'sheathed'])
 
-        /* 双手同为长剑：三档齐全（无需 Apply 即可预览） */
+        /* 双手同为长剑：三档齐全 + 收起武器（无需 Apply 即可预览） */
         offhandSelect.value = 'long_sword'
         offhandSelect.dispatchEvent(new Event('change'))
         await nextTick()
-        expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed', 'dual_wield'])
+        expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed', 'dual_wield', 'sheathed'])
 
-        /* 两手不同武器：回到单持 / 双手共持 */
+        /* 两手不同武器：回到单持 / 双手共持 + 收起武器 */
         offhandSelect.value = 'short_sword'
         offhandSelect.dispatchEvent(new Event('change'))
         await nextTick()
-        expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed'])
+        expect(moduleOptionIds(moduleSelect)).toEqual(['one_handed', 'two_handed', 'sheathed'])
     })
 
     it('渲染结果不含未定义的 dc-field 类，数值输入为行内 label.dc-label 且底部操作栏具备 dc-row dc-actions', async () => {

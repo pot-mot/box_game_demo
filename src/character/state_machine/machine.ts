@@ -18,8 +18,12 @@ import {jumpingHandler} from './states/jumping.ts'
 import {fallingHandler} from './states/falling.ts'
 import {swimmingHandler} from './states/swimming.ts'
 import {floatingHandler} from './states/floating.ts'
+import {ladderMountHandler} from './states/ladder_mount.ts'
+import {ladderClimbHandler} from './states/ladder_climb.ts'
+import {ladderDismountHandler} from './states/ladder_dismount.ts'
 import {attackingHandler} from './states/attacking/index.ts'
 import {airAttackingHandler} from './states/air_attacking.ts'
+import {swimAttackingHandler} from './states/swim_attacking.ts'
 import {dyingHandler} from './states/dying.ts'
 import {rollingHandler} from './states/rolling.ts'
 import {flinchingHandler} from './states/flinching.ts'
@@ -40,8 +44,12 @@ const STATE_HANDLERS: Record<CharacterStateName, StateHandler> = {
     flying: flyingHandler,
     swimming: swimmingHandler,
     floating: floatingHandler,
+    ladder_mount: ladderMountHandler,
+    ladder_climb: ladderClimbHandler,
+    ladder_dismount: ladderDismountHandler,
     attacking: attackingHandler,
     air_attacking: airAttackingHandler,
+    swim_attacking: swimAttackingHandler,
     dying: dyingHandler,
     rolling: rollingHandler,
     flinching: flinchingHandler,
@@ -56,11 +64,11 @@ export const createCharacterStateMachine = (
     data: CharacterStateMachineData = createCharacterStateMachineData(),
 ): CharacterStateMachine => {
     let onStateChange: ((from: CharacterStateName, to: CharacterStateName) => void) | null = null
-    const input: CharacterInput = {dx: 0, dz: 0, jump: false, attack: false, attackKey: undefined, roll: false, attackHoldDuration: 0, attackHeld: false, interact: false, block: false, swimLift: 0, sprint: false, fly: false, flyLift: 0}
+    const input: CharacterInput = {dx: 0, dz: 0, jump: false, attack: false, attackKey: undefined, roll: false, attackHoldDuration: 0, attackHeld: false, interact: false, block: false, swimLift: 0, sprint: false, fly: false, flyLift: 0, forwardX: 0, forwardZ: 0}
 
     const makeContext = (entity?: CharacterEntity): MachineContext => {
         let attackPhase: string | undefined
-        if (entity !== undefined && (data.currentState === 'attacking' || data.currentState === 'air_attacking')) {
+        if (entity !== undefined && (data.currentState === 'attacking' || data.currentState === 'air_attacking' || data.currentState === 'swim_attacking')) {
             const segment = entity.state.combat.activeSegment
             if (segment !== undefined) {
                 const phases = resolvePhases(segment.phases)
@@ -76,7 +84,7 @@ export const createCharacterStateMachine = (
         }
     }
 
-    const setInput = (dx: number, dz: number, jump: boolean, attack: boolean, roll?: boolean, attackKey?: CharacterInput['attackKey'], attackHoldDuration?: number, attackHeld?: boolean, interact?: boolean, block?: boolean, swimLift?: number, sprint?: boolean, fly?: boolean, flyLift?: number): void => {
+    const setInput = (dx: number, dz: number, jump: boolean, attack: boolean, roll?: boolean, attackKey?: CharacterInput['attackKey'], attackHoldDuration?: number, attackHeld?: boolean, interact?: boolean, block?: boolean, swimLift?: number, sprint?: boolean, fly?: boolean, flyLift?: number, forwardX?: number, forwardZ?: number): void => {
         input.dx = dx
         input.dz = dz
         input.jump = jump
@@ -91,6 +99,8 @@ export const createCharacterStateMachine = (
         input.sprint = sprint ?? false
         input.fly = fly ?? false
         input.flyLift = flyLift ?? 0
+        input.forwardX = forwardX ?? 0
+        input.forwardZ = forwardZ ?? 0
     }
 
     const update = (dt: number, entity: CharacterEntity): void => {
@@ -137,15 +147,36 @@ export const createCharacterStateMachine = (
             return
         }
 
+        /* 全局入梯：调用方写入 state.interaction.ladder.phase === 'mounting' 后立即进入上梯状态，
+         * 避免等待 interacting 后半段僵直或被旁路跳过状态机 */
+        if (
+            entity.state.interaction.ladder?.phase === 'mounting'
+            && entity.state.combat.health > 0
+            && data.currentState !== 'dying'
+            && data.currentState !== 'knockdown'
+            && data.currentState !== 'getting_up'
+            && data.currentState !== 'ladder_mount'
+            && data.currentState !== 'ladder_climb'
+            && data.currentState !== 'ladder_dismount'
+        ) {
+            handler.exit(entity, ctx)
+            data.previousState = data.currentState
+            data.currentState = 'ladder_mount'
+            data.stateTime = 0
+            STATE_HANDLERS[data.currentState].enter(entity, makeContext(entity))
+            onStateChange?.(data.previousState, data.currentState)
+            return
+        }
+
         for (const t of handler.transitions) {
             if (t.guard(input, entity, ctx)) {
                 handler.exit(entity, ctx)
                 data.previousState = data.currentState
                 data.currentState = t.to
                 data.stateTime = 0
-                if (data.currentState === 'attacking' || data.currentState === 'air_attacking') {
+                if (data.currentState === 'attacking' || data.currentState === 'air_attacking' || data.currentState === 'swim_attacking') {
                     /* 起手解析：攻击键的起手候选按守卫（蓄力/方向变体）+ 冷却解析（转换 guard 已验证存在候选）；
-                     * 空中攻击固定走 `air` 链（与地面轻重链分离） */
+                     * 空中攻击固定走 `air` 链（与地面轻重链分离）；水中攻击同地面走 light/heavy 链 */
                     const key = data.currentState === 'air_attacking' ? 'air' : input.attackKey
                     entity.state.combat.activeSegment = key !== undefined
                         ? resolveEntrySegment(
@@ -191,6 +222,8 @@ export const createCharacterStateMachine = (
         input.sprint = false
         input.fly = false
         input.flyLift = 0
+        input.forwardX = 0
+        input.forwardZ = 0
     }
 
     return {

@@ -96,8 +96,9 @@ export const writeMacroNodeArchitecture = (
                     gothicSpire(writer, 0, roofY + towerH, 0, tw, tw, 5, 'slate', 'gilded_stone')
                     gothicSpire(writer, w - tw, roofY + towerH, 0, tw, tw, 5, 'slate', 'gilded_stone')
                 }
-                /* 内置梯子让玩家可以从正门区直接爬上城门楼顶开启屋顶跑酷 */
-                canvas.placeLadder(`${node.id}_roof_ladder`, x0 + 2, z0 + 2, floorY, roofY, '+x', true)
+                /* 内置梯子让玩家可以从正门区直接爬上城门楼顶开启屋顶跑酷（避开西北角实心箭塔） */
+                const ladderZ = Math.min(z1 - 2, z0 + tw + 1)
+                canvas.placeLadder(`${node.id}_roof_ladder`, x0 + 2, ladderZ, floorY, roofY, '+x', true)
             }
             propsOut.push(
                 {kind: 'brazier', material: 'wrought_iron', position: [cx - 3, floorY, cz - 2], yawQuarter: 0},

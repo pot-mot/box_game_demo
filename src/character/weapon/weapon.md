@@ -8,7 +8,8 @@
 
 - **武器类 / 模型分层**：玩法数据在 `character/weapon/`，模型与网格数据在 `body_form/<form>/equipment/weapons.ts`。每个武器只属于一种体形（`WeaponModelConfig.formId`），切体形一律按新体形 `defaultWeaponLoadout` 回填全部武器槽。
 - **段 id**：`{classId}_{moduleId}_{模板键}`；远程单模式沿用 `{classId}_{动作}`。
-- **攻击模组**：`AttackModuleId` 为跨体形选择单位；武器以 `attackModules` 声明支持能力，每模组独立连段。人形模组可带 `holdMode`（`one_handed` / `two_handed` / `dual_wield`）表示握持语义。
+- **攻击模组**：`AttackModuleId` 为跨体形选择单位；武器以 `attackModules` 声明支持能力，每模组独立连段。人形模组可带 `holdMode`（`one_handed` / `two_handed` / `dual_wield` / `sheathed`）表示握持语义；当带 `holdMode` 的体形任意武器槽装备了可视化武器时，`resolveAttackModules` 自动合成 `'sheathed'`（收起武器，主副手均挂背、盾牌禁用、出招回退天然空手）。
+- **模组切换与过渡动画**：玩家按 `Ctrl`（`cycle_attack_module`）环切全部可用模组（含人形 `'sheathed'` 与狼 / 龙等非人形多模组），`setAttackModule(id, moduleId, {animate: true})` 触发运行期 `WeaponSwitchState` 过渡动画（纯 `progress` 驱动的进度组合层，钟形权重 `sin(πp)`），在中点 `WEAPON_SWITCH_SWAP_PROGRESS` 才切换视觉武器挂点（人形双武器同时挂背时副手交叉错位；狼切到 `claw` 时将口咬剑收纳至 `backWeaponMount` 并保留爪刃）。编辑面板与读档默认同步切换（`animate = false`）。
 - **可用模组由全部武器槽决定**：`resolveAttackModules` 汇总所有装备槽（含天然默认）；`dual_wield` 额外要求副手同类近战；跨槽模组用 `requiredSlots` / `heavySlot`（如龙吐息）。
 - **编辑面板预览与运行时同源**：角色编辑面板的持握 / 攻击模组选项按面板**当前选中的全部武器槽**即时解析（`createWeaponRuntime` + `resolveAttackModules`），不读取运行时装备；双手选同一近战武器立即出现单持 / 双手共持 / 双持三档，仅主手装备或两手武器不同时双持不可用。
 - **攻击动画真相源**：各体形作者数据在 `entity/character/body_form/<form>/skeleton_animation/attack_clips/`（按武器拆分），经 `common/skeleton_animation/authored_attack.ts` 的 `compileAuthoredAttackClip` 编译为运行时 clip；未提供作者数据的段可回退公式动画。人形支撑手双轨来自离线生成数据。

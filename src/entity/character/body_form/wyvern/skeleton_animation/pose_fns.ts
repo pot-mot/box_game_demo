@@ -338,8 +338,49 @@ const gettingUp: PoseFunction = (t) => {
     }
 }
 
+const ladderMount: PoseFunction = (t) => {
+    const k = smoothstep(clamp01(t / 0.38))
+    return {
+        body: poseAt([-0.9 * k, 0, 0], [0, BODY_Y + 0.1 * k, 0]),
+        withers: [0.22 * k, 0, 0], neck: [0.35 * k, 0, 0], head: [0.28 * k, 0, 0],
+        ...wings(0.65 + 0.15 * k, 0.2 * k),
+        ...freeTail(t, 1.5, 0.08 * k),
+        lHip: [-0.45 * k, 0, 0], lKnee: [0.75 * k, 0, 0], lHock: [0.2 * k, 0, 0],
+        rHip: [-0.15 * k, 0, 0], rKnee: [0.45 * k, 0, 0], rHock: [0.12 * k, 0, 0],
+    }
+}
+
+const ladderClimb: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    const w = loopSin(phase, 1)
+    return {
+        body: poseAt([-0.95, w * 0.03, 0], [0, BODY_Y + 0.12, 0]),
+        withers: [0.25, -w * 0.04, 0], neck: [0.38, w * 0.04, 0], head: [0.3, -w * 0.05, 0],
+        /* 折叠双翼爪钩与双后足交替攀爬 */
+        ...wings(0.75, w * 0.55),
+        ...loopTail(phase, -0.25, w * 0.07, 1),
+        lHip: [-0.35 - w * 0.38, 0, 0], lKnee: [0.68 + w * 0.32, 0, 0], lHock: [0.18, 0, 0],
+        rHip: [-0.35 + w * 0.38, 0, 0], rKnee: [0.68 - w * 0.32, 0, 0], rHock: [0.18, 0, 0],
+    }
+}
+
+const ladderDismount: PoseFunction = (t) => {
+    const p = clamp01(t / 0.42)
+    const stand = 1 - smoothstep(p)
+    const push = Math.sin(Math.PI * p)
+    return {
+        body: poseAt([-0.9 * stand + 0.16 * push, 0, 0], [0, BODY_Y + 0.1 * stand, 0]),
+        withers: [0.22 * stand, 0, 0], neck: [0.35 * stand, 0, 0], head: [0.28 * stand - 0.12 * push, 0, 0],
+        ...wings(0.65 + 0.15 * stand, -0.2 * push),
+        ...freeTail(t, 1.5, 0.08 * stand),
+        lHip: [-0.35 * stand - 0.3 * push, 0, 0], lKnee: [0.65 * stand + 0.35 * push, 0, 0], lHock: [0.16 * stand, 0, 0],
+        rHip: [-0.35 * stand - 0.3 * push, 0, 0], rKnee: [0.65 * stand + 0.35 * push, 0, 0], rHock: [0.16 * stand, 0, 0],
+    }
+}
+
 const POSES: Partial<Record<CharacterStateName, PoseFunction>> = {
     walking, sprinting, jumping, falling, flying, swimming, floating, dying, rolling, flinching,
+    ladder_mount: ladderMount, ladder_climb: ladderClimb, ladder_dismount: ladderDismount,
     interacting: () => IDLE_BASE,
     blocking: () => IDLE_BASE,
     guard_broken: () => IDLE_BASE,

@@ -1,8 +1,9 @@
 import {Euler} from 'three'
 import type {AnimationContext} from '../../../appearance/types.ts'
-import {isAttackState, type CharacterStateName} from '../../../../../character/state_machine/types.ts'
+import {isAttackState, type BaseClipState, type CharacterStateName} from '../../../../../character/state_machine/types.ts'
 import {DEFAULT_HANDEDNESS, type Handedness} from '../../../../../character/handedness.ts'
 import type {HoldMode} from '../../../../../character/weapon/hold_mode.ts'
+import type {WeaponSwitchKind} from '../../../../../character/combat/types.ts'
 import {isWindupStrike, phaseDurationOf, resolvePhases} from '../../../../../character/combat/attack_phases.ts'
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
@@ -92,7 +93,10 @@ const chargeSeekScale = (segment: AttackSegment): number => {
     return phaseDurationOf(phases[0], segment.duration, segment.recovery) / total
 }
 
-const baseProgress = (state: Exclude<CharacterStateName, 'attacking' | 'air_attacking'>, ctx: AnimationContext): number => {
+const baseProgress = (state: BaseClipState, ctx: AnimationContext, climbProgress?: number): number => {
+    if (state === 'ladder_climb' && climbProgress !== undefined) {
+        return climbProgress - Math.floor(climbProgress)
+    }
     const meta = BASE_CLIP_META[state]
     const duration = ctx.stateDuration ?? meta.duration
     const speedScale = state === 'walking' || state === 'sprinting' || state === 'swimming' ? walkSpeedScale(ctx.horizontalSpeed) : 1
@@ -107,6 +111,9 @@ const attackProgress = (ctx: AnimationContext): number => {
     return clamp01(ctx.attackTotalProgress)
 }
 
+const switchKindCodeOf = (kind: WeaponSwitchKind | undefined): number =>
+    kind === 'sheath' ? 1 : kind === 'draw' ? 2 : kind === 'creature_stance' ? 3 : 0
+
 const buildParams = (ctx: AnimationContext, stateProgress: number, walkProgress: number): ProgressAnimationParams => {
     const facingYaw = ctx.facingYaw ?? 0
     const aim = ctx.aimDirection ?? {x: Math.sin(facingYaw), y: 0, z: Math.cos(facingYaw)}
@@ -120,7 +127,91 @@ const buildParams = (ctx: AnimationContext, stateProgress: number, walkProgress:
         attackTotalProgress: ctx.attackTotalProgress,
         stateProgress,
         walkProgress,
+        weaponSwitchProgress: ctx.weaponSwitchProgress ?? -1,
+        weaponSwitchKindCode: switchKindCodeOf(ctx.weaponSwitchKind),
     }
+}
+
+/** 人形武器持握 / 收拔刀切换过渡控制关节 */
+const WEAPON_SWITCH_JOINTS = [
+    'spine',
+    'rightArmShoulder',
+    'rightArmElbow',
+    'rightWeaponMount',
+    'leftArmShoulder',
+    'leftArmElbow',
+    'leftWeaponMount',
+] as const
+
+const weaponSwitchWeight = (params: ProgressAnimationParams): number => {
+    const p = numberParam(params, 'weaponSwitchProgress', -1)
+    if (p < 0 || p > 1) return 0
+    return Math.sin(Math.PI * p)
+}
+
+const weaponSwitchLeafCache = new Map<Handedness, ProgressAnimationLeaf>()
+
+const getWeaponSwitchLeaf = (handedness: Handedness): ProgressAnimationLeaf => {
+    const cached = weaponSwitchLeafCache.get(handedness)
+    if (cached !== undefined) return cached
+    const mirror = handedness === 'left' ? -1 : 1
+    const leaf: ProgressAnimationLeaf = {
+        id: `humanoid:weapon_switch:${handedness}`,
+        joints: WEAPON_SWITCH_JOINTS,
+        sample: (progress, params) => {
+            const p = clamp01(progress)
+            const kindCode = numberParam(params, 'weaponSwitchKindCode', 0)
+            /* bell 曲线：中点 p=0.5 触及背部挂点峰值 */
+            const reach = Math.sin(Math.PI * p)
+            const spine = restRotation('spine')
+            const rSh = restRotation('rightArmShoulder')
+            const rEl = restRotation('rightArmElbow')
+            const rWp = restRotation('rightWeaponMount')
+            const lSh = restRotation('leftArmShoulder')
+            const lEl = restRotation('leftArmElbow')
+            const lWp = restRotation('leftWeaponMount')
+            const isSheathOrDraw = kindCode === 1 || kindCode === 2
+            const spineTwist = (isSheathOrDraw ? 0.14 : 0.08) * reach * mirror
+            const mainArmLift = isSheathOrDraw ? -2.15 * reach : -0.85 * reach
+            const mainArmAbduct = isSheathOrDraw ? 0.42 * reach * mirror : -0.35 * reach * mirror
+            const mainElbow = isSheathOrDraw ? -1.45 * reach : -0.95 * reach
+            const offArmLift = isSheathOrDraw ? -2.0 * reach : -1.85 * reach
+            const offArmAbduct = isSheathOrDraw ? -0.38 * reach * mirror : -0.3 * reach * mirror
+            const offElbow = isSheathOrDraw ? -1.35 * reach : -1.25 * reach
+            return {
+                spine: {
+                    rotation: [spine[0] + 0.06 * reach, spine[1] + spineTwist, spine[2]],
+                    position: CHARACTER_JOINT_REST_POSITIONS.spine,
+                },
+                rightArmShoulder: {
+                    rotation: [rSh[0] + (handedness === 'left' ? offArmLift : mainArmLift), rSh[1], rSh[2] + (handedness === 'left' ? offArmAbduct : mainArmAbduct)],
+                    position: CHARACTER_JOINT_REST_POSITIONS.rightArmShoulder,
+                },
+                rightArmElbow: {
+                    rotation: [rEl[0] + (handedness === 'left' ? offElbow : mainElbow), rEl[1], rEl[2]],
+                    position: CHARACTER_JOINT_REST_POSITIONS.rightArmElbow,
+                },
+                rightWeaponMount: {
+                    rotation: [rWp[0] + 0.25 * reach, rWp[1], rWp[2]],
+                    position: CHARACTER_JOINT_REST_POSITIONS.rightWeaponMount,
+                },
+                leftArmShoulder: {
+                    rotation: [lSh[0] + (handedness === 'left' ? mainArmLift : offArmLift), lSh[1], lSh[2] + (handedness === 'left' ? mainArmAbduct : offArmAbduct)],
+                    position: CHARACTER_JOINT_REST_POSITIONS.leftArmShoulder,
+                },
+                leftArmElbow: {
+                    rotation: [lEl[0] + (handedness === 'left' ? mainElbow : offElbow), lEl[1], lEl[2]],
+                    position: CHARACTER_JOINT_REST_POSITIONS.leftArmElbow,
+                },
+                leftWeaponMount: {
+                    rotation: [lWp[0] + 0.25 * reach, lWp[1], lWp[2]],
+                    position: CHARACTER_JOINT_REST_POSITIONS.leftWeaponMount,
+                },
+            }
+        },
+    }
+    weaponSwitchLeafCache.set(handedness, leaf)
+    return leaf
 }
 
 const FALLING_LEGS_LEAF: ProgressAnimationLeaf = {
@@ -177,7 +268,7 @@ const TURN_AIM_LAYER = {source: TURN_AIM_LEAF, from: 0, to: 1, weight: 1, mode: 
 const baseGraphCache = new Map<string, ProgressAnimationComposition>()
 
 const baseGraph = (
-    state: Exclude<CharacterStateName, 'attacking' | 'air_attacking'>,
+    state: BaseClipState,
     variant: FormClipVariant,
 ): {graph: ProgressAnimationComposition; key: string} => {
     const weaponHeld = variant.weaponHeld
@@ -195,6 +286,16 @@ const baseGraph = (
         numberParam(params, 'horizontalSpeed', 0) >= ENGAGED_WALK_MIN_SPEED ? 1 : 0
     if (state === 'blocking') {
         for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - moveWeight(params)
+    }
+    /* 武器切换过渡期间，将切换层涉及关节的常规权重乘以 (1 - w)，确保中点 p=0.5 时切换层达 100% */
+    const switchKeepWeight: ProgressWeight = params => 1 - weaponSwitchWeight(params)
+    for (const jointId of WEAPON_SWITCH_JOINTS) {
+        if (blockedJoints.has(jointId)) continue
+        bodyJointWeights[jointId] = switchKeepWeight
+    }
+    const overlayJointWeights: Record<string, ProgressWeight> = {}
+    for (const jointId of WEAPON_SWITCH_JOINTS) {
+        if (overlayJoints.includes(jointId)) overlayJointWeights[jointId] = switchKeepWeight
     }
     const key = `base:${state}:${weaponHeld ? 'w' : 'n'}:${holdMode}:${shieldArms.map(arm => arm[0]).join('')}:${handedness}:${variant.weaponClassId ?? ''}`
     const cached = baseGraphCache.get(key)
@@ -217,6 +318,7 @@ const baseGraph = (
             from: 0,
             to: 1,
             weight: 1,
+            ...(Object.keys(overlayJointWeights).length > 0 ? {jointWeights: overlayJointWeights} : {}),
             mode: 'normal',
         })
     }
@@ -234,7 +336,17 @@ const baseGraph = (
             mode: 'normal',
         })
     }
-    layers.push(TURN_AIM_LAYER)
+    /* 武器持握 / 收拔刀切换过渡层（仅在 weaponSwitchProgress ∈ [0,1] 时按 sin(πp) 权重介入上半身，不影响脚步） */
+    layers.push({
+        source: getWeaponSwitchLeaf(handedness),
+        from: 0,
+        to: 1,
+        weight: weaponSwitchWeight,
+        progress: params => clamp01(numberParam(params, 'weaponSwitchProgress', 0)),
+        mode: 'normal',
+    })
+    const isClimbState = state === 'ladder_mount' || state === 'ladder_climb' || state === 'ladder_dismount'
+    if (!isClimbState) layers.push(TURN_AIM_LAYER)
     const graph: ProgressAnimationComposition = {id: `humanoid:${key}`, layers}
     baseGraphCache.set(key, graph)
     return {graph, key}
@@ -250,6 +362,7 @@ const attackGraphCache = new Map<string, AttackGraphEntry>()
 const attackGraph = (
     ctx: AnimationContext,
     variant: FormClipVariant,
+    inWater: boolean,
 ): AttackGraphEntry & {key: string} => {
     const segment = ctx.attackSegment
     if (segment === undefined) {
@@ -257,19 +370,25 @@ const attackGraph = (
         return {graph: base.graph, key: base.key, events: []}
     }
     const handedness: Handedness = variant.handedness ?? DEFAULT_HANDEDNESS
-    const key = `attack:${segment.poseId}:${handedness}`
+    const key = `attack:${segment.poseId}:${handedness}:${inWater ? 'swim' : 'land'}`
     const cached = attackGraphCache.get(key)
     if (cached !== undefined) return {...cached, key}
 
     const bodyClip = getAttackBodyClipById(segment.poseId, handedness)
     const supportClip = getAttackSupportHandClip(segment.poseId, handedness)
-    const legsClip = getWalkLegsClip(handedness)
+    const legsClip = inWater
+        ? getCanonicalBaseClip('floating', false, 0, handedness)
+        : getWalkLegsClip(handedness)
     const supportJoints = supportClip?.jointTracks.map(track => track.targetId) ?? []
     const moveWeight = (params: ProgressAnimationParams): number =>
         numberParam(params, 'horizontalSpeed', 0) >= ENGAGED_WALK_MIN_SPEED ? 1 : 0
     const bodyJointWeights: Record<string, ProgressWeight> = {}
     for (const jointId of supportJoints) bodyJointWeights[jointId] = 0
-    for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - moveWeight(params)
+    if (inWater) {
+        for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = 0
+    } else {
+        for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - moveWeight(params)
+    }
 
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`humanoid:attack_body:${segment.poseId}`, bodyClip),
@@ -289,10 +408,14 @@ const attackGraph = (
         })
     }
     layers.push({
-        source: createProgressClipLeaf(`humanoid:attack_legs:${segment.poseId}`, legsClip, {joints: WALK_LEG_JOINTS}),
+        source: createProgressClipLeaf(
+            inWater ? `humanoid:swim_attack_legs:${segment.poseId}` : `humanoid:attack_legs:${segment.poseId}`,
+            legsClip,
+            {joints: WALK_LEG_JOINTS},
+        ),
         from: 0,
         to: 1,
-        weight: moveWeight,
+        weight: inWater ? 1 : moveWeight,
         progress: params => numberParam(params, 'walkProgress', 0),
         mode: 'normal',
     })
@@ -312,14 +435,19 @@ const attackGraph = (
 }
 
 /** 解析人形当前帧：组合图 + 根 progress + 参数 + 事件 */
-export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationContext): HumanoidFrame => {
+export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationContext, climbProgress?: number): HumanoidFrame => {
     const variant = variantOfAnimationContext(ctx)
     if (isAttackState(state)) {
-        const resolved = attackGraph(ctx, variant)
+        const inWater = state === 'swim_attacking'
+        const resolved = attackGraph(ctx, variant, inWater)
         const progress = attackProgress(ctx)
-        const walkClip = getWalkLegsClip(variant.handedness ?? DEFAULT_HANDEDNESS)
-        const walkProgress = walkClip.duration > 0
-            ? (ctx.stateTime * walkSpeedScale(ctx.horizontalSpeed) / walkClip.duration) % 1
+        const legsDuration = inWater
+            ? BASE_CLIP_META.floating.duration
+            : getWalkLegsClip(variant.handedness ?? DEFAULT_HANDEDNESS).duration
+        const walkProgress = legsDuration > 0
+            ? (inWater
+                ? (ctx.stateTime / legsDuration) % 1
+                : (ctx.stateTime * walkSpeedScale(ctx.horizontalSpeed) / legsDuration) % 1)
             : 0
         return {
             key: resolved.key,
@@ -331,7 +459,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
         }
     }
     const resolved = baseGraph(state, variant)
-    const progress = baseProgress(state, ctx)
+    const progress = baseProgress(state, ctx, climbProgress)
     const walkClip = getWalkLegsClip(variant.handedness ?? DEFAULT_HANDEDNESS)
     const walkProgress = state === 'blocking' && walkClip.duration > 0
         ? (ctx.stateTime * walkSpeedScale(ctx.horizontalSpeed) / walkClip.duration) % 1

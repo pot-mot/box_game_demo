@@ -96,7 +96,7 @@ export const createCreatureActor = (init: CreatureActorInit): CreatureShowcaseAc
         const ctx: AnimationContext = {
             stateTime,
             horizontalSpeed: currentState === 'walking' || currentState === 'sprinting' || currentState === 'swimming' ? ACTOR_SPEED : 0,
-            verticalSpeed: currentState === 'falling' ? -8 : 0,
+            verticalSpeed: currentState === 'falling' ? -8 : currentState === 'ladder_climb' ? 2.0 : 0,
             attackSegment: undefined,
             attackPhase: undefined,
             attackPhaseProgress: 0,

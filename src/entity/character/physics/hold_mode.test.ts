@@ -140,16 +140,80 @@ describe('持握模式运行时（setHoldMode / cyclePlayerHoldMode / 副手挂�
         expect(entity.state.combat.attackModule).toBe('one_handed')
     })
 
-    it('玩家持握环切：单持 → 双手共持 → 双持（有同类副手时）→ 单持', () => {
+    it('玩家持握环切：单持 → 双手共持 → 双持（有同类副手时）→ 收起武器 → 单持', () => {
         const {id} = system.add(characterConfig(), 0, 0, 0)
         system.markPlayer(id)
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, undefined, {weaponId: 'long_sword'})
         const entity = system.getAll().find(e => e.state.identity.id === id)!
 
         expect(system.cyclePlayerAttackModule()).toBe('two_handed')
+        expect(entity.state.combat.weaponSwitch.active).toBe(true)
+        expect(entity.state.combat.weaponSwitch.swapped).toBe(false)
+        /* 推进到过渡中点后触发视觉换挂点 */
+        for (let i = 0; i < 15; i++) system.update(1 / 60)
+        expect(entity.state.combat.weaponSwitch.swapped).toBe(true)
+        /* 过渡完成 */
+        for (let i = 0; i < 15; i++) system.update(1 / 60)
+        expect(entity.state.combat.weaponSwitch.active).toBe(false)
+
         expect(system.cyclePlayerAttackModule()).toBe('dual_wield')
+        expect(system.cyclePlayerAttackModule()).toBe('sheathed')
+        /* 推进完成收刀过渡：主副手武器全部挂到 backWeaponMount */
+        for (let i = 0; i < 30; i++) system.update(1 / 60)
+        const rightMount = findJoint(entity, 'rightWeaponMount')!
+        const leftMount = findJoint(entity, 'leftWeaponMount')!
+        const backMount = findJoint(entity, 'backWeaponMount')!
+        expect(rightMount.children).toHaveLength(0)
+        expect(leftMount.children).toHaveLength(0)
+        expect(backMount.children).toHaveLength(2)
+        expect(entity.state.animation.params.holdMode).toBe('sheathed')
+
         expect(system.cyclePlayerAttackModule()).toBe('one_handed')
         expect(entity.state.combat.attackModule).toBe('one_handed')
+        for (let i = 0; i < 30; i++) system.update(1 / 60)
+        expect(rightMount.children).toHaveLength(1)
+        expect(leftMount.children).toHaveLength(1)
+        expect(backMount.children).toHaveLength(0)
+    })
+
+    it('狼同时装备口咬剑与爪刃：按 Ctrl 切换 claw / mouth 且口咬剑挂背不消失', () => {
+        const {id} = system.add(characterConfig({
+            bodyFormId: 'wolf',
+            equipment: {limb: {}, weapon: {head: 'wolf_short_sword', claw: 'wolf_claw_blade'}, armor: {}},
+        }), 0, 0, 0)
+        system.markPlayer(id)
+        const entity = system.getAll().find(e => e.state.identity.id === id)!
+        const mouthMount = findJoint(entity, 'mouthMount')!
+        const backMount = findJoint(entity, 'backWeaponMount')!
+        const flFoot = findJoint(entity, 'flFoot')!
+        expect(entity.state.combat.attackModule).toBe('claw')
+        expect(flFoot.children.length).toBeGreaterThan(0)
+        expect(backMount.children.length).toBeGreaterThan(0)
+
+        expect(system.cyclePlayerAttackModule()).toBe('mouth')
+        expect(entity.state.combat.weaponSwitch.active).toBe(true)
+        for (let i = 0; i < 30; i++) system.update(1 / 60)
+        expect(mouthMount.children.length).toBeGreaterThan(0)
+        expect(flFoot.children.length).toBeGreaterThan(0)
+        expect(backMount.children).toHaveLength(0)
+
+        expect(system.cyclePlayerAttackModule()).toBe('claw')
+        for (let i = 0; i < 30; i++) system.update(1 / 60)
+        expect(mouthMount.children).toHaveLength(0)
+        expect(backMount.children.length).toBeGreaterThan(0)
+        expect(flFoot.children.length).toBeGreaterThan(0)
+    })
+
+    it('同步 setAttackModule(sheathed) 会把主副手盾牌全部禁用且武器挂背', () => {
+        const {id} = system.add(characterConfig({
+            equipment: {limb: {}, weapon: {main_hand: 'shield_small', off_hand: 'shield_medium'}, armor: {}},
+        }), 0, 0, 0)
+        const entity = system.getAll().find(e => e.state.identity.id === id)!
+        expect(entity.state.combat.block).toBeDefined()
+        expect(system.setAttackModule(id, 'sheathed')).toBe(true)
+        expect(entity.state.combat.block).toBeUndefined()
+        expect(entity.state.combat.guard).toBe(0)
+        expect(findJoint(entity, 'backWeaponMount')!.children).toHaveLength(2)
     })
 
     it('存档：未知副手武器 id 安全丢弃；合法副手与持握模式按存档恢复', () => {

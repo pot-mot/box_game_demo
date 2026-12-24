@@ -8,6 +8,7 @@ import {
     CAMERA_ORBIT_FOCUS_LERP,
     LOCK_ON_BLEND_FACTOR,
     LOCK_ON_TURN_FACTOR,
+    PLAYER_CAMERA_COLLISION_RECOVER_FACTOR,
     PLAYER_CAMERA_DEFAULT_DISTANCE,
     PLAYER_CAMERA_DEFAULT_PITCH,
     PLAYER_CAMERA_DEFAULT_YAW,
@@ -20,6 +21,7 @@ import {
     PLAYER_FLY_DOUBLE_TAP_WINDOW,
     PLAYER_ROLL_SPRINT_HOLD_THRESHOLD,
 } from './constants.ts'
+import type {CameraDistanceResolver} from '../../physics/camera_collision.ts'
 import type {FocusController} from './camera_control.ts'
 
 /** 鼠标攻击回调：轻击（左键）/ 重击（右键）均携带按住时长供蓄力守卫区分点按 / 长按 */
@@ -66,6 +68,8 @@ export interface PlayerControlOptions {
     readonly initialDistance?: number
     /** 释放所有窗口级监听（缺省不释放，随模式生命周期存续） */
     readonly signal?: AbortSignal
+    /** 可选的第三人称镜头障碍距离解析器（缺省不做物理避障） */
+    readonly resolveCameraDistance?: CameraDistanceResolver
 }
 
 /**
@@ -101,6 +105,9 @@ export const createPlayerControl = (
     let distance = options.initialDistance ?? PLAYER_CAMERA_DEFAULT_DISTANCE
     /** 渲染距离：逐帧平滑逼近逻辑距离（`distance`），消除滚轮跳变 */
     let renderDistance = distance
+    /** 避障距离：被物理障碍阻挡时即时拉近、解除遮挡后平滑恢复，不改写逻辑 `distance` */
+    let collisionDistance = distance
+    let collisionWasActive = false
 
     /** 正在按住「旋转视角」绑定的鼠标按键（undefined = 未按下） */
     let orbitButton: number | undefined
@@ -387,10 +394,35 @@ export const createPlayerControl = (
         /* 渲染距离平滑逼近逻辑距离：滚轮 / 聚焦 / 回归改变距离时避免单帧跳变 */
         renderDistance += (distance - renderDistance) * (1 - Math.exp(-PLAYER_CAMERA_ZOOM_SMOOTH_FACTOR * dt))
 
+        const dirX = Math.sin(yaw) * Math.cos(pitch)
+        const dirY = Math.sin(pitch)
+        const dirZ = Math.cos(yaw) * Math.cos(pitch)
+        let actualDistance = renderDistance
+        if (focusPoint === null && options.resolveCameraDistance !== undefined) {
+            if (!collisionWasActive) {
+                collisionDistance = renderDistance
+                collisionWasActive = true
+            }
+            const safeDist = options.resolveCameraDistance(
+                followTarget.x, followTarget.y, followTarget.z,
+                dirX, dirY, dirZ,
+                renderDistance,
+            )
+            if (safeDist <= collisionDistance) {
+                collisionDistance = safeDist
+            } else {
+                const recoverK = dt > 0 ? (1 - Math.exp(-PLAYER_CAMERA_COLLISION_RECOVER_FACTOR * dt)) : 0
+                collisionDistance = Math.min(safeDist, collisionDistance + (safeDist - collisionDistance) * recoverK)
+            }
+            actualDistance = collisionDistance
+        } else {
+            collisionWasActive = false
+            collisionDistance = renderDistance
+        }
         camera.position.set(
-            followTarget.x + renderDistance * Math.sin(yaw) * Math.cos(pitch),
-            followTarget.y + renderDistance * Math.sin(pitch),
-            followTarget.z + renderDistance * Math.cos(yaw) * Math.cos(pitch),
+            followTarget.x + actualDistance * dirX,
+            followTarget.y + actualDistance * dirY,
+            followTarget.z + actualDistance * dirZ,
         )
         if (focusPoint !== null) {
             lookPoint.copy(followTarget)

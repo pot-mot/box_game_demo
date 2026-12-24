@@ -77,6 +77,9 @@ export type BoneEditLocale = {
     'bone_edit.state.flying': string
     'bone_edit.state.swimming': string
     'bone_edit.state.floating': string
+    'bone_edit.state.ladder_mount': string
+    'bone_edit.state.ladder_climb': string
+    'bone_edit.state.ladder_dismount': string
     'bone_edit.state.dying': string
     'bone_edit.state.rolling': string
     'bone_edit.state.flinching': string
@@ -168,6 +171,9 @@ export const boneEditZh: BoneEditLocale = {
     'bone_edit.state.flying': '飞行',
     'bone_edit.state.swimming': '游泳',
     'bone_edit.state.floating': '漂浮',
+    'bone_edit.state.ladder_mount': '上梯子',
+    'bone_edit.state.ladder_climb': '爬梯子',
+    'bone_edit.state.ladder_dismount': '下梯子',
     'bone_edit.state.dying': '死亡',
     'bone_edit.state.rolling': '翻滚',
     'bone_edit.state.flinching': '受击硬直',
@@ -259,6 +265,9 @@ export const boneEditEn: BoneEditLocale = {
     'bone_edit.state.flying': 'Fly',
     'bone_edit.state.swimming': 'Swim',
     'bone_edit.state.floating': 'Float',
+    'bone_edit.state.ladder_mount': 'Mount Ladder',
+    'bone_edit.state.ladder_climb': 'Climb Ladder',
+    'bone_edit.state.ladder_dismount': 'Dismount Ladder',
     'bone_edit.state.dying': 'Death',
     'bone_edit.state.rolling': 'Roll',
     'bone_edit.state.flinching': 'Flinch',

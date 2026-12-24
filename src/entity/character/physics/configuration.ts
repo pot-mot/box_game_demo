@@ -5,7 +5,7 @@ import {bodyFormOf, HUMANOID_BODY_FORM, weaponSelectableFor} from '../body_form/
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
 import {type TendencyConfig, resolveTendency} from '../../../character/faction.ts'
-import {refreshCombatAttackModules, setCombatAttackModule, setCombatBreath, setCombatEquipment, setCombatWeaponSlot, updateShieldBlock} from '../../../character/combat/types.ts'
+import {refreshCombatAttackModules, setCombatAttackModule, setCombatBreath, setCombatEquipment, setCombatWeaponSlot, updateShieldBlock, type WeaponSwitchKind} from '../../../character/combat/types.ts'
 import type {DefenseProfile} from '../../../character/combat/defense.ts'
 import type {DamageTypeProfile} from '../../../character/combat/damage_type.ts'
 import {filterEquipmentState} from '../body_form/common/equip.ts'
@@ -21,7 +21,8 @@ import {updateCharacterMesh} from '../render/index.ts'
 import {SELECT_PALETTE} from '../appearance/constants.ts'
 import {createMaterialEffects} from '../combat_vfx/material_effects.ts'
 import {cleanupWireframe, createWireframe} from '../../common/render/index.ts'
-import {applyEquipmentVisuals, holdModeOf, primaryWeaponSlotOf, resolveWeaponLoadout, weaponRuntimeOf, weaponSlotsOfPlan} from './equipment_runtime.ts'
+import {applyEquipmentVisuals, holdModeOf, primaryWeaponSlotOf, resolveWeaponLoadout, sheathedFallbackForPlan, syncWeaponAppearanceForEntity, weaponRuntimeOf, weaponSlotsOfPlan} from './equipment_runtime.ts'
+import {WEAPON_SWITCH_DURATION, WEAPON_SWITCH_SWAP_PROGRESS} from './constants.ts'
 import {originToCenterY} from './collider_desc.ts'
 import type {CharacterRegistry} from './character_registry.ts'
 import type {createRenderSync} from './render_sync.ts'
@@ -55,24 +56,11 @@ export const createCharacterConfiguration = (
         scene, charById, characters, appearanceModels, appearanceSystems, facingAngles, debugViews, materialEffects,
     } = registry
 
-    /** 按当前主手 / 副手武器与持握模式同步外观装配（副手在双手共持时挂背，其余模式握在左手；主手为远程时不展示副手） */
-    const syncWeaponAppearance = (entity: CharacterEntity): void => {
+    /** 按当前主手 / 副手武器与持握模式（或非人形全部武器槽）同步外观装配 */
+    const syncWeaponAppearance = (entity: CharacterEntity, overrideVisualModule?: string): void => {
         const model = appearanceModels.get(entity.state.identity.id)
         if (model === undefined) return
-        model.equipWeapon({
-            main: entity.state.combat.weapon.mesh,
-            ...(entity.state.combat.weapon.mountJointId !== undefined ? {mainMountJointId: entity.state.combat.weapon.mountJointId} : {}),
-            ...(entity.state.combat.weapon.mountRotation !== undefined ? {mainMountRotation: entity.state.combat.weapon.mountRotation} : {}),
-            mainMounts: entity.state.combat.weapon.mounts,
-            mainAttackBoxes: entity.state.combat.weapon.attackBoxes,
-            ...(entity.state.combat.weapon.type === 'melee'
-                ? {
-                    offhand: entity.state.combat.offhand?.weapon.mesh,
-                    offhandAttackBoxes: entity.state.combat.offhand?.weapon.attackBoxes,
-                    offhandStowed: holdModeOf(entity) === 'two_handed',
-                }
-                : {}),
-        })
+        syncWeaponAppearanceForEntity(model, entity, overrideVisualModule)
     }
 
     const setTransform = (id: number, pos: {x: number; y: number; z: number}, rotDeg: {x: number; y: number; z: number}): void => {
@@ -131,11 +119,23 @@ export const createCharacterConfiguration = (
         view.placeDebugBoxes(entity, p.x, p.y, p.z, yaw)
     }
 
+    /** 判定切换过渡动画类型（收刀 / 拔刀 / 换握 / 兽形切姿） */
+    const classifyWeaponSwitchKind = (
+        fromHold: string | undefined,
+        toHold: string | undefined,
+    ): WeaponSwitchKind => {
+        if (fromHold === undefined && toHold === undefined) return 'creature_stance'
+        if (toHold === 'sheathed') return 'sheath'
+        if (fromHold === 'sheathed') return 'draw'
+        return 'regrip'
+    }
+
     /**
      * 切换攻击模组：模组必须在当前角色全部武器槽解析出的可用表中；
-     * 不可用时回退第一个可用模组并返回 false。切换后清空段冷却 / 当前段并同步外观。
+     * 不可用时回退第一个可用模组并返回 false。默认同步更新外观；
+     * 传 `{animate: true}` 时启动过渡动画并在中点进度切换视觉挂点。
      */
-    const setAttackModule = (id: number, moduleId: string): boolean => {
+    const setAttackModule = (id: number, moduleId: string, options?: {readonly animate?: boolean}): boolean => {
         const entity = charById.get(id)
         if (entity === undefined) return false
         const combat = entity.state.combat
@@ -143,25 +143,98 @@ export const createCharacterConfiguration = (
         const next = supported ? moduleId : combat.attackModules.keys().next().value
         if (next === undefined) return false
         if (combat.attackModule !== next) {
+            const fromModule = combat.attackModule
+            const fromHoldMode = combat.attackModules.get(fromModule)?.def.holdMode
+            const toHoldMode = combat.attackModules.get(next)?.def.holdMode
+            /* 若上一轮过渡尚未完成且未 swap，先补齐外观避免视觉残留 */
+            if (combat.weaponSwitch.active && !combat.weaponSwitch.swapped) {
+                syncWeaponAppearance(entity, fromModule)
+            }
             setCombatAttackModule(combat, next)
             entity.state.bodyState = withAttackModuleBodyState(entity.state.bodyState, next)
             combat.activeSegment = undefined
             combat.bufferedSegment = undefined
             combat.segmentCooldowns.clear()
-            syncWeaponAppearance(entity)
+            if (options?.animate === true) {
+                combat.weaponSwitch.active = true
+                combat.weaponSwitch.fromModule = fromModule
+                combat.weaponSwitch.toModule = next
+                combat.weaponSwitch.fromHoldMode = fromHoldMode
+                combat.weaponSwitch.toHoldMode = toHoldMode
+                combat.weaponSwitch.kind = classifyWeaponSwitchKind(fromHoldMode, toHoldMode)
+                combat.weaponSwitch.timer = 0
+                combat.weaponSwitch.duration = WEAPON_SWITCH_DURATION
+                combat.weaponSwitch.swapped = false
+                /* 前半程保持旧挂点外观，到中点 WEAPON_SWITCH_SWAP_PROGRESS 时再切到新挂点 */
+                syncWeaponAppearance(entity, fromModule)
+            } else {
+                combat.weaponSwitch.active = false
+                combat.weaponSwitch.swapped = true
+                combat.weaponSwitch.timer = 0
+                syncWeaponAppearance(entity)
+            }
         }
         return supported
     }
 
-    /** 玩家攻击模组环切：按当前可用模组表顺序取下一个；无玩家 / 无可用模组时不动作 */
+    /** 推进武器 / 模组切换过渡计时：到中点触发视觉挂点切换，异常状态立即中断并收尾 */
+    const tickWeaponSwitch = (entity: CharacterEntity, dt: number): void => {
+        const sw = entity.state.combat.weaponSwitch
+        if (!sw.active) return
+        const st = entity.stateMachine.currentState
+        if (entity.state.combat.isDead
+            || st === 'dying'
+            || st === 'knockdown'
+            || st === 'getting_up'
+            || st === 'rolling'
+            || st === 'flinching'
+            || st === 'ladder_mount'
+            || st === 'ladder_climb'
+            || st === 'ladder_dismount') {
+            sw.active = false
+            sw.swapped = true
+            sw.timer = 0
+            syncWeaponAppearance(entity)
+            return
+        }
+        sw.timer += dt
+        const progress = sw.duration > 0 ? Math.min(1, sw.timer / sw.duration) : 1
+        if (!sw.swapped && progress >= WEAPON_SWITCH_SWAP_PROGRESS) {
+            sw.swapped = true
+            syncWeaponAppearance(entity)
+        }
+        if (progress >= 1) {
+            sw.active = false
+            sw.timer = 0
+            if (!sw.swapped) {
+                sw.swapped = true
+                syncWeaponAppearance(entity)
+            }
+        }
+    }
+
+    /** 玩家攻击模组环切：按当前可用模组表顺序取下一个并触发过渡动画；受限状态不切换 */
     const cyclePlayerAttackModule = (): string | undefined => {
         const entity = characters.find(c => c.state.identity.isPlayer)
         if (entity === undefined) return undefined
+        const st = entity.stateMachine.currentState
+        if (entity.state.combat.isDead
+            || entity.state.combat.attackActive
+            || st === 'dying'
+            || st === 'knockdown'
+            || st === 'getting_up'
+            || st === 'rolling'
+            || st === 'flinching'
+            || st === 'ladder_mount'
+            || st === 'ladder_climb'
+            || st === 'ladder_dismount') {
+            return entity.state.combat.attackModule
+        }
         const modules = [...entity.state.combat.attackModules.keys()]
-        if (modules.length === 0) return undefined
+        if (modules.length <= 1) return entity.state.combat.attackModule
         const index = modules.indexOf(entity.state.combat.attackModule)
         const next = modules[(index + 1) % modules.length] ?? modules[0]
-        setAttackModule(entity.state.identity.id, next)
+        setAttackModule(entity.state.identity.id, next, {animate: true})
         return entity.state.combat.attackModule
     }
 
@@ -233,7 +306,7 @@ export const createCharacterConfiguration = (
                 }
             }
             if (changed) {
-                refreshCombatAttackModules(entity.state.combat)
+                refreshCombatAttackModules(entity.state.combat, undefined, sheathedFallbackForPlan(plan))
                 entity.state.bodyState = withAttackModuleBodyState(entity.state.bodyState, entity.state.combat.attackModule)
                 updateShieldBlock(entity.state.combat, holdModeOf(entity))
                 entity.state.combat.activeSegment = undefined
@@ -299,7 +372,7 @@ export const createCharacterConfiguration = (
                 entity.state.combat.weapons.clear()
                 for (const [slot, runtime] of loadout.runtimes) entity.state.combat.weapons.set(slot, runtime)
                 entity.state.combat.offhand = loadout.runtimes.get('off_hand')
-                refreshCombatAttackModules(entity.state.combat, entity.state.combat.attackModule)
+                refreshCombatAttackModules(entity.state.combat, entity.state.combat.attackModule, sheathedFallbackForPlan(plan))
                 const breathRuntime = loadout.runtimes.get('breath')
                 const breathModule = breathRuntime !== undefined ? breathModuleOf(breathRuntime.weapon.id) : undefined
                 entity.state.combat.breath = breathModule !== undefined ? {module: breathModule, attacks: weaponAttacksOf(breathModule)} : undefined
@@ -475,7 +548,7 @@ export const createCharacterConfiguration = (
     }
 
     return {
-        setTransform, getFacing, setFacing, setAttackModule, cyclePlayerAttackModule, setLockPoints,
+        setTransform, getFacing, setFacing, setAttackModule, cyclePlayerAttackModule, tickWeaponSwitch, setLockPoints,
         updateCharacterConfig, setBreathModule, setBodyForm, setPoise, setStamina,
     }
 }

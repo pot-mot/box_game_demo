@@ -102,7 +102,16 @@ export const buildingAnchors = (config: BuildingConfig): BuildingAnchor[] => {
             return [
                 ...layout.bonfires.map(b => ({id: `bonfire:${b.id}`, position: centerPos(b.position), dir: '+z' as const})),
                 ...layout.doors.map(d => ({id: `door:${d.id}`, position: centerPos(d.position), dir: d.dir})),
-                ...layout.ladders.map(l => ({id: `ladder:${l.id}`, position: [l.x + 0.5, l.bottomY, l.z + 0.5] as [number, number, number], dir: l.facingDir})),
+                ...layout.ladders.map(l => {
+                    /* 向梯背墙面靠拢 0.35m，使梯身紧贴墙体并在 1m 梯井内留出最大攀爬净空 */
+                    const fx = l.facingDir === '+x' ? 1 : l.facingDir === '-x' ? -1 : 0
+                    const fz = l.facingDir === '+z' ? 1 : l.facingDir === '-z' ? -1 : 0
+                    return {
+                        id: `ladder:${l.id}`,
+                        position: [l.x + 0.5 - fx * 0.35, l.bottomY, l.z + 0.5 - fz * 0.35] as [number, number, number],
+                        dir: l.facingDir,
+                    }
+                }),
                 ...layout.elevators.map(el => ({id: `elevator:${el.id}`, position: [el.x + 0.5, el.bottomY, el.z + 0.5] as [number, number, number], dir: '+z' as const})),
                 ...layout.chests.map(c => ({id: `chest:${c.id}`, position: centerPos(c.position), dir: c.dir})),
                 ...layout.characters.map(ch => ({id: `char:${ch.id}`, position: centerPos(ch.position), dir: ch.dir})),

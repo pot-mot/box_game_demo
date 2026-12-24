@@ -34,6 +34,8 @@ export const buildWolfSkeleton = (): SkeletonDefinition => {
         {id: 'head', name: '头', parentId: 'neck', position: [0, 0.05, 0.16], rotation: I},
         {id: 'jaw', name: '下颚', parentId: 'head', position: [0, 0, 0.13], rotation: I},
         {id: 'mouthMount', name: '口部挂点', parentId: 'jaw', position: [0, -0.02, 0.12], rotation: I},
+        /* 背部武器挂点（切到爪击时收纳口咬剑，沿狼背贴放） */
+        {id: 'backWeaponMount', name: '背部武器挂点', parentId: 'body', position: [0, 0.22, -0.02], rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2]},
         {id: 'earL', name: '左耳', parentId: 'head', position: [-0.095, 0.15, 0.0], rotation: I},
         {id: 'earR', name: '右耳', parentId: 'head', position: [0.095, 0.15, 0.0], rotation: I},
 

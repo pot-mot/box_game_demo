@@ -56,10 +56,14 @@ export const GATE_DEFAULT_SPEED = 2
 export const LADDER_DEPLOY_SPEED = 2.5
 /** 角色攀爬梯子时的垂直移动速度（米/秒） */
 export const LADDER_CLIMB_SPEED = 3.2
-/** 攀爬时角色相对梯子中心沿梯前法线（+Z）的贴合偏移（米） */
-export const LADDER_CLIMB_OFFSET = 0.55
-/** 上下梯子结束跨出时的水平偏移（米） */
-export const LADDER_EXIT_OFFSET = 0.95
+/** 梯身半厚下限（米）：确保薄梯子也有足够的贴墙净空 */
+export const LADDER_MIN_HALF_DEPTH = 0.11
+/** 默认贴梯净空偏移（米）：调用方未提供角色体型净空时回退 */
+export const LADDER_DEFAULT_CLEARANCE = 0.4
+/** 顶部出口沿梯背方向（-Z）的水平偏移（米），适配贴墙 -0.35m 锚点与 4m 高台 */
+export const LADDER_EXIT_TOP_OFFSET = 0.65
+/** 底部出口在攀爬偏移基础上额外向梯前（+Z）跨出的距离（米） */
+export const LADDER_EXIT_BOTTOM_EXTRA = 0.45
 /** 开关瞬时模式的保持时间（秒） */
 export const SWITCH_MOMENTARY_HOLD = 1.5
 /** 可破坏道具被翻滚破坏时每次造成的伤害 */

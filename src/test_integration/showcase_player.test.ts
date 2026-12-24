@@ -102,7 +102,8 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
         expect(document.querySelector('#player-hud')).not.toBeNull()
         // 镜头侧后方也应纳入范围；可破坏物仅通过攻击触发。
         for (const kind of INTERACTABLE_KINDS) {
-            if (kind !== 'chest') objects.add(defaultInteractableConfig(kind), 0, 0, PLAYER_SPAWN_Z + 2, 0)
+            /* 梯子底端仅接受梯前开放侧交互，放在玩家后方时需朝向玩家（yawQuarter=2） */
+            if (kind !== 'chest') objects.add(defaultInteractableConfig(kind), 0, 0, PLAYER_SPAWN_Z + 2, kind === 'ladder' ? 2 : 0)
         }
         tick()
         await nextTick()

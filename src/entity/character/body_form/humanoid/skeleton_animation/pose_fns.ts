@@ -690,6 +690,83 @@ const guardBrokenPose = (t: number, ctx: PoseContext): PoseState => {
     }
 }
 
+/* ── 攀爬梯子三态（上梯 / 爬梯 / 下梯）：严格周期 2π 保证首尾无缝 ── */
+const ladderMountPose = (t: number, ctx: PoseContext): PoseState => {
+    const k = smoothstep(clamp01(t / BASE_CLIP_META.ladder_mount.duration))
+    const grip = ctx.weaponHeld ? GRIP_BONE_POSE : ZERO
+    return {
+        rightArmShoulder: {rx: -1.85 * k, ry: 0, rz: -0.15 * k},
+        rightArmElbow: {rx: -0.65 * k, ry: 0, rz: 0},
+        rightHandPivot: ZERO,
+        rightWristPivot: ZERO,
+        rightWeaponMount: grip,
+        leftArmShoulder: {rx: -1.55 * k, ry: 0, rz: 0.15 * k},
+        leftArmElbow: {rx: -0.85 * k, ry: 0, rz: 0},
+        leftHandPivot: ZERO,
+        leftWristPivot: ZERO,
+        leftWeaponMount: grip,
+        rightLegHip: {rx: -0.75 * k, ry: 0, rz: 0},
+        rightLegKnee: {rx: 1.05 * k, ry: 0, rz: 0},
+        leftLegHip: {rx: -0.2 * k, ry: 0, rz: 0},
+        leftLegKnee: {rx: 0.35 * k, ry: 0, rz: 0},
+        headNeck: {rx: -0.25 * k, ry: 0, rz: 0},
+        spine: {rotation: {rx: 0.1 * k, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        root: {rotation: ZERO},
+    }
+}
+
+const ladderClimbPose = (t: number, ctx: PoseContext): PoseState => {
+    const phase = (t / BASE_CLIP_META.ladder_climb.duration) * Math.PI * 2
+    const wave = Math.sin(phase)
+    const grip = ctx.weaponHeld ? GRIP_BONE_POSE : ZERO
+    return {
+        rightArmShoulder: {rx: -2.0 + wave * 0.45, ry: 0, rz: -0.14},
+        rightArmElbow: {rx: -0.65 - wave * 0.35, ry: 0, rz: 0},
+        rightHandPivot: ZERO,
+        rightWristPivot: ZERO,
+        rightWeaponMount: grip,
+        leftArmShoulder: {rx: -2.0 - wave * 0.45, ry: 0, rz: 0.14},
+        leftArmElbow: {rx: -0.65 + wave * 0.35, ry: 0, rz: 0},
+        leftHandPivot: ZERO,
+        leftWristPivot: ZERO,
+        leftWeaponMount: grip,
+        /* 对角手脚协同：右臂上伸时左膝上提蹬杠 */
+        rightLegHip: {rx: -0.5 + wave * 0.42, ry: 0, rz: 0},
+        rightLegKnee: {rx: 0.75 - wave * 0.45, ry: 0, rz: 0},
+        leftLegHip: {rx: -0.5 - wave * 0.42, ry: 0, rz: 0},
+        leftLegKnee: {rx: 0.75 + wave * 0.45, ry: 0, rz: 0},
+        headNeck: {rx: -0.24, ry: wave * 0.05, rz: 0},
+        spine: {rotation: {rx: 0.08, ry: wave * 0.08, rz: 0}, position: [0, HIP_Y, 0]},
+        root: {rotation: ZERO},
+    }
+}
+
+const ladderDismountPose = (t: number, ctx: PoseContext): PoseState => {
+    const p = clamp01(t / BASE_CLIP_META.ladder_dismount.duration)
+    const push = Math.sin(Math.PI * p)
+    const stand = 1 - smoothstep(p)
+    const grip = ctx.weaponHeld ? GRIP_BONE_POSE : ZERO
+    return {
+        rightArmShoulder: {rx: -1.65 * stand - 0.55 * push, ry: 0, rz: -0.15 * stand},
+        rightArmElbow: {rx: -0.95 * stand - 0.35 * push, ry: 0, rz: 0},
+        rightHandPivot: ZERO,
+        rightWristPivot: ZERO,
+        rightWeaponMount: grip,
+        leftArmShoulder: {rx: -1.65 * stand - 0.55 * push, ry: 0, rz: 0.15 * stand},
+        leftArmElbow: {rx: -0.95 * stand - 0.35 * push, ry: 0, rz: 0},
+        leftHandPivot: ZERO,
+        leftWristPivot: ZERO,
+        leftWeaponMount: grip,
+        rightLegHip: {rx: -0.95 * push - 0.25 * stand, ry: 0, rz: 0},
+        rightLegKnee: {rx: 1.25 * push + 0.3 * stand, ry: 0, rz: 0},
+        leftLegHip: {rx: -0.45 * stand, ry: 0, rz: 0},
+        leftLegKnee: {rx: 0.55 * stand, ry: 0, rz: 0},
+        headNeck: {rx: 0.18 * push - 0.1 * stand, ry: 0, rz: 0},
+        spine: {rotation: {rx: 0.28 * push + 0.1 * stand, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        root: {rotation: ZERO},
+    }
+}
+
 /** 基础状态 → 姿态采样器（falling 腿张开随速度，行走步频由播放器变速） */
 export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
     idle: (t, ctx) => idlePose(t, ctx),
@@ -700,6 +777,9 @@ export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
     flying: (t, ctx) => flyingPose(t, ctx),
     swimming: (t, ctx) => swimmingPose(t, ctx),
     floating: (t, ctx) => floatingPose(t, ctx),
+    ladder_mount: (t, ctx) => ladderMountPose(t, ctx),
+    ladder_climb: (t, ctx) => ladderClimbPose(t, ctx),
+    ladder_dismount: (t, ctx) => ladderDismountPose(t, ctx),
     dying: (t, ctx) => dyingPose(t, ctx),
     rolling: (t, ctx) => rollingPose(t, ctx),
     flinching: (t, ctx) => flinchingPose(t, ctx),

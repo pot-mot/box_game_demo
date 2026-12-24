@@ -3,6 +3,7 @@ import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
+import {isAttackState} from '../../../character/state_machine/types.ts'
 import type {AIContext} from '../ai/types.ts'
 import {leadAimDirection} from '../ai/combat/aim.ts'
 import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
@@ -11,6 +12,7 @@ import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../charact
 import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
 import {INTERACTION_DURATION} from '../../../character/interaction/types.ts'
+import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../character/state_machine/constants.ts'
 import {holdModeOf} from './equipment_runtime.ts'
 import {originToCenterY} from './collider_desc.ts'
 import type {CharacterRegistry} from './character_registry.ts'
@@ -42,10 +44,28 @@ const _rollOffset = new Vector3()
 
 const _swimPitchQuat = new Quaternion()
 
-/** 在关节动画之后合成根姿态，并让游泳碰撞节点跟随俯卧姿势。 */
-const applyRootPose = (entity: CharacterEntity, model: CreatureModel, newAngle: number): void => {
+/** 游泳俯卧视觉倾角平滑速率（rad/s）：消除 swimming ↔ floating / swim_attacking 瞬切抽搐 */
+const SWIM_PITCH_SMOOTH_SPEED = 10
+
+/** 在关节动画之后合成根姿态，并让游泳碰撞节点跟随平滑俯卧姿势。 */
+const applyRootPose = (
+    entity: CharacterEntity,
+    model: CreatureModel,
+    newAngle: number,
+    dt: number,
+    swimPitchAngles: Map<number, number>,
+): void => {
     const state = entity.stateMachine.currentState
     const uprightRoot = bodyFormOf(entity.state.config.bodyFormId).uprightRoot !== false
+    const id = entity.state.identity.id
+    const targetSwimPitch = uprightRoot && state === 'swimming' ? SWIM_PRONE_PITCH : 0
+    const prevSwimPitch = swimPitchAngles.get(id) ?? targetSwimPitch
+    const swimPitch = dt <= 0
+        ? targetSwimPitch
+        : prevSwimPitch + Math.max(-SWIM_PITCH_SMOOTH_SPEED * dt, Math.min(SWIM_PITCH_SMOOTH_SPEED * dt, targetSwimPitch - prevSwimPitch))
+    if (swimPitch > 1e-4) swimPitchAngles.set(id, swimPitch)
+    else swimPitchAngles.delete(id)
+
     if (entity.state.timers.isDying) {
         /* 死亡倒下：仅竖直体形绕世界轴「上 × 倒向」旋转 dyingFallAngle；
          * 俯卧体形本身已贴地，只保留 yaw，避免再向地面翻转 90° */
@@ -84,10 +104,10 @@ const applyRootPose = (entity: CharacterEntity, model: CreatureModel, newAngle: 
         _rollPivot.set(0, originToCenterY(entity.state.config), 0)
         _rollOffset.copy(_rollPivot).applyQuaternion(model.group.quaternion)
         model.group.position.add(_rollPivot).sub(_rollOffset)
-    } else if (state === 'swimming' && uprightRoot) {
-        /* 竖直体形俯卧游泳：绕本地 X 轴前倾（face-down），绕身体中心做位置补偿（同翻滚）；
+    } else if (uprightRoot && swimPitch > 1e-4) {
+        /* 竖直体形俯卧游泳（含平滑过渡回正）：绕本地 X 轴前倾（face-down），绕身体中心做位置补偿；
          * 俯卧体形骨架本身已水平，不能再叠加前倾 */
-        _swimPitchQuat.setFromAxisAngle(_rollAxis, SWIM_PRONE_PITCH)
+        _swimPitchQuat.setFromAxisAngle(_rollAxis, swimPitch)
         _rollYawQuat.setFromAxisAngle(_upAxis, newAngle)
         model.group.quaternion.copy(_rollYawQuat).multiply(_swimPitchQuat)
         _rollPivot.set(0, originToCenterY(entity.state.config), 0)
@@ -102,7 +122,6 @@ const applyRootPose = (entity: CharacterEntity, model: CreatureModel, newAngle: 
 
     /* 俯卧游泳：让上/下半身碰撞节点前倾，使 B2 驱动的半胶囊随之俯卧（与视觉一致） */
     {
-        const swimPitch = uprightRoot && state === 'swimming' ? SWIM_PRONE_PITCH : 0
         const lowerNode = model.jointGroups.get('lowerBodyCollider')
         const upperNode = model.jointGroups.get('upperBodyCollider')
         if (lowerNode !== undefined) lowerNode.rotation.x = swimPitch
@@ -114,14 +133,14 @@ const applyRootPose = (entity: CharacterEntity, model: CreatureModel, newAngle: 
 export const createPoseStep = (
     registry: Pick<CharacterRegistry,
         'processing' | 'charById' | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails'
-        | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates'>,
+        | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates' | 'swimPitchAngles'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
     player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ'>,
 ) => {
     const {
         charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, facingAngles,
-        previousFacingAngles, smoothedTurnRates,
+        previousFacingAngles, smoothedTurnRates, swimPitchAngles,
     } = registry
 
     const advanceAnimation = (
@@ -141,18 +160,31 @@ export const createPoseStep = (
             ? phases[entity.state.combat.phaseIndex].name
             : undefined
 
-        /* 持盾手（可能双手各持一盾）：格挡姿态据此决定抬哪只手臂，基础姿态据此校正盾面朝向。
-         * 双手共持时副手盾挂背、不计入（与 `updateShieldBlock` 的盾来源一致）。 */
-        const mainWeapon = entity.state.combat.weapon
-        const offWeapon = entity.state.combat.offhand
-        const shieldHands = {
-            main: mainWeapon.type === 'melee' && mainWeapon.block !== undefined,
-            off: holdModeOf(entity) !== 'two_handed'
-                && offWeapon !== undefined && offWeapon.weapon.type === 'melee' && offWeapon.weapon.block !== undefined,
-        }
+        /* 持盾手（可能双手各持一盾）：过渡前半程沿用旧持握模式的视觉盾手状态；
+         * 双手共持时副手盾挂背不计入，收起武器时主副手均挂背不计入。 */
+        const weaponSwitch = entity.state.combat.weaponSwitch
+        const visualHoldMode = weaponSwitch.active && !weaponSwitch.swapped
+            ? weaponSwitch.fromHoldMode
+            : holdModeOf(entity)
+        const mainSlotWeapon = entity.state.combat.weapons.get('main_hand')?.weapon ?? entity.state.combat.weapon
+        const offWeapon = entity.state.combat.weapons.get('off_hand') ?? entity.state.combat.offhand
+        const animState = entity.stateMachine.currentState
+        const isClimbingState = animState === 'ladder_mount' || animState === 'ladder_climb' || animState === 'ladder_dismount'
+        const isSheathedVisual = visualHoldMode === 'sheathed' || isClimbingState
+        const shieldHands = isSheathedVisual
+            ? {main: false, off: false}
+            : {
+                main: mainSlotWeapon.type === 'melee' && mainSlotWeapon.block !== undefined,
+                off: visualHoldMode !== 'two_handed'
+                    && offWeapon !== undefined && offWeapon.weapon.type === 'melee' && offWeapon.weapon.block !== undefined,
+            }
+        const weaponSwitchProgress = weaponSwitch.active && weaponSwitch.duration > 0
+            ? Math.max(0, Math.min(1, weaponSwitch.timer / weaponSwitch.duration))
+            : undefined
+        const weaponSwitchKind = weaponSwitch.active ? weaponSwitch.kind : undefined
+        const effectiveWeaponHeld = !isSheathedVisual && mainSlotWeapon.mesh.id !== 'none'
 
         /* 倒地 / 起身时长可配置：动画层按同一状态时长定位 clip，与根旋转曲线同拍 */
-        const animState = entity.stateMachine.currentState
         const stateDuration = animState === 'knockdown'
             ? entity.state.combat.knockdownDuration
             : animState === 'getting_up'
@@ -163,9 +195,13 @@ export const createPoseStep = (
                         ? entity.state.combat.rollSkill.config.duration
                         : animState === 'interacting'
                             ? INTERACTION_DURATION
-                            : animState === 'guard_broken'
-                                ? (entity.state.combat.block?.guardBreakDuration ?? FALLBACK_GUARD_BREAK_DURATION)
-                                : undefined
+                            : animState === 'ladder_mount'
+                                ? LADDER_MOUNT_DURATION
+                                : animState === 'ladder_dismount'
+                                    ? LADDER_DISMOUNT_DURATION
+                                    : animState === 'guard_broken'
+                                        ? (entity.state.combat.block?.guardBreakDuration ?? FALLBACK_GUARD_BREAK_DURATION)
+                                        : undefined
         /* 进入起身首帧时按实际面朝重算翻身时长（180° = 0.25s），保证倒地段朝向漂移后仍按角速度对齐 */
         const facingYaw = facingAngles.get(entity.state.identity.id) ?? 0
         if (animState === 'getting_up' && entity.stateMachine.stateTime === 0) {
@@ -197,9 +233,12 @@ export const createPoseStep = (
             ? animStateTime / stateDuration
             : 0
         const attackTotalProgress = inAttacking && totalDuration > 0 ? entity.state.combat.attackTimer / totalDuration : 0
+        const verticalSpeedForAnim = animState === 'ladder_climb'
+            ? (entity.state.interaction.ladder?.verticalSpeed ?? 0)
+            : linvel.y
         const animParams = entity.state.animation.params
         animParams.horizontalSpeed = hSpeed
-        animParams.verticalSpeed = linvel.y
+        animParams.verticalSpeed = verticalSpeedForAnim
         animParams.turnRate = turnRate
         animParams.aimDirection = aimDirection
         animParams.facingYaw = facingYawForAnim
@@ -207,24 +246,27 @@ export const createPoseStep = (
         animParams.attackTotalProgress = attackTotalProgress
         animParams.stateProgress = stateProgress
         if (isHumanoid) {
-            animParams.holdMode = holdModeOf(entity) ?? 'one_handed'
+            animParams.holdMode = visualHoldMode ?? 'one_handed'
             animParams.handedness = humanoidBodyStateOf(entity.state.bodyState).handedness
-            animParams.weaponClassId = entity.state.combat.weapon.classId
+            animParams.weaponClassId = mainSlotWeapon.classId
             animParams.shieldHands = shieldHands
         }
+        animParams.attackModule = entity.state.combat.attackModule
+        animParams.weaponSwitchProgress = weaponSwitchProgress
+        animParams.weaponSwitchKind = weaponSwitchKind
         sys.update(dt, model, animState, {
             stateTime: animStateTime,
             ...(stateDuration !== undefined ? {stateDuration} : {}),
             horizontalSpeed: hSpeed,
-            verticalSpeed: linvel.y,
+            verticalSpeed: verticalSpeedForAnim,
             turnRate,
             facingYaw: facingYawForAnim,
             aimDirection,
             ...(isHumanoid
                 ? {humanoid: {
-                    holdMode: holdModeOf(entity) ?? 'one_handed',
+                    holdMode: visualHoldMode ?? 'one_handed',
                     handedness: humanoidBodyStateOf(entity.state.bodyState).handedness,
-                    weaponClassId: entity.state.combat.weapon.classId,
+                    weaponClassId: mainSlotWeapon.classId,
                     shieldHands,
                 }}
                 : {}),
@@ -235,7 +277,10 @@ export const createPoseStep = (
             attackPhaseIndex: entity.state.combat.phaseIndex,
             attackCharge: entity.state.combat.attackCharge,
             attackHolding: entity.state.combat.attackHolding,
-            weaponHeld: model.weaponMesh !== null,
+            weaponHeld: effectiveWeaponHeld,
+            attackModule: entity.state.combat.attackModule,
+            ...(weaponSwitchProgress !== undefined ? {weaponSwitchProgress} : {}),
+            ...(weaponSwitchKind !== undefined ? {weaponSwitchKind} : {}),
         })
         return inAttacking && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
     }
@@ -278,7 +323,15 @@ export const createPoseStep = (
         /** 仅在「站定转身瞄准 / 射击动作」期间把朝向锁到目标；移动阶段（含逃跑/回撤）朝向跟随移动方向 */
         const aiFacingTarget = aiAimTarget !== undefined
             && (entity.state.combat.attackActive || (aiCtx !== undefined && aiCtx.combatAimActive))
-        if (isKnockdown || (isGettingUp && !turningOver)) {
+        const isClimbLocked = (
+            entity.stateMachine.currentState === 'ladder_mount'
+            || entity.stateMachine.currentState === 'ladder_climb'
+            || entity.stateMachine.currentState === 'ladder_dismount'
+        ) && entity.state.interaction.ladder !== undefined
+        if (isClimbLocked) {
+            /* 攀爬全过程朝向强锁面向梯子，禁止下爬输入或交互朝向覆盖 */
+            targetAngle = entity.state.interaction.ladder!.facingYaw
+        } else if (isKnockdown || (isGettingUp && !turningOver)) {
             /* 倒地段与翻身结束后的爬起段都锁定朝向：避免躺地时被 AI / 输入带着原地打转 */
             targetAngle = currentAngle
         } else if (entity.state.identity.isPlayer) {
@@ -329,7 +382,9 @@ export const createPoseStep = (
         }
 
         let newAngle: number
-        if (turningOver) {
+        if (isClimbLocked) {
+            newAngle = targetAngle
+        } else if (turningOver) {
             const targetYaw = Math.atan2(entity.state.timers.knockdownFallDirX, entity.state.timers.knockdownFallDirZ)
             let turnDiff = targetYaw - currentAngle
             turnDiff = ((turnDiff + Math.PI) % (2 * Math.PI)) - Math.PI
@@ -341,7 +396,7 @@ export const createPoseStep = (
             newAngle = currentAngle + diff * Math.min(ROTATION_SPEED * dt, 1)
         }
         facingAngles.set(entity.state.identity.id, newAngle)
-        applyRootPose(entity, model, newAngle)
+        applyRootPose(entity, model, newAngle, dt, swimPitchAngles)
         registry.processing.get(entity)?.updateBody(dt, appearanceSystems.get(entity.state.identity.id)?.supportProgress)
 
         /* 受击子块世界化（动画 + 根姿态之后；命中检定读取 entity.hurtBlocks） */
@@ -369,7 +424,7 @@ export const createPoseStep = (
         const sys = appearanceSystems.get(entity.state.identity.id)
         if (!model || !sys) return
         const state = entity.stateMachine.currentState
-        const segment = state === 'attacking' || state === 'air_attacking' ? entity.state.combat.activeSegment : undefined
+        const segment = isAttackState(state) ? entity.state.combat.activeSegment : undefined
         registry.processing.prepare(entity, model)
         const trailActive = advanceAnimation(entity, dt, model, sys, segment)
         updateFacingAndMounts(entity, dt, model, aiCtx, segment !== undefined)

@@ -125,6 +125,19 @@ export const attackDetectOBBFromJoint = (
     }
 }
 
+/** 纯偏航根位姿（用于竖直体形忽略俯卧游泳倾角的稳定检测框计算） */
+export interface UprightRootPose {
+    readonly x: number
+    readonly y: number
+    readonly z: number
+    readonly yaw: number
+}
+
+const _uprightRootMatrix = new Matrix4()
+const _uprightRootQuat = new Quaternion()
+const _uprightRootPos = new Vector3()
+const _uprightUpAxis = new Vector3(0, 1, 0)
+
 /** 检测箱数组是否任一与目标受击箱相交 */
 export const testAttackDetect = (
     jointGroups: ReadonlyMap<string, Group>,
@@ -133,9 +146,44 @@ export const testAttackDetect = (
     targetPos: Vec3Like,
     targetHalves: HitBoxHalves,
     targetYaw: number,
+    uprightRootPose?: UprightRootPose,
 ): boolean => {
     const target = targetHurtOBB(targetPos, targetHalves, targetYaw)
     for (const box of detectBoxes) {
+        if (uprightRootPose !== undefined && box.jointId === 'root') {
+            _uprightRootQuat.setFromAxisAngle(_uprightUpAxis, uprightRootPose.yaw)
+            _uprightRootMatrix.compose(
+                _uprightRootPos.set(uprightRootPose.x, uprightRootPose.y, uprightRootPose.z),
+                _uprightRootQuat,
+                _detectScale,
+            )
+            _detectEuler.set(box.rotation.x, box.rotation.y, box.rotation.z, 'XYZ')
+            _detectQuat.setFromEuler(_detectEuler)
+            _detectMatrix.compose(
+                _detectPos.set(box.offset.x * scale, box.offset.y * scale, box.offset.z * scale),
+                _detectQuat,
+                _detectScale,
+            )
+            const combined = _detectCombined.multiplyMatrices(_uprightRootMatrix, _detectMatrix)
+            const center = _detectCenter.setFromMatrixPosition(combined)
+            const quat = _detectRotation.setFromRotationMatrix(combined)
+            const axes = _detectAxes.makeRotationFromQuaternion(quat).elements
+            const obb: OBB = {
+                center: {x: center.x, y: center.y, z: center.z},
+                axes: [
+                    {x: axes[0], y: axes[1], z: axes[2]},
+                    {x: axes[4], y: axes[5], z: axes[6]},
+                    {x: axes[8], y: axes[9], z: axes[10]},
+                ],
+                half: {
+                    x: box.size.x * scale / 2,
+                    y: box.size.y * scale / 2,
+                    z: box.size.z * scale / 2,
+                },
+            }
+            if (obbIntersect(obb, target)) return true
+            continue
+        }
         const joint = jointGroups.get(box.jointId)
         if (joint === undefined) continue
         if (obbIntersect(attackDetectOBBFromJoint(joint, box, scale), target)) return true

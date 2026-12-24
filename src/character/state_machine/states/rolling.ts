@@ -1,6 +1,7 @@
 import type {StateHandler} from '../types.ts'
-import {ROLL_SPEED_MULTIPLIER, SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY} from '../constants.ts'
+import {ROLL_SPEED_MULTIPLIER, SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn, projectToSlopeAtSpeed, applySlopeSink} from '../ground.ts'
+import {fluidFractionOf} from '../fluid.ts'
 import {moveSpeedOf} from '../../types.ts'
 import {spendStaminaEntry} from '../../stamina/runtime.ts'
 
@@ -51,6 +52,19 @@ export const rollingHandler: StateHandler = {
         entity.state.combat.invincibleTimer = 0
     },
     transitions: [
+        {
+            to: 'swimming',
+            guard: (input, entity, ctx) =>
+                ctx.stateTime >= entity.state.combat.rollSkill.config.duration
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
+                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
+        },
+        {
+            to: 'floating',
+            guard: (_input, entity, ctx) =>
+                ctx.stateTime >= entity.state.combat.rollSkill.config.duration
+                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
+        },
         {
             to: 'walking',
             guard: (input, entity, ctx) =>

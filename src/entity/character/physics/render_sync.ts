@@ -213,7 +213,8 @@ export const createRenderSync = (
         _debugHurtFallback.halfZ = th.z
         view.syncHurt(entity.state.hurtBlocks, _debugHurtFallback)
         const weapon = entity.state.combat.weapon
-        const offhandEnabled = holdModeOf(entity) !== 'two_handed'
+        const curHoldMode = holdModeOf(entity)
+        const offhandEnabled = curHoldMode !== 'two_handed' && curHoldMode !== 'sheathed'
         view.setAttackActive(attackWindowActiveOf(entity))
         view.setOffhandAttackEnabled(offhandEnabled)
         _debugAttackOptions.ranged = weapon.type === 'ranged'

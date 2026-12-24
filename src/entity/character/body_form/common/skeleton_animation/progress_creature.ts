@@ -4,6 +4,7 @@ import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge
 import {applyJointBlend, snapshotJoints, type JointSnapshot} from '../../../appearance/joint_blend.ts'
 import {STATE_BLEND_DURATION, walkSpeedScale} from '../../../appearance/constants.ts'
 import {isAttackState, type BaseClipState, type CharacterStateName} from '../../../../../character/state_machine/types.ts'
+import type {WeaponSwitchKind} from '../../../../../character/combat/types.ts'
 import {segmentTotalDuration, type AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import type {BoneAnimationClip, BoneEventRecord} from '../../../../../skeleton/anim/types.ts'
 import type {SkeletonDefinition} from '../../../../../skeleton/anim/serialization.ts'
@@ -37,6 +38,13 @@ export interface CreatureProgressConfig {
     readonly preservedJoints?: readonly string[]
     /** 受速度驱动的步态状态；缺省 walking / sprinting / swimming */
     readonly walkStates?: readonly BaseClipState[]
+    /** 攻击模组切换过渡层（纯 progress 驱动，无时间字段） */
+    readonly weaponSwitch?: {
+        readonly joints: readonly string[]
+        readonly sample: (progress: number, kind: WeaponSwitchKind, rest: JointEulers) => JointEulers
+    }
+    /** 水中攻击时用于持续划水的下肢 / 尾部关节（按 floating clip 叠加） */
+    readonly swimAttackLegs?: readonly string[]
 }
 
 interface CreatureRest {
@@ -98,7 +106,13 @@ const restRotation = (rest: JointEulers, jointId: string): readonly [number, num
     return 'rotation' in pose ? pose.rotation : pose
 }
 
-const buildParams = (ctx: AnimationContext, stateProgress: number): ProgressAnimationParams => {
+const switchKindCodeOf = (kind: WeaponSwitchKind | undefined): number =>
+    kind === 'sheath' ? 1 : kind === 'draw' ? 2 : kind === 'creature_stance' ? 3 : 0
+
+const switchKindFromCode = (code: number): WeaponSwitchKind =>
+    code === 1 ? 'sheath' : code === 2 ? 'draw' : code === 3 ? 'creature_stance' : 'regrip'
+
+const buildParams = (ctx: AnimationContext, stateProgress: number, swimProgress = 0): ProgressAnimationParams => {
     const facingYaw = ctx.facingYaw ?? 0
     const aim = ctx.aimDirection ?? {x: Math.sin(facingYaw), y: 0, z: Math.cos(facingYaw)}
     return {
@@ -110,6 +124,28 @@ const buildParams = (ctx: AnimationContext, stateProgress: number): ProgressAnim
         attackCharge: ctx.attackCharge,
         attackTotalProgress: ctx.attackTotalProgress,
         stateProgress,
+        swimProgress,
+        weaponSwitchProgress: ctx.weaponSwitchProgress ?? -1,
+        weaponSwitchKindCode: switchKindCodeOf(ctx.weaponSwitchKind),
+    }
+}
+
+const creatureWeaponSwitchWeight = (params: ProgressAnimationParams): number => {
+    const p = numberParam(params, 'weaponSwitchProgress', -1)
+    if (p < 0 || p > 1) return 0
+    return Math.sin(Math.PI * p)
+}
+
+const creatureWeaponSwitchLeaf = (config: CreatureProgressConfig, rest: JointEulers): ProgressAnimationLeaf | undefined => {
+    const sw = config.weaponSwitch
+    if (sw === undefined || sw.joints.length === 0) return undefined
+    return {
+        id: 'creature:weapon_switch',
+        joints: sw.joints,
+        sample: (progress, params) => {
+            const kind = switchKindFromCode(numberParam(params, 'weaponSwitchKindCode', 3))
+            return sw.sample(clamp01(progress), kind, rest)
+        },
     }
 }
 
@@ -122,7 +158,11 @@ const baseProgress = (
     ctx: AnimationContext,
     config: CreatureProgressConfig,
     walkElapsed?: number,
+    climbProgress?: number,
 ): number => {
+    if (state === 'ladder_climb' && climbProgress !== undefined) {
+        return climbProgress - Math.floor(climbProgress)
+    }
     const duration = ctx.stateDuration ?? clip.duration
     const isWalk = walkStatesOf(config).includes(state)
     const raw = duration > 0
@@ -196,19 +236,44 @@ const graphCachesOf = (config: CreatureProgressConfig) => {
     return caches
 }
 
-const baseGraph = (state: BaseClipState, config: CreatureProgressConfig, rest: CreatureRest): {graph: ProgressAnimationComposition; key: string} => {
-    const key = `creature:base:${state}`
+const baseGraph = (
+    state: BaseClipState,
+    config: CreatureProgressConfig,
+    rest: CreatureRest,
+    attackModule?: string,
+): {graph: ProgressAnimationComposition; key: string} => {
+    const key = attackModule !== undefined && attackModule.length > 0
+        ? `creature:base:${state}:${attackModule}`
+        : `creature:base:${state}`
     const caches = graphCachesOf(config)
     const cached = caches.base.get(key)
     if (cached !== undefined) return {graph: cached, key}
+    const weaponSwitch = creatureWeaponSwitchLeaf(config, rest.eulers)
+    const bodyJointWeights: Record<string, (params: ProgressAnimationParams) => number> = {}
+    if (weaponSwitch !== undefined && config.weaponSwitch !== undefined) {
+        const keep = (params: ProgressAnimationParams): number => 1 - creatureWeaponSwitchWeight(params)
+        for (const jointId of config.weaponSwitch.joints) bodyJointWeights[jointId] = keep
+    }
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`creature:body:${state}`, config.baseClip(state)),
         from: 0,
         to: 1,
         weight: 1,
+        ...(Object.keys(bodyJointWeights).length > 0 ? {jointWeights: bodyJointWeights} : {}),
         mode: 'normal',
     }]
-    const turnAim = turnAimLeaf(config, rest.eulers)
+    if (weaponSwitch !== undefined) {
+        layers.push({
+            source: weaponSwitch,
+            from: 0,
+            to: 1,
+            weight: creatureWeaponSwitchWeight,
+            progress: params => clamp01(numberParam(params, 'weaponSwitchProgress', 0)),
+            mode: 'normal',
+        })
+    }
+    const isClimbState = state === 'ladder_mount' || state === 'ladder_climb' || state === 'ladder_dismount'
+    const turnAim = isClimbState ? undefined : turnAimLeaf(config, rest.eulers)
     if (turnAim !== undefined) layers.push({source: turnAim, from: 0, to: 1, weight: 1, mode: 'additive'})
     if (state === 'falling') {
         const tuck = fallingTuckLeaf(config, rest.eulers)
@@ -223,19 +288,34 @@ const attackGraph = (
     segment: AttackSegment,
     config: CreatureProgressConfig,
     rest: CreatureRest,
+    inWater: boolean,
 ): {graph: ProgressAnimationComposition; key: string; events: readonly ProgressAnimationEvent[]} => {
-    const key = `creature:attack:${segment.id}`
+    const key = `creature:attack:${segment.id}:${inWater ? 'swim' : 'land'}`
     const caches = graphCachesOf(config)
     const cached = caches.attack.get(key)
     if (cached !== undefined) return {...cached, key}
     const clip = config.attackClip(segment)
+    const swimLegs = inWater ? (config.swimAttackLegs ?? []) : []
+    const bodyJointWeights: Record<string, number> = {}
+    for (const jointId of swimLegs) bodyJointWeights[jointId] = 0
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`creature:attack_body:${segment.id}`, clip),
         from: 0,
         to: 1,
         weight: 1,
+        ...(swimLegs.length > 0 ? {jointWeights: bodyJointWeights} : {}),
         mode: 'normal',
     }]
+    if (swimLegs.length > 0) {
+        layers.push({
+            source: createProgressClipLeaf(`creature:swim_attack_legs:${segment.id}`, config.baseClip('floating'), {joints: swimLegs}),
+            from: 0,
+            to: 1,
+            weight: 1,
+            progress: params => numberParam(params, 'swimProgress', 0),
+            mode: 'normal',
+        })
+    }
     const turnAim = turnAimLeaf(config, rest.eulers)
     if (turnAim !== undefined) layers.push({source: turnAim, from: 0, to: 1, weight: 1, mode: 'additive'})
     const events: ProgressAnimationEvent[] = clip.eventTracks
@@ -256,18 +336,22 @@ export const resolveCreatureFrame = (
     ctx: AnimationContext,
     config: CreatureProgressConfig,
     walkElapsed?: number,
+    climbProgress?: number,
 ): CreatureFrame => {
     const rest = restOf(config)
     if (isAttackState(state)) {
         const segment = ctx.attackSegment
         if (segment !== undefined) {
-            const resolved = attackGraph(segment, config, rest)
+            const inWater = state === 'swim_attacking'
+            const resolved = attackGraph(segment, config, rest, inWater)
             const progress = attackProgress(ctx)
+            const floatDur = inWater ? config.baseClip('floating').duration : 1
+            const swimProgress = inWater && floatDur > 0 ? (ctx.stateTime / floatDur) % 1 : 0
             return {
                 key: resolved.key,
                 graph: resolved.graph,
                 progress,
-                params: buildParams(ctx, progress),
+                params: buildParams(ctx, progress, swimProgress),
                 restPose: rest.eulers,
                 events: resolved.events,
             }
@@ -275,8 +359,8 @@ export const resolveCreatureFrame = (
     }
     const baseState = state as BaseClipState
     const clip = config.baseClip(baseState)
-    const resolved = baseGraph(baseState, config, rest)
-    const progress = baseProgress(baseState, clip, ctx, config, walkElapsed)
+    const resolved = baseGraph(baseState, config, rest, ctx.attackModule)
+    const progress = baseProgress(baseState, clip, ctx, config, walkElapsed, climbProgress)
     return {
         key: resolved.key,
         graph: resolved.graph,
@@ -325,10 +409,17 @@ export const createCreatureProgressSystem = (
     let supportProgress: number | undefined
     let walkElapsed = 0
     let walkState: CharacterStateName | undefined
+    let climbProgress = 0
 
     return {
         get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
+            if (state === 'ladder_climb') {
+                climbProgress += (ctx.verticalSpeed ?? 0) * dt * 0.45
+                climbProgress = climbProgress - Math.floor(climbProgress)
+            } else {
+                climbProgress = 0
+            }
             const isWalk = (walkStatesOf(config) as readonly CharacterStateName[]).includes(state)
             if (isWalk) {
                 if (walkState !== state) walkElapsed = 0
@@ -344,7 +435,7 @@ export const createCreatureProgressSystem = (
                 currentKey = undefined
                 blendFrom = null
             }
-            const frame = resolveCreatureFrame(state, ctx, config, isWalk ? walkElapsed : undefined)
+            const frame = resolveCreatureFrame(state, ctx, config, isWalk ? walkElapsed : undefined, state === 'ladder_climb' ? climbProgress : undefined)
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
                 : undefined
             if (frame.key !== currentKey) {

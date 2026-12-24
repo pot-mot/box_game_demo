@@ -77,6 +77,7 @@ onMounted(refreshValues)
 watch(props.refreshTick, refreshValues)
 
 const readConfigFromPanel = (): InteractableConfig => {
+    const existing = props.ctx.getById(props.ctx.getSelectedId() ?? -1)?.config
     const cfg = defaultInteractableConfig(kind.value)
     cfg.size = [
         parseFloat(sizeX.value) || cfg.size[0],
@@ -89,6 +90,10 @@ const readConfigFromPanel = (): InteractableConfig => {
     if (cfg.kind === 'gate' || cfg.kind === 'elevator') {
         cfg.travel = parseFloat(travel.value) || cfg.travel
         cfg.speed = parseFloat(speed.value) || cfg.speed
+    }
+    if (cfg.kind === 'ladder' && existing?.kind === 'ladder') {
+        cfg.climbHeight = existing.climbHeight
+        cfg.initiallyDeployed = existing.initiallyDeployed
     }
     if (cfg.kind === 'breakable') {
         cfg.health = parseFloat(health.value) || cfg.health
