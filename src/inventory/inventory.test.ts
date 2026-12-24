@@ -1,5 +1,6 @@
 import {describe, it, expect} from 'vitest'
-import {addItem, createInventory, equipStack, unequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack} from './inventory.ts'
+import {addItem, createInventory, equipStack, unequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
+import type {EquipSlotDef} from '../character/equipment/types.ts'
 
 describe('背包增删与堆叠', () => {
     it('可堆叠材料合并到未满堆叠', () => {
@@ -206,6 +207,43 @@ describe('跨容器转移（箱子存取）', () => {
         const id = addItem(bag, 'weapon_long_sword', 1, () => 'w1').instanceId!
         expect(transferStack(bag, chest, id)).toBe(false)
         expect(bag.stacks.some(s => s.instanceId === id)).toBe(true)
+    })
+})
+
+describe('seedInventoryEquipment 初始装备同步', () => {
+    const humanoidSlots: readonly EquipSlotDef[] = [
+        {kind: 'weapon', bodyPart: 'main_hand', mountJointIds: []},
+        {kind: 'weapon', bodyPart: 'off_hand', mountJointIds: []},
+        {kind: 'armor', bodyPart: 'head', mountJointIds: []},
+        {kind: 'armor', bodyPart: 'chest', mountJointIds: []},
+        {kind: 'armor', bodyPart: 'arms', mountJointIds: []},
+        {kind: 'armor', bodyPart: 'legs', mountJointIds: []},
+    ]
+
+    it('将角色出生预装同步进空背包装备槽，且不覆盖已有槽位', () => {
+        const inv = createInventory()
+        const initialEquipment = {
+            limb: {},
+            weapon: {main_hand: 'long_sword', off_hand: 'shield_medium'},
+            armor: {head: 'iron_helmet', chest: 'leather_armor', legs: 'iron_greaves'},
+        }
+        const added = seedInventoryEquipment(inv, initialEquipment, {
+            bodyFormId: 'humanoid',
+            allowedSlots: humanoidSlots.map(s => `${s.kind}:${s.bodyPart}` as const),
+        })
+        expect(added).toBe(5)
+        expect(inventoryEquipment(inv, humanoidSlots)).toEqual(initialEquipment)
+
+        /* 再次调用不重复创建或覆盖已有槽位 */
+        expect(seedInventoryEquipment(inv, {
+            limb: {},
+            weapon: {main_hand: 'short_sword'},
+            armor: {},
+        }, {
+            bodyFormId: 'humanoid',
+            allowedSlots: humanoidSlots.map(s => `${s.kind}:${s.bodyPart}` as const),
+        })).toBe(0)
+        expect(inventoryEquipment(inv, humanoidSlots).weapon.main_hand).toBe('long_sword')
     })
 })
 

@@ -1,10 +1,19 @@
 import type {EquipSlot, InventorySaveData, InventoryState, ItemStack, Placement, PlacementRot} from './types.ts'
 import {INVENTORY_DEFAULT_HEIGHT, INVENTORY_DEFAULT_WIDTH} from './types.ts'
-import {EMPTY_EQUIPMENT_STATE, equipSlotKey, parseEquipSlotKey, withEquipmentAt, type EquipmentState, type EquipSlotDef} from '../character/equipment/types.ts'
+import {
+    EMPTY_EQUIPMENT_STATE,
+    equipSlotKey,
+    equipmentEntriesOf,
+    parseEquipSlotKey,
+    withEquipmentAt,
+    type EquipKind,
+    type EquipmentState,
+    type EquipSlotDef,
+} from '../character/equipment/types.ts'
 import {findWeaponPreset} from '../character/weapon/catalog.ts'
 import {breathModuleOf} from '../character/weapon/breath_module.ts'
 import {findArmorPreset, findLimbPreset} from '../character/armor/catalog.ts'
-import {findItemDef, savedStackCount, type ItemDef} from './items.ts'
+import {ITEM_DEFS, findItemDef, savedStackCount, type ItemDef} from './items.ts'
 import {buildOccupancy, canPlace, findPlacement, shapeInfo} from './grid.ts'
 
 let instanceCounter = 0
@@ -182,6 +191,45 @@ export const slotAccepts = (def: ItemDef, slot: EquipSlot, bodyFormId: string | 
 /** 物品 id → 装备目录 id（武器 / 护甲 / 肢体 / 吐息共用） */
 export const equipItemIdOf = (def: ItemDef): string | undefined =>
     def.weaponId ?? def.armorId ?? def.limbId ?? def.breathModuleId
+
+/** 按装备槽与装备目录 id 反查可放入该槽位的物品定义 */
+const findEquipItemDef = (
+    kind: EquipKind,
+    slot: EquipSlot,
+    itemId: string,
+    context: EquipContext,
+): ItemDef | undefined =>
+    ITEM_DEFS.find(def =>
+        def.equipKind === kind
+        && equipItemIdOf(def) === itemId
+        && slotAccepts(def, slot, context.bodyFormId, context.allowedSlots),
+    )
+
+/**
+ * 将角色当前装备状态同步进背包的空装备槽（如箱庭/游玩无存档开局时，把初始预装同步到装备面板）。
+ * 仅填充尚未占用的槽位，避免覆盖已有存档或玩家操作；返回新填入的槽位数量。
+ */
+export const seedInventoryEquipment = (
+    inv: InventoryState,
+    equipment: EquipmentState,
+    context: EquipContext = {},
+): number => {
+    let added = 0
+    for (const entry of equipmentEntriesOf(equipment)) {
+        if (inv.equipment[entry.key] !== undefined) continue
+        const def = findEquipItemDef(entry.kind, entry.key, entry.itemId, context)
+        if (def === undefined) continue
+        const stack: ItemStack = {
+            instanceId: createInstanceId(),
+            defId: def.id,
+            count: 1,
+        }
+        inv.stacks.push(stack)
+        inv.equipment[entry.key] = stack.instanceId
+        added += 1
+    }
+    return added
+}
 
 /** 以实际放入的槽位为准，物品默认槽只用于快捷装备。 */
 export const inventoryEquipment = (inv: InventoryState, slots: readonly EquipSlotDef[]): EquipmentState => {

@@ -13,6 +13,7 @@ import {
     inventoryFromSave,
     inventoryToSave,
     moveStack,
+    seedInventoryEquipment,
     tryUnequipSlot,
     inventoryEquipment,
 } from '../../inventory/index.ts'
@@ -68,6 +69,13 @@ export const setupHakoniwa = (
     }
 
     const inventory: InventoryState = inventoryFromSave(saved?.inventory, playerForm() ? equipContext() : {})
+    /* 无背包存档时（箱庭/游玩新开局），将角色出生自带的装备同步进装备槽，避免打开装备面板为空或首次换装覆盖预装 */
+    if (saved?.inventory === undefined) {
+        const player = characterSystem.getPlayerCharacter()
+        if (player !== undefined) {
+            seedInventoryEquipment(inventory, player.state.combat.equipment, equipContext())
+        }
+    }
     const panel: InventoryPanel = createInventoryPanel({
         getInventory: () => inventory,
         getSlots: () => allowedSlots(),

@@ -28,6 +28,7 @@ export {
     slotAccepts,
     equipStack,
     equipItemIdOf,
+    seedInventoryEquipment,
     inventoryEquipment,
     tryUnequipSlot,
     unequipSlot,
