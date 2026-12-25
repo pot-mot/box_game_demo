@@ -23,8 +23,11 @@ import {guardMaxOf} from '../../character/combat/types.ts'
 import type {InteractionProvider} from '../../character/interaction/types.ts'
 import {setupPlayInteraction} from './interaction/index.ts'
 import {HIT_SHAKE_DURATION, HIT_SHAKE_AMPLITUDE} from './constants.ts'
+import type {PlayWorldOrigin} from './world_origin.ts'
 
 export interface PlayModeController {
+    /** 平台与乘客位置确定后、物理步进之前的换原点安全点。 */
+    readonly beforePhysicsStep?: () => void
     /** 每渲染帧一次、物理步进前：采样输入并写入角色 */
     sampleInput: () => void
     /** 每物理步：交互计时等游戏逻辑（状态机 / 动画由角色系统自身按步推进） */
@@ -157,7 +160,7 @@ export const setupPlayMode = (
     _terrainSources: TerrainContext[],
     characterSystem: CharacterEntitySystem,
     boxSpawner: SpawnBoxCallback,
-    options: {readonly signal?: AbortSignal} = {},
+    options: {readonly signal?: AbortSignal; readonly worldOrigin?: PlayWorldOrigin} = {},
 ): PlayModeController => {
     characterSystem.setAIEnabled(true)
     characterSystem.activateAI()
@@ -298,5 +301,11 @@ export const setupPlayMode = (
         if (!disposed) dispose()
     }, {once: true})
 
-    return {...controller, renderUpdate, dispose}
+    const origin = options.worldOrigin
+    const focus = new Vector3()
+    const beforePhysicsStep = origin && (() => {
+        const player = characterSystem.getPlayerCharacter()
+        if (player) origin.beforePhysicsStep(player.body.translation(focus))
+    })
+    return {...controller, beforePhysicsStep, renderUpdate, dispose}
 }

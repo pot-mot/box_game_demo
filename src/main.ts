@@ -493,6 +493,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                     /* 移动平台先瞬移到位并注册速度，乘客在步进前对齐（避免顶起抖动） */
                     interactables.update(FIXED_TIME_STEP)
                     characterSystem.applySupportCarry(FIXED_TIME_STEP)
+                    currentPlayMode?.beforePhysicsStep?.()
                     shared.world.step(shared.eventQueue)
                     /* 每个子步立即排空事件：autoDrain 会在下一步前清空队列 */
                     shared.eventBus.drain()

@@ -2,6 +2,8 @@
 
 ## 约定
 
+- `shift_origin.ts` 的 `shiftPhysicsOrigin` 只由模式层换原点端口调用。平移刚体、按位置控制的运动学目标和无父碰撞体，保留睡眠与速度；附着碰撞体通过 Rapier 同步。步进完成后再使用查询管线。绝对坐标可视根同时调用 `shiftRenderHistory` 平移两帧历史。
+
 - 共享物理世界统一用 `SharedWorld`（`world.ts`）；**独立持世界一律经 `fixed_step.ts` 的 `createFixedStepStepper` 步进**（清力已内聚在运行器内）。
 - **固定步时钟（`fixed_step.ts` 的 `createFixedStepClock`）**：物理固定 `1/60`，每渲染帧按真实 `delta` 累加决定步数（`0..MAX_SUB_STEPS`）；**不追赶**，达到上限仍未还清的时间作为欠账丢弃（时间膨胀），避免死亡螺旋。`main.ts` play 模式与展示模式必须使用同一时钟语义。
 - **滞后一拍渲染插值（`render_interpolation.ts`）**：每个物理步末 `captureRenderState` 记录 `prev/curr` 变换，渲染帧 `syncPositions(alpha)` 写 `lerp(prev, curr, alpha)`。角色 / 箱子 / 碎片 / 掉落物 / 运动平台等动态实体统一插值；静态地形 / 建筑无需插值。单步位移超过 `SNAP_DISTANCE` 视为传送，直接吸附。

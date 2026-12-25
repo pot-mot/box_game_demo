@@ -33,8 +33,17 @@ for (const file of sourceFiles) {
     const fileRel = rel(file)
     for (const match of text.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
         const spec = match[1]
+        if (fileRel.startsWith('src/world/') && !spec.startsWith('.')) {
+            violations.add(`world->external:${fileRel}`)
+        }
         if (!spec.startsWith('.')) continue
         const target = toPosix(relative(root, normalize(join(dirname(file), spec))))
+        if (fileRel.startsWith('src/world/') && !/^src\/(world|types)(\/|$)/.test(target)) {
+            violations.add(`world->runtime:${fileRel}`)
+        }
+        if (/^src\/(entity|composition)\//.test(fileRel) && /^src\/world(\/|$)/.test(target)) {
+            violations.add(`runtime->world:${fileRel}`)
+        }
         if (fileRel.startsWith('src/character/') && target.startsWith('src/entity/')) {
             violations.add(`character->entity:${fileRel}`)
         }

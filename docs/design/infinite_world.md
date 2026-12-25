@@ -1,6 +1,6 @@
 # 无限箱庭世界与分片存档设计方案
 
-> 状态：设计记录，架构决策已确定，尚未实现。本文描述目标行为，尺寸、距离、预算和压缩编码均需实测。
+> 状态：设计记录，第一阶段实施中。已建立[世界坐标服务](../../src/world/world.md)、游玩固定步可选入口与[箱庭性能基线](diorama_performance_baseline.md)。原单地图会话未启用自动换原点。其余内容描述目标行为。
 > 关联文档：[箱庭](diorama.md) · [城堡配方](stormveil_diorama.md) · [存档](../../src/save_load/save_load.md) · [建筑](../../src/entity/building_generator/building_generator.md) · [固定步与插值](fixed_step_interpolation.md)
 
 ## 1. 世界目标与约束

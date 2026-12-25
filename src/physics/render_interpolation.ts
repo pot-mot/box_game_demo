@@ -31,6 +31,16 @@ interface PoseHistory {
 const SNAP_DISTANCE = 1.0
 
 const histories = new WeakMap<Object3D, PoseHistory>()
+
+/** 只平移世界系根的两帧历史，不触发传送吸附。 */
+export const shiftRenderHistory = (root: Object3D, dx: number, dz: number): void => {
+    const history = histories.get(root)
+    if (!history) return
+    history.prev.x += dx
+    history.prev.z += dz
+    history.curr.x += dx
+    history.curr.z += dz
+}
 const _qPrev = new Quaternion()
 const _qCurr = new Quaternion()
 
