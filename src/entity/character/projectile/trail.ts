@@ -1,5 +1,5 @@
 import {
-    AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute,
+    AdditiveBlending, BufferGeometry, DoubleSide, BufferAttribute,
     Mesh, MeshBasicMaterial,
 } from 'three'
 import {
@@ -13,6 +13,7 @@ import {
  * 网格由调用方（视觉池）加入 / 移出场景，轨迹自身不持有场景引用。
  */
 export interface ProjectileTrail {
+    readonly shiftOrigin: (dx: number, dz: number) => void
     /** 世界坐标轨迹网格（加入场景后生效；未加入时不显示） */
     readonly mesh: Mesh
     /** 每帧调用：记录当前位置并按点龄消隐 */
@@ -25,7 +26,8 @@ export interface ProjectileTrail {
 export const createProjectileTrail = (color: number): ProjectileTrail => {
     const positions = new Float32Array(TRAIL_POINTS * 2 * 3)
     const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    const attribute = new BufferAttribute(positions, 3)
+    geometry.setAttribute('position', attribute)
 
     const indices: number[] = []
     for (let i = 0; i < TRAIL_POINTS - 1; i++) {
@@ -117,6 +119,13 @@ export const createProjectileTrail = (color: number): ProjectileTrail => {
 
     return {
         mesh,
+        shiftOrigin: (dx, dz) => {
+            for (let i = 0; i < xs.length; i++) {
+                xs[i] += dx
+                zs[i] += dz
+            }
+            geometry.translate(dx, 0, dz)
+        },
         update,
         reset,
         dispose: () => {

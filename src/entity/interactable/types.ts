@@ -180,6 +180,7 @@ export interface InteractableSaveEntry {
 
 /** 交互物实体系统公开接口（注册进 main.ts 的 systems，并作为交互提供者接入 play） */
 export interface InteractableContext extends EntityInfoSource {
+    readonly shiftOrigin: (dx: number, dz: number) => void
     add: (config: InteractableConfig, x: number, y: number, z: number, yawQuarter?: number) => {id: number}
     /** 主动激活（edit 面板 / 触发按钮） */
     activate: (id: number) => boolean

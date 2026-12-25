@@ -28,6 +28,9 @@ import {buildLadderClimbState, setupInteractables} from './entity/interactable/i
 import {createItemModel} from './modes/play/inventory_ui/silhouette.ts'
 import {setupItemEntities} from './entity/item/index.ts'
 import {setupHakoniwa} from './modes/play/hakoniwa.ts'
+import {createSceneOrigin, preparePlaySave} from './modes/play/scene_origin.ts'
+import {convertPlaySave} from './save_load/play_coordinates.ts'
+import {worldPosition} from './world'
 import {updateItemPreview} from './modes/play/inventory_ui/item_view.ts'
 import type {PlaySaveData} from './modes/play/save.ts'
 import {setupCharacterEntities} from './entity/character/physics/world.ts'
@@ -169,6 +172,17 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
 
     characterSystem.registerBoxSpawner(boxSpawner)
 
+    const isPlayLike = mode === 'play' || mode === 'diorama_play'
+    let playMode: PlayModeController | undefined
+    let dioramaPlayMode: DioramaPlayModeController | undefined
+    const activePlayMode = (): PlayModeController | undefined =>
+        mode === 'diorama_play' ? dioramaPlayMode?.getPlayMode() : playMode
+    const worldOrigin = isPlayLike ? createSceneOrigin(shared, camera, {
+        box: boxes, 'fragment/common': fragments, character: characterSystem, area: areas,
+        terrain: terrainSource, building_generator: building, interactable: interactables,
+        item: itemEntities, slope_block: slopeBlocks, diorama: dioramas,
+    }, (dx, dz) => activePlayMode()?.shiftOrigin?.(dx, dz)) : undefined
+
     // --- 从缓存/导入文件加载实体（必须在 mode setup 之前，确保角色存在后再激活 AI）---
     let loadResult: LoadWorldResult | undefined
     /* play 模式的背包 / 传送点等数据存于 modeInfo.play */
@@ -188,15 +202,13 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 }
             }
             clearWorld()
-            loadResult = loadWorldFromData(dataToLoad, systemsByType, allTerrainSources, ownership)
+            const localData = worldOrigin ? preparePlaySave(dataToLoad, worldOrigin) : dataToLoad
+            loadResult = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership)
         }
     }
 
     // --- 模式控制器（编辑/游玩/箱庭游玩/展示/骨骼动画）---
-    const isPlayLike = mode === 'play' || mode === 'diorama_play'
     let editMode: EditModeController | undefined
-    let playMode: PlayModeController | undefined
-    let dioramaPlayMode: DioramaPlayModeController | undefined
     let showcaseMode: ShowcaseModeController | undefined
     let boneEditMode: BoneEditModeController | undefined
     /* 退出当前模式返回启动屏后置位，终止本 RAF 循环，新循环由再次 startGame 启动 */
@@ -217,13 +229,11 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         for (const f of [...fragments.getAll()]) fragments.remove(f.id)
     }
 
-    const activePlayMode = (): PlayModeController | undefined =>
-        mode === 'diorama_play' ? dioramaPlayMode?.getPlayMode() : playMode
     const activeHakoniwa = () =>
         mode === 'diorama_play' ? dioramaPlayMode?.getHakoniwa() : hakoniwa
 
-    /* 导出存档回调（提前声明，供箱庭游玩面板按钮与设置菜单共同复用） */
-    const exportSaveWorld = (): void => {
+    /** 存档点、箱庭面板与手动导出使用同一套世界坐标转换。 */
+    const collectSave = (): SaveData => {
         const cached = loadCachedSaveData()
         const state = collectWorldState(
             systemsByType,
@@ -238,8 +248,12 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         if (isPlayLike && currentHakoniwa !== undefined) {
             state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...currentHakoniwa.getSaveData()}}
         }
-        cacheSaveData(state)
-        saveWorldToFile(state)
+        return worldOrigin ? convertPlaySave(state, worldOrigin.coordinates, 'save', mode === 'diorama_play') : state
+    }
+    const exportSaveWorld = (): void => {
+        const saved = collectSave()
+        cacheSaveData(saved)
+        saveWorldToFile(saved)
     }
 
     if (mode === 'edit') {
@@ -248,7 +262,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             dioramaIdToEntityId: (dioramaId) => dioramas.getAll().find(entity => entity.dioramaId === dioramaId)?.id,
         })
     } else if (mode === 'play') {
-        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
+        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin})
     } else if (mode === 'diorama_play') {
         /* 箱庭游玩默认使用戏剧光照凸显哥特城堡氛围与室内点光源对比 */
         selectLighting(renderer, 'dramatic')
@@ -259,7 +273,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             dioramas,
             characterSystem,
             createPlaySession: () => {
-                const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal})
+                const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin})
                 sessionPlay.registerInteractionProvider(interactables)
                 sessionPlay.registerInteractionProvider(itemEntities)
                 const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera)
@@ -269,6 +283,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                     dispose: () => {
                         sessionHakoniwa.dispose()
                         sessionPlay.dispose?.()
+                        // 预览路径和新蓝图使用原始世界坐标，切回时同步复位整个场景。
+                        worldOrigin?.beforePhysicsStep(camera.position, worldPosition(0, 0, 0))
                     },
                 }
             },
@@ -291,14 +307,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
     const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
     interactables.setHooks({
-        onSavePoint: () => {
-            const state = collectWorldState(systemsByType, allTerrainSources, mode, camera.position, camera.rotation, undefined, ownership)
-            const currentHakoniwa = activeHakoniwa()
-            if (isPlayLike && currentHakoniwa !== undefined) {
-                state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...currentHakoniwa.getSaveData()}}
-            }
-            cacheSaveData(state)
-        },
+        onSavePoint: () => cacheSaveData(collectSave()),
         onOpenChest: (e) => activeHakoniwa()?.openChest(e),
         onTeleport: (e) => activeHakoniwa()?.onTeleport(e),
         hasKey: (keyDefId) => {
@@ -439,7 +448,9 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             cacheSaveData(data)
             /* 载入新世界：连同执行期子弹一起清空，避免旧子弹飞入新世界 */
             clearWorld()
-            const result = loadWorldFromData(data, systemsByType, allTerrainSources, ownership)
+            const localData = worldOrigin && (mode === 'play' || dioramaPlayMode?.getViewMode() === 'play')
+                ? preparePlaySave(data, worldOrigin) : data
+            const result = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership)
             if (mode === 'edit') {
                 if (result.editCameraPos) camera.position.set(result.editCameraPos.x, result.editCameraPos.y, result.editCameraPos.z)
                 if (result.editCameraRot) camera.rotation.set(result.editCameraRot.x, result.editCameraRot.y, result.editCameraRot.z)
@@ -447,7 +458,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 /* 载入的世界取代原有编辑内容：刷新还原基线，使 Reset 回到载入后的世界 */
                 saveSnapshot()
             }
-            if (mode === 'play') {
+            if (isPlayLike) {
                 if (result.playCameraPos) camera.position.set(result.playCameraPos.x, result.playCameraPos.y, result.playCameraPos.z)
                 if (result.playCameraRot) camera.rotation.set(result.playCameraRot.x, result.playCameraRot.y, result.playCameraRot.z)
             }
@@ -549,7 +560,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
 
             /* 展示场景自带跟随相机的网格，主场景网格无需更新 */
             if (mode !== 'showcase') {
-                gridUpdate()
+                gridUpdate(worldOrigin?.coordinates.originOffset)
                 /* 静态建筑不参与物理步进，其分块网格 / 距离卸载 / 近处碰撞体每帧独立更新 */
                 building.updateView(camera, delta)
             }
@@ -586,7 +597,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
 
             if (mode !== 'showcase') {
                 // 双 Pass 渲染（水材质区域折射）
-                areas.updateTime(time)
+                areas.updateTime(time, worldOrigin?.coordinates.originOffset)
                 const waterMeshes: Mesh[] = areas.getRefractionMeshes()
                 updateLighting()
                 renderFrame(waterMeshes)

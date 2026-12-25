@@ -1,4 +1,4 @@
-import {Scene, PerspectiveCamera, PlaneGeometry, ShadowMaterial, ShaderMaterial, Mesh, Color, DoubleSide} from 'three'
+import {Scene, PerspectiveCamera, PlaneGeometry, ShadowMaterial, ShaderMaterial, Mesh, Color, DoubleSide, Vector2} from 'three'
 import {
     GRID_SHADOW, GRID_CELL_SIZE, GRID_RADIUS, GRID_PLANE_SIZE, GRID_COLOR, GRID_CENTER_COLOR, GRID_CENTER_MULTIPLIER, GRID_LINE_HALF_WIDTH,
 } from './constants.ts'
@@ -17,6 +17,7 @@ void main() {
 
 const fragmentShader = `
 uniform float uCellSize;
+uniform vec2 uWorldOrigin;
 uniform float uLineHalfWidth;
 uniform float uCenterWeight;
 uniform float uRadius;
@@ -28,7 +29,7 @@ varying vec2 vLocalPos;
 
 void main() {
     vec2 pos = vWorldPos.xz;
-    vec2 abspos = abs(pos);
+    vec2 abspos = abs(pos + uWorldOrigin);
 
     // --- Grid lines (fixed world-space width + screen-space AA) ---
     vec2 gridFrac = fract(pos / uCellSize);
@@ -58,13 +59,15 @@ void main() {
 }
 `
 
-export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera): () => void => {
+export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera) => {
+    const worldOrigin = new Vector2()
     const geo = new PlaneGeometry(GRID_PLANE_SIZE, GRID_PLANE_SIZE)
     geo.rotateX(-Math.PI / 2)
 
     const mat = new ShaderMaterial({
         uniforms: {
             uCellSize: {value: GRID_CELL_SIZE},
+            uWorldOrigin: {value: worldOrigin},
             uLineHalfWidth: {value: GRID_LINE_HALF_WIDTH},
             uCenterWeight: {value: GRID_CENTER_MULTIPLIER},
             uRadius: {value: GRID_RADIUS},
@@ -85,7 +88,8 @@ export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera): () =
     mesh.add(receiver)
     scene.add(mesh)
 
-    return () => {
+    return (offset?: {readonly x: number; readonly z: number}): void => {
+        worldOrigin.set(offset?.x ?? 0, offset?.z ?? 0)
         mesh.position.x = camera.position.x
         mesh.position.z = camera.position.z
     }

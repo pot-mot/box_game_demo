@@ -1,5 +1,7 @@
 # 交互物子系统（entity/interactable/）
 
+换原点时同步平移基准位置、支撑速度所用的上一步位置及单向门判侧使用的玩家位置，动画进度和相对行程保持不变。
+
 交互物是 `entity/interactable/` 下的独立实体系统（`EntityInfoSource` + `EntityTickHandler`），在 `main.ts` 注册进 `systems` 与 `bodyProviders`，并作为 `InteractionProvider` 接入 play 交互。
 
 ## 约定

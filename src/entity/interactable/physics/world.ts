@@ -477,6 +477,20 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         setHooks,
         update,
         getAll: () => entities,
+        shiftOrigin: (dx, dz) => {
+            for (const e of entities) {
+                e.base.x += dx
+                e.base.z += dz
+            }
+            for (const previous of lastSupportPos.values()) {
+                previous.x += dx
+                previous.z += dz
+            }
+            if (lastActorPos) {
+                lastActorPos.x += dx
+                lastActorPos.z += dz
+            }
+        },
         getById: (id: number) => byId.get(id),
         collectInteractionTargets,
         activateInteraction,

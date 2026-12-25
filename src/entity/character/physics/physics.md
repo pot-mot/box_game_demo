@@ -1,5 +1,7 @@
 # 角色物理（entity/character/physics/）模块约定
 
+`shiftOrigin` 转发到角色状态、AI、输入和攻击执行器。默认地面和无刚体锚点使用绝对坐标，其他支撑体上的锁脚锚点保留局部坐标。梯子入口、出口、过渡端点和受击块中心同步迁移。
+
 ## 约定
 
 - `world.ts` 每物理步：`checkGround` → `stateMachine.update(dt, entity)`（状态直接操作 `entity.body`，如 `setLinvel`）→ 动画 / 朝向 / `syncCollidersFromNodes`；渲染帧 `syncPositions(alpha)` 按滞后一拍插值写 mesh / 外观根。

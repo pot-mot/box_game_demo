@@ -104,6 +104,7 @@ export interface ProjectileSpawn {
 
 /** 弹丸系统对外接口（由 `ranged_executor` 转发为主循环 updater 调用） */
 export interface ProjectileSystem {
+    readonly shiftOrigin: (dx: number, dz: number) => void
     /** 生成一发弹丸（含散布由调用方处理） */
     readonly spawn: (args: ProjectileSpawn) => void
     /** 每帧更新：生命期 / 制导 / 命中 / 引爆 / 特效 */

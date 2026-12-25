@@ -161,11 +161,13 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
         refreshRowText(area)
     }
 
-    const updateTime = (time: number): void => {
+    const updateTime: AreaEntityContext['updateTime'] = (time, offset) => {
         const t = time * 0.001
         for (const area of areas) {
             const mat = area.mesh.material
-            if (mat instanceof ShaderMaterial && mat.uniforms.uTime) mat.uniforms.uTime.value = t
+            if (!(mat instanceof ShaderMaterial)) continue
+            if (mat.uniforms.uTime) mat.uniforms.uTime.value = t
+            mat.uniforms.uWorldOrigin?.value.set(offset?.x ?? 0, offset?.z ?? 0)
         }
     }
 

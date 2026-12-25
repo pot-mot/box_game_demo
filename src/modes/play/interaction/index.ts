@@ -18,6 +18,7 @@ export interface PlayInteractionCharacterSource {
 }
 
 export interface PlayInteractionController {
+    readonly shiftOrigin: (dx: number, dz: number) => void
     /**
      * 每渲染帧一次、物理步进前：捕获交互按下边沿、解析当前目标并更新提示。
      * 边沿在此锁存，避免高刷下「0 物理步」渲染帧被 input 清理而丢输入。
@@ -155,5 +156,9 @@ export const setupPlayInteraction = (
         owners.clear()
     }
 
-    return {sampleInput, fixedUpdate, registerProvider, getCurrentTarget, dispose}
+    const shiftOrigin = (dx: number, dz: number): void => {
+        if (interactLatched) interactLatched = {...interactLatched, x: interactLatched.x + dx, z: interactLatched.z + dz}
+        if (currentTarget) currentTarget = {...currentTarget, x: currentTarget.x + dx, z: currentTarget.z + dz}
+    }
+    return {sampleInput, fixedUpdate, registerProvider, getCurrentTarget, dispose, shiftOrigin}
 }

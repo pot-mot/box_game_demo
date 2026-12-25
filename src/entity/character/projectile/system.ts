@@ -680,5 +680,17 @@ export const createProjectileSystem = (
         clear,
         count: () => active.length,
         effectCount: () => effects.activeCount(),
+        shiftOrigin: (dx, dz) => {
+            for (const p of active) {
+                p.prevX += dx
+                p.prevZ += dz
+                if (p.visual) {
+                    p.visual.group.position.x += dx
+                    p.visual.group.position.z += dz
+                    p.visual.trail?.shiftOrigin(dx, dz)
+                }
+            }
+            effects.shiftOrigin(dx, dz)
+        },
     }
 }

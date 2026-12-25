@@ -112,6 +112,7 @@ const createSlot = (): EffectSlot => {
 
 /** 命中 / 爆炸特效池 */
 export interface ImpactEffects {
+    readonly shiftOrigin: (dx: number, dz: number) => void
     /** 范围伤害爆炸：火光 / 碎片 / 魔法爆散 */
     readonly explode: (x: number, y: number, z: number, radius: number, style: ExplosionStyle, color: number) => void
     /** 非范围命中闪光 */
@@ -321,6 +322,12 @@ export const createImpactEffects = (scene: Scene): ImpactEffects => {
         update,
         clear,
         activeCount: () => activeCount,
+        shiftOrigin: (dx, dz) => {
+            for (const slot of active) {
+                slot.root.position.x += dx
+                slot.root.position.z += dz
+            }
+        },
         dispose: () => {
             for (const slot of active) {
                 removeSceneGlow(scene, slot.root)

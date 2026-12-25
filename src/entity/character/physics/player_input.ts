@@ -235,6 +235,11 @@ export const createPlayerInput = (
     const moveZ = (): number => playerDz
 
     return {
+        shiftOrigin: (dx: number, dz: number): void => {
+            if (!playerInteractPending) return
+            playerInteractTargetX += dx
+            playerInteractTargetZ += dz
+        },
         setPlayerMove, setPlayerAttack, beginPlayerAttackHold, endPlayerAttackHold, cancelPlayerAttackHold,
         setPlayerInteract, getPlayerCharacter, applyInput, finishStep, moveX, moveZ,
     }

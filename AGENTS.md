@@ -104,6 +104,8 @@
 
 ## 高危红线（跨模块，必须遵守）
 
+- **浮动原点** — 游玩与箱庭游玩共用 `src/modes/play/scene_origin.ts` 装配。新增绝对坐标根、逻辑位置缓存或入档位置时，必须同步检查换原点和存档往返。子节点、局部锚点、速度与方向不得重复平移。存档只使用世界坐标。
+
 这些规则漏了会引发跨模块、难定位的故障，故始终在场；细节见对应模块文档。
 
 - **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图，双手持握继续离线烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。编辑器节点 IK 和生产任务分离。见 [贴地设计](docs/design/character_grounding.md)。
@@ -206,7 +208,7 @@ src/
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |
 | AI 行为原点策略（设计记录，已实现） | [`docs/design/ai_origin_strategy.md`](docs/design/ai_origin_strategy.md) | 调整原点策略 / 追击半径设计前 |
 | 世界坐标 | [`src/world/world.md`](src/world/world.md) | 世界、分片与运行时位置转换，换原点统一入口 |
-| 无限箱庭世界（设计记录，第一阶段实施中） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 世界分包、浮动原点、共享边界、分片事务与流式加载设计 |
+| 无限箱庭世界（设计记录，第一阶段已实现） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 世界分包、浮动原点、共享边界、分片事务与流式加载设计 |
 | 箱庭重构 + 生成对齐（设计记录，阶段 A-D 已实现基础版） | [`docs/design/diorama.md`](docs/design/diorama.md) | 箱庭架构决策 / 后续扩展前 |
 | 姿态处理 | [`src/entity/character/pose_processing/pose_processing.md`](src/entity/character/pose_processing/pose_processing.md) | 支撑意图、关节求解、锁脚、视觉分级 |
 | 角色贴地、运行时 IK 与非人形碰撞（实施中） | [`docs/design/character_grounding.md`](docs/design/character_grounding.md) | 调整姿态分层、支撑肢体、碰撞布局与运行时 IK 规范前 |

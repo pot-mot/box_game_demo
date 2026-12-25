@@ -12,6 +12,8 @@ const RANGED_WEAPON_PRESETS: Record<string, RangedWeaponConfig> = Object.fromEnt
 )
 import {SHIELD_BLOCK_MEDIUM} from '../../../character/weapon/constants.ts'
 import {createProjectileSystem} from './system.ts'
+import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
+import {shiftPhysicsOrigin} from '../../../physics/shift_origin.ts'
 
 /**
  * 弹丸系统：对象池复用 / 重力缩放 / 生成与回收。
@@ -53,6 +55,30 @@ const dropAfterHalfSecond = (gravityScale: number): number => {
 describe('弹丸系统', () => {
     beforeAll(async () => {
         await initRapier()
+    })
+
+    it('飞行时平移原点不会沿旧坐标到新坐标的假轨迹命中墙壁', () => {
+        const hw = createHarnessWorld()
+        const scene = new Scene()
+        const system = createProjectileSystem(hw.shared, scene)
+        try {
+            const owner = makeChar(hw, 1, 0, 5, 0)
+            makeStaticBox(hw, 512, 5, 0, 1, 4, 8)
+            system.spawn({owner, direction: {x: 0, y: 0, z: 1}, weapon: weaponWith(0), throwAngle: 0})
+            const step = createFixedStepStepper(hw.shared, [])
+            step(DT, 0)
+            system.update(DT, [owner])
+            shiftPhysicsOrigin(hw.shared.world, -1024, 0)
+            system.shiftOrigin(-1024, 0)
+            step(DT, DT)
+            system.update(DT, [owner])
+            expect(system.count()).toBe(1)
+            expect(enabledSensorBodies(hw.shared)[0].translation().x).toBeCloseTo(-1024)
+        } finally {
+            system.clear()
+            hw.shared.eventQueue.free()
+            hw.shared.world.free()
+        }
     })
 
     it('生成一发弹丸（启用 sensor 刚体 + 场景视觉），平射沿方向飞行', () => {

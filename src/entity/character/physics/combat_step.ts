@@ -182,5 +182,6 @@ export const createCombatStep = (
     return {
         setOnMeleeImpact, registerWorldDamageTargets, clearBullets, advanceTime, tickTimers, applyRollDamage,
         updateAttack, endAttack, updateBullets, onAttackEvent,
+        shiftOrigin: rangedExecutor.shiftOrigin,
     }
 }

@@ -90,6 +90,7 @@ export interface PlayerControlOptions {
  * - `update(dt)`：相机跟随 / 环绕 / 锁定 / 聚焦，应在角色同步后调用。
  */
 export interface PlayerControl extends FocusController {
+    shiftOrigin: (dx: number, dz: number) => void
     /** 返回当前偏航角（供外部计算移动 / 朝向基准） */
     readonly getYaw: () => number
     /** 读取移动输入并写入角色（每帧、角色状态机更新前调用） */
@@ -538,7 +539,17 @@ export const createPlayerControl = (
         camera.lookAt(lookPoint)
     }
 
-    return {focusTo, isFocused, getYaw: () => yaw, move: readMove, update}
+    const shiftOrigin = (dx: number, dz: number): void => {
+        followTarget.x += dx
+        followTarget.z += dz
+        lastAimPoint.x += dx
+        lastAimPoint.z += dz
+        if (focusPoint) {
+            focusPoint.x += dx
+            focusPoint.z += dz
+        }
+    }
+    return {focusTo, isFocused, getYaw: () => yaw, move: readMove, update, shiftOrigin}
 }
 
 /** 归一化角度到 (-π, π] */

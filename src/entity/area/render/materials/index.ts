@@ -39,6 +39,7 @@ uniform vec3 uColorShallow;
 uniform float uOpacity;
 uniform float uSizeY;
 uniform vec2 uViewportSize;
+uniform vec2 uWorldOrigin;
 uniform sampler2D uRefractionTex;
 uniform vec3 uEnvTopColor;
 uniform vec3 uEnvBottomColor;
@@ -66,7 +67,7 @@ void main() {
     float height = 0.0;
     vec2 gradXZ = vec2(0.0);
     for (int i = 0; i < 8; i++) {
-        float phase = dot(waveDirs[i], vWorldPos.xz) * waveFreqs[i] + uTime * waveSpeeds[i];
+        float phase = dot(waveDirs[i], vWorldPos.xz + uWorldOrigin) * waveFreqs[i] + uTime * waveSpeeds[i];
         float s = sin(phase);
         float c = cos(phase);
         height += waveAmps[i] * s;
@@ -146,6 +147,7 @@ const createWaterMaterial = (shape: AreaShape): ShaderMaterial => new ShaderMate
         uOpacity: {value: WATER_OPACITY},
         uSizeY: {value: shapeHeightOf(shape)},
         uViewportSize: {value: new Vector2(1024, 768)},
+        uWorldOrigin: {value: new Vector2()},
         uRefractionTex: {value: null},
         uEnvTopColor: {value: new Color(ENV_TOP_COLOR)},
         uEnvBottomColor: {value: new Color(ENV_BOTTOM_COLOR)},

@@ -50,7 +50,7 @@ export interface AreaEntityContext extends EntityInfoSource {
     updateConfig: (id: number, partial: Partial<AreaConfig>) => void
     setPosition: (id: number, pos: XYZ) => void
     setTransform: (id: number, pos: XYZ, rotDeg: XYZ) => void
-    updateTime: (time: number) => void
+    updateTime: (time: number, offset?: {readonly x: number; readonly z: number}) => void
     /** 仅水材质网格（供折射双 Pass 渲染） */
     getRefractionMeshes: () => Mesh[]
     preSync?: (dt: number, time: number) => void

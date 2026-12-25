@@ -22,6 +22,7 @@ import type {WorldDamageTargetProvider} from '../../../character/combat/world_ta
 import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 import {createCharacterPanel} from '../ui/panel.ts'
 import {createCharacterRegistry} from './character_registry.ts'
+import {shiftCharacterOrigin} from './shift_origin.ts'
 import {createGroundContact} from './ground_contact.ts'
 import {createColliderSync} from './collider_sync.ts'
 import {createPlayerInput} from './player_input.ts'
@@ -150,6 +151,7 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     stopPlayerLadderClimb: () => void
     /** 清除执行期产生的全部子弹（子弹是战斗期临时对象、不进存档，世界还原/载入时必须显式清理） */
     clearBullets: () => void
+    shiftOrigin: (dx: number, dz: number) => void
 }
 
 export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): CharacterEntitySystem => {
@@ -356,6 +358,15 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         startPlayerLadderClimb,
         stopPlayerLadderClimb,
         clearBullets: attacks.clearBullets,
+        shiftOrigin: (dx, dz) => {
+            for (const entity of characters) {
+                const id = entity.state.identity.id
+                shiftCharacterOrigin(entity, aiMap.get(id), shared.groundBody.handle, dx, dz)
+                registry.weaponTrails.get(id)?.shiftOrigin(dx, dz)
+            }
+            player.shiftOrigin(dx, dz)
+            attacks.shiftOrigin(dx, dz)
+        },
     }
 
     return {

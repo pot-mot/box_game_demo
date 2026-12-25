@@ -43,6 +43,7 @@ export const createRangedExecutor = (
     updateBullets: (dt: number, allCharacters: readonly CharacterEntity[]) => void
     getBulletCount: () => number
     clear: () => void
+    shiftOrigin: (dx: number, dz: number) => void
 } => {
     const projectiles = createProjectileSystem(shared, scene, getWorldTargets, getShieldOwner)
     const firedThisAttack = new Set<number>()
@@ -130,5 +131,6 @@ export const createRangedExecutor = (
         updateBullets: (dt, allCharacters) => { projectiles.update(dt, allCharacters) },
         getBulletCount: () => projectiles.count(),
         clear: () => { projectiles.clear() },
+        shiftOrigin: projectiles.shiftOrigin,
     }
 }

@@ -28,6 +28,7 @@ import type {PlayWorldOrigin} from './world_origin.ts'
 export interface PlayModeController {
     /** 平台与乘客位置确定后、物理步进之前的换原点安全点。 */
     readonly beforePhysicsStep?: () => void
+    readonly shiftOrigin?: (dx: number, dz: number) => void
     /** 每渲染帧一次、物理步进前：采样输入并写入角色 */
     sampleInput: () => void
     /** 每物理步：交互计时等游戏逻辑（状态机 / 动画由角色系统自身按步推进） */
@@ -145,6 +146,10 @@ export const setupPlayPlayer = (
 
     return {
         orbit: playerControl,
+        shiftOrigin: (dx, dz) => {
+            playerControl.shiftOrigin(dx, dz)
+            interaction.shiftOrigin(dx, dz)
+        },
         sampleInput,
         fixedUpdate,
         renderUpdate,
@@ -155,7 +160,7 @@ export const setupPlayPlayer = (
 export const setupPlayMode = (
     scene: Scene,
     camera: PerspectiveCamera,
-    renderer: WebGLRenderer,
+    renderer: Pick<WebGLRenderer, 'domElement'>,
     shared: SharedWorld,
     _terrainSources: TerrainContext[],
     characterSystem: CharacterEntitySystem,
@@ -257,7 +262,8 @@ export const setupPlayMode = (
                     })
                 }
 
-                const pos = characterSystem.getPlayerRenderPosition()
+                const local = characterSystem.getPlayerRenderPosition() ?? player.mesh.position
+                const pos = origin?.coordinates.toWorld({space: 'runtime', x: local.x, y: local.y, z: local.z}) ?? local
                 camera.getWorldDirection(cameraDir)
                 const cameraYawDeg = (MathUtils.radToDeg(Math.atan2(cameraDir.x, cameraDir.z)) + 360) % 360
                 const cameraPitchDeg = MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, cameraDir.y))))
@@ -269,9 +275,9 @@ export const setupPlayMode = (
                     skillTimers,
                     weaponLabel: weaponDisplayName(player.state.combat.weapon),
                     attackModuleLabel: translate(player.state.combat.attackModules.get(player.state.combat.attackModule)?.def.nameKey ?? 'character.idle'),
-                    positionX: pos?.x ?? player.mesh.position.x,
-                    positionY: pos?.y ?? player.mesh.position.y,
-                    positionZ: pos?.z ?? player.mesh.position.z,
+                    positionX: pos.x,
+                    positionY: pos.y,
+                    positionZ: pos.z,
                     facingDeg: characterSystem.getFacing(player.state.identity.id),
                     cameraYawDeg,
                     cameraPitchDeg,
@@ -305,7 +311,7 @@ export const setupPlayMode = (
     const focus = new Vector3()
     const beforePhysicsStep = origin && (() => {
         const player = characterSystem.getPlayerCharacter()
-        if (player) origin.beforePhysicsStep(player.body.translation(focus))
+        origin.beforePhysicsStep(player ? player.body.translation(focus) : camera.position)
     })
     return {...controller, beforePhysicsStep, renderUpdate, dispose}
 }

@@ -1,6 +1,6 @@
 # 无限箱庭世界与分片存档设计方案
 
-> 状态：设计记录，第一阶段实施中。已建立[世界坐标服务](../../src/world/world.md)、游玩固定步可选入口与[箱庭性能基线](diorama_performance_baseline.md)。原单地图会话未启用自动换原点。其余内容描述目标行为。
+> 状态：设计记录，第一阶段已实现。普通游玩与箱庭游玩均启用[浮动原点](../../src/world/world.md)，已记录[箱庭性能基线](diorama_performance_baseline.md)。第二阶段起的规划、分片、流式加载和演化仍为目标设计。
 > 关联文档：[箱庭](diorama.md) · [城堡配方](stormveil_diorama.md) · [存档](../../src/save_load/save_load.md) · [建筑](../../src/entity/building_generator/building_generator.md) · [固定步与插值](fixed_step_interpolation.md)
 
 ## 1. 世界目标与约束
@@ -196,6 +196,8 @@ interface RegionSimulationState {
 - 数据驻留、并发任务、主线程挂载、每步逻辑和写回队列分别设预算。积压时先停止低优先级预取，不能丢弃未提交变化。远景高度数据仅用于视觉，物理地形沿用 trimesh。
 
 ## 8. 实施顺序与验收
+
+第一阶段回归入口为 `src/world/coordinates/coordinates.test.ts`、`src/modes/play/world_origin.test.ts`、`src/test_integration/play_origin.test.ts` 和 `src/entity/character/projectile/system.test.ts`。覆盖旧原点下拆分的数据延迟挂载、真实飞行越界、平台接触与插值、远距存读档、城堡整体往返、射线与弹丸扫掠。Worker 尚未引入，延迟挂载使用分片局部坐标模拟。
 
 | 阶段 | 交付 | 最低验收场景 |
 |---|---|---|

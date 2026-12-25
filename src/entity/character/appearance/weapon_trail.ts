@@ -1,5 +1,5 @@
 import {
-    BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial,
+    BufferGeometry, BufferAttribute, Mesh, MeshBasicMaterial,
     AdditiveBlending, DoubleSide, type Scene, type Vector3,
 } from 'three'
 
@@ -22,6 +22,7 @@ const TRAIL_MAX_OPACITY = 0.5
 const TRAIL_MIN_POINTS = 2
 
 export interface WeaponTrail {
+    readonly shiftOrigin: (dx: number, dz: number) => void
     /** 每帧调用：active 时记录刀尖世界坐标并显示拖尾，非 active 时随点龄衰减消隐 */
     update: (dt: number, tipWorld: Vector3, active: boolean) => void
     /**
@@ -40,7 +41,7 @@ export interface WeaponTrail {
 export const createWeaponTrail = (scene: Scene): WeaponTrail => {
     const positions = new Float32Array(TRAIL_POINTS * 2 * 3)
     const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('position', new BufferAttribute(positions, 3))
 
     const indices: number[] = []
     for (let i = 0; i < TRAIL_POINTS - 1; i++) {
@@ -143,5 +144,12 @@ export const createWeaponTrail = (scene: Scene): WeaponTrail => {
         material.dispose()
     }
 
-    return {update, setOpacityScale, dispose}
+    const shiftOrigin = (dx: number, dz: number): void => {
+        for (let i = 0; i < xs.length; i++) {
+            xs[i] += dx
+            zs[i] += dz
+        }
+        if (xs.length > 0) geometry.translate(dx, 0, dz)
+    }
+    return {update, setOpacityScale, dispose, shiftOrigin}
 }
