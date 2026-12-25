@@ -146,8 +146,7 @@ export const loadWorldFromData = (
             }
             case 'terrain': {
                 if (terrain) {
-                    const e = terrain.add(entity.config, x, y, z, quat)
-                    if (e && entity.heights !== undefined) terrain.setHeights(e.id, entity.heights)
+                    const e = terrain.add(entity.config, x, y, z, quat, entity.heights)
                     if (e && entity.owner !== undefined) {
                         ownership?.set({type: 'terrain', runtimeId: e.id}, entity.owner)
                     }

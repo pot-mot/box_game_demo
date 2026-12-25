@@ -38,6 +38,10 @@ for (const file of sourceFiles) {
         }
         if (!spec.startsWith('.')) continue
         const target = toPosix(relative(root, normalize(join(dirname(file), spec))))
+        if (fileRel.startsWith('src/save_load/') && /^src\/world(\/|$)/.test(target)
+            && !/\b(?:import|export)\s+type\s+[^;'"]*$/.test(text.slice(0, match.index))) {
+            violations.add(`save_load->world-value:${fileRel}`)
+        }
         if (fileRel.startsWith('src/world/') && !/^src\/(world|types)(\/|$)/.test(target)) {
             violations.add(`world->runtime:${fileRel}`)
         }

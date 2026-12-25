@@ -2,6 +2,14 @@
 
 入口：启动屏第二个按钮「游玩模式」（`src/modes/startup_screen.ts`）；与其它模式共享主页渲染器与单 RAF 循环，由 `main.ts` 调用 `setupPlayMode(...)`（`src/modes/play/index.ts`），返回 `sampleInput` / `fixedUpdate` / `renderUpdate` 接入固定步调度。
 
+## 分片内容装配
+
+`region_content.ts` 提供第二阶段的数据接口。传入世界坐标下的显式生成结果，保留单地图原有读写入口。
+
+- `planDioramaNode` 将箱庭根及出口转换为规划节点，调用方提供实际水平范围。用 `indexGeneratedEntities` 从首次生成的位置、类型和归属提取稳定键。移动后沿用原键；同类同位置且归属相同的实例应由生成端显式提供不同的出生键。玩家与全局进度由调用方单独管理。
+- `freezeGeneratedWorld` 将建筑按旋转后的体素中心裁切，保留原调色板、道具和局部块键。地形采样按变换后的位置分区。跨区对象的完整定义只放在锚点区，其他区按编号引用。额外的静态对象范围通过 `GeneratedEntity.bounds` 提供。
+- `splitGeneratedEntities` 可单独为扩展批次生成记录。用 `readRegionContent` 读取当前区与被引用的定义，或用 `restoreGeneratedWorld` 将全部分片恢复为显式实体列表，接入现有读档器。差量里的世界演化记录由世界层保留，不写入旧单地图格式。
+
 ## 约定
 
 - 普通游玩与箱庭游玩由 `createSceneOrigin` 装配每个世界独立的 `worldOrigin`。平台和乘客移动后、Rapier 步进前取玩家刚体位置，无玩家时用自由相机。渲染根按父子关系去重，角色和交互物通过系统端口迁移内部状态。地图、传送和交互距离在同一运行时坐标系中计算，调试 HUD 显示世界位置。编辑和展示模式不启用。

@@ -26,7 +26,8 @@ import {collectWorldState} from '../save_load/serialize.ts'
 import {loadWorldFromData} from '../save_load/deserialize.ts'
 import {convertPlaySave} from '../save_load/play_coordinates.ts'
 import {createSceneOrigin, preparePlaySave} from '../modes/play/scene_origin.ts'
-import {worldPosition} from '../world'
+import {planWorld, worldPosition} from '../world'
+import {freezeGeneratedWorld, indexGeneratedEntities, planDioramaNode, restoreGeneratedWorld} from '../modes/play/region_content.ts'
 import {createCharacterSupportState} from '../character/state/support.ts'
 import {setupPlayMode} from '../modes/play'
 import {createInputRegistry} from '../input/registry.ts'
@@ -187,6 +188,34 @@ it('休眠箱体、共享碰撞记录和掉落物只平移一次，换原点后�
     const stored = save('play').entities.find(e => e.type === 'box')
     expect(stored?.destructible?.collisionHistory?.[0].contactPoint).toEqual([2048, 4, 0])
     expect(record.contactPoint).toEqual([0, 4, 0])
+})
+
+it('真实箱庭跨四区固化，未探索片段独立保留，恢复时无需重新生成箱庭', async () => {
+    const first = setup()
+    first.sources.diorama.add(createStormveilBlueprint(42, STORMVEIL_SIZE_BOUNDS.min), -32, 0, -32)
+    const data = first.save('diorama_play')
+    const root = data.entities.find(e => e.type === 'diorama')!
+    const node = planDioramaNode(root, {minX: -128, minZ: -128, maxX: 128, maxZ: 128})
+    const plan = planWorld({worldId: 'castle', seed: 42, regionSize: 256, heightAt: () => 0,
+        startNodeId: root.dioramaId, nodes: [node], connections: []})
+    const entries = indexGeneratedEntities(data.entities)
+    expect(indexGeneratedEntities([...data.entities].reverse()).map(e => e.id)).toEqual(entries.map(e => e.id))
+    const frozen = await freezeGeneratedWorld(plan, 'v1', entries, new Set(['0,0']))
+    expect(frozen.regions).toHaveLength(4)
+    expect(frozen.regions.filter(r => r.metadata.explored)).toHaveLength(1)
+    for (const region of frozen.regions) {
+        expect(region.metadata.directory.some(d => d.kind === 'voxel')).toBe(true)
+        expect(region.metadata.directory.some(d => d.kind === 'terrain')).toBe(true)
+    }
+    const restored = await restoreGeneratedWorld(structuredClone(frozen))
+    const terrain = restored.entities.find(e => e.type === 'terrain')!
+    terrain.config.generatorId = 'removed-generator'
+    const second = setup()
+    loadWorldFromData(restored, second.systems, [second.sources.terrain], second.ownership)
+    expect(second.sources.diorama.getAll()).toHaveLength(1)
+    expect(second.sources.building_generator.getAll()[0].chunks).toEqual(first.sources.building_generator.getAll()[0].chunks)
+    expect(second.sources.terrain.getAll()[0].heights).toEqual(first.sources.terrain.getAll()[0].heights)
+    expect(second.sources.character.getAll()).toHaveLength(first.sources.character.getAll().length)
 })
 
 it('箱庭游玩整座城堡往返换原点，基础布局和两种相机存档保持不变', () => {

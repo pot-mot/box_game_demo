@@ -6,6 +6,8 @@
 
 ## 约定
 
+- `region_codec.ts` 提供独立的 gzip + Base64 分块编码端口，解压按目录长度限流。分片容器版本与单地图存档版本分开。当前未切换手动保存与存档点的文件格式。
+
 - `saved_files.test.ts` 默认检查 `fixtures/` 中的固定样本，保留旧版样本以验证缺省字段。运行 `pnpm vitest run src/save_load/saved_files.test.ts --mode local-saves` 可单独检查本机 `saved/*.json`，仍要求存档版本不高于当前版本、无跳过实体、角色装备分层。
 
 - 改存档结构必须同步 `types.ts`、`validation.ts`（缺失时安全回退默认，不得抛错）与 `serialize.ts`。

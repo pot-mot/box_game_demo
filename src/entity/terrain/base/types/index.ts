@@ -39,7 +39,10 @@ export interface TerrainHeightQuery {
 }
 
 export interface TerrainContext extends EntityInfoSource, TerrainHeightQuery {
-    add: (config: BaseTerrainConfig, x: number, y: number, z: number, quat?: {x: number; y: number; z: number; w: number}) => BaseTerrainEntity
+    add: (
+        config: BaseTerrainConfig, x: number, y: number, z: number,
+        quat?: {x: number; y: number; z: number; w: number}, savedHeights?: readonly (readonly number[])[],
+    ) => BaseTerrainEntity
     getSelected: () => BaseTerrainEntity | undefined
     getAll: () => BaseTerrainEntity[]
     getEntityList: () => BaseTerrainEntity[]

@@ -103,12 +103,17 @@ export const createTerrainContextImpl = (
 
     // ── CRUD ──
 
-    const add = (config: BaseTerrainConfig, x: number, y: number, z: number, quat?: {x: number; y: number; z: number; w: number}): BaseTerrainEntity => {
+    const generatorFor = (id: string) => Object.hasOwn(options.generators, id)
+        ? options.generators[id] : options.generators[DEFAULT_TERRAIN_CONFIG.generatorId]
+
+    const add: TerrainContext['add'] = (config, x, y, z, quat, savedHeights) => {
         const id = nextId++
-        const generator = options.generators[config.generatorId]
-        const heights = generator.generate(config.gridSize, config.cellSize, config.minHeight, config.maxHeight)
         const gs = config.gridSize
         const cs = config.cellSize
+        // 已固化高度直接建立网格与碰撞，避免临时生成的地形错误抬升其他物体。
+        const heights = savedHeights?.length === gs && savedHeights.every(row => row.length === gs && row.every(Number.isFinite))
+            ? savedHeights.map(row => [...row])
+            : generatorFor(config.generatorId).generate(gs, cs, config.minHeight, config.maxHeight)
 
         const {mesh, edges} = createTerrainMesh(heights, config)
         mesh.position.set(x, y, z)
@@ -172,7 +177,7 @@ export const createTerrainContextImpl = (
         const cfg: BaseTerrainConfig = {...t.config, ...partial}
         if (cfg.minHeight > cfg.maxHeight) [cfg.minHeight, cfg.maxHeight] = [cfg.maxHeight, cfg.minHeight]
         t.config = cfg
-        const gen = options.generators[cfg.generatorId]
+        const gen = generatorFor(cfg.generatorId)
         t.heights = gen.generate(cfg.gridSize, cfg.cellSize, cfg.minHeight, cfg.maxHeight)
         rebuildShape(t)
         liftBoxesOnTerrain(t, getDynamicBodies)
