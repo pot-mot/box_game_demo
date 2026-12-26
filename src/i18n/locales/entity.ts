@@ -46,7 +46,14 @@ export type EntityLocale = {
     'entity.state.jumping': string
     'entity.state.falling': string
     'entity.state.flying': string
+    'entity.state.fast_flying': string
     'entity.state.swimming': string
+    'entity.state.fast_swimming': string
+    'entity.state.ascending': string
+    'entity.state.fast_ascending': string
+    'entity.state.descending': string
+    'entity.state.fast_descending': string
+    'entity.state.swim_jumping': string
     'entity.state.floating': string
     'entity.state.ladder_mount': string
     'entity.state.ladder_climb': string
@@ -283,7 +290,14 @@ export const entityZh: EntityLocale = {
     'entity.state.jumping': '跳跃',
     'entity.state.falling': '下落',
     'entity.state.flying': '飞行',
+    'entity.state.fast_flying': '加速飞行',
     'entity.state.swimming': '游泳',
+    'entity.state.fast_swimming': '加速游泳',
+    'entity.state.ascending': '上浮',
+    'entity.state.fast_ascending': '加速上浮',
+    'entity.state.descending': '下潜',
+    'entity.state.fast_descending': '加速下潜',
+    'entity.state.swim_jumping': '蹬水跳跃',
     'entity.state.floating': '漂浮',
     'entity.state.ladder_mount': '上梯子',
     'entity.state.ladder_climb': '爬梯子',
@@ -520,7 +534,14 @@ export const entityEn: EntityLocale = {
     'entity.state.jumping': 'Jump',
     'entity.state.falling': 'Fall',
     'entity.state.flying': 'Fly',
+    'entity.state.fast_flying': 'Fast flight',
     'entity.state.swimming': 'Swim',
+    'entity.state.fast_swimming': 'Fast swim',
+    'entity.state.ascending': 'Ascend',
+    'entity.state.fast_ascending': 'Fast ascent',
+    'entity.state.descending': 'Dive',
+    'entity.state.fast_descending': 'Fast dive',
+    'entity.state.swim_jumping': 'Water jump',
     'entity.state.floating': 'Float',
     'entity.state.ladder_mount': 'Mount Ladder',
     'entity.state.ladder_climb': 'Climb Ladder',

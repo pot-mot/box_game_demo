@@ -16,7 +16,7 @@
 | id | 文件 | 职责与契约 |
 |---|---|---|
 | `actions` | `modules/actions.ts` | 按 Tab 展示人 / 龙 / 马 / 狼攻击模组（清单见 `SHOWCASE_ROSTER`，数据取自 `weaponAttacksOf` / `orderedSegments` 含空中段 `air`）。连段循环演示（重击段前按 `chargeFullTime` 或 `CHARGE_HOLD_DURATION` 蓄力前置），远程 / 吐息在 `release` 生成无伤害视觉弹丸；近战与弹丸调试箱随「攻击箱」开关显隐。间距取 `showcaseFormSpacingOf`（龙 ×1.5），远程 / 盾牌 / 空手行用 `RANGED_SPACING`。 |
-| `appearance` | `modules/appearance.ts` | 按 Tab 展示人（四族 × 原貌 / 6 套装共 28 角色，`HUMANOID_FORMATIONS`）及龙 / 马 / 狼（护甲套装 / 逐槽位肢体材质替换 / 全部武器，`CREATURE_EQUIPMENT_SHOWCASE_TABS`）。面板统一切换全部非攻击基础动作，原地展示；仅竖直体形在游泳时应用俯卧根姿态。 |
+| `appearance` | `modules/appearance.ts` | 按 Tab 展示人（四族 × 原貌 / 6 套装共 28 角色，`HUMANOID_FORMATIONS`）及龙 / 马 / 狼（护甲套装 / 逐槽位肢体材质替换 / 全部武器，`CREATURE_EQUIPMENT_SHOWCASE_TABS`）。面板统一切换全部非攻击基础动作，原地展示；仅竖直体形在普通和加速水平游泳时应用俯卧根姿态，升降和蹬水保持直立。 |
 | `ai_terrain` | `modules/ai_terrain.ts` | 自建 `SharedWorld`（FBM 地形 + 中央低墙 + 多阵营 AI 混合近战/远程/策略），经 `createFixedStepStepper` 推进。左上复用 `EntitySidebar.vue`，支持点击聚焦与跟随、只读角色详情及阵营/人数范围重开（校验容量后替换角色与弹丸）。 |
 | `grounding` | `modules/grounding.ts` | 复用生产角色世界与固定步进器，在独立斜面上切换四体形、坡度及往返行走。青线显示肢体链，黄线显示末端法线与局部锚点偏差；`GroundingHud.vue` 预览调整支撑比例与相位（与生产采样器共用曲线），仅本次预览生效。 |
 | `terrain` | `modules/terrain.ts` | 复用 `setupTerrain` + `setupBuildingGenerator` 展示 FBM 地形、建筑配方（`BUILDING_RECIPE_IDS`）与预制体包（`PREFAB_PACKS`）。支持 `single`（立即生成附带吸附装饰 / 逐块回放 / Socket 与锚点线框）与 `gallery`（全景陈列预制模块、15 种表面材质块与装饰道具）。 |

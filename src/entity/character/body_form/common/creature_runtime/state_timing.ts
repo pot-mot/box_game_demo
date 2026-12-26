@@ -3,8 +3,8 @@ import {FLINCH_DURATION} from '../../../../../character/combat/attack_phases.ts'
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
 import {DEFAULT_GET_UP_DURATION, DEFAULT_KNOCKDOWN_DURATION, DYING_DURATION} from '../../../../../character/combat/constants.ts'
 import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
-import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../../../character/state_machine/constants.ts'
-import {BLOCKING_POSE_PERIOD, GUARD_BROKEN_POSE_DURATION} from '../../../appearance/constants.ts'
+import {SWIM_BOOST_MULTIPLIER, LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../../../character/state_machine/constants.ts'
+import {FAST_FLIGHT_FREQUENCY_SCALE, SWIM_KICK_CLIP_DURATION, BLOCKING_POSE_PERIOD, GUARD_BROKEN_POSE_DURATION} from '../../../appearance/constants.ts'
 
 /** 生物体形自带视觉时长的状态（其余状态与玩法时长一致） */
 export interface CreatureVisualTiming {
@@ -26,7 +26,14 @@ export const creatureStateMeta = (visual: CreatureVisualTiming): Readonly<Record
     jumping: {duration: visual.jumping, loop: false},
     falling: {duration: visual.falling, loop: true},
     flying: {duration: visual.flying, loop: true},
+    fast_flying: {duration: visual.flying / FAST_FLIGHT_FREQUENCY_SCALE, loop: true},
     swimming: {duration: visual.swimming, loop: true},
+    fast_swimming: {duration: visual.swimming, loop: true},
+    ascending: {duration: visual.swimming, loop: true},
+    fast_ascending: {duration: visual.swimming / SWIM_BOOST_MULTIPLIER, loop: true},
+    descending: {duration: visual.swimming, loop: true},
+    fast_descending: {duration: visual.swimming / SWIM_BOOST_MULTIPLIER, loop: true},
+    swim_jumping: {duration: SWIM_KICK_CLIP_DURATION, loop: false},
     floating: {duration: visual.floating, loop: true},
     ladder_mount: {duration: LADDER_MOUNT_DURATION, loop: false},
     ladder_climb: {duration: 1.0, loop: true},

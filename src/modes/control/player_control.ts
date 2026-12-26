@@ -368,16 +368,14 @@ export const createPlayerControl = (
         const rightZ = -Math.sin(yaw)
         let dx = 0
         let dz = 0
-        /** 前后输入（前 +1 / 后 -1）：用于把镜头俯仰分量折算为游泳上浮 / 下潜意图 */
+        /** 前后输入（前 +1 / 后 -1）：供水平镜头对齐使用 */
         let fwdInput = 0
         if (input.isActionActive('move_forward')) { dx += fwdX; dz += fwdZ; fwdInput += 1 }
         if (input.isActionActive('move_backward')) { dx -= fwdX; dz -= fwdZ; fwdInput -= 1 }
         if (input.isActionActive('move_left')) { dx -= rightX; dz -= rightZ }
         if (input.isActionActive('move_right')) { dx += rightX; dz += rightZ }
-        /* 镜头前向的垂直分量 = -sin(pitch)：抬头（pitch<0）为正 → 前游上浮、低头前游下潜 */
-        const swimLift = fwdInput * (-Math.sin(pitch))
-        /* 飞行升降：Z 上升 / X 下降（与纯摄像机自由飞行的按键一致） */
-        const flyLift = (input.isActionActive('move_up') ? 1 : 0) - (input.isActionActive('move_down') ? 1 : 0)
+        /* 游泳与飞行共用可改绑的升降键，镜头俯仰只影响取景。 */
+        const lift = (input.isActionActive('move_up') ? 1 : 0) - (input.isActionActive('move_down') ? 1 : 0)
         const now = performance.now()
         if (options.getHeight && !locked && focusPoint === null) {
             const side = Math.round(dx * rightX + dz * rightZ)
@@ -426,10 +424,10 @@ export const createPlayerControl = (
             fwdX,
             fwdZ,
             roll,
-            swimLift,
+            lift,
             sprint,
             fly,
-            flyLift,
+            lift,
         )
 
         /* 持握模式切换（默认 Ctrl）：isActionActive 走最长组合遮蔽，

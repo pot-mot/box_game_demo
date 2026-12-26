@@ -1,13 +1,16 @@
 import {describe, expect, it} from 'vitest'
 import {Euler} from 'three'
+import {WALK_BASE_SPEED} from '../../../appearance/constants.ts'
 import type {AnimationContext} from '../../../appearance/types.ts'
 import {findWeaponPreset, weaponAttacksOf} from '../../../../../character/weapon/catalog.ts'
+import {WOLF_BODY_FORM} from '../../wolf/body_form.ts'
 import {buildWolfSkeleton} from '../../wolf/skeleton/skeleton.ts'
 import {wolfAttackClip, wolfBaseClip} from '../../wolf/skeleton_animation/clips.ts'
 import type {JointPose} from '../creature_runtime/pose.ts'
 import {sampleClip} from '../../../../../skeleton/anim/sampling.ts'
+import {createLocomotionProgress} from './locomotion_progress.ts'
 import {evaluateProgressComposition} from './progress_composition.ts'
-import {resolveCreatureFrame, type CreatureProgressConfig} from './progress_creature.ts'
+import {createCreatureProgressSystem, resolveCreatureFrame, type CreatureProgressConfig} from './progress_creature.ts'
 
 const CONFIG: CreatureProgressConfig = {
     skeleton: buildWolfSkeleton,
@@ -37,9 +40,38 @@ const rotationOf = (pose: JointPose | undefined): readonly [number, number, numb
 }
 
 describe('resolveCreatureFrame', () => {
+    it.each([
+        ['flying', 'fast_flying'],
+        ['swimming', 'fast_swimming'],
+        ['ascending', 'fast_ascending'],
+        ['descending', 'fast_descending'],
+    ] as const)('%s 与 %s 切换跨周期仍连续，飞行与升降不受水平惯性影响', (normal, fast) => {
+        const advance = createLocomotionProgress(wolfBaseClip)
+        const duration = wolfBaseClip(normal).duration
+        const accelerated = wolfBaseClip(fast).duration
+        expect(advance(normal, ctx({horizontalSpeed: WALK_BASE_SPEED}), duration * 0.8)).toBeCloseTo(0.8)
+        expect(advance(fast, ctx({horizontalSpeed: WALK_BASE_SPEED * 1.5}), accelerated * 0.3))
+            .toBeCloseTo(normal === 'swimming' ? 0.25 : 0.1)
+        expect(advance(normal, ctx({horizontalSpeed: WALK_BASE_SPEED}), duration * 0.15))
+            .toBeCloseTo(normal === 'swimming' ? 0.4 : 0.25)
+    })
+
+    it('狼在不同时长的走跑动作之间来回切换时保留步态相位', () => {
+        const model = WOLF_BODY_FORM.createModel({speed: 3, jumpHeight: 2, scale: 1}, 0)
+        const sys = createCreatureProgressSystem(CONFIG)
+        const walk = ctx({horizontalSpeed: WALK_BASE_SPEED, stateDuration: 1})
+        const run = ctx({horizontalSpeed: WALK_BASE_SPEED, stateDuration: 0.5})
+        sys.update(0.3, model, 'walking', walk)
+        sys.update(0.1, model, 'sprinting', run)
+        expect(sys.supportProgress).toBeCloseTo(0.5)
+        sys.update(0.1, model, 'walking', walk)
+        expect(sys.supportProgress).toBeCloseTo(0.6)
+        model.dispose()
+    })
+
     it('walking 进度随水平速度改变步态速度', () => {
         const slow = resolveCreatureFrame('walking', ctx({stateTime: 0.4, horizontalSpeed: 0}), CONFIG)
-        const fast = resolveCreatureFrame('walking', ctx({stateTime: 0.4, horizontalSpeed: 3.7}), CONFIG)
+        const fast = resolveCreatureFrame('walking', ctx({stateTime: 0.4, horizontalSpeed: WALK_BASE_SPEED}), CONFIG)
         expect(fast.progress).toBeGreaterThan(slow.progress)
     })
 
@@ -58,7 +90,7 @@ describe('resolveCreatureFrame', () => {
     })
 
     it('组合求值与直接采样 base clip 一致', () => {
-        const frame = resolveCreatureFrame('walking', ctx({stateTime: 0.2, horizontalSpeed: 3.7}), CONFIG)
+        const frame = resolveCreatureFrame('walking', ctx({stateTime: 0.2, horizontalSpeed: WALK_BASE_SPEED}), CONFIG)
         const graphPose = evaluateProgressComposition(frame.graph, frame.progress, {
             restPose: frame.restPose,
             params: frame.params,

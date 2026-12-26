@@ -33,20 +33,26 @@ export const SWIM_ENTER_FLUID = 0.5
 export const SWIM_EXIT_FLUID = 0.35
 /** 游泳水平速度倍率（相对陆地移速） */
 export const SWIM_SPEED_MULTIPLIER = 0.6
-/** 长按加速时主动游动的速度倍率，蹬水和浮力不变。 */
+/** 长按加速时主动游动的速度倍率，不影响单次蹬水。 */
 export const SWIM_BOOST_MULTIPLIER = 1.5
 /** 游泳/漂浮水平阻尼（每帧保留比例） */
 export const SWIM_H_DAMPING = 0.9
-/** 蹬水上浮冲量（按跳跃键触发的竖直速度，m/s） */
+/** AI 导航蹬水速度（m/s） */
 export const SWIM_KICK_IMPULSE = 3.5
-/** 镜头俯仰驱动的上浮/下潜速度（m/s，乘 swimLift 分量） */
-export const SWIM_LIFT_SPEED = 3.5
+/** 玩家单次蹬水相对地面跳跃的高度比例。 */
+export const SWIM_KICK_HEIGHT_RATIO = 0.5
+/** 主动上浮 / 下潜速度（m/s，乘 swimLift 分量） */
+export const SWIM_LIFT_SPEED = 1.75
 
 /* ── 跑步 / 飞行 ── */
 /** 跑步移速倍率（相对角色基础移速） */
 export const SPRINT_SPEED_MULTIPLIER = 1.7
 /** 飞行水平移速倍率 */
 export const FLY_SPEED_MULTIPLIER = 1.2
+/** 主动加速飞行的水平与升降倍率。 */
+export const FLY_BOOST_MULTIPLIER = 1.5
+/** 飞行方向输入死区。 */
+export const FLY_INPUT_EPSILON = 0.001
 /** 飞行升降速度（m/s） */
 export const FLY_VERTICAL_SPEED = 4
 /** 起飞竖直速度（m/s）：双击空格进入飞行后短暂上升，避免贴地即落地 */
@@ -65,3 +71,6 @@ export const LADDER_EXIT_INPUT_THRESHOLD = 0.05
 export const LADDER_TOP_START_OFFSET = 0.35
 /** 底部入梯后的初始脚底抬升偏移（米） */
 export const LADDER_BOTTOM_START_OFFSET = 0.12
+
+/** 判定主动水平游动的最小输入长度。 */
+export const SWIM_INPUT_EPSILON = 0.001

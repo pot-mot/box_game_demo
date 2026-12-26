@@ -72,6 +72,57 @@ describe('玩家主控：相机与移动', () => {
         expect(onToggle).toHaveBeenCalledTimes(1)
     })
 
+    it('按住空格只发一次跳跃或蹬水指令，长按 Z 则持续上浮', () => {
+        const move = vi.fn<MoveFn>()
+        const control = createPlayerControl(new PerspectiveCamera(), document.createElement('div'), baseOptions(move))
+        const finishFrame = getInputRegistry().getUpdater()
+        press('Space')
+        control.move()
+        expect(move.mock.calls.at(-1)?.[2]).toBe(true)
+        finishFrame()
+        window.dispatchEvent(new KeyboardEvent('keydown', {code: 'Space', repeat: true}))
+        control.move()
+        expect(move.mock.calls.at(-1)?.[2]).toBe(false)
+        release('Space')
+        press('Space')
+        control.move()
+        expect(move.mock.calls.at(-1)?.[2]).toBe(true)
+        release('Space')
+        press('KeyZ')
+        control.move()
+        expect(move.mock.calls.at(-1)?.[6]).toBe(1)
+        finishFrame()
+        control.move()
+        expect(move.mock.calls.at(-1)?.[6]).toBe(1)
+        release('KeyZ')
+    })
+
+    it.each([-1, 0, 1])('镜头俯仰 %i 时前后游动保持水平，升降仅由 Z / X 控制', initialPitch => {
+        const move = vi.fn<MoveFn>()
+        const control = createPlayerControl(new PerspectiveCamera(), document.createElement('div'), {
+            ...baseOptions(move), initialPitch,
+        })
+        const lift = (): number | undefined => {
+            control.move()
+            return move.mock.calls.at(-1)?.[6]
+        }
+        press('KeyW')
+        expect(lift()).toBe(0)
+        expect(move.mock.calls.at(-1)?.[1]).toBeCloseTo(1)
+        press('KeyZ')
+        expect(lift()).toBe(1)
+        press('KeyX')
+        expect(lift()).toBe(0)
+        release('KeyZ')
+        expect(lift()).toBe(-1)
+        release('KeyX')
+        release('KeyW')
+        press('KeyS')
+        expect(lift()).toBe(0)
+        expect(move.mock.calls.at(-1)?.[1]).toBeCloseTo(-1)
+        release('KeyS')
+    })
+
     it('move() 将 WASD 合成相机水平方向并输出翻滚边沿', () => {
         const move = vi.fn<MoveFn>()
         const control = createPlayerControl(new PerspectiveCamera(), document.createElement('div'), baseOptions(move))

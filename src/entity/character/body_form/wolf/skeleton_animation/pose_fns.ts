@@ -1,3 +1,4 @@
+import {quadrupedWaterPose} from '../../common/creature_runtime/water_pose.ts'
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import type {CharacterStateName} from '../../../../../character/state_machine/types.ts'
 import {attackPhaseProgress} from '../../common/creature_runtime/timing.ts'
@@ -196,6 +197,18 @@ const flying: PoseFunction = (t, total) => {
     }
 }
 
+const fastFlying: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    const lift = loopSin(phase, 1)
+    return {
+        ...flying(t, total),
+        body: poseAt([-0.28 + lift * 0.055, 0, 0], [0, BODY_Y + lift * 0.045, BODY_Z]),
+        flHip: [-0.92 + lift * 0.16, 0, 0], frHip: [-0.92 + lift * 0.16, 0, 0],
+        rlHip: [0.76 - lift * 0.12, 0, 0], rrHip: [0.76 - lift * 0.12, 0, 0],
+        ...loopTail(phase, 0.2, 0.08, 1),
+    }
+}
+
 const jumping: PoseFunction = (t) => {
     const k = clamp01(t / 0.35)
     return {
@@ -232,6 +245,15 @@ const swimming: PoseFunction = (t, total) => {
         head: [-0.08, -loopSin(phase, 1, 0.3) * 0.05, 0],
         ...trotPose(phase, 0.6, 1.15),
         ...loopTail(phase, 0.18, loopSin(phase, 1) * 0.08, 1),
+    }
+}
+
+const fastSwimming: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    return {
+        ...swimming(t, total),
+        ...trotPose(phase, 0.92, 1.35),
+        ...loopTail(phase, 0.24, loopSin(phase, 1) * 0.14, 1),
     }
 }
 
@@ -344,6 +366,13 @@ const ladderDismount: PoseFunction = (t) => {
 /** 状态 → 姿态函数（未列出的状态回退 idle） */
 const POSES: Partial<Record<CharacterStateName, PoseFunction>> = {
     walking, sprinting, jumping, falling, flying, swimming, floating, dying, rolling, flinching,
+    fast_flying: fastFlying,
+    fast_swimming: fastSwimming,
+    ascending: quadrupedWaterPose(floating, BODY_Y, BODY_Z, 'up'),
+    fast_ascending: quadrupedWaterPose(floating, BODY_Y, BODY_Z, 'up', true),
+    descending: quadrupedWaterPose(floating, BODY_Y, BODY_Z, 'down'),
+    fast_descending: quadrupedWaterPose(floating, BODY_Y, BODY_Z, 'down', true),
+    swim_jumping: quadrupedWaterPose(floating, BODY_Y, BODY_Z, 'kick'),
     ladder_mount: ladderMount, ladder_climb: ladderClimb, ladder_dismount: ladderDismount,
     interacting: () => IDLE_BASE,
     blocking: () => IDLE_BASE,

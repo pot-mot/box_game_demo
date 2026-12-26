@@ -3,11 +3,13 @@ import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
+import {isHorizontalSwim} from '../../../character/state_machine/state_names.ts'
+import {swimKickDuration} from '../../../character/state_machine/fluid.ts'
 import {isAttackState} from '../../../character/state_machine/types.ts'
 import type {AIContext} from '../ai/types.ts'
 import {leadAimDirection} from '../ai/combat/aim.ts'
 import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
-import {ROTATION_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
+import {ROTATION_SPEED, SWIM_PITCH_SMOOTH_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
 import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
 import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
@@ -44,9 +46,6 @@ const _rollOffset = new Vector3()
 
 const _swimPitchQuat = new Quaternion()
 
-/** 游泳俯卧视觉倾角平滑速率（rad/s）：消除 swimming ↔ floating / swim_attacking 瞬切抽搐 */
-const SWIM_PITCH_SMOOTH_SPEED = 10
-
 /** 在关节动画之后合成根姿态，并让游泳碰撞节点跟随平滑俯卧姿势。 */
 const applyRootPose = (
     entity: CharacterEntity,
@@ -58,10 +57,10 @@ const applyRootPose = (
     const state = entity.stateMachine.currentState
     const uprightRoot = bodyFormOf(entity.state.config.bodyFormId).uprightRoot !== false
     const id = entity.state.identity.id
-    const targetSwimPitch = uprightRoot && state === 'swimming' ? SWIM_PRONE_PITCH : 0
-    const prevSwimPitch = swimPitchAngles.get(id) ?? targetSwimPitch
+    const targetSwimPitch = uprightRoot && isHorizontalSwim(state) ? SWIM_PRONE_PITCH : 0
+    const prevSwimPitch = swimPitchAngles.get(id) ?? 0
     const swimPitch = dt <= 0
-        ? targetSwimPitch
+        ? prevSwimPitch
         : prevSwimPitch + Math.max(-SWIM_PITCH_SMOOTH_SPEED * dt, Math.min(SWIM_PITCH_SMOOTH_SPEED * dt, targetSwimPitch - prevSwimPitch))
     if (swimPitch > 1e-4) swimPitchAngles.set(id, swimPitch)
     else swimPitchAngles.delete(id)
@@ -185,23 +184,24 @@ export const createPoseStep = (
         const effectiveWeaponHeld = !isSheathedVisual && mainSlotWeapon.mesh.id !== 'none'
 
         /* 倒地 / 起身时长可配置：动画层按同一状态时长定位 clip，与根旋转曲线同拍 */
-        const stateDuration = animState === 'knockdown'
-            ? entity.state.combat.knockdownDuration
-            : animState === 'getting_up'
-                ? entity.state.combat.getUpDuration
-                : animState === 'flinching'
-                    ? entity.state.combat.flinchDuration
-                    : animState === 'rolling'
-                        ? entity.state.combat.rollSkill.config.duration
-                        : animState === 'interacting'
-                            ? INTERACTION_DURATION
-                            : animState === 'ladder_mount'
-                                ? LADDER_MOUNT_DURATION
-                                : animState === 'ladder_dismount'
-                                    ? LADDER_DISMOUNT_DURATION
-                                    : animState === 'guard_broken'
-                                        ? (entity.state.combat.block?.guardBreakDuration ?? FALLBACK_GUARD_BREAK_DURATION)
-                                        : undefined
+        const stateDuration = animState === 'swim_jumping' ? swimKickDuration(entity.state.config.jumpHeight)
+            : animState === 'knockdown'
+                ? entity.state.combat.knockdownDuration
+                : animState === 'getting_up'
+                    ? entity.state.combat.getUpDuration
+                    : animState === 'flinching'
+                        ? entity.state.combat.flinchDuration
+                        : animState === 'rolling'
+                            ? entity.state.combat.rollSkill.config.duration
+                            : animState === 'interacting'
+                                ? INTERACTION_DURATION
+                                : animState === 'ladder_mount'
+                                    ? LADDER_MOUNT_DURATION
+                                    : animState === 'ladder_dismount'
+                                        ? LADDER_DISMOUNT_DURATION
+                                        : animState === 'guard_broken'
+                                            ? (entity.state.combat.block?.guardBreakDuration ?? FALLBACK_GUARD_BREAK_DURATION)
+                                            : undefined
         /* 进入起身首帧时按实际面朝重算翻身时长（180° = 0.25s），保证倒地段朝向漂移后仍按角速度对齐 */
         const facingYaw = facingAngles.get(entity.state.identity.id) ?? 0
         if (animState === 'getting_up' && entity.stateMachine.stateTime === 0) {

@@ -10,7 +10,7 @@
 - **免疫判定**：`isDamageImmune(target)`（见 `damage.ts`）同时检查翻滚无敌 `invincibleTimer` 与倒地/起身无敌 `hitImmunityTimer`；命中时短路，不扣血、不触发受击/死亡回调。
 - **冲击力与受击效果**：等级与辅助函数见 `impact.ts`（`IMPACT_LEVELS`、`impactRank`、`downgradeImpact`、`WEAK_FLINCH_RECEPTIVE_STATES`、`isWeakFlinchReceptive`）。冲击力与物理击退（`knockbackForce`）解耦。
   - `entity/character/combat/lifecycle.ts` 的 `onDamageTaken` 先按 `poiseDamage` 扣韧并重置 `poiseRegenDelayTimer`，再在 `health > 0` 时按序分派：`knockdown` 或 `poise <= 0` → `pendingKnockdown`；`heavy` 且无 `flinchImmunityTimer` → 强硬直（打断攻击）；`medium` 且无免疫且当前状态 `isWeakFlinchReceptive` → 弱硬直（不打断承诺动作）；`light` → 仅扣韧。
-  - `WEAK_FLINCH_RECEPTIVE_STATES` 当前包含 `idle` / `walking` / `sprinting` / `jumping` / `falling` / `flying` / `interacting`。
+  - `WEAK_FLINCH_RECEPTIVE_STATES` 当前包含 `idle` / `walking` / `sprinting` / `jumping` / `falling` / `flying` / `fast_flying` / `interacting`。
 - **韧性与数值汇总**：`combat_step.ts` 的 `tickTimers` 在 `poiseRegenDelayTimer <= 0` 后按 `poiseRegenPerSec` 回充韧性至 `poiseMax`，并递减 `hitImmunityTimer`。`setCombatEquipment`（见 `types.ts`）统一重算 `defense`、`attackBonus`、`moveSpeedMultiplier`（`= baseMoveSpeedMultiplier × 装备移速乘数之积`）与 `poiseMax`（并 clamp `poise`）。
 - **盾格挡资源（guard）**：字段见 `types.ts`（`block`、`guard`、`blocking`、`blockHeld`）。`guardMaxOf(c)` 取 `c.block?.guardMax ?? 0`；`updateShieldBlock(c, holdMode?)` 解析盾来源（主手盾优先，其次副手盾）并 clamp `guard`：`holdMode === 'sheathed'` 时清空 `c.block` 与 `guard`，`holdMode === 'two_handed'` 时副手盾不计入格挡。装备或攻击模组变更后必须调用。`guard` 在 `guardRegenDelayTimer <= 0` 后由 `tickTimers` 按 `guardRegenPerSec` 回充。
 - **格挡减免**：近战 / 子弹命中举盾目标时，伤害乘 `blockDamageMultiplier`，非 `knockdown` 冲击降一级（`downgradeImpact`），削韧乘 `poiseMultiplier`，扣除 `guard`，击退乘 `blockKnockbackMultiplier`；`knockdown` 击穿格挡不降级。爆炸 / AOE 无视盾。

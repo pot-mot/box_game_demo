@@ -8,15 +8,17 @@ import type {
     CharacterStateMachine,
     MachineContext,
     StateHandler,
+    Transition,
 } from './types.ts'
 import {createCharacterStateMachineData, type CharacterStateMachineData} from '../state/types.ts'
 import {idleHandler} from './states/idle.ts'
 import {walkingHandler} from './states/walking.ts'
 import {sprintingHandler} from './states/sprinting.ts'
-import {flyingHandler} from './states/flying.ts'
+import {createFlightHandler, flightStateOf} from './states/flying.ts'
 import {jumpingHandler} from './states/jumping.ts'
 import {fallingHandler} from './states/falling.ts'
-import {swimmingHandler} from './states/swimming.ts'
+import {isFlight, isWaterMovement} from './state_names.ts'
+import {createWaterHandler, resolveWaterMovement} from './states/swimming.ts'
 import {floatingHandler} from './states/floating.ts'
 import {ladderMountHandler} from './states/ladder_mount.ts'
 import {ladderClimbHandler} from './states/ladder_climb.ts'
@@ -32,6 +34,7 @@ import {knockdownHandler} from './states/knockdown.ts'
 import {gettingUpHandler} from './states/getting_up.ts'
 import {blockingHandler} from './states/blocking.ts'
 import {guardBrokenHandler} from './states/guard_broken.ts'
+import {swimVelocityY} from './fluid.ts'
 import {updateGroundTimers} from './ground.ts'
 import {updateStamina} from '../stamina/runtime.ts'
 
@@ -41,8 +44,15 @@ const STATE_HANDLERS: Record<CharacterStateName, StateHandler> = {
     sprinting: sprintingHandler,
     jumping: jumpingHandler,
     falling: fallingHandler,
-    flying: flyingHandler,
-    swimming: swimmingHandler,
+    flying: createFlightHandler('flying'),
+    fast_flying: createFlightHandler('fast_flying'),
+    swimming: createWaterHandler('swimming'),
+    fast_swimming: createWaterHandler('fast_swimming'),
+    ascending: createWaterHandler('ascending'),
+    fast_ascending: createWaterHandler('fast_ascending'),
+    descending: createWaterHandler('descending'),
+    fast_descending: createWaterHandler('fast_descending'),
+    swim_jumping: createWaterHandler('swim_jumping'),
     floating: floatingHandler,
     ladder_mount: ladderMountHandler,
     ladder_climb: ladderClimbHandler,
@@ -104,13 +114,16 @@ export const createCharacterStateMachine = (
     }
 
     const update = (dt: number, entity: CharacterEntity): void => {
+        if (data.swimKickSpeed > 0 && !isWaterMovement(data.currentState)
+            && data.currentState !== 'swim_attacking' && data.currentState !== 'falling') data.swimKickSpeed = 0
         const handler = STATE_HANDLERS[data.currentState]
         const ctx = makeContext(entity)
         updateGroundTimers(entity, dt)
         /* 格挡保持：统一由输入同步到战斗组件，供 blocking 状态守卫与盾判定读取 */
         entity.state.combat.blockHeld = input.block
         /* 游泳在确认本步仍有游动输入后结算，避免漂浮、出水或转入攻击时多扣体力。 */
-        if (data.currentState !== 'swimming') updateStamina(entity.state.stamina, data.currentState, dt)
+        const flight = isFlight(data.currentState) ? flightStateOf(input) : undefined
+        if (!isWaterMovement(data.currentState)) updateStamina(entity.state.stamina, flight ?? data.currentState, dt)
 
         /* 全局倒地：任意非死亡 / 非倒地状态在韧性归零或受 knockdown 冲击时强制进入 knockdown（dying 优先级最高） */
         if (
@@ -169,34 +182,56 @@ export const createCharacterStateMachine = (
             return
         }
 
+        let destination: Transition['to'] | undefined = isWaterMovement(data.currentState) ? 'water_movement' : undefined
         for (const t of handler.transitions) {
             if (t.guard(input, entity, ctx)) {
-                handler.exit(entity, ctx)
-                data.previousState = data.currentState
-                data.currentState = t.to
-                data.stateTime = 0
-                if (data.currentState === 'attacking' || data.currentState === 'air_attacking' || data.currentState === 'swim_attacking') {
-                    /* 起手解析：攻击键的起手候选按守卫（蓄力/方向变体）+ 冷却解析（转换 guard 已验证存在候选）；
-                     * 空中攻击固定走 `air` 链（与地面轻重链分离）；水中攻击同地面走 light/heavy 链 */
-                    const key = data.currentState === 'air_attacking' ? 'air' : input.attackKey
-                    entity.state.combat.activeSegment = key !== undefined
-                        ? resolveEntrySegment(
-                            entity.state.combat.attacks,
-                            key,
-                            attackContextOf(entity.state.combat, {
-                                dx: input.dx,
-                                dz: input.dz,
-                                holdDuration: input.attackHoldDuration,
-                                attackKey: key,
-                            }),
-                        )
-                        : undefined
-                }
-                const newCtx = makeContext(entity)
-                STATE_HANDLERS[data.currentState].enter(entity, newCtx)
-                onStateChange?.(data.previousState, data.currentState)
-                return
+                destination = t.to
+                break
             }
+        }
+        /* 飞行换速不重新起飞，保留重力设置和起飞计时。退出、受击与耗尽优先。 */
+        if (destination === undefined && flight !== undefined && flight !== data.currentState) {
+            data.previousState = data.currentState
+            data.currentState = flight
+            onStateChange?.(data.previousState, flight)
+        }
+        const target = destination === 'water_movement' ? resolveWaterMovement(input, entity, dt)
+            : destination === 'flying' ? flightStateOf(input) : destination
+        if (target !== undefined && (destination !== 'water_movement' || target !== data.currentState)) {
+            handler.exit(entity, ctx)
+            data.previousState = data.currentState
+            data.currentState = target
+            data.stateTime = 0
+            if (data.currentState === 'attacking' || data.currentState === 'air_attacking' || data.currentState === 'swim_attacking') {
+                /* 起手解析：攻击键的起手候选按守卫（蓄力/方向变体）+ 冷却解析（转换 guard 已验证存在候选）；
+                 * 空中攻击固定走 `air` 链（与地面轻重链分离）；水中攻击同地面走 light/heavy 链 */
+                const key = data.currentState === 'air_attacking' ? 'air' : input.attackKey
+                entity.state.combat.activeSegment = key !== undefined
+                    ? resolveEntrySegment(
+                        entity.state.combat.attacks,
+                        key,
+                        attackContextOf(entity.state.combat, {
+                            dx: input.dx,
+                            dz: input.dz,
+                            holdDuration: input.attackHoldDuration,
+                            attackKey: key,
+                        }),
+                    )
+                    : undefined
+            }
+            const newCtx = makeContext(entity)
+            STATE_HANDLERS[data.currentState].enter(entity, newCtx)
+            /* 水中切换当步立即应用新速度，避免错过蹬水边沿或延迟一帧变速。 */
+            if (isWaterMovement(data.currentState)) {
+                STATE_HANDLERS[data.currentState].update(dt, input, entity, newCtx)
+            } else if (entity.state.identity.isPlayer && (data.currentState === 'swim_attacking'
+                || (data.currentState === 'falling' && data.swimKickSpeed > 0))) {
+                const v = entity.body.linvel()
+                const y = swimVelocityY(entity, input, v.y, dt)
+                if (y !== v.y) entity.body.setLinvel({x: v.x, y, z: v.z}, true)
+            }
+            onStateChange?.(data.previousState, data.currentState)
+            return
         }
 
         data.stateTime += dt
@@ -219,7 +254,7 @@ export const createCharacterStateMachine = (
         input.attackHeld = false
         input.interact = false
         input.block = false
-        data.swimBoost = false
+        data.swimKickSpeed = 0
         input.swimLift = 0
         input.sprint = false
         input.fly = false

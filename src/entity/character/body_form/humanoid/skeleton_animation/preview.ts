@@ -1,5 +1,6 @@
 import type {BoneAnimationClip} from '../../../../../skeleton/anim/types.ts'
 import type {AnimationContext} from '../../../appearance/types.ts'
+import {isHorizontalSwim} from '../../../../../character/state_machine/state_names.ts'
 import type {BaseClipState} from '../../../../../character/state_machine/types.ts'
 import {DEFAULT_HANDEDNESS} from '../../../../../character/handedness.ts'
 import {segmentTotalDuration} from '../../../../../character/weapon/attack_chain.ts'
@@ -53,7 +54,7 @@ export const previewHumanoidClip = (request: FormPreviewRequest): BoneAnimationC
                 stateTime: progress * duration,
                 attackTotalProgress: progress,
             }
-            const frame = resolveHumanoidFrame(state, context)
+            const frame = resolveHumanoidFrame(state, context, isHorizontalSwim(state) ? progress : undefined)
             return {
                 pose: evaluateProgressComposition(frame.graph, frame.progress, {
                     restPose: frame.restPose,

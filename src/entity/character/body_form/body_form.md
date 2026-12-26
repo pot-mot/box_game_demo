@@ -4,6 +4,8 @@
 
 ## 约定
 
+所有体形由 `common/skeleton_animation/locomotion_progress.ts` 在物理步累加归一化周期进度。走跑、飞行、水平游泳、上浮、下潜各自共享组内的快慢动作相位。水平动作按实际速度推进，飞行与垂直动作按各自周期推进。变速只影响当前步的增量，离开对应动作组后重新起步。编辑器仍可按指定进度直接采样。
+
 - **BodyForm 注册单元**（字段见 `common/types.ts`，注册表见 `index.ts` 的 `BODY_FORMS`）：
   - `bodyFormOf(id)` 对未知或缺失 id 安全回退人形（存档容错）；`isKnownBodyFormId` 供校验。
   - `CharacterConfig.bodyFormId?` 缺省为 `humanoid`；`bodyState?` 存不透明体形状态（通用 `attackModule`；人形额外解释 `handedness`）。

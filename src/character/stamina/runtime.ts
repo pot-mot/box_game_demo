@@ -1,7 +1,7 @@
 import type {CombatComponent} from '../combat/types.ts'
 import {resolveEquipmentPieces} from '../armor/catalog.ts'
 import type {CharacterConfig} from '../state/types.ts'
-import type {CharacterStateName} from '../state_machine/state_names.ts'
+import {isFastWaterMovement, type CharacterStateName} from '../state_machine/state_names.ts'
 import type {
     CharacterStaminaState,
     StaminaConfig,
@@ -13,6 +13,7 @@ import type {
 import {STAMINA_DRAIN_STATES, STAMINA_ENTRY_ACTIONS} from './types.ts'
 import {
     DEFAULT_STAMINA_DRAIN_PER_SEC,
+    FAST_FLIGHT_DRAIN_MULTIPLIER,
     DEFAULT_STAMINA_ENTRY_COST,
     DEFAULT_STAMINA_MAX,
     DEFAULT_STAMINA_REGEN_DELAY,
@@ -177,9 +178,10 @@ export const updateStamina = (
     state: CharacterStateName,
     dt: number,
 ): void => {
-    const draining = STAMINA_DRAIN_STATES.find(candidate => candidate === state)
+    const rateKey = isFastWaterMovement(state) ? 'sprinting' : state === 'fast_flying' ? 'flying' : state
+    const draining = STAMINA_DRAIN_STATES.find(candidate => candidate === rateKey)
     if (draining !== undefined) {
-        const rate = stamina.drainPerSec[draining]
+        const rate = stamina.drainPerSec[draining] * (state === 'fast_flying' ? FAST_FLIGHT_DRAIN_MULTIPLIER : 1)
         if (rate > 0 && stamina.current > 0) {
             stamina.current = Math.max(0, stamina.current - rate * dt)
             stamina.regenDelayTimer = stamina.regenDelay

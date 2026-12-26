@@ -14,7 +14,7 @@ import type {LimbLoadout, ArmorLoadout} from '../../character/armor/types.ts'
 import {ACTOR_JUMP_HEIGHT, ACTOR_SCALE, ACTOR_SPEED, DIMMED_OPACITY} from './constants.ts'
 import type {NameLabel} from './label.ts'
 import type {ShowcaseActorHandle, ShowcaseAction} from './actor_handle.ts'
-import {applyShowcaseRootPosture} from './root_posture.ts'
+import {applyShowcaseRootPosture, showcaseHorizontalSpeed} from './root_posture.ts'
 
 /** 种族 / 套装展示角色：在通用展示角色接口上暴露当前动作，便于面板 / 测试校验 */
 export interface RaceShowcaseActor extends ShowcaseActorHandle {
@@ -49,7 +49,7 @@ interface MaterialSnapshot {
  * 种族 / 套装展示驱动器：与武器展示驱动器（`actor.ts`）并列的第二种展示角色。
  *
  * 动作由左侧面板经 `setAction()` 切换（不再定时轮换）：默认待机，可切到全部非攻击基础状态。
- * 行走 / 游泳注入 `horizontalSpeed = ACTOR_SPEED` 使步频正常、位置原地不动（纯动画展示）；
+ * 行走 / 游泳按动作注入水平速度 使步频正常、位置原地不动（纯动画展示）；
  * 游泳额外镜像生产 `world.ts` 的俯卧根姿态。动画上下文同义注入
  * `HUMANOID_ANIMATION.createSystem()`，动作切换触发快照混合，衔接平滑。
  *
@@ -86,7 +86,7 @@ export const createRaceActor = (init: RaceActorInit): RaceShowcaseActor => {
     const applyAnimation = (dt: number): void => {
         const ctx: AnimationContext = {
             stateTime,
-            horizontalSpeed: currentState === 'walking' || currentState === 'sprinting' || currentState === 'swimming' ? ACTOR_SPEED : 0,
+            horizontalSpeed: showcaseHorizontalSpeed(currentState),
             verticalSpeed: currentState === 'falling' ? -8 : currentState === 'ladder_climb' ? 2.0 : 0,
             /* 空手：持握模式对基础姿态无影响（无武器），取单持 */
             humanoid: {holdMode: 'one_handed', handedness: DEFAULT_HANDEDNESS, shieldHands: {main: false, off: false}},

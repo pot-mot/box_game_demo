@@ -275,6 +275,19 @@ const flying: PoseFunction = (t, total) => {
     }
 }
 
+/** 扩大翼根摆幅，保留翼腕和翼尖的相位滞后。 */
+const fastFlying: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    const flap = loopSin(phase, 1)
+    return {
+        ...flying(t, total),
+        body: poseAt([-0.22 + flap * 0.06, 0, 0], [0, BODY_Y + loopSin(phase, 1, 0.4) * 0.032, 0]),
+        ...flappingWings(flap * 1.38, loopSin(phase, 1, -0.32) * 1.3, loopSin(phase, 1, -0.61) * 1.2),
+        ...loopTail(phase, 0.21, flap * 0.09, 1),
+        ...allLegs(0.72, 0.92, 0.26),
+    }
+}
+
 const jumping: PoseFunction = (t) => {
     const k = clamp01(t / 0.4)
     return {
@@ -303,7 +316,33 @@ const swimming: PoseFunction = (t, total) => {
     }
 }
 
+const fastSwimming: PoseFunction = (t, total) => {
+    const phase = cyclePhase(t, total)
+    const paddle = loopSin(phase, 1)
+    return {
+        ...swimming(t, total),
+        ...wings(0.55, paddle * 1.2),
+        ...loopTail(phase, 0.26, paddle * 0.16, 1),
+        lHip: [-paddle * 0.62, 0, 0], rHip: [paddle * 0.62, 0, 0],
+    }
+}
+
 const floating: PoseFunction = flying
+
+/** 双足飞龙以翼面压水，双腿配合收蹬。 */
+const verticalSwim = (direction: 'up' | 'down' | 'kick', fast = false): PoseFunction => (t, total) => {
+    const sign = direction === 'down' ? -1 : 1
+    const kick = direction === 'kick'
+    const paddle = kick ? 2 * smoothstep(clamp01(t / total * 1.8)) - 1 : loopSin(cyclePhase(t, total), 1)
+    const bend = (1 - paddle) * (fast || kick ? 0.45 : 0.28)
+    return {
+        ...swimming(t, total),
+        body: poseAt([sign * 0.52, 0, 0], [0, BODY_Y, 0]),
+        ...wings(fast || kick ? 0.86 : 0.65, sign * paddle),
+        lHip: [-bend, 0, 0], rHip: [-bend, 0, 0],
+        lKnee: [0.1 + bend, 0, 0], rKnee: [0.1 + bend, 0, 0],
+    }
+}
 
 const dying: PoseFunction = () => ({
     body: poseAt([0.5, 0, 0.3], [0, BODY_Y - 0.2, 0]), withers: [0.12, 0, 0.1], neck: [0.3, 0, 0.2], head: [0.2, 0, 0],
@@ -380,6 +419,13 @@ const ladderDismount: PoseFunction = (t) => {
 
 const POSES: Partial<Record<CharacterStateName, PoseFunction>> = {
     walking, sprinting, jumping, falling, flying, swimming, floating, dying, rolling, flinching,
+    fast_flying: fastFlying,
+    fast_swimming: fastSwimming,
+    ascending: verticalSwim('up'),
+    fast_ascending: verticalSwim('up', true),
+    descending: verticalSwim('down'),
+    fast_descending: verticalSwim('down', true),
+    swim_jumping: verticalSwim('kick'),
     ladder_mount: ladderMount, ladder_climb: ladderClimb, ladder_dismount: ladderDismount,
     interacting: () => IDLE_BASE,
     blocking: () => IDLE_BASE,

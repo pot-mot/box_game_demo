@@ -35,6 +35,20 @@ describe('体力运行时', () => {
         expect(partial.drainPerSec.flying).toBe(DEFAULT_STAMINA_DRAIN_PER_SEC)
     })
 
+    it.each([
+        ['swimming', 0], ['ascending', 0], ['descending', 0], ['floating', 0],
+        ['fast_swimming', 0.7], ['fast_ascending', 0.7], ['fast_descending', 0.7],
+        ['flying', 0.4], ['fast_flying', 0.8],
+    ] as const)('%s 使用对应的有效体力费率', (action, rate) => {
+        const state = createStaminaState({
+            ...baseConfig(),
+            stamina: {drainPerSec: {sprinting: 0.7, flying: 0.4}},
+        }, undefined, 'humanoid')
+        updateStamina(state, action, 0.25)
+        expect(state.current).toBeCloseTo(state.max - rate * 0.25)
+        expect(state.regenDelayTimer).toBe(rate > 0 ? state.regenDelay : 0)
+    })
+
     it('多件装备 / 武器修正逐项相乘', () => {
         const combined = combineStaminaModifiers([
             {entry: {attack: 1.2}, drain: {sprinting: 0.8}, regen: 1.1},

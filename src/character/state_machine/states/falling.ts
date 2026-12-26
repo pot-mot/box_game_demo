@@ -9,7 +9,7 @@ import {
     SWIM_ENTER_FLUID,
 } from '../constants.ts'
 import {isSupportedOn, projectToSlope} from '../ground.ts'
-import {fluidFractionOf} from '../fluid.ts'
+import {fluidFractionOf, swimVelocityY} from '../fluid.ts'
 import {v3Length} from '../../../physics/rapier_utils.ts'
 import {moveSpeedOf} from '../../types.ts'
 import {canStartAirAttack} from './air_attacking.ts'
@@ -18,7 +18,7 @@ import {canEnterFlight} from './flying.ts'
 
 export const fallingHandler: StateHandler = {
     enter: () => {},
-    update: (_dt, input, entity) => {
+    update: (dt, input, entity) => {
         const len = Math.hypot(input.dx, input.dz)
         const linvel = entity.body.linvel()
         const vx = linvel.x
@@ -35,7 +35,14 @@ export const fallingHandler: StateHandler = {
             newVx = vx + (tx - vx) * AIR_CONTROL_FACTOR
             newVz = vz + (tz - vz) * AIR_CONTROL_FACTOR
         }
-        entity.body.setLinvel({x: newVx, y: linvel.y, z: newVz}, true)
+        /* 身体尚未完全出水时延续蹬水曲线，避免水面阻尼吃掉离水速度。 */
+        const machine = entity.state.stateMachine
+        let vy = linvel.y
+        if (machine.swimKickSpeed > 0) {
+            if (fluidFractionOf(entity) > 0) vy = swimVelocityY(entity, input, vy, dt)
+            else machine.swimKickSpeed = 0
+        }
+        entity.body.setLinvel({x: newVx, y: vy, z: newVz}, true)
         /* 有支撑面（陡坡）时沿表面滑动（v·n = 0），防止铲地导致接触法线抖动 */
         projectToSlope(entity, newVx, newVz, FALL_SLIDE_MIN_NY)
         /* 钳制总速度（含 vy），防止陡坡下滑/坠落无限加速 */
@@ -50,12 +57,7 @@ export const fallingHandler: StateHandler = {
     exit: () => {},
     transitions: [
         {
-            /* 入水：浸没时切换游泳 / 漂浮（修复水体中永远 falling） */
-            to: 'swimming',
-            guard: (input, entity) => fluidFractionOf(entity) >= SWIM_ENTER_FLUID && Math.hypot(input.dx, input.dz) > 0.001,
-        },
-        {
-            to: 'floating',
+            to: 'water_movement',
             guard: (_input, entity) => fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {

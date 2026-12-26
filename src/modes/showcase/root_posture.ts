@@ -1,7 +1,17 @@
+import {ACTOR_SPEED} from './constants.ts'
+import {SWIM_BOOST_MULTIPLIER, SWIM_SPEED_MULTIPLIER} from '../../character/state_machine/constants.ts'
+import {isHorizontalSwim} from '../../character/state_machine/state_names.ts'
 import {Quaternion, Vector3} from 'three'
 import type {Group} from 'three'
 import {SWIM_PRONE_PITCH} from '../../entity/character/appearance/constants.ts'
 import type {ShowcaseAction} from './actor_handle.ts'
+
+export const showcaseHorizontalSpeed = (action: ShowcaseAction): number => {
+    if (isHorizontalSwim(action)) {
+        return ACTOR_SPEED * SWIM_SPEED_MULTIPLIER * (action === 'fast_swimming' ? SWIM_BOOST_MULTIPLIER : 1)
+    }
+    return action === 'walking' || action === 'sprinting' ? ACTOR_SPEED : 0
+}
 
 const SWIM_AXIS_X = new Vector3(1, 0, 0)
 const _pitch = new Quaternion()
@@ -20,7 +30,7 @@ export const applyShowcaseRootPosture = (
     centerOffsetY: number,
     uprightRoot = true,
 ): void => {
-    if (!uprightRoot || action !== 'swimming') {
+    if (!uprightRoot || !isHorizontalSwim(action)) {
         group.quaternion.identity()
         group.position.set(0, 0, 0)
         return

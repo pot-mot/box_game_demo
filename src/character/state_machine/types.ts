@@ -1,6 +1,6 @@
 import type {CharacterEntity} from '../types.ts'
 import type {AttackKey} from '../weapon/attack_chain.ts'
-import type {CharacterStateName} from './state_names.ts'
+import type {CharacterStateName, WaterMovementState} from './state_names.ts'
 
 export {
     CHARACTER_STATES,
@@ -35,9 +35,9 @@ export interface CharacterInput {
      * 由 `machine.ts` 每帧同步到 `entity.combat.blockHeld`，`blocking` 状态据此维持。
      */
     block: boolean
-    /** 游泳竖直意图（-1..1 = 镜头前向垂直分量 × 前后输入；0 = 无。仅游泳状态消费） */
+    /** 游泳竖直意图（Z 上浮、X 下潜，默认同时按下抵消。仅水中状态消费） */
     swimLift: number
-    /** 长按翻滚键的加速意图，供陆地跑步和水中加速游泳使用 */
+    /** 长按翻滚键的加速意图，供跑步、加速游泳和加速飞行使用 */
     sprint: boolean
     /** 飞行切换（本帧双击跳跃键的边沿；进入 / 退出飞行） */
     fly: boolean
@@ -56,7 +56,8 @@ export interface MachineContext {
 }
 
 export interface Transition {
-    to: CharacterStateName
+    /** 水中移动按当前输入及体力一次性解析，不经过中间状态。 */
+    to: Exclude<CharacterStateName, WaterMovementState> | 'water_movement'
     guard: (input: CharacterInput, entity: CharacterEntity, ctx: MachineContext) => boolean
 }
 

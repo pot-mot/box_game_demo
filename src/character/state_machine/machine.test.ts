@@ -1037,6 +1037,46 @@ describe('体力 / 跑步 / 飞行', () => {
         expect(getMockBody(e).gravityScale()).toBe(1)
     })
 
+    it('加速飞行保留起飞进度，移动加速、悬停恢复普通费率，耗尽后恢复重力', () => {
+        const e = makeMock()
+        e.state.config.flightEnabled = true
+        const stamina = e.state.stamina
+        stamina.drainPerSec = {...stamina.drainPerSec, flying: 0.6}
+        const fly = (sprint: boolean, dx = 0, lift = 0, toggle = false): void => {
+            e.stateMachine.setInput(dx, 0, false, false, false, undefined, 0, false, false, false, 0, sprint, toggle, lift)
+            e.stateMachine.update(DT, e)
+        }
+        fly(false, 0, 0, true)
+        e.state.physics.isOnGround = false
+        for (let i = 0; i < 25; i++) fly(false, 1)
+        const normal = getMockBody(e).linvel().x
+        const before = stamina.current
+        fly(true, 1)
+        expect(e.stateMachine.currentState).toBe('fast_flying')
+        expect(stamina.current).toBeCloseTo(before - 1.2 * DT)
+        expect(getMockBody(e).linvel().y).toBe(0)
+        expect(getMockBody(e).gravityScale()).toBe(0)
+        expect(getMockBody(e).linvel().x).toBeGreaterThan(normal)
+        fly(true, 0, -1)
+        expect(getMockBody(e).linvel().y).toBeCloseTo(-6)
+        fly(false, 0, -1)
+        expect(getMockBody(e).linvel().y).toBeCloseTo(-4)
+        expect(e.stateMachine.currentState).toBe('flying')
+        fly(true, 0, 1)
+        const remaining = stamina.current
+        fly(true)
+        expect(e.stateMachine.currentState).toBe('flying')
+        expect(getMockBody(e).linvel().y).toBe(0)
+        expect(stamina.current).toBeCloseTo(remaining - 0.6 * DT)
+        fly(true, 1)
+        stamina.current = DT
+        fly(true, 1)
+        expect(stamina.current).toBe(0)
+        expect(e.stateMachine.currentState).toBe('falling')
+        expect(getMockBody(e).gravityScale()).toBe(1)
+    })
+
+
     it('体力不足时无法进入翻滚 / 跳跃 / 攻击', () => {
         const e = makeMock()
         e.state.stamina.current = 0

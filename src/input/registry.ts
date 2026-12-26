@@ -312,8 +312,8 @@ class InputRegistryImpl implements InputRegistry {
         if (isFocusInteractive(e.target) && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) return
 
         /* 更新 activeKeys */
+        if (!e.repeat && !this.activeKeys.has(e.code)) this.pressedThisFrame.add(e.code)
         this.activeKeys.add(e.code)
-        this.pressedThisFrame.add(e.code)
 
         /* 计算新获胜动作 */
         const newWinning = this.computeWinningActions()

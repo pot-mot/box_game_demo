@@ -4,7 +4,7 @@ import type {CharacterStateName} from "../state_machine/state_names.ts";
 export const STAMINA_ENTRY_ACTIONS = ['attack', 'roll', 'jump'] as const
 export type StaminaEntryAction = typeof STAMINA_ENTRY_ACTIONS[number]
 
-/** 处于状态时按时间持续扣除体力的状态 */
+/** 可独立配置的持续扣费项。加速游泳沿用跑步，加速飞行按飞行费率乘倍率。 */
 export const STAMINA_DRAIN_STATES = ['sprinting', 'flying', 'blocking'] as const satisfies readonly CharacterStateName[]
 export type StaminaDrainState = typeof STAMINA_DRAIN_STATES[number]
 

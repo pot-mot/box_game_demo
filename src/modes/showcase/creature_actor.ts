@@ -9,7 +9,7 @@ import type {WeaponConfig} from '../../character/weapon/catalog.ts'
 import {ACTOR_JUMP_HEIGHT, ACTOR_SCALE, ACTOR_SPEED, DIMMED_OPACITY} from './constants.ts'
 import type {NameLabel} from './label.ts'
 import type {ShowcaseActorHandle, ShowcaseAction} from './actor_handle.ts'
-import {applyShowcaseRootPosture} from './root_posture.ts'
+import {applyShowcaseRootPosture, showcaseHorizontalSpeed} from './root_posture.ts'
 
 /** 体形展示角色：在通用展示角色接口上暴露当前动作与标签高度 */
 export interface CreatureShowcaseActor extends ShowcaseActorHandle {
@@ -47,7 +47,7 @@ interface MaterialSnapshot {
  * 体形（非人形）展示驱动器：狼 / 马 / 双足飞龙等 `BodyForm` 的外观 + 动画展示。
  *
  * 动作由左侧面板经 `setAction()` 切换（不再定时轮换）：默认待机，可切到全部非攻击基础状态。
- * 行走 / 游泳注入 `horizontalSpeed = ACTOR_SPEED` 使步频正常、位置原地不动（纯动画展示）；
+ * 行走 / 游泳按动作注入水平速度 使步频正常、位置原地不动（纯动画展示）；
  * 游泳额外镜像生产 `world.ts` 的俯卧根姿态。动画由体形计划自带的 `createAnimation()` 提供
  * （狼 / 马 / wyvern 各自的 `clips` / `pose_fns`），动作切换触发快照混合。
  */
@@ -95,7 +95,7 @@ export const createCreatureActor = (init: CreatureActorInit): CreatureShowcaseAc
     const applyAnimation = (dt: number): void => {
         const ctx: AnimationContext = {
             stateTime,
-            horizontalSpeed: currentState === 'walking' || currentState === 'sprinting' || currentState === 'swimming' ? ACTOR_SPEED : 0,
+            horizontalSpeed: showcaseHorizontalSpeed(currentState),
             verticalSpeed: currentState === 'falling' ? -8 : currentState === 'ladder_climb' ? 2.0 : 0,
             attackSegment: undefined,
             attackPhase: undefined,

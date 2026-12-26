@@ -8,12 +8,10 @@ import {
     SLOPE_RECOVER_THRESHOLD,
     SWIM_EXIT_FLUID,
     SWIM_H_DAMPING,
-    SWIM_KICK_IMPULSE,
-    SWIM_LIFT_SPEED,
     SWIM_SPEED_MULTIPLIER,
 } from '../constants.ts'
 import {shouldFall, isSupportedOn} from '../ground.ts'
-import {fluidFractionOf} from '../fluid.ts'
+import {fluidFractionOf, swimVelocityY} from '../fluid.ts'
 import {moveSpeedOf} from '../../types.ts'
 import {canAffordStaminaEntry, spendStaminaEntry} from '../../stamina/runtime.ts'
 import {advanceSegmentPhases, enterAttackSegment, resolveSegmentNextState, type SegmentInput} from './attacking/segment.ts'
@@ -22,8 +20,8 @@ import {advanceSegmentPhases, enterAttackSegment, resolveSegmentNextState, type 
  * swim_attacking meta-state —— 水中攻击状态。
  *
  * 复用地面 `attacking/segment.ts` 的段生命周期（支持轻/重链、蓄力、连段预输入与体力消耗），
- * 运动采用水中阻尼、泳速缩放、浮力保留与游泳升降/蹬水；
- * 结束后身处水中则回到 `swimming` / `floating`，离水则返回陆地或下落态。
+ * 运动采用水中阻尼、泳速缩放、独立升降输入与蹬水；
+ * 结束后身处水中则根据当前输入恢复水中移动，离水则返回陆地或下落态。
  */
 const segmentInputOf = (input: CharacterInput): SegmentInput => ({
     dx: input.dx,
@@ -108,9 +106,7 @@ export const swimAttackingHandler: StateHandler = {
             vx = (input.dx / len) * speed
             vz = (input.dz / len) * speed
         }
-        let vy = v.y
-        if (input.swimLift !== 0) vy = input.swimLift * SWIM_LIFT_SPEED * Math.max(0.4, moveMul)
-        else if (input.jump) vy = SWIM_KICK_IMPULSE
+        const vy = swimVelocityY(entity, input, v.y, dt, Math.max(0.4, moveMul))
         entity.body.setLinvel({x: vx, y: vy, z: vz}, true)
     },
     exit: (entity) => {
@@ -126,14 +122,7 @@ export const swimAttackingHandler: StateHandler = {
         {to: 'dying', guard: (_input, entity) => entity.state.combat.health <= 0},
         {to: 'flinching', guard: (_input, entity) => entity.state.combat.pendingFlinch && entity.state.combat.health > 0},
         {
-            to: 'swimming',
-            guard: (input, entity) =>
-                segmentFinished(entity.state.combat)
-                && fluidFractionOf(entity) > SWIM_EXIT_FLUID
-                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
-        },
-        {
-            to: 'floating',
+            to: 'water_movement',
             guard: (_input, entity) =>
                 segmentFinished(entity.state.combat)
                 && fluidFractionOf(entity) > SWIM_EXIT_FLUID,

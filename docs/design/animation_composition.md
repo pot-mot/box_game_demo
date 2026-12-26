@@ -38,7 +38,7 @@
 
 ## 进度与事件
 
-- 行走/游泳：按水平速度累加根进度；攻击：取 `attackTotalProgress`；状态：取 `stateTime / stateDuration`；蓄力：取 `attackCharge × windupFraction`。
+- 走跑和水平游泳按水平速度累加根进度，飞行、直立上浮和下潜按各自周期累加，同组变速保留归一化相位；攻击：取 `attackTotalProgress`；状态：取 `stateTime / stateDuration`；蓄力：取 `attackCharge × windupFraction`。
 - 循环由运行时 wrap，非循环 clamp；跨 wrap 时必须正确查询区间事件阈值（`leafEventsInRange`）。
 
 ## 陷阱 / 禁止项

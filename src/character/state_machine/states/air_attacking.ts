@@ -140,14 +140,7 @@ export const airAttackingHandler: StateHandler = {
             guard: (_input, entity) => entity.state.combat.pendingFlinch && entity.state.combat.health > 0,
         },
         {
-            to: 'swimming',
-            guard: (input, entity) =>
-                segmentFinished(entity.state.combat)
-                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
-                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
-        },
-        {
-            to: 'floating',
+            to: 'water_movement',
             guard: (_input, entity) =>
                 segmentFinished(entity.state.combat)
                 && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,

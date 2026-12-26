@@ -30,6 +30,7 @@ import {
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
 import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
 import type {HoldMode} from '../../../../../character/weapon/hold_mode.ts'
+import {WATER_MOVEMENT_STATES} from '../../../../../character/state_machine/state_names.ts'
 import type {BaseClipState} from '../../../../../character/state_machine/types.ts'
 import {HUMANOID_CLIP_STATE_META as BASE_CLIP_META} from '../state/form_base.ts'
 
@@ -214,6 +215,23 @@ const flyingPose = (t: number, ctx: PoseContext): PoseState => {
     }
 }
 
+/** 加速时躯干前倾，双臂展开压风，腿部向后收拢。 */
+const fastFlyingPose = (t: number, ctx: PoseContext): PoseState => {
+    const phase = t / BASE_CLIP_META.fast_flying.duration
+    const angle = phase * 2 * Math.PI
+    const lift = Math.sin(angle)
+    const spread = 1.08 + Math.sin(angle + 0.6) * 0.22
+    return {
+        ...flyingPose(phase * BASE_CLIP_META.flying.duration, ctx),
+        rightArmShoulder: {rx: 0.25 + lift * 0.12, ry: 0, rz: -spread},
+        leftArmShoulder: {rx: 0.25 + lift * 0.12, ry: 0, rz: spread},
+        rightLegHip: {rx: 0.25 + lift * 0.08, ry: 0, rz: 0},
+        leftLegHip: {rx: 0.21 - lift * 0.08, ry: 0, rz: 0},
+        headNeck: {rx: -0.4 - lift * 0.05, ry: 0, rz: 0},
+        spine: {rotation: {rx: 0.52 + lift * 0.06, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+    }
+}
+
 const CROUCH_END = 0.1
 
 const jumpingPose = (t: number, ctx: PoseContext): PoseState => {
@@ -314,29 +332,73 @@ const floatingPose = (t: number, ctx: PoseContext): PoseState => {
     }
 }
 
+/** 直立升降：上浮时双臂下压、屈膝蹬伸；下潜时反向拨水，收腿减阻。 */
+const verticalSwimPose = (phase: number, ctx: PoseContext, up: boolean, fast: boolean): PoseState => {
+    const angle = phase * Math.PI * 2
+    const sweep = Math.sin(angle) * (up ? 1 : -1)
+    const reach = (up ? 0.92 : 1.22) + sweep * (fast ? 0.84 : 0.56)
+    const recovery = (1 - Math.cos(angle)) * 0.5
+    const bend = recovery * (fast ? 0.98 : 0.62)
+    const spread = 0.12 + bend * 0.24
+    const elbow = -0.22 - bend * 0.55
+    return {
+        ...floatingPose(0, ctx),
+        rightArmShoulder: {rx: -0.32, ry: 0, rz: -reach},
+        leftArmShoulder: {rx: -0.32, ry: 0, rz: reach},
+        rightArmElbow: {rx: elbow, ry: 0, rz: 0},
+        leftArmElbow: {rx: elbow, ry: 0, rz: 0},
+        rightLegHip: {rx: -bend * 0.65, ry: 0, rz: -spread},
+        leftLegHip: {rx: -bend * 0.65, ry: 0, rz: spread},
+        rightLegKnee: {rx: 0.16 + bend, ry: 0, rz: 0},
+        leftLegKnee: {rx: 0.16 + bend, ry: 0, rz: 0},
+        headNeck: {rx: up ? -0.34 : 0.4, ry: 0, rz: 0},
+    }
+}
+
+/** 单次蹬水：从收膝、展臂迅速蹬直压水，接近顶点时放松。 */
+const swimJumpPose = (progress: number, ctx: PoseContext): PoseState => {
+    const extend = smoothstep(clamp01(progress * 2))
+    const relax = smoothstep(clamp01(progress * 2 - 1))
+    const reach = 1.5 - extend * 1.35 + relax * 0.55
+    const knee = 1.2 - extend * 1.16 + relax * 0.4
+    return {
+        ...floatingPose(0, ctx),
+        rightArmShoulder: {rx: -0.2, ry: 0, rz: -reach},
+        leftArmShoulder: {rx: -0.2, ry: 0, rz: reach},
+        rightLegHip: {rx: -knee * 0.56, ry: 0, rz: -0.12},
+        leftLegHip: {rx: -knee * 0.56, ry: 0, rz: 0.12},
+        rightLegKnee: {rx: knee, ry: 0, rz: 0},
+        leftLegKnee: {rx: knee, ry: 0, rz: 0},
+        headNeck: {rx: -0.35 + relax * 0.25, ry: 0, rz: 0},
+    }
+}
+
 /** 游泳（俯卧由 world.ts 根姿态合成）：双臂交替划水、双腿打水 */
-const swimmingPose = (t: number, ctx: PoseContext): PoseState => {
+const swimmingPose = (t: number, ctx: PoseContext, fast = false): PoseState => {
     /* clip 时长 = 2π / SWIM_CYCLE_FREQ，采样频率必须同源，才能一个 clip 播放完整划水周期 */
     const stroke = Math.sin(t * SWIM_CYCLE_FREQ)
+    const reach = fast ? 1.02 : 0.8
+    const flutter = fast ? 0.52 * stroke + 0.12 * Math.sin(2 * t * SWIM_CYCLE_FREQ) : 0.4 * stroke
+    const pull = fast ? 0.34 * Math.cos(t * SWIM_CYCLE_FREQ) : 0
     const grip = ctx.weaponHeld ? GRIP_BONE_POSE : ZERO
     return {
-        rightArmShoulder: {rx: -Math.PI * 0.75 + stroke * 0.8, ry: 0, rz: -0.2},
-        rightArmElbow: {rx: -0.5, ry: 0, rz: 0},
+        rightArmShoulder: {rx: -Math.PI * 0.75 + stroke * reach, ry: 0, rz: -0.2},
+        rightArmElbow: {rx: -0.5 - pull, ry: 0, rz: 0},
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: grip,
-        leftArmShoulder: {rx: -Math.PI * 0.75 - stroke * 0.8, ry: 0, rz: 0.2},
-        leftArmElbow: {rx: -0.5, ry: 0, rz: 0},
+        leftArmShoulder: {rx: -Math.PI * 0.75 - stroke * reach, ry: 0, rz: 0.2},
+        leftArmElbow: {rx: -0.5 + pull, ry: 0, rz: 0},
         leftHandPivot: ZERO,
         leftWristPivot: ZERO,
         leftWeaponMount: grip,
-        rightLegHip: {rx: stroke * 0.4, ry: 0, rz: 0},
+        rightLegHip: {rx: flutter, ry: 0, rz: 0},
         rightLegKnee: {rx: 0.2, ry: 0, rz: 0},
-        leftLegHip: {rx: -stroke * 0.4, ry: 0, rz: 0},
+        leftLegHip: {rx: -flutter, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.2, ry: 0, rz: 0},
         /* 根节点已前倾 SWIM_PRONE_PITCH；颈部反向旋转抵消，使脸朝向前方而不是一直向下 */
         headNeck: {rx: -SWIM_PRONE_PITCH, ry: 0, rz: 0},
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        spine: {rotation: {rx: 0, ry: fast ? stroke * 0.13 : 0, rz: 0}, position: [0, HIP_Y, 0]},
         root: {rotation: ZERO},
     }
 }
@@ -775,7 +837,14 @@ export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
     jumping: (t, ctx) => jumpingPose(t, ctx),
     falling: (t, ctx) => fallingPose(t, ctx),
     flying: (t, ctx) => flyingPose(t, ctx),
+    fast_flying: (t, ctx) => fastFlyingPose(t, ctx),
     swimming: (t, ctx) => swimmingPose(t, ctx),
+    fast_swimming: (t, ctx) => swimmingPose(t, ctx, true),
+    ascending: (t, ctx) => verticalSwimPose(t / BASE_CLIP_META.ascending.duration, ctx, true, false),
+    fast_ascending: (t, ctx) => verticalSwimPose(t / BASE_CLIP_META.fast_ascending.duration, ctx, true, true),
+    descending: (t, ctx) => verticalSwimPose(t / BASE_CLIP_META.descending.duration, ctx, false, false),
+    fast_descending: (t, ctx) => verticalSwimPose(t / BASE_CLIP_META.fast_descending.duration, ctx, false, true),
+    swim_jumping: (t, ctx) => swimJumpPose(t / BASE_CLIP_META.swim_jumping.duration, ctx),
     floating: (t, ctx) => floatingPose(t, ctx),
     ladder_mount: (t, ctx) => ladderMountPose(t, ctx),
     ladder_climb: (t, ctx) => ladderClimbPose(t, ctx),
@@ -792,12 +861,12 @@ export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
 
 /** 持握必须保持的基础状态（死亡 / 倒地 / 起身 / 格挡除外：前者松手，后者由盾臂姿态接管） */
 const HOLD_PERSISTENT_STATES: ReadonlySet<BaseClipState> = new Set<BaseClipState>([
-    'idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'swimming', 'floating', 'rolling', 'flinching', 'interacting', 'guard_broken',
+    'idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'fast_flying', ...WATER_MOVEMENT_STATES, 'rolling', 'flinching', 'interacting', 'guard_broken',
 ])
 
 /** 双持副手持握戒备位：仅常态生效；falling / rolling / flinching 保留各自姿态 */
 const DUAL_WIELD_READY_STATES: ReadonlySet<BaseClipState> = new Set<BaseClipState>([
-    'idle', 'walking', 'sprinting', 'jumping', 'flying', 'swimming', 'floating', 'interacting', 'guard_broken',
+    'idle', 'walking', 'sprinting', 'jumping', 'flying', 'fast_flying', ...WATER_MOVEMENT_STATES, 'interacting', 'guard_broken',
 ])
 
 /**

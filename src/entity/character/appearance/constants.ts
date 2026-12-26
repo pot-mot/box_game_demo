@@ -75,6 +75,8 @@ export const walkSpeedScale = (speed: number): number =>
 
 /** 游泳俯卧前倾角（绕本地 X 轴，face-down；供世界根姿态与展示台共用） */
 export const SWIM_PRONE_PITCH = Math.PI * 0.38
+/** 直立和俯泳之间双向过渡的角速度（弧度/秒）。 */
+export const SWIM_PITCH_SMOOTH_SPEED = 5
 
 /** 身体朝向旋转速度（rad/s） */
 export const ROTATION_SPEED = 10
@@ -104,3 +106,9 @@ export const GUARD_BROKEN_POSE_DURATION = 1.2
  * 使鳞片 / 毛发 / 皮肤纹理在大小不同的部件、不同曲面上保持相同密度与朝向。
  */
 export const CREATURE_SURFACE_TILE_SIZE = 0.5
+
+/** 蹬水预览时长（秒），游戏内按角色的蹬水上升时间归一化。 */
+export const SWIM_KICK_CLIP_DURATION = 0.4
+
+/** 加速飞行的动作频率倍率。 */
+export const FAST_FLIGHT_FREQUENCY_SCALE = 1.35

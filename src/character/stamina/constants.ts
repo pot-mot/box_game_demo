@@ -11,3 +11,6 @@ export const DEFAULT_STAMINA_ENTRY_COST = 0.5
 
 /** 持续状态重新进入所需的最低体力比例（相对上限）：耗尽退出后需恢复到此比例才可再次进入，避免按住按键反复进出 */
 export const STAMINA_SUSTAINED_ENTRY_MIN_RATIO = 0.1
+
+/** 加速飞行按装备修正后的普通飞行费率结算。 */
+export const FAST_FLIGHT_DRAIN_MULTIPLIER = 2

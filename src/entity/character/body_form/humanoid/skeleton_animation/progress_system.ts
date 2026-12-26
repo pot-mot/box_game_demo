@@ -8,6 +8,8 @@ import {STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
 import type {SkeletonSceneBridge} from '../../../../skeleton/render/bridge.ts'
 import {jointEulersToSkeletonPose} from '../../common/skeleton_animation/progress_pose.ts'
 import {evaluateProgressComposition, type ProgressAnimationEvent} from '../../common/skeleton_animation/progress_composition.ts'
+import {createLocomotionProgress} from '../../common/skeleton_animation/locomotion_progress.ts'
+import {BASE_CLIP_META} from './pose_fns.ts'
 import {resolveHumanoidFrame} from './progress_graph.ts'
 import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
 
@@ -46,6 +48,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
     let lastHolding = false
     let supportProgress: number | undefined
     let climbProgress = 0
+    const advanceLocomotion = createLocomotionProgress(state => BASE_CLIP_META[state])
 
     return {
         get supportProgress() { return supportProgress },
@@ -63,7 +66,8 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 currentKey = undefined
                 blendFrom = null
             }
-            const frame = resolveHumanoidFrame(state, ctx, state === 'ladder_climb' ? climbProgress : undefined)
+            const locomotion = advanceLocomotion(state, ctx, dt)
+            const frame = resolveHumanoidFrame(state, ctx, state === 'ladder_climb' ? climbProgress : locomotion)
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
                 : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= ENGAGED_WALK_MIN_SPEED
                     && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined

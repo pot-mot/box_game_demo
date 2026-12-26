@@ -2,7 +2,7 @@ import {Euler} from 'three'
 import type {AppearanceSystem, AppearanceSystemOptions, AnimationContext, CreatureModel} from '../../../appearance/types.ts'
 import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge.ts'
 import {applyJointBlend, snapshotJoints, type JointSnapshot} from '../../../appearance/joint_blend.ts'
-import {STATE_BLEND_DURATION, walkSpeedScale} from '../../../appearance/constants.ts'
+import {STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
 import {isAttackState, type BaseClipState, type CharacterStateName} from '../../../../../character/state_machine/types.ts'
 import type {WeaponSwitchKind} from '../../../../../character/combat/types.ts'
 import {segmentTotalDuration, type AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
@@ -21,6 +21,7 @@ import {
     type ProgressAnimationLayer,
     type ProgressAnimationParams,
 } from './progress_composition.ts'
+import {createLocomotionProgress, DEFAULT_WALK_STATES, locomotionScale} from './locomotion_progress.ts'
 import {createProgressClipLeaf} from './progress_clip_leaf.ts'
 import {jointEulersToSkeletonPose} from './progress_pose.ts'
 import type {FormAnimation, FormPreviewRequest} from './form_animation.ts'
@@ -36,7 +37,7 @@ export interface CreatureProgressConfig {
     readonly fallingJoints?: readonly string[]
     /** 由装备控制的挂点（如 mouthMount）：动画不得覆盖其装备旋转；碰撞节点不在此列 */
     readonly preservedJoints?: readonly string[]
-    /** 受速度驱动的步态状态；缺省 walking / sprinting / swimming */
+    /** 受速度驱动的步态状态；缺省包含走跑、水平游泳与主动升降 */
     readonly walkStates?: readonly BaseClipState[]
     /** 攻击模组切换过渡层（纯 progress 驱动，无时间字段） */
     readonly weaponSwitch?: {
@@ -150,14 +151,14 @@ const creatureWeaponSwitchLeaf = (config: CreatureProgressConfig, rest: JointEul
 }
 
 const walkStatesOf = (config: CreatureProgressConfig): readonly BaseClipState[] =>
-    config.walkStates ?? ['walking', 'sprinting', 'swimming']
+    config.walkStates ?? DEFAULT_WALK_STATES
 
 const baseProgress = (
     state: BaseClipState,
     clip: BoneAnimationClip,
     ctx: AnimationContext,
     config: CreatureProgressConfig,
-    walkElapsed?: number,
+    locomotionProgress?: number,
     climbProgress?: number,
 ): number => {
     if (state === 'ladder_climb' && climbProgress !== undefined) {
@@ -166,9 +167,9 @@ const baseProgress = (
     const duration = ctx.stateDuration ?? clip.duration
     const isWalk = walkStatesOf(config).includes(state)
     const raw = duration > 0
-        ? (isWalk && walkElapsed !== undefined
-            ? walkElapsed / duration
-            : (ctx.stateTime * (isWalk ? walkSpeedScale(ctx.horizontalSpeed) : 1)) / duration)
+        ? (isWalk && locomotionProgress !== undefined
+            ? locomotionProgress
+            : (ctx.stateTime * (isWalk ? locomotionScale(state, ctx.horizontalSpeed) : 1)) / duration)
         : 0
     return clip.loop ? raw - Math.floor(raw) : clamp01(raw)
 }
@@ -335,7 +336,7 @@ export const resolveCreatureFrame = (
     state: CharacterStateName,
     ctx: AnimationContext,
     config: CreatureProgressConfig,
-    walkElapsed?: number,
+    locomotionProgress?: number,
     climbProgress?: number,
 ): CreatureFrame => {
     const rest = restOf(config)
@@ -360,7 +361,7 @@ export const resolveCreatureFrame = (
     const baseState = state as BaseClipState
     const clip = config.baseClip(baseState)
     const resolved = baseGraph(baseState, config, rest, ctx.attackModule)
-    const progress = baseProgress(baseState, clip, ctx, config, walkElapsed, climbProgress)
+    const progress = baseProgress(baseState, clip, ctx, config, locomotionProgress, climbProgress)
     return {
         key: resolved.key,
         graph: resolved.graph,
@@ -407,8 +408,7 @@ export const createCreatureProgressSystem = (
     let lastProgress = 0
     let lastHolding = false
     let supportProgress: number | undefined
-    let walkElapsed = 0
-    let walkState: CharacterStateName | undefined
+    const advanceLocomotion = createLocomotionProgress(config.baseClip, config.walkStates)
     let climbProgress = 0
 
     return {
@@ -420,22 +420,14 @@ export const createCreatureProgressSystem = (
             } else {
                 climbProgress = 0
             }
-            const isWalk = (walkStatesOf(config) as readonly CharacterStateName[]).includes(state)
-            if (isWalk) {
-                if (walkState !== state) walkElapsed = 0
-                walkElapsed += dt * walkSpeedScale(ctx.horizontalSpeed)
-                walkState = state
-            } else {
-                walkElapsed = 0
-                walkState = undefined
-            }
             if (bridge === undefined || currentModel !== model) {
                 bridge = createCharacterSkeletonBridge(model, config.skeleton())
                 currentModel = model
                 currentKey = undefined
                 blendFrom = null
             }
-            const frame = resolveCreatureFrame(state, ctx, config, isWalk ? walkElapsed : undefined, state === 'ladder_climb' ? climbProgress : undefined)
+            const locomotion = advanceLocomotion(state, ctx, dt)
+            const frame = resolveCreatureFrame(state, ctx, config, locomotion, state === 'ladder_climb' ? climbProgress : undefined)
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
                 : undefined
             if (frame.key !== currentKey) {
@@ -504,7 +496,7 @@ export const previewCreatureClip = (
                 stateTime: progress * duration,
                 attackTotalProgress: progress,
             }
-            const frame = resolveCreatureFrame(state, context, config, progress * duration)
+            const frame = resolveCreatureFrame(state, context, config, progress)
             return {
                 pose: evaluateProgressComposition(frame.graph, frame.progress, {
                     restPose: frame.restPose,

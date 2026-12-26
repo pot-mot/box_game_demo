@@ -1,6 +1,7 @@
 import {beforeAll, afterAll, describe, expect, it, vi} from 'vitest'
 import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {createFixedStepStepper} from '../physics/fixed_step.ts'
 import {createSharedWorld} from '../physics/world.ts'
 import {createPhysicsEnv} from '../physics/env.ts'
 import {clearAllForces} from '../physics/rapier_utils.ts'
@@ -51,6 +52,71 @@ describe('AI 水中战斗回归（游泳攻击 + 无 60Hz 抖动循环）', () =
         restoreCanvas2d()
         warnSpy.mockRestore()
     })
+
+    it.each([3, 7])('主控在高度 %i 蹬水约跳起地面跳高的一半，原地升降直立，水平游动渐进倾斜', y => {
+        const scene = new Scene()
+        const shared = createSharedWorld()
+        const characters = setupCharacterEntities(scene, shared)
+        const env = createPhysicsEnv()
+        env.registerProvider(() => characters.getAll().map(c => c.body))
+        env.registerEnvironmentProvider(body => characters.getCharacterByBody(body)?.state.environment)
+        const areas = setupAreas(scene, env)
+        areas.add({
+            shape: {kind: 'box', width: 20, height: 8, depth: 20},
+            material: 'water',
+            fields: {float: {density: 1, drag: 1.2}},
+        }, 0, 3, 0)
+        const {id} = characters.add(swimmerConfig({isPlayer: true, aiEnabled: false}), 0, y, 0)
+        characters.markPlayer(id)
+        const player = characters.getPlayerCharacter()!
+        const step = createFixedStepStepper(shared, [areas, characters], {beforeStep: characters.clearEnvironments})
+        const frame = (forward = 0, lift = 0, jump = false): void => {
+            characters.setPlayerMove(0, forward, jump, 0, 1, false, lift)
+            step(FIXED_TIME_STEP, 0)
+        }
+        try {
+            for (let i = 0; i < 100 && player.stateMachine.currentState !== 'floating'; i++) frame()
+            frame()
+            expect(player.stateMachine.currentState).toBe('floating')
+            const start = player.body.translation().y
+            let peak = start
+            for (let i = 0; i < 60; i++) {
+                frame(0, 0, i === 0)
+                peak = Math.max(peak, player.body.translation().y)
+            }
+            const land = characters.add(swimmerConfig({aiEnabled: false}), 15, 1, 0)
+            characters.markPlayer(land.id)
+            const jumper = characters.getPlayerCharacter()!
+            for (let i = 0; i < 90; i++) frame()
+            const ground = jumper.body.translation().y
+            let top = ground
+            for (let i = 0; i < 60; i++) {
+                frame(0, 0, i === 0)
+                top = Math.max(top, jumper.body.translation().y)
+            }
+            characters.markPlayer(id)
+            characters.remove(land.id)
+            expect((peak - start) / (top - ground)).toBeCloseTo(0.5, 1)
+            if (y === 7) return
+            for (let i = 0; i < 16; i++) frame(0, -1)
+            const pitch = (): number => Math.abs(player.appearanceGroup.rotation.x)
+            expect(pitch()).toBeCloseTo(0)
+            for (let i = 0; i < 8; i++) frame(1)
+            expect(pitch()).toBeGreaterThan(0.4)
+            expect(pitch()).toBeLessThan(0.8)
+            for (let i = 0; i < 10; i++) frame(1)
+            expect(pitch()).toBeGreaterThan(1)
+            for (let i = 0; i < 8; i++) frame(0, 1)
+            expect(pitch()).toBeGreaterThan(0.4)
+            for (let i = 0; i < 10; i++) frame(0, 1)
+            expect(pitch()).toBeCloseTo(0)
+        } finally {
+            characters.remove(id)
+            shared.eventQueue.free()
+            shared.world.free()
+        }
+    })
+
 
     it('近战 AI 在水中接近目标后能正常进入 swim_attacking 出招且不会出现 swimming ↔ floating 高频抖动', () => {
         const scene = new Scene()

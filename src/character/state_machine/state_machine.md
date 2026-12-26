@@ -9,9 +9,12 @@
 - **攻击连段与阶段**：`attacking` / `air_attacking` / `swim_attacking`（`ATTACK_STATES`）共用 `states/attacking/segment.ts` 的段调度；段定义与 `next` 转换归武器模组拥有（见 [`weapon.md`](../weapon/weapon.md)），禁止在角色侧重建槽位或连段索引。阶段子状态经 `states/attacking/index.ts` 的 `registerPhaseHandler` 注册，未注册走默认行为。
 - **蓄力与预输入**（`attacking` / `air_attacking` / `swim_attacking` 共用）：一旦「按住 → 松开」（`attackCharge > 0`）即置位 `combat.chargeCommitted`，动作阶段再次按住不会冻结或续蓄；`enterAttackSegment` 与状态 `exit` 清零。连段预输入只在后摇窗口（`combat/attack_runtime.ts` 的 `inRecoveryWindow`）写入缓冲，抬手 / 挥斩阶段忽略。
 - **跑步 `sprinting`**：`idle` / `walking` 在 `input.sprint`（长按翻滚键超过阈值）且移动时进入，移速乘 `SPRINT_SPEED_MULTIPLIER`；短按松开触发翻滚，长按本次不触发翻滚。
-- **飞行 `flying`**：`idle` / `walking` / `sprinting` / `jumping` / `falling` 在 `input.fly`（双击跳跃键边沿）且 `config.flightEnabled === true`、体力未耗尽时进入。水平沿用空中操控，`input.flyLift`（Z / X）控制升降；进入时关闭刚体重力、退出恢复；再次切换、体力耗尽或主动下降触地退出。
-- **体力结算**：`machine.ts` 通常每物理步先调用 `updateStamina` 再检查转换。游泳在转换检查后由 `swimming.update` 单独结算，避免转入攻击、漂浮或出水时多扣一次体力。进入 `attacking` / `air_attacking` / `rolling` / `jumping` 前守卫校验 `canAffordStaminaEntry` 并在进入时扣除（连段每进新段再扣一次）；跑步 / 飞行 / 格挡按秒扣除，归零当帧退出；跑步 / 格挡需恢复至上限 10% 方可重入。详见 [`stamina.md`](../stamina/stamina.md)。
-- **水体状态**（`swimming` / `floating` / `swim_attacking`）：由 `entity.state.environment.fluidFraction` 滞回判定（`SWIM_ENTER_FLUID` / `SWIM_EXIT_FLUID`）。`idle` / `walking` / `jumping` / `falling` 转换守卫置顶入水转换；`floating` 仅消水平阻尼、保留竖直浮力；`swimming` 竖直意图取 `swimLift`（AI 传 0）。长按加速时水平及主动升降速度乘 `SWIM_BOOST_MULTIPLIER`（1.5），不放大蹬水冲量和自然浮力。体力耗尽当步回到普通游速。`swim_attacking` 属于 `ATTACK_STATES`（不入 `BASE_CLIP_STATES`），复用段调度、蓄力与体力消耗。俯卧前倾（`SWIM_PRONE_PITCH`）仅对 `uprightRoot !== false` 的竖直体形施加，由 `entity/character/physics/pose_step.ts` 合成。
+- **飞行 `flying` / `fast_flying`**：`idle` / `walking` / `sprinting` / `jumping` / `falling` 在 `input.fly`（双击跳跃键边沿）且 `config.flightEnabled === true`、体力未耗尽时进入。水平沿用空中操控，`input.flyLift`（Z / X）控制升降；进入时关闭刚体重力、退出恢复；再次切换、体力耗尽或主动下降触地退出。长按加速并水平移动或升降时进入加速飞行，目标速度乘 1.5。换速保留起飞计时、重力设置与振翅相位，悬停恢复普通飞行。
+- **体力结算**：`machine.ts` 通常每物理步先调用 `updateStamina` 再检查转换。水中移动在高优先级转换检查后由 `resolveWaterMovement` 结算，避免转入攻击、漂浮或出水时多扣一次体力。进入 `attacking` / `air_attacking` / `rolling` / `jumping` 前守卫校验 `canAffordStaminaEntry` 并在进入时扣除（连段每进新段再扣一次）；跑步 / 飞行 / 格挡按秒扣除，归零当帧退出；跑步 / 格挡需恢复至上限 10% 方可重入。详见 [`stamina.md`](../stamina/stamina.md)。
+- **水体状态**由 `SWIM_ENTER_FLUID` / `SWIM_EXIT_FLUID` 滞回判定。转换目标 `water_movement` 仅表示按输入解析水中动作，不写入运行时状态。入水、攻击结束和水中切换均在同一步进入实际动作并应用速度。
+  - 无输入为 `floating`。水平移动为 `swimming` / `fast_swimming`，斜向游动保留升降分量。仅竖直移动为 `ascending` / `fast_ascending` 或 `descending` / `fast_descending`，保持直立。
+  - 玩家点按空格进入 `swim_jumping`，保留水平操控。持续升降优先于蹬水，水中攻击仍由 `swim_attacking` 驱动。
+  - 玩家在游泳、漂浮和水中攻击时共用 `swimVelocityY`，升降键控制持续上浮 / 下潜，基础速度为 1.75 m/s。空格按下时单次蹬水，按地面跳高的一半计算初速度，逐步减速。离水后仍有浸没时延续上升曲线，完全出水后交给空中物理，升降键可接管并取消余速。AI 保留自然浮力与导航蹬水。长按加速时水平及主动升降速度乘 `SWIM_BOOST_MULTIPLIER`（1.5），不放大蹬水冲量和自然浮力。体力耗尽当步回到普通游速。`swim_attacking` 属于 `ATTACK_STATES`（不入 `BASE_CLIP_STATES`），复用段调度、蓄力与体力消耗。俯卧前倾（`SWIM_PRONE_PITCH`）仅对 `uprightRoot !== false` 的竖直体形施加，由 `entity/character/physics/pose_step.ts` 合成。
 - **攀爬梯子**（`ladder_mount` / `ladder_climb` / `ladder_dismount`）：顶部过渡采用 L 型路径防擦撞墙角；`ladder_climb` 优先按相机水平前向 `input.forwardX/Z` 投影使 `W` 上爬、`S` 下爬。攀爬期间关闭刚体重力；退出非梯子状态、死亡、硬直或 `reset` 时恢复 `gravityScale = 1` 并清理 `state.interaction.ladder`。四体形均提供独立三态采样器，期间跳过武器覆盖与 `turnAim`。
 
 ## 陷阱
@@ -21,7 +24,7 @@
 - **攻击阶段移速**：有移动输入时按阶段 `moveSpeedMultiplier` 缩放速度；蓄力保持且阶段声明 `chargeMoveSpeedMultiplier` 时优先用后者。攻击移动时叠加下半身行走步态（不依赖蓄力保持）。
 - **`walking.ts` 转换顺序**：`to: 'attacking'` 必须排在 `to: 'idle'` 之前，否则远程 AI 站定攻击、移动清零当帧会先转 `idle` 而漏掉起手。
 - **死亡倒地方向**：`dyingPose` 保持直立不转根关节；倒向取 `DamageEvent.dirX/dirZ` 写入的 `combat.lastHitDirX/Z`（无记录默认向后倒），仅 `uprightRoot !== false` 的竖直体形合成 `dyingFallAngle` 根旋转。任何新增伤害路径必须携带方向。
-- **空中攻击禁转跳跃**：`air_attacking` 不得添加 `→ jumping` 转换（会触发二段跳）；结束只回 `walking` / `idle`（有支撑）或 `falling`（或水中 `swimming` / `floating`）。`air` 段不可蓄力。自身冲击由段数据 `AttackSegment.impulses` 经 `combat/attack_impulses.ts` 的 `fireSegmentImpulses` 在段内时刻消费一次，不得移回 `enter`。
+- **空中攻击禁转跳跃**：`air_attacking` 不得添加 `→ jumping` 转换（会触发二段跳）；结束只回 `walking` / `idle`（有支撑）或 `falling`（或按输入恢复水中移动）。`air` 段不可蓄力。自身冲击由段数据 `AttackSegment.impulses` 经 `combat/attack_impulses.ts` 的 `fireSegmentImpulses` 在段内时刻消费一次，不得移回 `enter`。
 - **物理与地形常量**：状态机物理参数集中于 `src/character/state_machine/constants.ts`（`SLOPE_TRANSIENT_MIN_NY` 等瞬态棱法线容忍用于胶囊跨 trimesh 棱线防甩飞）。
 
 ## 扩展指南

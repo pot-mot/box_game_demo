@@ -5,6 +5,7 @@
  *
  * 两者同源同枚举，语义由使用侧区分。与物理击退（`knockbackForce`）解耦：冲击力决定状态效果，击退决定位移。
  */
+import type {CharacterStateName} from '../state_machine/state_names.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 
 /** 冲击力等级（数值越大越强；也是盾格挡降级与倒地的判据） */
@@ -27,7 +28,7 @@ export const downgradeImpact = (impact: ImpactLevel): ImpactLevel =>
     IMPACT_LEVELS[Math.max(0, impactRank(impact) - 1)]
 
 /** 弱硬直（medium）可触发受击的状态集合：非承诺动作状态才被弱冲击打断 */
-export const WEAK_FLINCH_RECEPTIVE_STATES = ['idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'interacting'] as const
+export const WEAK_FLINCH_RECEPTIVE_STATES = ['idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'fast_flying', 'interacting'] as const satisfies readonly CharacterStateName[]
 
 /** 该状态是否接受弱硬直（medium 冲击）——攻击 / 翻滚等承诺动作状态不受弱冲击打断 */
 export const isWeakFlinchReceptive = (state: string): boolean =>

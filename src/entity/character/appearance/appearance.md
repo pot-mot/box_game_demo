@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 加速飞行动作频率倍率、蹬水预览时长、竖直体形俯泳的目标角度与过渡角速度统一取自 `constants.ts`。
+
 - **目录边界**：
   - `types.ts`：`FormModel` / `AnimationContext` / `HumanoidAnimationContext` / `WeaponEquipConfig` / `AppearanceSystem` / `CharacterColorPalette`。
   - `constants.ts`：阵营调色板、`factionColorOf`、`SELECT_PALETTE`、`walkSpeedScale`、`STATE_BLEND_DURATION`、`WEAPON_GRIP_FLEX`、`PRESET_PALETTE`、格挡/死亡姿态时长等共享常量。

@@ -22,12 +22,7 @@ export const idleHandler: StateHandler = {
     exit: () => {},
     transitions: [
         {
-            /* 入水：浸没时切换游泳 / 漂浮（对应 walking / idle），优先级最高 */
-            to: 'swimming',
-            guard: (input, entity) => fluidFractionOf(entity) >= SWIM_ENTER_FLUID && Math.hypot(input.dx, input.dz) > 0.001,
-        },
-        {
-            to: 'floating',
+            to: 'water_movement',
             guard: (_input, entity) => fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {

@@ -33,7 +33,7 @@ export const walkingHandler: StateHandler = {
     transitions: [
         {
             /* 入水：浸没时切换游泳 */
-            to: 'swimming',
+            to: 'water_movement',
             guard: (_input, entity) => fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {

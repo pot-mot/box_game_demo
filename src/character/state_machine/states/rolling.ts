@@ -53,14 +53,7 @@ export const rollingHandler: StateHandler = {
     },
     transitions: [
         {
-            to: 'swimming',
-            guard: (input, entity, ctx) =>
-                ctx.stateTime >= entity.state.combat.rollSkill.config.duration
-                && fluidFractionOf(entity) >= SWIM_ENTER_FLUID
-                && (Math.hypot(input.dx, input.dz) > 0.001 || input.swimLift !== 0),
-        },
-        {
-            to: 'floating',
+            to: 'water_movement',
             guard: (_input, entity, ctx) =>
                 ctx.stateTime >= entity.state.combat.rollSkill.config.duration
                 && fluidFractionOf(entity) >= SWIM_ENTER_FLUID,

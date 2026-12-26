@@ -33,7 +33,7 @@ export const sprintingHandler: StateHandler = {
     exit: () => {},
     transitions: [
         {
-            to: 'swimming',
+            to: 'water_movement',
             guard: (_input, entity) => fluidFractionOf(entity) >= SWIM_ENTER_FLUID,
         },
         {

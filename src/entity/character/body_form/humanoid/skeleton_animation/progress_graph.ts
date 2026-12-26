@@ -29,6 +29,7 @@ import {
 } from './clips/base_clips.ts'
 import {getAttackBodyClipById, getAttackSupportHandClip} from './clips/attack_clips.ts'
 import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from './pose_fns.ts'
+import {isHorizontalSwim} from '../../../../../character/state_machine/state_names.ts'
 import {walkSpeedScale} from '../../../appearance/constants.ts'
 import {ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 
@@ -93,13 +94,13 @@ const chargeSeekScale = (segment: AttackSegment): number => {
     return phaseDurationOf(phases[0], segment.duration, segment.recovery) / total
 }
 
-const baseProgress = (state: BaseClipState, ctx: AnimationContext, climbProgress?: number): number => {
-    if (state === 'ladder_climb' && climbProgress !== undefined) {
-        return climbProgress - Math.floor(climbProgress)
+const baseProgress = (state: BaseClipState, ctx: AnimationContext, cycleProgress?: number): number => {
+    if (cycleProgress !== undefined) {
+        return cycleProgress - Math.floor(cycleProgress)
     }
     const meta = BASE_CLIP_META[state]
     const duration = ctx.stateDuration ?? meta.duration
-    const speedScale = state === 'walking' || state === 'sprinting' || state === 'swimming' ? walkSpeedScale(ctx.horizontalSpeed) : 1
+    const speedScale = state === 'walking' || state === 'sprinting' || isHorizontalSwim(state) ? walkSpeedScale(ctx.horizontalSpeed) : 1
     const raw = duration > 0 ? (ctx.stateTime * speedScale) / duration : 0
     return meta.loop ? raw - Math.floor(raw) : clamp01(raw)
 }
@@ -435,7 +436,7 @@ const attackGraph = (
 }
 
 /** 解析人形当前帧：组合图 + 根 progress + 参数 + 事件 */
-export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationContext, climbProgress?: number): HumanoidFrame => {
+export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationContext, cycleProgress?: number): HumanoidFrame => {
     const variant = variantOfAnimationContext(ctx)
     if (isAttackState(state)) {
         const inWater = state === 'swim_attacking'
@@ -459,7 +460,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
         }
     }
     const resolved = baseGraph(state, variant)
-    const progress = baseProgress(state, ctx, climbProgress)
+    const progress = baseProgress(state, ctx, cycleProgress)
     const walkClip = getWalkLegsClip(variant.handedness ?? DEFAULT_HANDEDNESS)
     const walkProgress = state === 'blocking' && walkClip.duration > 0
         ? (ctx.stateTime * walkSpeedScale(ctx.horizontalSpeed) / walkClip.duration) % 1
