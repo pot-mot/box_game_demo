@@ -217,7 +217,7 @@ src/
 | 全局 i18n | [`docs/i18n.md`](docs/i18n.md) | 文案 |
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |
 | 世界 | [`src/world/world.md`](src/world/world.md) | 空间规划、共享边界、生成固化与差量、换原点统一入口 |
-| 无限箱庭世界 | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 群系、远景与大尺度压力验收 |
+| 无限箱庭世界 | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 群系、远景、大尺度压力验收与第七阶段分片世界游玩接入方案 |
 | 姿态处理 | [`src/entity/character/pose_processing/pose_processing.md`](src/entity/character/pose_processing/pose_processing.md) | 支撑意图、关节求解、锁脚、视觉分级 |
 | 角色贴地、运行时 IK 与非人形碰撞（实施中） | [`docs/design/character_grounding.md`](docs/design/character_grounding.md) | 调整姿态分层、支撑肢体、碰撞布局与运行时 IK 规范前 |
 
