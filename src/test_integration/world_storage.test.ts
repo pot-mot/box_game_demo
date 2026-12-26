@@ -23,6 +23,39 @@ const fault = (driver: Driver, name: string): Driver => ({
 })
 
 describe.each([false, true])('世界存储契约，使用浏览器适配器 %s', browser => {
+    it('检查点裁剪保留最新回执，拒绝旧读者复活已删除键，支持重读后新建', async () => {
+        const store = createStore('castle', await open(browser))
+        await store.commit(seed)
+        await store.commit(transfer)
+        const last = {operation: 'clock', edits: [{key: 'clock', value: '3', expected: 0}]}
+        await store.commit(last)
+        await expect(store.prune(2, 1)).rejects.toMatchObject({name: 'conflict'})
+        await expect(store.prune(3, 3)).rejects.toMatchObject({name: 'invalid'})
+        expect(await store.prune(3, 2)).toEqual({commit: 4, receipts: 2, tombstones: 1})
+        expect(await store.commit(last)).toBe(3)
+        const view = await store.read()
+        expect(view.versions.has('region/a')).toBe(false)
+        expect(view.values.get('region/b')).toBe('item')
+        const batch = {operation: 'new', edits: [seed.edits[0]]}
+        await expect(store.commit(batch)).rejects.toMatchObject({name: 'conflict'})
+        await expect(store.commit({...batch, expectedCommit: 3})).rejects.toMatchObject({name: 'conflict'})
+        expect(await store.commit({...batch, expectedCommit: view.commit})).toBe(5)
+        store.close()
+    })
+
+    it('删除版本损坏时回滚整批裁剪，原回执仍能幂等重试', async () => {
+        const driver = await open(browser)
+        const store = createStore('castle', driver)
+        await store.commit(seed)
+        await store.commit(transfer)
+        await store.commit({operation: 'clock', edits: [{key: 'clock', value: '3', expected: 0}]})
+        await driver.run(true, async tx => tx.put('data', 'region/a', 'broken'))
+        await expect(store.prune(3, 2)).rejects.toMatchObject({name: 'corrupt'})
+        expect(await store.commit(seed)).toBe(1)
+        expect((await store.read()).commit).toBe(3)
+        store.close()
+    })
+
     it('按键读取、分页游标与提交号绑定，独立背包写入不覆盖其他部分', async () => {
         const store = createStore('castle', await open(browser))
         await store.commit(seed)

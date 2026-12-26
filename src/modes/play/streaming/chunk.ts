@@ -10,7 +10,8 @@ import {STREAM_FRICTION} from './constants.ts'
 type ChunkData = NonNullable<Extract<TaskResult, {kind: 'mesh'}>['mesh']>
 
 /** 父组与刚体共用建筑根变换。局部顶点不重复应用浮动原点。 */
-export const createStreamChunk = (data: ChunkData, parent: Group, world: RAPIER.World, body: RAPIER.RigidBody) => {
+export const createStreamChunk = (data: ChunkData, parent: Group, world: RAPIER.World, body: RAPIER.RigidBody,
+    materials = getSurfaceMaterials) => {
     let mesh: Mesh | undefined
     let collider: RAPIER.Collider | undefined
     const update = (tier: Tier, collision = tier === 'active') => {
@@ -31,7 +32,7 @@ export const createStreamChunk = (data: ChunkData, parent: Group, world: RAPIER.
                 geometry.setAttribute('uv', new BufferAttribute(data.uvs, 2))
                 geometry.setIndex(new BufferAttribute(data.indices, 1))
                 for (const group of data.groups) geometry.addGroup(group.start, group.count, group.materialIndex)
-                mesh = new Mesh(geometry, getSurfaceMaterials())
+                mesh = new Mesh(geometry, materials())
                 mesh.receiveShadow = true
                 parent.add(mesh)
             }

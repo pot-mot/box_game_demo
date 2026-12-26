@@ -188,10 +188,10 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         terrain: terrainSource, building_generator: building, interactable: interactables,
         item: itemEntities, slope_block: slopeBlocks, diorama: dioramas,
     }, (dx, dz) => activePlayMode()?.shiftOrigin?.(dx, dz)) : undefined
-    const liveStream = worldOrigin && createLiveStream(scene, camera, shared, worldOrigin.coordinates,
-        characterSystem, building, allTerrainSources)
     const simulation = worldOrigin && createLiveSimulation(characterSystem, worldOrigin.coordinates, shared, camera,
         ownership, () => dioramas.getAll()[0]?.seed ?? 0)
+    const liveStream = worldOrigin && createLiveStream(scene, camera, shared, worldOrigin.coordinates,
+        characterSystem, building, allTerrainSources, () => simulation?.worldSeed ?? 0)
 
     // --- 从缓存/导入文件加载实体（必须在 mode setup 之前，确保角色存在后再激活 AI）---
     let loadResult: LoadWorldResult | undefined

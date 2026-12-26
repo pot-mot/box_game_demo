@@ -17,6 +17,8 @@
 - `pnpm verify` — 全量测试 + 构建 + 架构检查（收尾唯一验收入口）
 - `pnpm benchmark:diorama` — 测量箱庭蓝图、体素、全量网格与编码压缩，见[基线](docs/design/diorama_performance_baseline.md)
 - `pnpm benchmark:stream` — 测量 3×3 区调度、Worker 网格任务、驻留缓冲与回收
+- `pnpm benchmark:world --check` — 万米往返、跨版本扩展、远景、存储增长及[参考机预算](docs/design/world_performance_baseline.md)，异机采样去掉 `--check`
+- `pnpm benchmark:world:browser` — 独立临时 Chrome 实测大世界堆峰值、IndexedDB 配额与事务中断恢复
 - 存档测试默认读取受版本控制的 `src/save_load/fixtures/`，个人目录另用 `pnpm vitest run src/save_load/saved_files.test.ts --mode local-saves` 检查。
 - `pnpm check:architecture` — 依赖检查覆盖 TypeScript 与 Vue 单文件组件的普通脚本和 `script setup`。
 - `pnpm vitest run <测试文件>` — 只跑指定单元测试（开发期首选）
@@ -209,7 +211,7 @@ src/
 | 全局 i18n | [`docs/i18n.md`](docs/i18n.md) | 文案 |
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |
 | 世界 | [`src/world/world.md`](src/world/world.md) | 空间规划、共享边界、生成固化与差量、换原点统一入口 |
-| 无限箱庭世界（设计记录） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 尚未实现的远期设计约束 |
+| 无限箱庭世界 | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 群系、远景与大尺度压力验收 |
 | 姿态处理 | [`src/entity/character/pose_processing/pose_processing.md`](src/entity/character/pose_processing/pose_processing.md) | 支撑意图、关节求解、锁脚、视觉分级 |
 | 角色贴地、运行时 IK 与非人形碰撞（实施中） | [`docs/design/character_grounding.md`](docs/design/character_grounding.md) | 调整姿态分层、支撑肢体、碰撞布局与运行时 IK 规范前 |
 

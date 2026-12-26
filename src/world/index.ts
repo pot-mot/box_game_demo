@@ -3,6 +3,7 @@ export {createSimulation, setExposure, recordDeath, setSafety, advanceSimulation
 export {createRegionStream, planDemand, type StreamPort, type Demand, type Tier, type Focus} from './streaming'
 export {createWorldCoordinates, worldPosition} from './coordinates'
 export type {OriginShift, RegionKey, RegionPosition, RuntimePosition, WorldCoordinates, WorldPosition} from './coordinates'
+export {sampleBiome, biomeHeight, biomeEnemy, biomeCover} from './planning/biome.ts'
 export {planWorld} from './planning'
 export type {WorldPlan, WorldNode, NodeSocket, PlanInput, RegionPlan, Connection, RouteSection} from './planning/types.ts'
 export {boundaryId, createBoundaryRegistry} from './connection/boundary.ts'

@@ -1,10 +1,10 @@
-import {Fog, type Camera, type Scene} from 'three'
+import {Color, Fog, Sphere, Vector3, type Camera, type Scene} from 'three'
 import type {BuildingGeneratorContext, CollisionCorridor} from '../../../entity/building_generator/types'
 import type {CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
 import type {BaseTerrainEntity, TerrainContext} from '../../../entity/terrain/base/types'
 import type {SharedWorld} from '../../../physics/world.ts'
-import {planDemand, regionAt, regionId, type Focus, type Tier, type WorldCoordinates} from '../../../world'
-import {STREAM_RADII} from '../../../world/constants.ts'
+import {planDemand, regionAt, regionId, sampleBiome, type Focus, type Tier, type WorldCoordinates} from '../../../world'
+import {STREAM_BUDGET, STREAM_RADII} from '../../../world/constants.ts'
 import {FLIGHT_LOOKAHEAD, FOG_COLOR, SUPPORT_RADIUS, LANDING} from './constants.ts'
 import {createRapierRayCaster} from '../../../physics/raycast.ts'
 import {collisionCategoryMask} from '../../../physics/collision_category.ts'
@@ -18,7 +18,8 @@ type Point = CollisionCorridor['from']
 
 /** 单地图保留已创建的实体及存档身份，按世界分片管理活动范围。 */
 export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWorld, coordinates: WorldCoordinates,
-    characters: CharacterEntitySystem, building: BuildingGeneratorContext, terrains: readonly TerrainContext[]) => {
+    characters: CharacterEntitySystem, building: BuildingGeneratorContext, terrains: readonly TerrainContext[],
+    getSeed: () => number = () => 0) => {
     const paths: CollisionCorridor[] = []
     let pool: ReturnType<typeof createRegionPool> | undefined
     let generation = 0
@@ -33,7 +34,11 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
     const pinned = new Set<number>()
     const tiers = new Map<string, Tier>()
     const lods = new Map<BaseTerrainEntity, ReturnType<typeof createTerrainLod>>()
+    const hidden = new Set<BaseTerrainEntity>()
+    const sphere = new Sphere()
+    const forward = new Vector3()
     const originalFog = scene.fog
+    const background = scene.background
     const fog = new Fog(FOG_COLOR, STREAM_RADII.visible, STREAM_RADII.cached)
     const absolute = (p: Point) => coordinates.toWorld({space: 'runtime', x: p.x, y: p.y, z: p.z})
     const ray = createRapierRayCaster(shared)
@@ -135,15 +140,50 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
     }
     const render = () => {
         if (!scene.fog) scene.fog = fog
+        const seed = getSeed()
+        const eye = absolute(camera.position)
+        const biome = sampleBiome(eye.x, eye.z, seed)
+        fog.color.setRGB(...biome.fog)
+        if (scene.fog === fog && background instanceof Color && scene.background === background) scene.background = fog.color
+        fog.far = STREAM_RADII.cached - biome.forest * (STREAM_RADII.cached - STREAM_RADII.distant)
+        let remaining = STREAM_BUDGET.terrain
+        camera.getWorldDirection(forward)
         for (const source of terrains) for (const terrain of source.getAll()) {
             let lod = lods.get(terrain)
+            const {mesh} = terrain
+            // 线性雾按视深计算。整块包围球完全进入雾后才隐藏，回程提前一个滞回带恢复。
+            if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+            mesh.updateWorldMatrix(true, false)
+            sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld)
+            const depth = sphere.center.sub(camera.position).dot(forward) - sphere.radius
+            if (scene.fog === fog && depth > fog.far + (hidden.has(terrain) ? 0 : STREAM_RADII.margin)) {
+                if (mesh.visible) {
+                    hidden.add(terrain)
+                    mesh.visible = false
+                }
+                lod?.dispose()
+                lods.delete(terrain)
+                continue
+            }
+            if (hidden.delete(terrain)) mesh.visible = true
             if (lod?.geometry !== terrain.mesh.geometry) {
-                lod = createTerrainLod(terrain)
+                lod?.dispose()
+                lods.delete(terrain)
+                if (!remaining) continue
+                remaining--
+                lod = createTerrainLod(terrain, coordinates.originOffset, seed)
                 lods.set(terrain, lod)
             }
             lod.update(camera.position)
         }
-        for (const terrain of lods.keys()) if (!terrain.mesh.parent) lods.delete(terrain)
+        for (const [terrain, lod] of lods) if (!terrain.mesh.parent) {
+            lod.dispose()
+            lods.delete(terrain)
+        }
+        for (const terrain of hidden) if (!terrain.mesh.parent) {
+            terrain.mesh.visible = true
+            hidden.delete(terrain)
+        }
     }
     const reset = () => {
         destination = undefined
@@ -151,8 +191,11 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
         pool?.close()
         pool = undefined
         if (scene.fog === fog) scene.fog = originalFog
+        if (scene.background === fog.color) scene.background = background
         for (const lod of lods.values()) lod.dispose()
         lods.clear()
+        for (const terrain of hidden) terrain.mesh.visible = true
+        hidden.clear()
         tiers.clear()
         for (const entity of characters.getAll()) characters.setDormant(entity, false)
         building.prepareCollision([])

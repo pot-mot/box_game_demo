@@ -44,7 +44,8 @@ export const indexedDriver = async (
         run: async <T>(write: boolean, task: (tx: Transaction) => Promise<T>) => {
             // 事务内只等待同一事务中的请求，完成事件才代表整批持久化成功。
             try {
-                const tx = db.transaction([...TABLES], write ? 'readwrite' : 'readonly')
+                const tx = db.transaction([...TABLES], write ? 'readwrite' : 'readonly',
+                    write ? {durability: 'strict'} : undefined)
                 const completion = new Promise<void>((resolve, reject) => {
                     tx.oncomplete = () => resolve()
                     tx.onabort = () => reject(tx.error ?? failure('write'))

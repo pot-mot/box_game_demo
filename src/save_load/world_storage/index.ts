@@ -85,6 +85,7 @@ export const createStore = (worldId: string, driver: Driver): WorldStore => {
                     return commit
                 }
                 const next = 1 + await head(tx, expectedCommit)
+                if (expectedCommit === undefined && await tx.get('control', 'pruned') !== undefined) throw failure('conflict')
                 if (!Number.isSafeInteger(next)) throw failure('invalid')
                 const old = await Promise.all(edits.map(e => row(tx, e.key)))
                 tx.clear('undo')
@@ -103,6 +104,32 @@ export const createStore = (worldId: string, driver: Driver): WorldStore => {
                 return next
             }).catch(error => { throw convertError(error) })
         },
+        prune: (expected, through) => driver.run(true, async tx => {
+            const commit = await head(tx, expected)
+            const prior = parse(z.int().nonnegative(), await tx.get('control', 'pruned') ?? '0')
+            if (!Number.isSafeInteger(through) || through <= prior || through >= commit
+                || !Number.isSafeInteger(commit + 1)) throw failure('invalid')
+            // 维护事务只在检查点执行，保留最近一次写入的撤销信息和回执。
+            const last = await tx.get('control', 'last')
+            const protectedId = last && parse(z.tuple([z.string(), z.array(z.int())]), last)[0]
+            let receipts = 0, tombstones = 0
+            for (const id of await tx.keys('operations')) {
+                if (id === protectedId || parse(receipt, await tx.get('operations', id))[0] > through) continue
+                tx.remove('operations', id)
+                receipts++
+            }
+            for (const key of await tx.keys('versions')) {
+                const [version, , present] = parse(stamp, await tx.get('versions', key))
+                if (present || version > through) continue
+                if ((await row(tx, key)).damaged) throw failure('corrupt')
+                tx.remove('versions', key)
+                tombstones++
+            }
+            // 旧快照和不带提交号的重放均不得将已裁剪的删除键误判成首次创建。
+            tx.put('control', 'pruned', String(through))
+            tx.put('control', 'commit', String(commit + 1))
+            return {commit: commit + 1, receipts, tombstones}
+        }),
         recover: expected => driver.run(true, async tx => {
             const commit = await head(tx, expected)
             const last = await tx.get('control', 'last')

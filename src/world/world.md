@@ -10,7 +10,8 @@
 - **连接与可达性**：`Connection` 可经 `via` 折线跨多区，必须绕开四区公共顶点；同一连接不可反复穿过同一边界（需拆分编号）。主节点必须可往返，支路可标 `minor`，河流不提供通行。默认校验出口宽度、净空、坡度、钥匙顺序与路径几何；实际障碍检测经 `canTraverse` 注入，不可通行则整批拒绝。
 - **共享边界与扩展**：`connection/boundary.ts` 的 `boundaryId` 由世界 ID 与规范化相邻区对组成，边界只在 `plan.boundaries` 存一份，两侧按 ID 引用；沿另一水平轴正向采样（含端点，相邻边共用角点）。`frontier` 在外围预留未探索出口；`extendRegions` 保留既有节点、边界与已探索快照，禁止覆盖已固化边界或重叠旧预留。
 - **基础快照与差量**：`region/snapshot.ts` 的 `freezeRegions` 在内存中将元数据（范围、规划引用、探索状态、来源、版本与块目录）及独立压缩的基础记录（几何、实体定义、跨区引用、地形、体素）组装为不可变快照，全部成功才返回。`readRegion` 按键校验目录与版本并合并最新差量；`diffRecords` 仅用于同范围完整集合，`applyChanges` 接受局部更新（删除用显式 `delete`）；`compactRegion` 压实为新基础与空差量，旧快照不变。
-- **分级调度**：`streaming/` 的 `planDemand` 合并玩家、追击者、平台、乘客、弹丸与传送目标的世界坐标申请，按最高等级、距离、区号排序，并结合上次层级提供退出滞回。`createRegionStream` 在固定步边界消费需求（默认最多驻留 49 项、并发读 3 项、写回 2 项、每步切换 6 项）；进入 `cached` 同步截取状态并解除活动引用，脏数据写回确认前保留，重入复用同一份数据。失败经 `error` 读取并由 `retry` 恢复，取消读取按请求身份丢弃，外部提交后用 `invalidate` 使干净缓存失效。
+- **群系过渡** 在 `planning/biome.ts` 按绝对 X/Z 和种子混合 384 m、96 m 两级噪声。谷地、森林、岩崖权重共同决定线性地表色、雾、起伏和两组独立的植被与巡逻成员概率。新边界默认采用 `biomeHeight`，显式采样器、锁定高程和共享角点仍优先。
+- **分级调度** 由 `planDemand` 合并玩家、追击者、平台、乘客、弹丸与传送目标的世界坐标申请，按最高等级、距离、区号排序，结合上次层级提供退出滞回。`createRegionStream` 在固定步边界消费需求，默认最多驻留 32 项、并发读 3 项、写回 2 项、每步切换 4 项。进入 `cached` 同步截取状态并解除活动引用，脏数据写回确认前保留，重入复用同一份数据。失败经 `error` 读取并由 `retry` 恢复，取消读取按请求身份丢弃，外部提交后用 `invalidate` 使干净缓存失效。
 - **持久化端口**：`persistence/` 定义单世界 `WorldStore`。`read` 返回同一提交号下的键值、版本与损坏键集合（分页按字符串键升序，游标为最后版本键，后续页传 `atCommit`；删除后版本保留）。一次游戏操作使用稳定操作 ID 与完整 `WorldBatch`（每键带预期版本，首次为 0，依赖只读记录时加 `expectedCommit`）。`createWriteBuffer` 每世界独立持有；写失败时 `paused` 提示暂停新增任务，`canUnload` 为假时禁止卸载，用原操作 ID 重试，`snapshot()` 可取未提交值。
 - **区域状态与离屏演化**：`simulation/` 维护独立于驻留层级的区域状态（`hostile` / `cleared` / `safe` / `contested`）。仅探索过且完全离开激活与可见范围的区域经 `setExposure` 安排离屏事件，重新暴露取消未兑现事件且不绕过冷却。`advanceSimulation` 每次仅处理一个区域，按种子、区号与事件序号选择稳定未用锚点（默认间隔 300 游戏秒、建营/死亡冷却 600 游戏秒、上限 2 活跃营地、每批最多 8 事件、2 ms 软预算）；出生键与营地编号禁止使用运行时自增值。
 
@@ -24,6 +25,6 @@
 
 ## 关联
 
-- 待实施阶段与设计背景（设计记录）：[`docs/design/infinite_world.md`](../../docs/design/infinite_world.md)
+- [无限箱庭世界与验收范围](../../docs/design/infinite_world.md)
 - 模式层装配：[`src/modes/play/play.md`](../modes/play/play.md)
 - 存储适配器与编解码：[`src/save_load/save_load.md`](../save_load/save_load.md)

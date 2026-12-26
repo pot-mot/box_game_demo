@@ -29,6 +29,10 @@ export interface WorldStore {
     readonly read: (query?: WorldQuery) => Promise<WorldView>
     readonly commit: (batch: WorldBatch) => Promise<number>
     readonly recover: (expectedCommit: number) => Promise<number>
+    /** 仅在旧请求已结清后执行。推进提交号，之后新写入必须携带快照提交号。 */
+    readonly prune: (expectedCommit: number, through: number) => Promise<{
+        readonly commit: number; readonly receipts: number; readonly tombstones: number
+    }>
     readonly close: () => void
 }
 

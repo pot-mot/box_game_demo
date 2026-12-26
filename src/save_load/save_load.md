@@ -46,7 +46,7 @@
 - **交互物 `breakableBy` 默认保底**：缺失/非法回退 `['melee', 'roll']`，避免对象永久无敌；`channel` 与 `name` 允许空串。
 - **箱庭归属与读档不重生**：`owner` 必须在各 zod schema 显式声明（否则会被剥离），非法 `owner` 仅丢弃归属、保留实体；归属索引键为 `{type, runtimeId}`，建筑世界用运行时 world id。读档时 `diorama.add(..., materialize=false)` 只恢复蓝图与根变换，子实体以显式条目恢复。
 - **背包与传送点位置**：存于 `modeInfo.play`，保存时由 `main.ts` 合并 `hakoniwa.getSaveData()`；字段非法 `.catch(undefined)` 回退。
-- **存储回执与删除版本未裁剪**：`world_storage/` 中回执与删除版本会随写入持续增长，大世界长时压测需关注（见设计记录）。
+- **分片维护** IndexedDB 写事务使用严格持久化。仅在检查点确认旧请求已结清后调用 `store.prune(expectedCommit, through)`。它在同一事务中移除截至该版本的回执和删除版本，保留最近写入的回执与撤销数据，推进提交号。首次裁剪后所有新写入必须携带重读的 `expectedCommit`，旧请求无法复活已删除键。已裁剪操作失去幂等回执，禁止换提交号重放。维护会扫描版本和回执表，禁止逐帧调用。
 - **模拟数据回退语义**：`modeInfo.play.simulation` 非法时回退为未登记，但合法显式角色继续加载；旧档首次游玩自动登记出生键。
 
 ## 关联

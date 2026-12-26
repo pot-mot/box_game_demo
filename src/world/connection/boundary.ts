@@ -1,4 +1,5 @@
 import {EDGE_INTERVALS, WORLD_FORMAT} from '../constants.ts'
+import {biomeHeight} from '../planning/biome.ts'
 import type {RegionKey} from '../coordinates'
 import {compareIds, compareRegions, freezeData, regionId} from '../region/spatial.ts'
 
@@ -31,12 +32,12 @@ export interface BoundaryOptions {
     readonly worldId: string
     readonly seed: number
     readonly regionSize: number
-    readonly heightAt: (x: number, z: number, seed: number) => number
+    readonly heightAt?: (x: number, z: number, seed: number) => number
 }
 
 /** 已发布记录优先；端点按统一世界顶点复用，不能由后来的生成器重写。 */
 export const createBoundaryRegistry = (options: BoundaryOptions, locked: readonly RegionBoundary[]) => {
-    const {worldId, regionSize: size, seed, heightAt} = options
+    const {worldId, regionSize: size, seed, heightAt = biomeHeight} = options
     const edges = new Map<string, RegionBoundary>()
     const corners = new Map<string, number>()
     const sample = (a: RegionKey, b: RegionKey, previous?: readonly number[]): number[] => {

@@ -3,12 +3,12 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import type {CharacterEntity} from '../../../character/types.ts'
 import type {CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
 import {originToCenterY} from '../../../entity/character/physics/collider_desc.ts'
-import {stormveilGuardConfig} from '../../../composition/diorama/recipes/stormveil/constants.ts'
+import {stormveilGuardConfig, stormveilSniperConfig} from '../../../composition/diorama/recipes/stormveil/constants.ts'
 import {collisionCategoryMask} from '../../../physics/collision_category.ts'
 import {createRapierRayCaster} from '../../../physics/raycast.ts'
 import type {SharedWorld} from '../../../physics/world.ts'
 import type {OwnershipStore} from '../../../types/ownership_store.ts'
-import {advanceSimulation, createSimulation, recordDeath, regionId, setExposure, setSafety, spawnKey, worldPosition,
+import {advanceSimulation, biomeEnemy, createSimulation, recordDeath, regionId, setExposure, setSafety, spawnKey, worldPosition,
     type CampAnchor, type RegionSimulationState, type SimulationSave, type Tier, type WorldCoordinates} from '../../../world'
 import {STREAM_RADII} from '../../../world/constants.ts'
 import {CAMP, LANDING} from './constants.ts'
@@ -64,7 +64,7 @@ export const createLiveSimulation = (characters: CharacterEntitySystem, coordina
         spawnIds.set(identity.id, key)
         births.set(key, home)
         const state = regions.get(home) ?? createSimulation([])
-        const anchor = {id: key, position, kind: 'patrol', members: ['guard']}
+        const anchor = {id: key, position, kind: 'patrol', members: [biomeEnemy(position.x, position.z, seed ?? getSeed())]}
         regions.set(home, {...state, status: 'hostile', threats: [...state.threats, key], anchors: [...state.anchors, anchor]})
     }
     const available = (anchor: CampAnchor) => {
@@ -129,7 +129,7 @@ export const createLiveSimulation = (characters: CharacterEntitySystem, coordina
         if (result.pending) queued.add(id)
         for (const camp of result.created) {
             const p = coordinates.toRuntime(camp.anchor.position)
-            const config = stormveilGuardConfig()
+            const config = camp.anchor.members[0] === 'sniper' ? stormveilSniperConfig() : stormveilGuardConfig()
             config.faction = player.state.combat.faction + 1
             const actor = characters.add(config, p.x, p.y, p.z)
             const member = camp.memberIds[0]
@@ -159,5 +159,6 @@ export const createLiveSimulation = (characters: CharacterEntitySystem, coordina
     const snapshot = (): SimulationSave => ({
         seed: seed ?? getSeed(), clock, regions: [...regions].map(([id, state]) => ({id, state})),
     })
-    return {spawnIds, reset, captureBirths, tick, death, secure, snapshot, state: (id: string) => regions.get(id)}
+    return {spawnIds, reset, captureBirths, tick, death, secure, snapshot, state: (id: string) => regions.get(id),
+        get worldSeed() { return seed ?? getSeed() }}
 }

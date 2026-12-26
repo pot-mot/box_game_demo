@@ -9,13 +9,15 @@ interface Job {
     cancel: () => void
 }
 
-export const createRegionPool = (spawn = () => new Worker(new URL('./region.worker.ts', import.meta.url), {type: 'module'})) => {
+export const createRegionPool = (spawn = () => new Worker(new URL('./region.worker.ts', import.meta.url), {type: 'module'}),
+    workers: number = STREAM_BUDGET.workers) => {
+    if (!Number.isSafeInteger(workers) || workers < 1) throw new RangeError('工作线程数无效')
     const queue: Job[] = []
     const active = new Map<Worker, Job>()
     const idle: Worker[] = []
     let closed = false
     const pump = () => {
-        while (!closed && queue.length && active.size < STREAM_BUDGET.workers) {
+        while (!closed && queue.length && active.size < workers) {
             const job = queue.shift()!
             let worker: Worker
             try {

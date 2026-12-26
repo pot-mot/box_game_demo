@@ -23,7 +23,7 @@ const spawn = () => {
 }
 const {createRegionPool} = await server.ssrLoadModule('/src/modes/play/streaming/pool.ts')
 const pool = createRegionPool(spawn)
-try {
+const baseline = async () => {
     const {createRegionStream, planDemand, worldPosition} = await server.ssrLoadModule('/src/world/index.ts')
     const {CHUNK_VOLUME} = await server.ssrLoadModule('/src/entity/building_generator/constants.ts')
     const chunks = new Map([['0,0,0', new Uint8Array(CHUNK_VOLUME).fill(1)]])
@@ -62,6 +62,12 @@ try {
     if (!peak || bytes) throw new Error('网格未驻留或未完整回收')
     process.stdout.write(JSON.stringify({frames: samples.length, p95ms: samples[Math.floor(samples.length * 0.95)],
         maxMs: samples.at(-1), resident, queue, peakMeshBytes: peak, remainingMeshBytes: bytes}) + '\n')
+}
+try {
+    if (process.argv.includes('--stress')) {
+        const {runStress} = await import('./benchmark_world.mjs')
+        await runStress(server, pool, count => createRegionPool(spawn, count))
+    } else await baseline()
 } finally {
     pool.close()
     await server.close()

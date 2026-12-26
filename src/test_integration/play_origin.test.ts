@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import {PerspectiveCamera, Scene} from 'three'
+import {Color, InstancedMesh, PerspectiveCamera, Scene} from 'three'
 import {beforeAll, expect, it, onTestFinished, vi} from 'vitest'
 import {createLiveStream} from '../modes/play/streaming/live.ts'
 import {TERRAIN_CONFIG_DEFAULTS} from '../entity/terrain/constants.ts'
@@ -30,7 +30,7 @@ import {collectWorldState} from '../save_load/serialize.ts'
 import {loadWorldFromData} from '../save_load/deserialize.ts'
 import {convertPlaySave} from '../save_load/play_coordinates.ts'
 import {createSceneOrigin, preparePlaySave} from '../modes/play/scene_origin.ts'
-import {planWorld, worldPosition} from '../world'
+import {biomeEnemy, planWorld, sampleBiome, worldPosition} from '../world'
 import {createMemoryWorldStore} from '../save_load/world_storage'
 import {exportWorld, importWorld, loadCheckpoint, saveCheckpoint} from '../modes/play/world_archive.ts'
 import {freezeGeneratedWorld, indexGeneratedEntities, planDioramaNode, restoreGeneratedWorld} from '../modes/play/region_content.ts'
@@ -84,6 +84,7 @@ it('固定步越区死亡落回出生区，保存死亡动画、离屏再占领�
     simulation.tick(FIXED_TIME_STEP, new Map([['0,0', 'active']]))
     const key = simulation.spawnIds.get(guard.state.identity.id)!
     expect(simulation.state('0,0')?.status).toBe('hostile')
+    expect(simulation.state('0,0')?.anchors[0].members).toEqual([biomeEnemy(10, 10, 42)])
     guard.body.setTranslation({x: 300, y: 1, z: 0}, true)
     guard.state.timers.dropsSpawned = true
     expect(simulation.death(guard)).toBe(true)
@@ -114,6 +115,7 @@ it('固定步越区死亡落回出生区，保存死亡动画、离屏再占领�
     next.reset(data.modeInfo?.play?.simulation)
     loadWorldFromData(data, restored.systems, [restored.sources.terrain], restored.ownership, next.spawnIds)
     expect(next.snapshot()).toEqual(simulation.snapshot())
+    expect(next.worldSeed).toBe(42)
     expect(restored.sources.character.getAll()).toHaveLength(2)
 })
 
@@ -198,6 +200,50 @@ it('远景减少三角形但保留逐点边界与原始碰撞，退出恢复完�
     stream.reset()
     expect(scene.fog).toBe(fog)
     expect(index.array).toEqual(original)
+})
+
+it('跨区远景共边同色，换原点再挂载保留植被、雾色与存档，复位释放实例', () => {
+    const {scene, camera, sources, shared, origin, save} = setup()
+    const {character, terrain, building_generator: building} = sources
+    const background = new Color()
+    scene.background = background
+    const config = {...TERRAIN_CONFIG_DEFAULTS, gridSize: 33, cellSize: 1}
+    const west = terrain.add(config, 10000, 0, 0)
+    const east = terrain.add(config, 10032, 0, 0)
+    camera.position.set(10000, 10, 0)
+    const before = save('play')
+    const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain], () => 73)
+    const colors = west.mesh.geometry.getAttribute('color')
+    const original = colors.array.slice()
+    stream.render()
+    stream.render()
+    const tinted = colors.array.slice()
+    expect(tinted).not.toEqual(original)
+    expect(tinted.slice(-33 * 3)).toEqual(east.mesh.geometry.getAttribute('color').array.slice(0, 33 * 3))
+    const shrubs = west.mesh.children.find(child => child instanceof InstancedMesh)!
+    const instances = shrubs.instanceMatrix.array.slice()
+    const release = vi.spyOn(shrubs, 'dispose')
+    expect(scene.fog?.color.toArray()).toEqual(sampleBiome(10000, 0, 73).fog)
+    expect(scene.background).toBe(scene.fog?.color)
+    expect(save('play')).toEqual(before)
+    camera.position.z = 512
+    stream.render()
+    expect(west.mesh.visible).toBe(false)
+    expect(release).toHaveBeenCalledOnce()
+    camera.position.z = 0
+    stream.render()
+    expect(west.mesh.visible).toBe(true)
+    expect(colors.array).toEqual(tinted)
+    stream.reset()
+    expect(release).toHaveBeenCalledOnce()
+    expect(scene.background).toBe(background)
+    expect(colors.array).toEqual(original)
+    origin.beforePhysicsStep(camera.position)
+    stream.render()
+    expect(colors.array).toEqual(tinted)
+    expect(west.mesh.children.find(child => child instanceof InstancedMesh)?.instanceMatrix.array).toEqual(instances)
+    expect(scene.fog?.color.toArray()).toEqual(sampleBiome(10000, 0, 73).fog)
+    stream.reset()
 })
 
 it('游玩控制器固定步内连续正负越界，飞行高度、相机跟随和玩家存档不跳变', () => {
