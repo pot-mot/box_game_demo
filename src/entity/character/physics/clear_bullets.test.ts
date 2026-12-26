@@ -128,6 +128,10 @@ describe('角色系统的子弹清理', () => {
         const childrenBeforeFire = fireOneBullet()
         expect(countSensorColliders(shared)).toBe(1)
         expect(scene.children.length).toBe(childrenBeforeFire + 1)
+        const visit = vi.fn()
+        system.visitFlights(visit)
+        expect(visit).toHaveBeenCalledOnce()
+        expect(Math.abs(visit.mock.calls[0][1].z)).toBeGreaterThan(0)
     })
 
     it('clearBullets 移除在飞子弹的物理刚体与场景 mesh', () => {

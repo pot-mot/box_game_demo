@@ -104,6 +104,7 @@ export interface ProjectileSpawn {
 
 /** 弹丸系统对外接口（由 `ranged_executor` 转发为主循环 updater 调用） */
 export interface ProjectileSystem {
+    readonly visitFlights: (visit: (position: {x: number; y: number; z: number}, velocity: {x: number; y: number; z: number}) => void) => void
     readonly shiftOrigin: (dx: number, dz: number) => void
     /** 生成一发弹丸（含散布由调用方处理） */
     readonly spawn: (args: ProjectileSpawn) => void

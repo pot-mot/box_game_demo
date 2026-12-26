@@ -8,6 +8,7 @@ import type {WorldDamageTarget} from '../../../character/combat/world_targets.ts
 import {resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {RANGED_DEFAULT_IMPACT, RANGED_DEFAULT_POISE_DAMAGE} from '../../../character/weapon/ranged_attacks.ts'
 import {createProjectileSystem} from '../projectile/system.ts'
+import type {ProjectileSystem} from '../projectile/types.ts'
 
 /**
  * 远程开火控制层 —— 只负责「何时开火、朝哪个方向、几发散布」，
@@ -44,6 +45,7 @@ export const createRangedExecutor = (
     getBulletCount: () => number
     clear: () => void
     shiftOrigin: (dx: number, dz: number) => void
+    visitFlights: ProjectileSystem['visitFlights']
 } => {
     const projectiles = createProjectileSystem(shared, scene, getWorldTargets, getShieldOwner)
     const firedThisAttack = new Set<number>()
@@ -132,5 +134,6 @@ export const createRangedExecutor = (
         getBulletCount: () => projectiles.count(),
         clear: () => { projectiles.clear() },
         shiftOrigin: projectiles.shiftOrigin,
+        visitFlights: projectiles.visitFlights,
     }
 }

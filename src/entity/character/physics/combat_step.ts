@@ -183,5 +183,6 @@ export const createCombatStep = (
         setOnMeleeImpact, registerWorldDamageTargets, clearBullets, advanceTime, tickTimers, applyRollDamage,
         updateAttack, endAttack, updateBullets, onAttackEvent,
         shiftOrigin: rangedExecutor.shiftOrigin,
+        visitFlights: rangedExecutor.visitFlights,
     }
 }

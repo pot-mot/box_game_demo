@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import {Group} from 'three'
+import {Group, Vector3} from 'three'
+import {createWorldMeshRenderer, type MeshJob} from '../entity/building_generator/render/chunk_renderer.ts'
+import {createWorldColliderManager} from '../entity/building_generator/physics/colliders.ts'
 import {createStreamChunk} from '../modes/play/streaming/chunk.ts'
 import {expect, it, vi} from 'vitest'
 import {createRegionStream, planDemand, regionId, worldPosition, createWorldCoordinates, planWorld,
@@ -103,6 +105,48 @@ it('九区往返，传送需等待落点就绪，返回后卸载，挂载使用�
     expect(mounted[0]).toBe(-1920)
     expect(close).toHaveBeenCalledOnce()
     expect(tiers.size).toBe(0)
+})
+
+it('跨区相邻块剔除内部面，编辑后拒绝迟到的旧网格，碰撞走廊在镜头外仍然有效', async () => {
+    const parent = new Group()
+    const camera = new Vector3(256, 0, 0)
+    const chunks = new Map([['15,0,0', new Uint8Array(CHUNK_VOLUME).fill(1)],
+        ['16,0,0', new Uint8Array(CHUNK_VOLUME).fill(1)]])
+    const dirty = new Set<string>()
+    const renderer = createWorldMeshRenderer(parent, chunks, dirty)
+    const signals: AbortSignal[] = []
+    const job: MeshJob = async (world, chunk, neighbors, signal) => {
+        signals.push(signal)
+        expect(neighbors.size).toBe(2)
+        const result = await executeTask({kind: 'mesh', region: String(world), generation: 1, revision: 1,
+            chunk, chunks: neighbors})
+        if (result.kind !== 'mesh') throw new Error('任务结果错误')
+        return result.mesh
+    }
+    renderer.update(camera, job)
+    dirty.add('15,0,0')
+    renderer.update(camera, job)
+    expect(signals[0].aborted).toBe(true)
+    await tick()
+    renderer.update(camera, job)
+    expect(renderer.getPickMeshes().map(m => m.geometry.index?.count)).toEqual([30, 30])
+    renderer.dispose()
+    await RAPIER.init()
+    const world = new RAPIER.World({x: 0, y: -10, z: 0})
+    try {
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+        const manager = createWorldColliderManager(world, body, chunks)
+        const path = [{from: {x: 240, y: 2, z: 1}, to: {x: 274, y: 2, z: 1}, radius: 1}]
+        expect(manager.prepare(parent, path, dirty)).toBe(false)
+        expect(manager.prepare(parent, path, dirty)).toBe(true)
+        manager.update(new Vector3(), dirty)
+        expect(body.numColliders()).toBe(2)
+        manager.prepare(parent, [], dirty)
+        manager.update(new Vector3(), dirty)
+        expect(body.numColliders()).toBe(0)
+    } finally {
+        world.free()
+    }
 })
 
 it('网格任务生成独立的渲染与三角碰撞数组，保留权威体素', async () => {

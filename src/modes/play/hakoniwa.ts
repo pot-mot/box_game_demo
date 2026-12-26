@@ -53,6 +53,7 @@ export const setupHakoniwa = (
     building: BuildingGeneratorContext,
     saved: PlaySaveData | undefined,
     camera: Camera,
+    requestTeleport?: (point: {x: number; y: number; z: number}) => void,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
     const knownTeleports = new Set<string>(saved?.knownTeleports ?? [])
@@ -148,7 +149,15 @@ export const setupHakoniwa = (
     }
     const map = createMapPanel(building, getMarkers)
 
-    const teleportPlayer = (x: number, z: number): void => {
+    const teleportPlayer = (marker: MapMarker): void => {
+        const {x, z} = marker
+        if (requestTeleport) {
+            const target = interactables.getAll().find(e => e.base.x === x && e.base.z === z
+                && (e.config.kind === 'teleport' || e.config.kind === 'save_point')
+                && e.config.kind === marker.kind && e.config.name === marker.name)
+            if (target) requestTeleport(target.base)
+            return
+        }
         const player = characterSystem.getPlayerCharacter()
         if (player === undefined) return
         const t = player.body.translation()
@@ -171,7 +180,7 @@ export const setupHakoniwa = (
         map.beginTeleportSelect((picked) => {
             map.setVisible(false)
             const marker = getMarkers().find(m => m.kind === 'teleport' && m.key === picked)
-            if (marker !== undefined) teleportPlayer(marker.x, marker.z)
+            if (marker !== undefined) teleportPlayer(marker)
         })
     }
 
@@ -191,7 +200,7 @@ export const setupHakoniwa = (
             const d = (p.x - t.x) ** 2 + (p.z - t.z) ** 2
             if (d < bestDist) { bestDist = d; best = p }
         }
-        teleportPlayer(best.x, best.z)
+        teleportPlayer(best)
         return true
     }
     const offMap = input.onActionDown('open_map', () => map.toggle())

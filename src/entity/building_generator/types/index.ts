@@ -8,6 +8,12 @@ import type {BuildingPropKind} from '../props/kinds.ts'
 import type {DioramaOwner} from '../../../types/ownership_store.ts'
 import type {BuildingAnchor} from '../generators/anchors.ts'
 
+export interface CollisionCorridor {
+    readonly from: {x: number; y: number; z: number}
+    readonly to: {x: number; y: number; z: number}
+    readonly radius: number
+}
+
 export type {BuildingAnchor} from '../generators/anchors.ts'
 export {buildingAnchors} from '../generators/anchors.ts'
 export {BUILDING_RECIPE_IDS} from '../generators/structures.ts'
@@ -262,5 +268,6 @@ export interface BuildingGeneratorContext extends EntityInfoSource {
     /** 批量恢复世界；返回创建出的世界（按输入顺序），供归属索引注册 */
     loadSaveWorlds: (worlds: BuildingWorldSaveData[]) => BuildingWorld[]
     /** 每帧视图更新：分块网格构建 / 距离卸载 / 近处碰撞体（静态世界不参与物理步进） */
-    updateView: (camera: Camera, dt: number) => void
+    updateView: (camera: Camera, dt: number, job?: import('../render/chunk_renderer.ts').MeshJob) => void
+    prepareCollision: (paths: readonly CollisionCorridor[]) => boolean
 }

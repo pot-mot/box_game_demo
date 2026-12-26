@@ -94,7 +94,7 @@ export const setupHealthBars = (
         if (player) {
             const ppos = player.body.translation()
             for (const c of allChars) {
-                if (c.state.combat.isDead || c.state.identity.id === player.state.identity.id) continue
+                if (c.state.combat.isDead || !c.body.isEnabled() || c.state.identity.id === player.state.identity.id) continue
                 const ct = c.body.translation()
                 const dx = ct.x - ppos.x
                 const dy = ct.y - ppos.y

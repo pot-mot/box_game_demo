@@ -6,6 +6,8 @@
 
 ## 约定
 
+- `prepareCollision` 将运动走廊转换到建筑局部空间，按预算优先构建碰撞并保留镜头外仍被引用的块。`updateView` 可注入异步网格任务，读取相邻一圈体素。脏块、超距和销毁取消旧任务，线程失败回退到同步构建。
+
 - 以「建筑世界」为实体、内部承载数万体素 block：数据为稀疏 `Map<chunkKey, Uint8Array>`（0=空，1..7 = `render/materials/` 的材质索引）。
 - 渲染按 `CHUNK_SIZE³` 分块做**贪心网格合并**（同材质矩形面合并，UV 以格展开配合可平铺纹理），每 chunk 一个 `Mesh` + 按材质分组的共享材质单例（draw call = chunk 内材质数）；渲染距离内始终以全细节绘制、超出 `RENDER_CHUNK_RADIUS + 滞回` 距离直接卸载不显示（只释放 GPU 几何、保留体素数据）；近处 chunk 合并为 trimesh collider。
 - 静态建筑不参与物理步进；可见性更新由 `main.ts` 每帧调用 `updateView(camera, dt)`（对「帧内逻辑集中在 preSync」的有意例外）。

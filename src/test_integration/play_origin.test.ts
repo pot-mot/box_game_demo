@@ -1,6 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import {PerspectiveCamera, Scene} from 'three'
 import {beforeAll, expect, it, onTestFinished, vi} from 'vitest'
+import {createLiveStream} from '../modes/play/streaming/live.ts'
+import {TERRAIN_CONFIG_DEFAULTS} from '../entity/terrain/constants.ts'
 import {createSharedWorld} from '../physics/world.ts'
 import {createPhysicsEnv} from '../physics/env.ts'
 import {createVelocitySnapshots} from '../physics/velocity_snapshots.ts'
@@ -69,6 +71,89 @@ const setup = () => {
     })
     return {shared, scene, camera, sources, origin, save, systems, ownership, shiftControls}
 }
+
+it('传送等待实际物理步刷新查询，缺少承托时保留玩家位置', () => {
+    const {scene, camera, sources, shared, origin} = setup()
+    const {character, terrain, building_generator: building} = sources
+    character.add(STORMVEIL_PLAYER_CONFIG, 0, 1, 0)
+    const player = character.getPlayerCharacter()!
+    const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain])
+    const step = createFixedStepStepper(shared, [character])
+    stream.teleport({x: 50, y: 0, z: 0})
+    expect(stream.prepare()).toBe(true)
+    expect(player.body.translation().x).toBe(0)
+    step(FIXED_TIME_STEP, 0)
+    stream.prepare()
+    expect(player.body.translation().x).toBe(50)
+    stream.teleport({x: 600, y: 0, z: 0})
+    stream.prepare()
+    step(FIXED_TIME_STEP, FIXED_TIME_STEP)
+    stream.prepare()
+    expect(player.body.translation().x).toBe(50)
+    stream.reset()
+})
+
+it('远处角色休眠后不推进状态，移动平台唤醒沿途角色，换原点后恢复不重生', () => {
+    const {scene, camera, sources, shared, origin, save} = setup()
+    const {character, terrain, building_generator: building} = sources
+    character.add(STORMVEIL_PLAYER_CONFIG, 0, 1, 0)
+    character.add({...STORMVEIL_PLAYER_CONFIG, isPlayer: false}, 1024, 1, 0)
+    const npc = character.getAll()[1]
+    const update = vi.spyOn(npc.stateMachine, 'update')
+    const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain])
+    expect(stream.prepare()).toBe(true)
+    expect(npc.body.isEnabled()).toBe(false)
+    expect(npc.appearanceGroup.visible).toBe(false)
+    character.update(FIXED_TIME_STEP)
+    expect(update).not.toHaveBeenCalled()
+    const flights = vi.spyOn(character, 'visitFlights').mockImplementationOnce(visit =>
+        visit({x: 980, y: 1, z: 0}, {x: 220, y: 0, z: 0}))
+    stream.prepare()
+    expect(npc.body.isEnabled()).toBe(true)
+    flights.mockRestore()
+    stream.prepare()
+    expect(npc.body.isEnabled()).toBe(false)
+    const platform = shared.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(1024, 0, 0))
+    shared.movingSupports.set(platform.handle, {v: {x: 0, y: 1, z: 0}, w: {x: 0, y: 0, z: 0}})
+    stream.prepare()
+    expect(npc.body.isEnabled()).toBe(true)
+    shared.movingSupports.clear()
+    stream.prepare()
+    expect(npc.body.isEnabled()).toBe(false)
+    const player = character.getPlayerCharacter()!
+    player.body.setTranslation({x: 1024, y: 1, z: 0}, true)
+    origin.beforePhysicsStep(player.body.translation())
+    stream.prepare()
+    character.update(FIXED_TIME_STEP)
+    expect(update).toHaveBeenCalledOnce()
+    expect(npc.body.translation().x).toBeCloseTo(0)
+    expect(save('play').entities.filter(e => e.type === 'character')).toHaveLength(2)
+    stream.reset()
+})
+
+it('远景减少三角形但保留逐点边界与原始碰撞，退出恢复完整索引和雾', () => {
+    const {scene, camera, sources, shared, origin} = setup()
+    const {character, terrain, building_generator: building} = sources
+    const gridSize = 33
+    const patch = terrain.add({...TERRAIN_CONFIG_DEFAULTS, gridSize}, 256, 0, 0)
+    const index = patch.mesh.geometry.getIndex()!
+    const original = index.array.slice()
+    const collision = patch.mainCollider
+    const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain])
+    const fog = scene.fog
+    stream.render()
+    const count = patch.mesh.geometry.drawRange.count
+    expect(count).toBeLessThan(original.length)
+    const retained = new Set(index.array.slice(0, count))
+    for (let i = 0; i < gridSize; i++) {
+        expect(retained.has(i)).toBe(true)
+        expect(retained.has(i * gridSize)).toBe(true)
+    }
+    expect(patch.mainCollider).toBe(collision)
+    stream.reset()
+    expect(scene.fog).toBe(fog)
+    expect(index.array).toEqual(original)
+})
 
 it('游玩控制器固定步内连续正负越界，飞行高度、相机跟随和玩家存档不跳变', () => {
     createInputRegistry()

@@ -20,6 +20,7 @@ import {setupBoxes} from './entity/box/physics/world.ts'
 import {boxPresetConfig} from './entity/box/presets.ts'
 import {setupFragmentEntities} from './entity/fragment/common/physics/world.ts'
 import {setupAreas} from './entity/area/physics/world.ts'
+import {createLiveStream} from './modes/play/streaming/live.ts'
 import {setupTerrain} from './entity/terrain/common/physics/world.ts'
 import {setupBuildingGenerator} from './entity/building_generator/world.ts'
 import {setupDioramas} from './composition/diorama/world.ts'
@@ -159,6 +160,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
      * 否则 Reset / 载入存档后会残留在还原后的世界里继续飞行。
      */
     const clearWorld = (): void => {
+        liveStream?.reset()
         characterSystem.clearBullets()
         clearAllEntities(systemsByType, allTerrainSources)
         ownership.clear()
@@ -182,6 +184,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         terrain: terrainSource, building_generator: building, interactable: interactables,
         item: itemEntities, slope_block: slopeBlocks, diorama: dioramas,
     }, (dx, dz) => activePlayMode()?.shiftOrigin?.(dx, dz)) : undefined
+    const liveStream = worldOrigin && createLiveStream(scene, camera, shared, worldOrigin.coordinates,
+        characterSystem, building, allTerrainSources)
 
     // --- 从缓存/导入文件加载实体（必须在 mode setup 之前，确保角色存在后再激活 AI）---
     let loadResult: LoadWorldResult | undefined
@@ -216,6 +220,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
 
     const exitToStartup = (): void => {
         modeExited = true
+        liveStream?.reset()
         dioramaPlayMode?.dispose()
         hakoniwa?.dispose()
         viewportEvents.abort()
@@ -276,11 +281,12 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin})
                 sessionPlay.registerInteractionProvider(interactables)
                 sessionPlay.registerInteractionProvider(itemEntities)
-                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera)
+                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, liveStream?.teleport)
                 return {
                     playMode: sessionPlay,
                     hakoniwa: sessionHakoniwa,
                     dispose: () => {
+                        liveStream?.reset()
                         sessionHakoniwa.dispose()
                         sessionPlay.dispose?.()
                         // 预览路径和新蓝图使用原始世界坐标，切回时同步复位整个场景。
@@ -305,7 +311,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera) : undefined
+    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, liveStream?.teleport) : undefined
     interactables.setHooks({
         onSavePoint: () => cacheSaveData(collectSave()),
         onOpenChest: (e) => activeHakoniwa()?.openChest(e),
@@ -501,6 +507,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 currentPlayMode?.sampleInput()
                 const {steps, alpha} = playClock.advance(delta)
                 for (let s = 0; s < steps; s++) {
+                    // 运动走廊尚未建好时，平台、乘客和物理时钟一起等待。
+                    if (liveStream && !liveStream.prepare()) break
                     /* 移动平台先瞬移到位并注册速度，乘客在步进前对齐（避免顶起抖动） */
                     interactables.update(FIXED_TIME_STEP)
                     characterSystem.applySupportCarry(FIXED_TIME_STEP)
@@ -562,7 +570,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             if (mode !== 'showcase') {
                 gridUpdate(worldOrigin?.coordinates.originOffset)
                 /* 静态建筑不参与物理步进，其分块网格 / 距离卸载 / 近处碰撞体每帧独立更新 */
-                building.updateView(camera, delta)
+                building.updateView(camera, delta, playSimActive ? liveStream?.meshJob : undefined)
+                if (playSimActive) liveStream?.render()
             }
 
             if (mode === 'edit') {

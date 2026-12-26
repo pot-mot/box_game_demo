@@ -1,4 +1,4 @@
-import {Euler, Group, Mesh, Quaternion, Vector3, type Camera, type Intersection, type LineSegments, type Raycaster, type Scene} from 'three'
+import {Euler, Group, Mesh, Quaternion, Vector3, type Intersection, type LineSegments, type Raycaster, type Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../physics/world.ts'
 import {createEmitter, type SourceEventMap} from '../common/types/event_emitter.ts'
@@ -616,12 +616,12 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
     }
 
     const cameraLocal = new Vector3()
-    const updateView = (camera: Camera): void => {
+    const updateView: BuildingGeneratorContext['updateView'] = (camera, _dt, job) => {
         for (const world of worlds) {
             world.group.updateWorldMatrix(true, false)
             cameraLocal.copy(camera.position)
             world.group.worldToLocal(cameraLocal)
-            renderers.get(world.id)?.update(cameraLocal)
+            renderers.get(world.id)?.update(cameraLocal, job, world.id)
             colliders.get(world.id)?.update(cameraLocal, world.colliderDirty)
         }
         /* 选中世界的包围盒变化后刷新选中高亮（每帧至多一次重算） */
@@ -678,6 +678,13 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         getSaveWorlds,
         loadSaveWorlds,
         updateView,
+        prepareCollision: paths => {
+            let ready = true
+            for (const world of worlds) {
+                if (!colliders.get(world.id)?.prepare(world.group, paths, world.colliderDirty)) ready = false
+            }
+            return ready
+        },
     }
     return {
         ...ctxWithoutPanel,

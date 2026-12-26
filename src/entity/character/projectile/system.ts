@@ -679,6 +679,9 @@ export const createProjectileSystem = (
         update,
         clear,
         count: () => active.length,
+        visitFlights: visit => {
+            for (const p of active) visit(p.body.translation(), p.body.linvel())
+        },
         effectCount: () => effects.activeCount(),
         shiftOrigin: (dx, dz) => {
             for (const p of active) {

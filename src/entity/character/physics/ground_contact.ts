@@ -47,7 +47,7 @@ export const createGroundContact = (
     const applySupportCarry = (dt: number): void => {
         if (!(dt > 0)) return
         for (const entity of characters) {
-            if (entity.state.combat.isDead) continue
+            if (entity.state.combat.isDead || !entity.body.isEnabled()) continue
             const handle = entity.state.physics.groundBodyHandle
             if (handle === null || handle === undefined) continue
             const support = shared.movingSupports.get(handle)

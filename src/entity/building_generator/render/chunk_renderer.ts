@@ -1,10 +1,10 @@
-import {BufferGeometry, Float32BufferAttribute, Mesh, Vector3, type Group} from 'three'
+import {BufferAttribute, BufferGeometry, Float32BufferAttribute, Mesh, Vector3, type Group} from 'three'
 import {getShadedSurfaceMaterials, getSurfaceMaterials} from '../../../render/materials/index.ts'
 import {
     CHUNK_SIZE, CHUNK_UPDATE_MOVE_THRESHOLD_SQ,
     MAX_CHUNK_MESH_BUILDS_PER_FRAME, RENDER_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE,
 } from '../constants.ts'
-import {parseChunkKey, type ChunkStore} from '../grid/block_world.ts'
+import {chunkKey, parseChunkKey, type ChunkStore} from '../grid/block_world.ts'
 import {buildChunkMeshData, type ChunkMeshData} from './chunk_mesher.ts'
 
 /** 渲染加载距离（世界单位） */
@@ -16,8 +16,19 @@ const RENDER_DISTANCE_SQ = RENDER_DISTANCE * RENDER_DISTANCE
 const UNLOAD_DISTANCE_SQ = UNLOAD_DISTANCE * UNLOAD_DISTANCE
 
 /** 单个建筑世界的分块网格渲染器 */
+export interface PackedMesh {
+    positions: Float32Array
+    normals: Float32Array
+    colors: Float32Array
+    uvs: Float32Array
+    indices: Uint32Array
+    groups: ChunkMeshData['groups']
+}
+export type MeshJob = (world: number, chunk: [number, number, number], chunks: ChunkStore,
+    signal: AbortSignal) => Promise<PackedMesh | undefined>
+
 export interface WorldMeshRenderer {
-    update: (cameraLocal: Vector3) => void
+    update: (cameraLocal: Vector3, job?: MeshJob, world?: number) => void
     /** 当前已渲染的全细节网格（体素拾取 / AI 感知用） */
     getPickMeshes: () => Mesh[]
     /** 释放全部已构建网格与空缓存（重建体素前调用） */
@@ -35,12 +46,12 @@ const chunkCenter = (out: Vector3, cx: number, cy: number, cz: number): void => 
 }
 
 /** 由网格数据创建 Three Mesh（按材质分组，共享材质单例） */
-const createChunkMesh = (data: ChunkMeshData): Mesh => {
+const createChunkMesh = (data: ChunkMeshData | PackedMesh): Mesh => {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(data.positions, 3))
     geometry.setAttribute('normal', new Float32BufferAttribute(data.normals, 3))
     geometry.setAttribute('uv', new Float32BufferAttribute(data.uvs, 2))
-    geometry.setIndex(data.indices)
+    geometry.setIndex(Array.isArray(data.indices) ? data.indices : new BufferAttribute(data.indices, 1))
     const shaded = data.colors.length > 0
     if (shaded) geometry.setAttribute('color', new Float32BufferAttribute(data.colors, 3))
     const materials = shaded ? getShadedSurfaceMaterials() : getSurfaceMaterials()
@@ -97,17 +108,73 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
         meshes.set(key, mesh)
     }
 
-    const update = (cameraLocal: Vector3): void => {
+    const pending = new Map<string, AbortController>()
+    const completed = new Map<string, PackedMesh | undefined>()
+    const fallback = new Set<string>()
+    const cancel = (key: string) => {
+        pending.get(key)?.abort()
+        pending.delete(key)
+        completed.delete(key)
+        fallback.delete(key)
+    }
+    const cancelAll = () => {
+        for (const key of pending.keys()) cancel(key)
+        completed.clear()
+        fallback.clear()
+    }
+    const schedule = (key: string, job: MeshJob, world: number) => {
+        const controller = new AbortController()
+        pending.set(key, controller)
+        const [cx, cy, cz] = coordsOf(key)
+        // 邻块包含跨区的面、棱与角，保证面剔除和顶点明暗在分片边界连续。
+        const neighbors: ChunkStore = new Map()
+        for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) {
+            for (let z = cz - 1; z <= cz + 1; z++) {
+                const id = chunkKey(x, y, z)
+                const data = chunks.get(id)
+                if (data) neighbors.set(id, data)
+            }
+        }
+        void job(world, [cx, cy, cz], neighbors, controller.signal).then(data => {
+            if (!controller.signal.aborted) completed.set(key, data)
+        }, () => {
+            if (!controller.signal.aborted) fallback.add(key)
+        }).finally(() => {
+            if (pending.get(key) === controller) pending.delete(key)
+            hasPendingBuilds = true
+        })
+    }
+
+    const update = (cameraLocal: Vector3, job?: MeshJob, world = parent.id): void => {
         if (dirty.size === 0 && !hasPendingBuilds && cameraLocal.distanceToSquared(lastCameraLocal) < CHUNK_UPDATE_MOVE_THRESHOLD_SQ) {
             return
         }
         lastCameraLocal.copy(cameraLocal)
         /* 数据变更：失效已渲染网格与空缓存，交由下方按需重建 */
         for (const key of dirty) {
+            cancel(key)
             disposeMesh(key)
             emptyChunks.delete(key)
         }
         dirty.clear()
+        let mounted = 0
+        for (const key of pending.keys()) {
+            chunkCenter(center, ...coordsOf(key))
+            if (!job || center.distanceToSquared(cameraLocal) > UNLOAD_DISTANCE_SQ) cancel(key)
+        }
+        for (const [key, data] of completed) {
+            if (mounted >= MAX_CHUNK_MESH_BUILDS_PER_FRAME) break
+            completed.delete(key)
+            chunkCenter(center, ...coordsOf(key))
+            if (center.distanceToSquared(cameraLocal) > UNLOAD_DISTANCE_SQ) continue
+            if (!data) emptyChunks.add(key)
+            else {
+                const mesh = createChunkMesh(data)
+                meshes.set(key, mesh)
+                parent.add(mesh)
+                mounted++
+            }
+        }
 
         /* 卸载超出阈值（含滞回）的网格 */
         for (const key of meshes.keys()) {
@@ -121,7 +188,7 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
         /* 收集渲染距离内、尚无网格的 chunk，按距离由近到远构建 */
         const candidates: Array<{key: string; distSq: number}> = []
         for (const key of chunks.keys()) {
-            if (meshes.has(key) || emptyChunks.has(key)) continue
+            if (meshes.has(key) || emptyChunks.has(key) || pending.has(key) || completed.has(key)) continue
             const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
             const distSq = center.distanceToSquared(cameraLocal)
@@ -129,12 +196,16 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
             candidates.push({key, distSq})
         }
         if (candidates.length === 0) {
-            hasPendingBuilds = false
+            hasPendingBuilds = completed.size > 0
             return
         }
         candidates.sort((a, b) => a.distSq - b.distSq)
-        const budget = Math.min(candidates.length, MAX_CHUNK_MESH_BUILDS_PER_FRAME)
-        for (let i = 0; i < budget; i++) build(candidates[i].key)
+        const budget = Math.min(candidates.length, MAX_CHUNK_MESH_BUILDS_PER_FRAME - mounted)
+        for (let i = 0; i < budget; i++) {
+            const key = candidates[i].key
+            if (job && !fallback.delete(key)) schedule(key, job, world)
+            else build(key)
+        }
         hasPendingBuilds = candidates.length > budget
     }
 
@@ -142,6 +213,7 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
         update,
         getPickMeshes: () => Array.from(meshes.values()),
         clear: () => {
+            cancelAll()
             for (const key of Array.from(meshes.keys())) disposeMesh(key)
             emptyChunks.clear()
             coordsCache.clear()
@@ -150,6 +222,7 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
             hasPendingBuilds = false
         },
         dispose: () => {
+            cancelAll()
             for (const key of Array.from(meshes.keys())) disposeMesh(key)
             coordsCache.clear()
             dirty.clear()

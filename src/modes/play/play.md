@@ -4,7 +4,7 @@
 
 ## 分片游玩接口
 
-- `streaming/createPlayStream` 接收存储端口、坐标服务和场景端口。宿主提供玩家、视点及附加的世界坐标运动轨迹，调用 `update` 后以 `canTravel`、`canTeleport` 检查碰撞需求与安全落点。退出时持续调用 `drain` 到全部写回并关闭线程池。当前独立接口尚未挂到原单地图主循环。
+- 普通游玩和箱庭游玩共用 `streaming/live.ts`。固定步先根据玩家、视点、弹丸和上步注册的平台速度预测运动走廊，保护乘客、交互、死亡动画和追击双方，必要碰撞未就绪时整步等待。渲染帧更新远景、雾和分块网格，换图、退出和返回预览时复位。显式分片存档另有 `createPlayStream` 接口，现有单地图入口保留内存实体。
 - 解压任务自动经 Worker 池调度。生成端可提交 `freeze` 和 `mesh`，后者需要含邻块的运行时材质索引网格。只转移新生成的独占数组。场景端通过 `createStreamChunk` 在同一建筑根组和刚体上装卸局部网格及 trimesh，碰撞可单独保留。远景和缓存级释放完整几何体。
 - `migrateEntity` 以同一提交号读取两区，原子保存动态实体的源区删除、目标区定义和归属。调用方应先停止该实体写入，提交后使两区旧缓存失效。静态跨区引用不使用此入口。
 
@@ -89,7 +89,7 @@
 - 传送点：来源为 `kind==='teleport'` 的交互物，每点唯一 `key`（推荐配置强制 `name` 唯一，key = `name`）。`TeleportRegistry` 收集世界坐标并维护 `known: Set<string>`——首次交互（或被其信号触发）即解锁，存档于 `modeInfo.play.teleports: {known: string[]}`（校验 `.catch([])` 回退）。
 - 交互传送点：若已知点只有它自己 → 提示「传送点已解锁」；否则打开地图进入 `beginTeleportSelect`。选点后淡出 → `characterSystem.setTransform(playerId, {x, y+0.1, z}, rotDeg)` → 清速度 → 淡入；落点 y 取传送点保存的站立高度。
 - 存档点 `save_point`：回满血 → 记录重生点 `{x,y,z,facing}` 到 `localStorage` 键 `box_demo_respawn`（JSON、带校验回退）→ `cacheSaveData`；死亡重载后回到该点。首次激活点亮外观并持久化 `on=true`。
-- 脱困：右上角设置菜单「传送至最近存档点」（`setupSettingsPanel` 第三参 → `hakoniwa.teleportToNearestSavePoint()`）：优先最近**已点燃存档点**，无则最近**已解锁传送点**，都没有则不动作；传送将玩家 body 平移到目标点（略抬 0.5m）并清零速度、唤醒刚体。
+- 脱困优先最近已点燃存档点，其次最近已解锁传送点。地图传送和脱困统一记录世界落点。必要碰撞就绪后等待一次物理步刷新查询，再用向下射线与主碰撞体检查承托、坡度及净空。目标及周围候选点均不可用时保留原位置。
 - 地图 / 传送 / 脱困逻辑在 `modes/play/hakoniwa.ts` 装配（输入事件驱动），`updater` 中刷新地图标记。
 
 ## 血条与韧性 / 格挡 HUD

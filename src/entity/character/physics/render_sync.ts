@@ -60,7 +60,7 @@ export const createRenderSync = (
     /** 物理步：把真实物理位置写到渲染根（碰撞体同步需要真实位置，不能是插值位置） */
     const syncTrueTransforms = (): void => {
         for (const entity of characters) {
-            if (entity.state.combat.isDead) continue
+            if (entity.state.combat.isDead || !entity.body.isEnabled()) continue
             registry.processing.get(entity)?.restoreGameplay()
             const pos = entity.body.translation()
             /* 实体原点在脚底：物理中心回退半高得到原点 Y */
@@ -75,7 +75,7 @@ export const createRenderSync = (
     /** 物理步末：记录角色可视节点的真实变换，供渲染帧滞后一拍插值 */
     const captureRenderState = (): void => {
         for (const entity of characters) {
-            if (entity.state.combat.isDead) continue
+            if (entity.state.combat.isDead || !entity.body.isEnabled()) continue
             captureObjectRenderPose(entity.mesh)
             captureObjectRenderPose(entity.appearanceGroup)
         }
@@ -103,7 +103,7 @@ export const createRenderSync = (
     /** 渲染帧：按 alpha 写插值后的可视变换（无历史时回退真实变换） */
     const syncPositions = (alpha = 1): void => {
         for (const entity of characters) {
-            if (entity.state.combat.isDead) continue
+            if (entity.state.combat.isDead || !entity.body.isEnabled()) continue
             registry.processing.get(entity)?.render(alpha)
             if (!applyRenderPose(entity.mesh, alpha)) {
                 const pos = entity.body.translation()

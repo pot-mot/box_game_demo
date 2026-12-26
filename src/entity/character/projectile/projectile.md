@@ -9,6 +9,8 @@
 
 ## 约定
 
+- `visitFlights` 只遍历在飞弹丸，将当前刚体位置和线速度交给模式层预测碰撞需求。空闲池和命中特效不申请分片。
+
 - 弹丸物理 / 视觉 / 特效统一归本分包，`ranged_executor` 只做开火门控与方向/散布。
 - 视觉由 `RangedWeaponClassConfig.projectile` 声明，新增武器/外观只改数据与 `mesh.ts` 的对应 `gen`。
 

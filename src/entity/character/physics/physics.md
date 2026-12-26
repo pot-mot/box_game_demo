@@ -4,6 +4,8 @@
 
 ## 约定
 
+- `setDormant` 在固定步边界禁用非玩家角色的刚体、外观和独立盾牌传感器，休眠期间跳过平台携带、角色逻辑、姿态预算和渲染插值。恢复时同步盾牌并重置插值，保持原身份和状态。存档、换原点仍遍历全部角色。
+
 - `world.ts` 每物理步：`checkGround` → `stateMachine.update(dt, entity)`（状态直接操作 `entity.body`，如 `setLinvel`）→ 动画 / 朝向 / `syncCollidersFromNodes`；渲染帧 `syncPositions(alpha)` 按滞后一拍插值写 mesh / 外观根。
 - **真实变换与渲染变换分离**：`syncTrueTransforms()` 每物理步把 body 真实位置写到 `mesh` / `appearanceGroup`（碰撞体同步必须用真实位置）；`captureRenderState()` 在步末记录可视节点变换；渲染帧 `syncPositions(alpha)` 用 `render_interpolation.ts` 写插值。相机 / HUD 取 `getPlayerRenderPosition()`（插值后的身体中心），不得直接读 `body.translation()`。
 - 输入注入链路：`input/` 注册表动作抽象 → `modes/control/player_control.ts` 的 `move()` 每渲染帧读取并调用 `characterSystem.setPlayerMove()` → `player_input.ts` 转成 `stateMachine.setInput()`，不直接调 move/jump。游泳竖直意图 `swimLift`（镜头前向垂直分量 × 前后输入）同链路透传。跳跃 / 翻滚是渲染帧采样的边沿，`setPlayerMove` 内**锁存 OR** 到下一个物理步消费（高刷下存在 0 步渲染帧）。

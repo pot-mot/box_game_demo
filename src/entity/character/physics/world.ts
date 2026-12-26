@@ -1,4 +1,5 @@
 import type {Mesh, Scene} from 'three'
+import type {ProjectileSystem} from '../projectile/types.ts'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../../physics/world.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
@@ -151,6 +152,9 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     stopPlayerLadderClimb: () => void
     /** 清除执行期产生的全部子弹（子弹是战斗期临时对象、不进存档，世界还原/载入时必须显式清理） */
     clearBullets: () => void
+    visitFlights: ProjectileSystem['visitFlights']
+    combatTarget: (id: number) => number | undefined
+    setDormant: (entity: CharacterEntity, dormant: boolean) => void
     shiftOrigin: (dx: number, dz: number) => void
 }
 
@@ -226,6 +230,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const getHostileTo = (faction: number): CharacterEntity[] =>
         characters.filter(c => c.state.combat.attackTendency(c.state.combat.faction, faction) && !c.state.combat.isDead)
 
+    const simulated: CharacterEntity[] = []
     const update = (rawDt: number): void => {
         const dt = attacks.advanceTime(rawDt)
 
@@ -234,11 +239,15 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
 
         /* 重建「角色碰撞 mesh → 刚体 handle」映射，供 Rapier 视线 / 导航射线排除自身与战斗目标 */
         meshBodyHandle.clear()
-        for (const entity of characters) meshBodyHandle.set(entity.mesh, entity.body.handle)
-
+        simulated.length = 0
         for (const entity of characters) {
-            if (entity.state.combat.isDead) continue
+            if (entity.state.combat.isDead || !entity.body.isEnabled()) continue
+            meshBodyHandle.set(entity.mesh, entity.body.handle)
+            simulated.push(entity)
+        }
 
+        for (const entity of simulated) {
+            if (entity.state.combat.isDead) continue
             attacks.tickTimers(entity, dt)
             materialEffects.get(entity.state.identity.id)?.tick(dt)
             ground.checkGround(entity, dt)
@@ -279,7 +288,8 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         ground.separateCharacters()
         player.finishStep()
         attacks.updateBullets(dt)
-        registry.processing.finish(characters, player.getPlayerCharacter())
+        registry.processing.finish(simulated, player.getPlayerCharacter())
+        simulated.length = 0
 
         for (let i = characters.length - 1; i >= 0; i--) {
             if (characters[i].state.combat.isDead) life.remove(characters[i].state.identity.id)
@@ -358,6 +368,23 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         startPlayerLadderClimb,
         stopPlayerLadderClimb,
         clearBullets: attacks.clearBullets,
+        visitFlights: attacks.visitFlights,
+        combatTarget: id => aiMap.get(id)?.combatTargetId,
+        setDormant: (entity, dormant) => {
+            if (entity.body.isEnabled() !== dormant || (dormant && entity.state.identity.isPlayer)) return
+            const id = entity.state.identity.id
+            entity.body.setEnabled(!dormant)
+            entity.appearanceGroup.visible = !dormant
+            if (dormant) {
+                entity.mesh.visible = false
+                shields.destroy(id)
+            } else {
+                entity.body.wakeUp()
+                view.resetRenderState(id)
+                view.applyDebugVisibility(entity)
+                shields.sync(entity)
+            }
+        },
         shiftOrigin: (dx, dz) => {
             for (const entity of characters) {
                 const id = entity.state.identity.id
