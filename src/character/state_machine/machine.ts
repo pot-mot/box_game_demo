@@ -109,7 +109,8 @@ export const createCharacterStateMachine = (
         updateGroundTimers(entity, dt)
         /* 格挡保持：统一由输入同步到战斗组件，供 blocking 状态守卫与盾判定读取 */
         entity.state.combat.blockHeld = input.block
-        updateStamina(entity.state.stamina, data.currentState, dt)
+        /* 游泳在确认本步仍有游动输入后结算，避免漂浮、出水或转入攻击时多扣体力。 */
+        if (data.currentState !== 'swimming') updateStamina(entity.state.stamina, data.currentState, dt)
 
         /* 全局倒地：任意非死亡 / 非倒地状态在韧性归零或受 knockdown 冲击时强制进入 knockdown（dying 优先级最高） */
         if (
@@ -218,6 +219,7 @@ export const createCharacterStateMachine = (
         input.attackHeld = false
         input.interact = false
         input.block = false
+        data.swimBoost = false
         input.swimLift = 0
         input.sprint = false
         input.fly = false

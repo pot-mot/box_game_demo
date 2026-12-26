@@ -37,7 +37,7 @@ export interface CharacterInput {
     block: boolean
     /** 游泳竖直意图（-1..1 = 镜头前向垂直分量 × 前后输入；0 = 无。仅游泳状态消费） */
     swimLift: number
-    /** 跑步保持（逐帧写入：长按翻滚键且未在翻滚 / 格挡等状态时消费） */
+    /** 长按翻滚键的加速意图，供陆地跑步和水中加速游泳使用 */
     sprint: boolean
     /** 飞行切换（本帧双击跳跃键的边沿；进入 / 退出飞行） */
     fly: boolean

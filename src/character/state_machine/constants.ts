@@ -33,6 +33,8 @@ export const SWIM_ENTER_FLUID = 0.5
 export const SWIM_EXIT_FLUID = 0.35
 /** 游泳水平速度倍率（相对陆地移速） */
 export const SWIM_SPEED_MULTIPLIER = 0.6
+/** 长按加速时主动游动的速度倍率，蹬水和浮力不变。 */
+export const SWIM_BOOST_MULTIPLIER = 1.5
 /** 游泳/漂浮水平阻尼（每帧保留比例） */
 export const SWIM_H_DAMPING = 0.9
 /** 蹬水上浮冲量（按跳跃键触发的竖直速度，m/s） */

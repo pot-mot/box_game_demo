@@ -80,12 +80,15 @@ export interface CharacterConfig {
 
 /** 状态机数据：只存数据，不存状态机逻辑对象 */
 export interface CharacterStateMachineData {
+    /** 加速游泳保持中，允许在低于重入阈值时继续游至耗尽。 */
+    swimBoost: boolean
     currentState: CharacterStateName
     previousState: CharacterStateName | null
     stateTime: number
 }
 
 export const createCharacterStateMachineData = (): CharacterStateMachineData => ({
+    swimBoost: false,
     currentState: 'idle',
     previousState: null,
     stateTime: 0,

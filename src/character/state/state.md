@@ -12,7 +12,7 @@
   - `combat`：战斗 / 状态机 / 装备
   - `stamina`：状态机（扣除/恢复）、装备变更（重算修正）、面板（当前值）、存档载入
   - `support`：支撑意图、锁定、锚点与坡度平滑量（运行期，不入档；展示预览覆盖仅限当前实例）
-  - `stateMachine`：状态机（仅存数据，不含逻辑对象）
+  - `stateMachine`：状态机（仅存数据，不含逻辑对象），`swimBoost` 仅记录本次加速游泳是否仍在持续，退出或重置时清除
   - `physics`：物理步
   - `ai`：AI / 面板（含运行期不入档的 `lastSeenTarget` / `lostSightTimer`）
   - `timers`：拥有该计时器的状态 / 战斗

@@ -181,7 +181,7 @@ src/
 | 角色状态（模块） | [`src/character/state/state.md`](src/character/state/state.md) | state 子域、所有权 |
 | 武器 | [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) | 武器类/模型、攻击模组、攻击段、蓄力、空中攻击、动作 |
 | 战斗运行时 | [`src/character/combat/combat.md`](src/character/combat/combat.md) | 伤害类别、防御、无敌帧 |
-| 体力 | [`src/character/stamina/stamina.md`](src/character/stamina/stamina.md) | 体力配置、消耗 / 恢复、装备修正、跑步 / 飞行资源 |
+| 体力 | [`src/character/stamina/stamina.md`](src/character/stamina/stamina.md) | 体力配置、消耗 / 恢复、装备修正、跑步 / 加速游泳 / 飞行资源 |
 | 护甲 / 肢体 | [`src/character/armor/armor.md`](src/character/armor/armor.md) | 护甲槽位、防御/加成 |
 | 装备模型 | [`src/character/equipment/types.ts`](src/character/equipment/types.ts) | `EquipSlotDef` / `EquipmentDef` / `EquipmentState` / `kind:bodyPart` 槽位键 |
 | 交互领域 | [`src/character/interaction/interaction.md`](src/character/interaction/interaction.md) | 交互类型层、时长 |

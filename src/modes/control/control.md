@@ -9,7 +9,7 @@
   - 纯摄像机（`camera_control.ts`）：`edit`、`bone_edit`、`diorama_play`（全局预览态）、`showcase` 其余子模块、`play` 无玩家兜底。
   - 自由飞行底层：`free_flight.ts`；常量集中于 `constants.ts`。
 - **行为契约**：
-  - 玩家主控：`WASD` 相对相机水平移动、`roll`（默认 `Shift`）短按松开翻滚 / 长按超 `PLAYER_ROLL_SPRINT_HOLD_THRESHOLD`（`0.3s`）进入跑步、`jump`（空格）跳跃且窗口内双击切换飞行、`Z`/`X`（`move_up`/`move_down`）在飞行态升降、左键拖拽旋转视角、滚轮缩放（多交互目标时切换目标）；可选攻击 / 锁定 / 点击聚焦 / 交互。**不提供右键平移**。
+  - 玩家主控：`WASD` 相对相机水平移动、`roll`（默认 `Shift`）短按松开翻滚 / 长按超 `PLAYER_ROLL_SPRINT_HOLD_THRESHOLD`（`0.3s`）进入跑步或加速游泳、`jump`（空格）跳跃且窗口内双击切换飞行、`Z`/`X`（`move_up`/`move_down`）在飞行态升降、左键拖拽旋转视角、滚轮缩放（多交互目标时切换目标）；可选攻击 / 锁定 / 点击聚焦 / 交互。**不提供右键平移**。
   - 纯摄像机：`WASD` + `Z`/`X` 自由飞行（`boost` 默认 `Shift` 加速，持续按住移动键在 `FREE_FLIGHT_ACCEL_DURATION` 内从 `1×` 平滑升至 `FREE_FLIGHT_MAX_SPEED_MULTIPLIER`）、左键拖拽旋转、右键 `mouse_pan` 平移、滚轮缩放（可 `setZoomEnabled(false)` 让位）、可选 `focusTo` / `setFollow` / 点击聚焦。
   - `roll` 与 `boost` 默认同绑 `Shift`，分属两套方案，运行时不并发消费。
 - **玩家构图**：`framing.ts` 根据站姿高度、默认俯角与固定 FOV 反算距离。默认占高 30%，滚轮限制 20%～50%。进入战斗约 2 秒过渡至 40%，战中滚轮优先，离战 5 秒后恢复探索设置。无角色时自由飞行，明确指定距离的展示场景保留原距离控制。
