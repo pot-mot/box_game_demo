@@ -105,9 +105,9 @@
 
 ## 高危红线（跨模块，必须遵守）
 
-- **浮动原点** — 游玩与箱庭游玩共用 `src/modes/play/scene_origin.ts` 装配。新增绝对坐标根、逻辑位置缓存或入档位置时，必须同步检查换原点和存档往返。子节点、局部锚点、速度与方向不得重复平移。存档只使用世界坐标。
-
 这些规则漏了会引发跨模块、难定位的故障，故始终在场；细节见对应模块文档。
+
+- **浮动原点** — 游玩与箱庭游玩共用 `src/modes/play/scene_origin.ts` 装配。新增绝对坐标根、逻辑位置缓存或入档位置时，必须同步检查换原点和存档往返。子节点、局部锚点、速度与方向不得重复平移。存档只使用世界坐标。
 
 - **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图，双手持握继续离线烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。编辑器节点 IK 和生产任务分离。见 [贴地设计](docs/design/character_grounding.md)。
 - **每帧瞬态施力 / 单一步进器** — Rapier `addForce` 不在 `step` 后自动清除。任何自建 `SharedWorld` 必须逐物理子步 `clearAllForces`；**独立持世界一律经 `physics/fixed_step.ts` 的 `createFixedStepStepper`**，严禁手写 `world.step` / `eventBus.drain` 子步循环（曾因漏清力导致角色跳跃后无限升空）。见 [`src/physics/physics.md`](src/physics/physics.md)。
@@ -133,6 +133,7 @@ src/
 ├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库，lighting.ts 管理可切换光照与阴影，faceted_geometry.ts 生成低多面体截面）
 ├── input/                       # 输入注册表（键盘 + 鼠标动作抽象、绑定、操作设置面板）
 ├── i18n/                        # 国际化（强类型文案表 MainLocale + 领域片段 locales/）
+├── skeleton/                    # 骨骼领域层（关节树 / IK / 组合动画）
 ├── character/                   # 角色领域模型：state / ai_strategy / interaction / weapon / combat / armor / state_machine / handedness
 ├── entity/
 │   ├── slope_block/             # 预制斜面块（整数边长三角柱，静态 trimesh）
@@ -207,13 +208,10 @@ src/
 | 全局 UI 风格 | [`docs/ui/ui_style_guide.md`](docs/ui/ui_style_guide.md)、[`docs/ui/css_style_guide.md`](docs/ui/css_style_guide.md) | 任何面板/HUD |
 | 全局 i18n | [`docs/i18n.md`](docs/i18n.md) | 文案 |
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |
-| AI 行为原点策略（设计记录，已实现） | [`docs/design/ai_origin_strategy.md`](docs/design/ai_origin_strategy.md) | 调整原点策略 / 追击半径设计前 |
 | 世界 | [`src/world/world.md`](src/world/world.md) | 空间规划、共享边界、生成固化与差量、换原点统一入口 |
-| 无限箱庭世界（设计记录，第五阶段已实现） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 世界分包、浮动原点、分片事务、永久死亡和惰性演化 |
-| 箱庭重构 + 生成对齐（设计记录，阶段 A-D 已实现基础版） | [`docs/design/diorama.md`](docs/design/diorama.md) | 箱庭架构决策 / 后续扩展前 |
+| 无限箱庭世界（设计记录） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 尚未实现的远期设计约束 |
 | 姿态处理 | [`src/entity/character/pose_processing/pose_processing.md`](src/entity/character/pose_processing/pose_processing.md) | 支撑意图、关节求解、锁脚、视觉分级 |
 | 角色贴地、运行时 IK 与非人形碰撞（实施中） | [`docs/design/character_grounding.md`](docs/design/character_grounding.md) | 调整姿态分层、支撑肢体、碰撞布局与运行时 IK 规范前 |
-| 固定物理步 + 渲染插值 + 相机去平滑（设计记录，已实现） | [`docs/design/fixed_step_interpolation.md`](docs/design/fixed_step_interpolation.md) | 调整物理步进 / 角色位移抖动 / 相机跟随前 |
 
 > 文档状态标记：`当前实现`（默认，描述现状）/ `设计记录`（可能未实现）。已完成的执行计划与旧设计不再保留在活跃索引中。
 

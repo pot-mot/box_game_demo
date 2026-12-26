@@ -1,29 +1,27 @@
-# 角色领域（character/）模块约定
+# 角色领域（character/）
+
+角色独立领域层：阵营、原型、锁定点、惯用手、受击子块、韧性/倒地属性、体力/飞行与 AI 原点策略定义；不依赖 `entity/`。
 
 ## 约定
 
-- 阵营定义在 `faction.ts`（涂色入口为 `entity/character/appearance/constants.ts` 的 `factionColorOf`，见对应模块文档）。
-- 角色原型配置在 `archetypes.ts`。
-- 锁定点领域定义在 `lock_point.ts`。
-- 惯用手领域定义在 `handedness.ts`：`HANDEDNESS = ['right', 'left']`、`Handedness`、`DEFAULT_HANDEDNESS = 'right'`、`HANDEDNESS_LABELS`、`isHandedness`、`mainHandSide(handedness)` / `offHandSide(handedness)`。canonical 骨架与动作数据恒为右撇子，左撇子为**取用时镜像**视图（见根 AGENTS.md「架构规则」7 与 [`weapon.md`](weapon/weapon.md) / [`appearance.md`](../entity/character/appearance/appearance.md)）。
+- **基础领域文件**：阵营见 `faction.ts`（涂色唯一入口在 `entity/character/appearance/constants.ts` 的 `factionColorOf`）；原型见 `archetypes.ts`；锁定点见 `lock_point.ts`；惯用手见 `handedness.ts`（`HANDEDNESS`、`mainHandSide` / `offHandSide`，右撇子 canonical 约定见根 `AGENTS.md`）。
+- **韧性 / 倒地配置**：`CharacterConfig`（见 `state/types.ts`）提供 5 个可选字段（`poiseMax`、`poiseRegenDelay`、`poiseRegenPerSec`、`knockdownDuration`、`getUpDuration`），缺省回退 `combat/constants.ts`，经 `spawnEntity` 汇总进 `CombatComponent`。倒地方向与缓动角度存 `state.timers.knockdownFallDirX/Z` 与 `knockdownFallAngle`，由 `world.ts` 合成根旋转。
+- **体力与飞行**：体力基础配置在 `CharacterConfig.stamina`（可选，回退 `stamina/constants.ts`），运行时值在 `state.stamina`。`CharacterConfig.flightEnabled`（默认 `false`）控制双击跳跃键能否飞行，任意体形均可开启，存档持久化。
+- **行为原点策略 / 追击半径**：定义见 `ai_strategy/types.ts`（`ORIGIN_SUB_STRATEGIES`）与 `ai_strategy/origin.ts`（`DEFAULT_ORIGIN_CONFIGS`）。运行时字段在 `state.ai`（`originStrategy`、`originInterval`、`chaseLeashRadius`、`aiBlockDuration`、`aiBlockCooldown`）。
 
 ## 陷阱
 
-- AI 发现目标与玩家索敌均以观察者身体中心计算三维距离。AI 取目标身体中心，玩家逐个检查实际锁定点；体形眼高用于遮挡查询。远程 AI 开火另用 `inTargetVolume` 校验武器射程与上下各 60° 的开火限制（含边界）。
-- **角色锁定点**：默认锁定点恒为身体最中心（`body.translation()`，不落数组），额外点 = 关节 id + **关节本地**偏移（`CharacterState.lockPoints`）。关节解析先 `updateWorldMatrix(true, false)` 再 `localToWorld`（动画刚写入 Group、`matrixWorld` 可能滞后），找不到关节的点跳过，锁定期间点被移除即自动解除。
+- **索敌距离与视线**：AI 发现目标与玩家索敌均以观察者身体中心算三维距离（AI 取目标身体中心，玩家逐个检查锁定点；体形眼高用于遮挡查询）。远程 AI 开火另用 `inTargetVolume` 校验射程与上下各 60° 限制（含边界）。
+- **角色锁定点解析**：默认锁定点恒为身体最中心（`body.translation()`，不落数组），额外点 = 关节 id + 关节本地偏移（`CharacterState.lockPoints`）。解析前必须先 `updateWorldMatrix(true, false)` 再 `localToWorld`（动画写入后 `matrixWorld` 可能滞后）；找不到关节时跳过，锁定期间点被移除即自动解除。
 
-## 韧性 / 倒地属性
+## 关联
 
-- `CharacterConfig` 新增 5 个**可选**韧性字段（供面板 / 存档覆写，缺省走 `combat/constants.ts` 默认值）：`poiseMax`（上界基础值，叠加护甲/肢体 `poise`）、`poiseRegenDelay`、`poiseRegenPerSec`、`knockdownDuration`、`getUpDuration`；经 `spawnEntity` 汇总进 `CombatComponent`（`basePoiseMax` 等），受击结算与状态机语义见 [`combat/combat.md`](combat/combat.md) 与 [`state_machine.md`](state_machine/state_machine.md)。
-- 倒地数据在 `state.timers`：`knockdownFallDirX/Z`（倒向水平单位向量，进入 `knockdown` 时按 `combat.lastHitDirX/Z` 写入，无记录则向后倒）与 `knockdownFallAngle`（缓动角度，`world.ts` 据此合成根旋转，与死亡倒地同模式）。
-
-## 体力与飞行
-
-- 体力基础配置在 `CharacterConfig.stamina`（可选，缺省回退 `stamina/constants.ts`），运行时权威值在 `state.stamina`。基础值与装备 / 武器乘区、扣除与恢复规则见 [`stamina/stamina.md`](stamina/stamina.md)。
-- `CharacterConfig.flightEnabled`（默认 `false`）控制该角色能否通过双击跳跃键进入飞行；任何体形都允许开启，新建角色默认不允许。面板「配置」区基础模组之后可勾选，存档持久化。
-
-## 行为原点策略 / 追击半径
-
-- 原点策略领域定义在 `ai_strategy/`：`types.ts` 的 `ORIGIN_SUB_STRATEGIES = ['resident', 'fighter', 'hunter', 'roamer']` / `OriginSubStrategy` / `OriginConfig` / `isOriginSubStrategy`；默认配置在 `origin.ts` 的 `DEFAULT_ORIGIN_CONFIGS`（`roamer.interval = DEFAULT_ROAMER_INTERVAL = 20`，其余 0）。
-- AI 数据在 `state.ai`：`originStrategy`（默认 `resident`）、`originInterval`（漫游者原点更新间隔，秒，默认 20）、`chaseLeashRadius`（追击活动半径，m，默认 20）、`aiBlockDuration`（AI 反应式举盾窗口，秒，默认 0.4）、`aiBlockCooldown`（AI 反应式举盾冷却，秒，默认 1.2）。
-- 运行时语义（原点迁移、消费者、击杀钩子、复位规则）见 [`../entity/character/ai/ai.md`](../entity/character/ai/ai.md)；设计背景见 [`../../docs/design/ai_origin_strategy.md`](../../docs/design/ai_origin_strategy.md)。
+- 护甲与肢体：[`armor/armor.md`](armor/armor.md)
+- 战斗运行时与韧性：[`combat/combat.md`](combat/combat.md)
+- 武器与攻击链：[`weapon/weapon.md`](weapon/weapon.md)
+- 体力：[`stamina/stamina.md`](stamina/stamina.md)
+- 角色状态：[`state/state.md`](state/state.md)
+- 状态机：[`state_machine/state_machine.md`](state_machine/state_machine.md)
+- 交互领域：[`interaction/interaction.md`](interaction/interaction.md)
+- AI 原点运行时：[`../entity/character/ai/ai.md`](../entity/character/ai/ai.md)
+- 外观：[`../entity/character/appearance/appearance.md`](../entity/character/appearance/appearance.md)
