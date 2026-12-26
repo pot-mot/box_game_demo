@@ -20,14 +20,6 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
     const scene = new Scene()
     const shared = createSharedWorld()
     const canvas = document.createElement('canvas')
-    const original = HTMLCanvasElement.prototype.getContext
-    // 测试环境缺少二维纹理上下文，仅替代绘图接口。
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        configurable: true, value: () => new Proxy({}, {
-            get: (_, key) => key === 'createLinearGradient' || key === 'createRadialGradient'
-                ? () => ({addColorStop: vi.fn()}) : vi.fn(),
-        }),
-    })
     try {
         const system = setupCharacterEntities(scene, shared)
         const objects = setupInteractables(scene, shared)
@@ -117,6 +109,5 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
         input.destroy()
         shared.eventQueue.free()
         shared.world.free()
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {value: original, configurable: true, writable: true})
     }
 })

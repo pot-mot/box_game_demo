@@ -11,38 +11,6 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
  * Reset 还原世界时若不显式清理，会残留到还原后的世界里继续飞行。
  */
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0,
-    lineCap: '',
-    fillRect: () => {},
-    beginPath: () => {},
-    fill: () => {},
-    stroke: () => {},
-    arc: () => {},
-    ellipse: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 /** 世界内「在飞」sensor 碰撞体数量：弹丸是唯一带 sensor 碰撞体的刚体；
  * 池化的空闲刚体被禁用（`setEnabled(false)`），不计入在飞数量 */
 const countSensorColliders = (shared: SharedWorld): number => {
@@ -75,12 +43,10 @@ describe('角色系统的子弹清理', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

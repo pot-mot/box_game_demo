@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, describe, it, expect} from 'vitest'
+import {describe, it, expect} from 'vitest'
 import {Group, Mesh, MeshStandardMaterial, Scene} from 'three'
 import {createCreatureActor} from './creature_actor.ts'
 import {CREATURE_EQUIPMENT_SHOWCASE_TABS} from './constants.ts'
@@ -7,15 +7,6 @@ import {weaponPresetOrDefault} from '../../character/weapon/catalog.ts'
 import {EMPTY_EQUIPMENT_STATE} from '../../character/equipment/types.ts'
 import {SHOWCASE_ACTIONS} from './actor_handle.ts'
 import {CREATURE_SURFACE_TILE_SIZE} from '../../entity/character/appearance/constants.ts'
-
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（花色纹理 / 脸部纹理用） */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '',
-    fillRect: () => {}, beginPath: () => {}, fill: () => {}, stroke: () => {},
-    arc: () => {}, ellipse: () => {}, moveTo: () => {}, lineTo: () => {}, closePath: () => {},
-    quadraticCurveTo: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
 
 /** 场景图里的可见网格数（用于确认护甲外观确实挂载） */
 const meshCount = (group: Group): number => {
@@ -38,16 +29,6 @@ const loadoutOf = (pieces: readonly {readonly slot: string; readonly id: string}
     Object.fromEntries(pieces.map(piece => [piece.slot, piece.id]))
 
 describe('展示模式：非人形体形全套装备展示角色', () => {
-    beforeAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: () => canvasCtxStub(), configurable: true, writable: true,
-        })
-    })
-    afterAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: originalGetContext, configurable: true, writable: true,
-        })
-    })
     it('每个体形 Tab 都有可展示的护甲套装 / 逐槽位肢体 / 武器', () => {
         expect(CREATURE_EQUIPMENT_SHOWCASE_TABS.map(tab => tab.bodyFormId)).toEqual(['wyvern', 'horse', 'wolf'])
         for (const tab of CREATURE_EQUIPMENT_SHOWCASE_TABS) {

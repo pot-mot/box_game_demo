@@ -14,38 +14,6 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
  * 3. AI 的瞄准方向由 `world.ts` 每帧写入（目标方向 + 移动提前量），弹道同样取该方向。
  */
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0,
-    lineCap: '',
-    fillRect: () => {},
-    beginPath: () => {},
-    fill: () => {},
-    stroke: () => {},
-    arc: () => {},
-    ellipse: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 /** 在飞弹丸是世界中唯一**启用中**的 sensor 刚体（池化空闲刚体被禁用，见 clear_bullets.test.ts） */
 const findBulletBody = (shared: SharedWorld): RAPIER.RigidBody | undefined => {
     let found: RAPIER.RigidBody | undefined
@@ -77,12 +45,10 @@ describe('远程瞄准与弹道朝向', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

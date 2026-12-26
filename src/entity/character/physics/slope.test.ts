@@ -50,6 +50,18 @@ describe('斜坡静止（防滑）', () => {
     })
 })
 
+it('缓坡上行跨越三角网格内棱时持续前进', () => {
+    const hw = createHarnessWorld()
+    const slope = Math.tan(Math.PI / 18)
+    makeSlope(hw, slope, 140, 6)
+    const x = 20
+    const entity = makeChar(hw, 1, x, slope * x + 0.51, -50)
+    let gs = initGS()
+    for (let i = 0; i < FRAMES_2S; i++) gs = tick(hw, entity, gs, 1, 0)
+    expect(entity.stateMachine.currentState).toBe('walking')
+    expect(entity.body.translation().x - x).toBeGreaterThan(entity.state.config.speed)
+})
+
 describe('斜坡下坡行走', () => {
     it('30° 坡下坡行走 2s 无状态抖动且速度有界', () => {
         const hw = createHarnessWorld()

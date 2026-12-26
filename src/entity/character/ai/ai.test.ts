@@ -121,31 +121,15 @@ const makeCtx = (combatStrategy: CombatSubStrategy = 'tactical', targetId?: numb
 // ── 战斗 FSM 单元测试 ──
 
 describe('AI 状态转换 — chase (近战)', () => {
-    it('进入攻击状态', () => {
-        const char = makeChar(1, 0, 0, 0, 'melee')
+    it.each([
+        ['melee', 1, true], ['melee', 3, false], ['ranged', 5, false],
+    ] as const)('追逐中 %s 在距离 %i 时按攻击范围和类型判定', (kind, distance, expected) => {
+        const char = makeChar(1, 0, 0, 0, kind)
         const ctx = makeCtx('tactical', 2)
         ctx.combatState = 'chase'
-        const enemies = [makeChar(2, 1.0, 0, 1, 'melee')]
+        const enemies = [makeChar(2, distance, 0, 1, kind)]
         const guard = chaseHandler.transitions.find(t => t.to === 'attack')!
-        expect(guard.guard(ctx, char, enemies)).toBe(true)
-    })
-
-    it('距离不够时不能进入攻击状态', () => {
-        const char = makeChar(1, 0, 0, 0, 'melee')
-        const ctx = makeCtx('tactical', 2)
-        ctx.combatState = 'chase'
-        const enemies = [makeChar(2, 3, 0, 1, 'melee')]
-        const guard = chaseHandler.transitions.find(t => t.to === 'attack')!
-        expect(guard.guard(ctx, char, enemies)).toBe(false)
-    })
-
-    it('远程角色不能进入攻击状态', () => {
-        const char = makeChar(1, 0, 0, 0, 'ranged')
-        const ctx = makeCtx('tactical', 2)
-        ctx.combatState = 'chase'
-        const enemies = [makeChar(2, 5, 0, 1, 'ranged')]
-        const guard = chaseHandler.transitions.find(t => t.to === 'attack')!
-        expect(guard.guard(ctx, char, enemies)).toBe(false)
+        expect(guard.guard(ctx, char, enemies)).toBe(expected)
     })
 
     it('超出脱战阈值（侦测范围 × 滞回系数）回到 inactive', () => {
@@ -583,28 +567,15 @@ describe('AI 攻击检测箱（attackDetectChecker）', () => {
 })
 
 describe('AI 远程瞄准门控', () => {
-    it('背对目标时不出招（先转向瞄准）', () => {
+    it.each([[Math.PI, false], [0, true]] as const)('远程攻击按朝向 %f 判断是否对准目标', (yaw, expected) => {
         const char = makeChar(1, 0, 0, 0, 'ranged')
         const ctx = makeCtx('tactical', 2)
         ctx.combatState = 'attack'
-        /* 朝向 -Z，目标在正后方 +Z */
-        ctx.getFacingAngle = () => Math.PI
+        ctx.getFacingAngle = () => yaw
         const enemies = [makeChar(2, 0, 5, 1, 'ranged')]
-        const captured: Array<{dx: number; dz: number; attack: boolean}> = []
-        attackHandler.update(0.016, ctx, char, enemies, (dx, dz, attack) => captured.push({dx, dz, attack}))
-        expect(captured.pop()?.attack).toBe(false)
-    })
-
-    it('已对准目标时可正常出招', () => {
-        const char = makeChar(1, 0, 0, 0, 'ranged')
-        const ctx = makeCtx('tactical', 2)
-        ctx.combatState = 'attack'
-        /* 朝向 +Z，目标在 +Z */
-        ctx.getFacingAngle = () => 0
-        const enemies = [makeChar(2, 0, 5, 1, 'ranged')]
-        const captured: Array<{dx: number; dz: number; attack: boolean}> = []
-        attackHandler.update(0.016, ctx, char, enemies, (dx, dz, attack) => captured.push({dx, dz, attack}))
-        expect(captured.pop()?.attack).toBe(true)
+        let fired: boolean | undefined
+        attackHandler.update(0.016, ctx, char, enemies, (_dx, _dz, attack) => { fired = attack })
+        expect(fired).toBe(expected)
     })
 
     it('近战不受瞄准门控影响（朝向未注入时视为已对准）', () => {

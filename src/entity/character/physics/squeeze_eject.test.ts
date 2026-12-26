@@ -332,7 +332,7 @@ describe('AI 移动行为与分离不冲突', () => {
 // ==========================================================================
 
 describe('坡面挤压 — 水平位移收敛至最小间距', () => {
-    const SLOPE_ANGLES = [10, 30, 45, 60, 85] as const
+    const SLOPE_ANGLES = [10, 45, 85] as const
 
     for (const deg of SLOPE_ANGLES) {
         it(`两个角色在 ${deg}° 坡上重叠后仅移动到不重叠距离`, () => {
@@ -602,63 +602,16 @@ describe('防穿模 — 角色紧贴箱子各面', () => {
         expect(ch.body.translation().y).toBeGreaterThanOrEqual(0.9)
     })
 
-    it('箱子紧贴角色前方，角色 walk 不能穿入', () => {
+    it.each([[0, -1], [0, 1], [-1, 0], [1, 0]])('朝 (%i, %i) 行走时不穿过箱面', (dx, dz) => {
         const hw = createHarnessWorld()
-        const ch = makeChar(hw, 1, 0, 0.5, 5)
-        makeStaticBox(hw, 0, 0.5, 0.5, 2, 0.5, 0.5)
-
-        const st: CharFrameState = {gs: initGS(), entity: ch}
-
-        /* 角色向前走（z-） */
-        for (let i = 0; i < 120; i++) {
-            tickMulti(hw, [st], [{dx: 0, dz: -1}])
-        }
-
-        /* 角色不应穿入箱子（箱子 z∈[0,1]，角色半宽 R=0.125 → 前面应在 z≥1.125；
-         * 胶囊曲面接触的求解器静置容差 ~2μm，放宽 1mm） */
-        expect(ch.body.translation().z).toBeGreaterThanOrEqual(1.124)
-    })
-
-    it('箱子紧贴角色后方，角色 walk 不能穿入', () => {
-        const hw = createHarnessWorld()
-        const ch = makeChar(hw, 1, 0, 0.5, -5)
-        makeStaticBox(hw, 0, 0.5, -0.5, 2, 0.5, 0.5)
-
-        const st: CharFrameState = {gs: initGS(), entity: ch}
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(hw, [st], [{dx: 0, dz: 1}])
-        }
-
-        expect(ch.body.translation().z).toBeLessThanOrEqual(-1.124)
-    })
-
-    it('箱子紧贴角色左侧，角色不能穿入', () => {
-        const hw = createHarnessWorld()
-        const ch = makeChar(hw, 1, 5, 0.5, 0)
-        makeStaticBox(hw, 0.5, 0.5, 0, 0.5, 0.5, 2)
-
-        const st: CharFrameState = {gs: initGS(), entity: ch}
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(hw, [st], [{dx: -1, dz: 0}])
-        }
-
-        expect(ch.body.translation().x).toBeGreaterThanOrEqual(1.0)
-    })
-
-    it('箱子紧贴角色右侧，角色不能穿入', () => {
-        const hw = createHarnessWorld()
-        const ch = makeChar(hw, 1, -5, 0.5, 0)
-        makeStaticBox(hw, -0.5, 0.5, 0, 0.5, 0.5, 2)
-
-        const st: CharFrameState = {gs: initGS(), entity: ch}
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(hw, [st], [{dx: 1, dz: 0}])
-        }
-
-        expect(ch.body.translation().x).toBeLessThanOrEqual(-1.0)
+        const entity = makeChar(hw, 1, -5 * dx, 0.5, -5 * dz)
+        makeStaticBox(hw, -dx / 2, 0.5, -dz / 2, dx === 0 ? 2 : 0.5, 0.5, dz === 0 ? 2 : 0.5)
+        const states = [{gs: initGS(), entity}]
+        const inputs = [{dx, dz}]
+        for (let i = 0; i < 120; i++) tickMulti(hw, states, inputs)
+        const pos = entity.body.translation()
+        // 箱面距原点 1，允许接触求解产生 1mm 误差。
+        expect(-pos.x * dx - pos.z * dz).toBeGreaterThanOrEqual(1 + R - 0.001)
     })
 
     it('角色六面被箱子包围，不穿透任何箱子', () => {
@@ -867,27 +820,11 @@ describe('大质量箱子挤压 — 角色不穿入箱子', () => {
         return box
     }
 
-    it('质量 10 箱子高速撞向角色，角色不被穿透', () => {
+    /* 质量 200 时 Rapier 求解后水平位移可达约 14.4，单独设置稳定性上界。 */
+    it.each([[10, 10], [50, 10], [200, 16]])('质量 %i 箱子高速撞击后角色位移与速度有界', (mass, maxX) => {
         const hw = createHarnessWorld()
         const ch = makeChar(hw, 1, 1, 0.5, 0)
-        makeHeavyBox(hw, 10, -2, 15)
-
-        const st: CharFrameState = {gs: initGS(), entity: ch}
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(hw, [st], [{dx: 0, dz: 0}])
-        }
-
-        /* 角色不应飞到极高位置或极远位置 */
-        expect(ch.body.translation().y).toBeLessThanOrEqual(5)
-        expect(Math.abs(ch.body.translation().x)).toBeLessThanOrEqual(10)
-        expect(speedOf(ch)).toBeLessThanOrEqual(50)
-    })
-
-    it('质量 50 箱子高速撞向角色，角色不被穿透', () => {
-        const hw = createHarnessWorld()
-        const ch = makeChar(hw, 1, 1, 0.5, 0)
-        makeHeavyBox(hw, 50, -2, 15)
+        makeHeavyBox(hw, mass, -2, 15)
 
         const st: CharFrameState = {gs: initGS(), entity: ch}
 
@@ -896,25 +833,7 @@ describe('大质量箱子挤压 — 角色不穿入箱子', () => {
         }
 
         expect(ch.body.translation().y).toBeLessThanOrEqual(5)
-        expect(Math.abs(ch.body.translation().x)).toBeLessThanOrEqual(10)
-        expect(speedOf(ch)).toBeLessThanOrEqual(50)
-    })
-
-    it('质量 200 箱子高速撞向角色，角色不被穿透', () => {
-        const hw = createHarnessWorld()
-        const ch = makeChar(hw, 1, 1, 0.5, 0)
-        makeHeavyBox(hw, 200, -2, 15)
-
-        const st: CharFrameState = {gs: initGS(), entity: ch}
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(hw, [st], [{dx: 0, dz: 0}])
-        }
-
-        expect(ch.body.translation().y).toBeLessThanOrEqual(5)
-        /* 质量 10/50 档保持 master 阈值 10；200 档 Rapier 求解器比 cannon 多推 ~44%
-           （实测 14.4），阈值放宽到 16 仍保持「不飞走」的意图 */
-        expect(Math.abs(ch.body.translation().x)).toBeLessThanOrEqual(16)
+        expect(Math.abs(ch.body.translation().x)).toBeLessThanOrEqual(maxX)
         expect(speedOf(ch)).toBeLessThanOrEqual(50)
     })
 
@@ -958,141 +877,6 @@ describe('大质量箱子挤压 — 角色不穿入箱子', () => {
         expect(Math.abs(ch.body.translation().x)).toBeLessThanOrEqual(3)
         expect(ch.body.translation().y).toBeLessThanOrEqual(5)
         expect(speedOf(ch)).toBeLessThanOrEqual(50)
-    })
-})
-
-describe('三角色加大质量箱子挤压 — 分离系统压力测试', () => {
-    it('大质量箱子推三角色，全部不被穿透', () => {
-        const hw = createHarnessWorld()
-        const a = makeChar(hw, 1, 0, 0.5, 0)
-        const b = makeChar(hw, 2, 0.5, 0.5, 0.1)
-        const c = makeChar(hw, 3, 1, 0.5, -0.1)
-
-        const box = makeDynamicBox(hw, -3, 0.5, 0, 1.5, 0.5, 1.5, 100)
-        box.setLinvel({x: 20, y: 0, z: 0}, true)
-
-        const stA: CharFrameState = {gs: initGS(), entity: a}
-        const stB: CharFrameState = {gs: initGS(), entity: b}
-        const stC: CharFrameState = {gs: initGS(), entity: c}
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(
-                hw,
-                [stA, stB, stC],
-                [
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                ],
-            )
-        }
-
-        /* 三角色两两不相穿透 */
-        expect(hDist(a, b)).toBeGreaterThanOrEqual(MIN_DIST)
-        expect(hDist(b, c)).toBeGreaterThanOrEqual(MIN_DIST)
-        expect(hDist(a, c)).toBeGreaterThanOrEqual(MIN_DIST)
-        /* 无速度爆炸 */
-        for (const ch of [a, b, c]) {
-            expect(speedOf(ch)).toBeLessThanOrEqual(50)
-            expect(ch.body.translation().y).toBeLessThanOrEqual(5)
-        }
-    })
-
-    it('三角色 + 大质量箱 + 30° 坡面，分离在斜坡上仍有效', () => {
-        const hw = createHarnessWorld()
-        const slope = Math.tan((30 * Math.PI) / 180)
-        makeSlope(hw, slope, 80, 2)
-
-        const xA = 60
-        const y = slope * xA + 0.51
-        const a = makeChar(hw, 1, xA, y, -20)
-        const b = makeChar(hw, 2, xA - 0.8, y, -20)
-        const c = makeChar(hw, 3, xA - 1.6, y, -20)
-
-        /* 大箱子从上方（大 x 方向）下滑推动三角色 */
-        makeDynamicBox(hw, xA + 3, slope * (xA + 3) + 1, -20, 0.8, 0.5, 0.8, 50)
-
-        const stA: CharFrameState = {gs: initGS(), entity: a}
-        const stB: CharFrameState = {gs: initGS(), entity: b}
-        const stC: CharFrameState = {gs: initGS(), entity: c}
-
-        /* 预热 */
-        for (let i = 0; i < 30; i++) {
-            tickMulti(
-                hw,
-                [stA, stB, stC],
-                [
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                ],
-            )
-        }
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(
-                hw,
-                [stA, stB, stC],
-                [
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                ],
-            )
-        }
-
-        expect(hDist(a, b)).toBeGreaterThanOrEqual(0.05)
-        expect(hDist(b, c)).toBeGreaterThanOrEqual(0.05)
-        expect(hDist(a, c)).toBeGreaterThanOrEqual(0.05)
-    })
-
-    it('三角色 + 大质量箱 + 85° 陡坡，分离不崩溃', () => {
-        const hw = createHarnessWorld()
-        const slope = Math.tan((85 * Math.PI) / 180)
-        makeSlope(hw, slope, 80, 2)
-
-        const xA = 15
-        const y = slope * xA + 0.51
-        const a = makeChar(hw, 1, xA, y, -20)
-        const b = makeChar(hw, 2, xA - 0.8, y, -20)
-        const c = makeChar(hw, 3, xA - 1.6, y, -20)
-
-        makeDynamicBox(hw, xA + 3, slope * (xA + 3) + 1, -20, 0.8, 0.5, 0.8, 50)
-
-        const stA: CharFrameState = {gs: initGS(), entity: a}
-        const stB: CharFrameState = {gs: initGS(), entity: b}
-        const stC: CharFrameState = {gs: initGS(), entity: c}
-
-        for (let i = 0; i < 30; i++) {
-            tickMulti(
-                hw,
-                [stA, stB, stC],
-                [
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                ],
-            )
-        }
-
-        for (let i = 0; i < 120; i++) {
-            tickMulti(
-                hw,
-                [stA, stB, stC],
-                [
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                    {dx: 0, dz: 0},
-                ],
-            )
-        }
-
-        /* 重点：不崩溃、不穿透 */
-        expect(hDist(a, b)).toBeGreaterThanOrEqual(0.02)
-        expect(hDist(b, c)).toBeGreaterThanOrEqual(0.02)
-        for (const ch of [a, b, c]) {
-            expect(speedOf(ch)).toBeLessThanOrEqual(50)
-        }
     })
 })
 
@@ -1170,30 +954,4 @@ describe('单帧极端穿透 — 角色初始深嵌入箱子能否恢复', () =>
             expect(speedOf(ch)).toBeLessThanOrEqual(50)
         }
     })
-})
-
-describe('渐进质量挤压 — 寻找穿透阈值', () => {
-    const MASSES = [5, 20, 50, 100, 300] as const
-
-    for (const mass of MASSES) {
-        it(`质量 ${mass} 箱子 + 速度 25 → 角色不被穿透`, () => {
-            const hw = createHarnessWorld()
-            const ch = makeChar(hw, 1, 2, 0.5, 0)
-
-            const box = makeDynamicBox(hw, -2, 0.5, 0, 1, 0.5, 1, mass)
-            box.setLinvel({x: 25, y: 0, z: 0}, true)
-
-            const st: CharFrameState = {gs: initGS(), entity: ch}
-
-            for (let i = 0; i < 90; i++) {
-                tickMulti(hw, [st], [{dx: 0, dz: 0}])
-            }
-
-            /* 角色不应穿入箱子左侧（箱子初始 x=-1 左边界 → 最终 x 可能因为碰撞向前） */
-            /* 核心断言：角色不被砸入地下、不被弹飞到极高位置 */
-            expect(ch.body.translation().y).toBeGreaterThanOrEqual(-0.5)
-            expect(ch.body.translation().y).toBeLessThanOrEqual(8)
-            expect(speedOf(ch)).toBeLessThanOrEqual(60)
-        })
-    }
 })

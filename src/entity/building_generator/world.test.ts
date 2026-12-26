@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest'
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest'
 import {Mesh, PerspectiveCamera, Raycaster, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
@@ -10,43 +10,11 @@ import {getBlock} from './grid/block_world.ts'
 import {setupBuildingGenerator} from './world.ts'
 import type {BuildingGeneratorContext} from './types/index.ts'
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（材质图集需要） */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    strokeStyle: '',
-    fillStyle: '',
-    lineWidth: 0,
-    save: () => {},
-    restore: () => {},
-    translate: () => {},
-    beginPath: () => {},
-    closePath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    arc: () => {},
-    stroke: () => {},
-    fill: () => {},
-    fillRect: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 beforeAll(async () => {
     await RAPIER.init()
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-})
 
 const HOUSE = {recipe: 'house', seed: 7, sizeX: 8, sizeY: 5, sizeZ: 8}
 

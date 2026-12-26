@@ -1,4 +1,4 @@
-﻿import {afterAll, beforeAll, describe, it, expect, vi} from 'vitest'
+﻿import {beforeAll, describe, it, expect, vi} from 'vitest'
 import {Scene} from 'three'
 import {createShowcaseActor} from './actor.ts'
 import {findWeaponPreset, weaponAttacksOf} from '../../character/weapon/catalog.ts'
@@ -8,25 +8,9 @@ import {orderedSegments} from '../../character/weapon/attack_chain.ts'
 
 const longSwordPreset = findWeaponPreset('long_sword')!
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（模型脸部纹理用） */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '',
-    fillRect: () => {}, beginPath: () => {}, fill: () => {}, stroke: () => {},
-    arc: () => {}, ellipse: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 describe('展示模式：近战重击蓄力前置', () => {
     beforeAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: () => canvasCtxStub(), configurable: true, writable: true,
-        })
         vi.spyOn(console, 'warn').mockImplementation(() => {})
-    })
-    afterAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: originalGetContext, configurable: true, writable: true,
-        })
     })
 
     it('重击段播放前先缓慢蓄力（charging），随后进入同一段的 attacking', () => {

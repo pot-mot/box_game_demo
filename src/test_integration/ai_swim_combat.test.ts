@@ -10,25 +10,6 @@ import {setupCharacterEntities} from '../entity/character/physics/world.ts'
 import {setupAreas} from '../entity/area/physics/world.ts'
 import type {CharacterSaveConfig} from '../save_load/types.ts'
 
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => ({
-            fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '',
-            fillRect: () => {}, beginPath: () => {}, fill: () => {}, stroke: () => {}, arc: () => {}, ellipse: () => {},
-        }),
-        configurable: true,
-        writable: true,
-    })
-}
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 const swimmerConfig = (overrides: Partial<CharacterSaveConfig> = {}): CharacterSaveConfig => ({
     speed: 6,
     jumpHeight: 2,
@@ -41,15 +22,13 @@ const swimmerConfig = (overrides: Partial<CharacterSaveConfig> = {}): CharacterS
     ...overrides,
 })
 
-describe('AI 水中战斗回归（游泳攻击 + 无 60Hz 抖动循环）', () => {
+describe('主控水中动作与 AI 游泳战斗回归', () => {
     let warnSpy: ReturnType<typeof vi.spyOn>
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 
@@ -116,7 +95,6 @@ describe('AI 水中战斗回归（游泳攻击 + 无 60Hz 抖动循环）', () =
             shared.world.free()
         }
     })
-
 
     it('近战 AI 在水中接近目标后能正常进入 swim_attacking 出招且不会出现 swimming ↔ floating 高频抖动', () => {
         const scene = new Scene()

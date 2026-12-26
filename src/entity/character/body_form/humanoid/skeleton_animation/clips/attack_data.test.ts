@@ -77,14 +77,22 @@ describe('攻击段作者数据', () => {
         for (const segment of segments) {
             const clipId = clipIdOf(segment)
             const records = getAttackClipById(clipId).eventTracks.flatMap(track => track.records)
+            const active = new Set<string>()
+            const seen = new Set<string>()
             for (const record of records) {
-                expect(record.time, `${clipId}/${record.eventName}`).toBeGreaterThanOrEqual(0)
-                expect(record.time, `${clipId}/${record.eventName}`).toBeLessThanOrEqual(segment.duration + segment.recovery)
+                expect(record.time, clipId).toBeGreaterThanOrEqual(0)
+                expect(record.time, clipId).toBeLessThanOrEqual(segment.duration + segment.recovery)
+                if (record.eventName !== 'hitbox_on' && record.eventName !== 'hitbox_off') continue
+                const slot = String(record.params?.slotKey ?? 'main_hand').replace(/^weapon:/, '')
+                const opening = record.eventName === 'hitbox_on'
+                expect(active.has(slot), `${clipId}/${slot}@${record.time}`).toBe(!opening)
+                if (opening) {
+                    seen.add(slot)
+                    active.add(slot)
+                } else active.delete(slot)
             }
-            const main = records.filter(record => record.params?.slotKey === undefined
-                || record.params.slotKey === 'weapon:main_hand'
-                || record.params.slotKey === 'main_hand')
-            expect(main.map(record => record.eventName), clipId).toEqual(['hitbox_on', 'hitbox_off'])
+            expect(seen.has('main_hand'), clipId).toBe(true)
+            expect(active.size, clipId).toBe(0)
         }
     })
 })

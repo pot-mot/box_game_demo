@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import {Group, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
@@ -22,27 +22,11 @@ import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
 
 const stubItemModel = () => ({group: new Group(), size: new Vector3(1, 1, 1), dispose: () => {}})
 
-const canvasCtxStub = (): Record<string, unknown> => ({
-    strokeStyle: '', fillStyle: '', lineWidth: 0,
-    save: () => {}, restore: () => {}, translate: () => {}, beginPath: () => {},
-    closePath: () => {}, moveTo: () => {}, lineTo: () => {}, arc: () => {},
-    stroke: () => {}, fill: () => {}, fillRect: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 beforeAll(async () => {
     await RAPIER.init()
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(), configurable: true, writable: true,
-    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext, configurable: true, writable: true,
-    })
-})
 
 describe('要塞庭院示例配方', () => {
     it('经全部实体端口生成结构、小物件与归属', () => {

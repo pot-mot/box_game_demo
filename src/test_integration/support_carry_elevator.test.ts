@@ -13,20 +13,6 @@ import type {CharacterSaveConfig} from '../save_load/types.ts'
  * 架构规则禁止 entity 包之间互相引用，故此类组合场景放在 entity 包之外。
  */
 
-/** happy-dom 不支持 canvas 2d：用 Proxy 提供任意方法的空实现（角色脸部贴图 + 交互物表面材质均需要） */
-const canvasCtxStub = (): unknown => new Proxy({}, {
-    get: (_t, prop) => {
-        if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => ({addColorStop: () => {}})
-        if (prop === 'createPattern') return () => ({})
-        if (prop === 'getImageData' || prop === 'createImageData') return () => ({data: new Uint8ClampedArray(4), width: 1, height: 1})
-        if (prop === 'measureText') return () => ({width: 0})
-        if (prop === 'canvas') return {width: 256, height: 256}
-        return () => {}
-    },
-    set: () => true,
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 const config = (): CharacterSaveConfig => ({
     speed: 6,
     jumpHeight: 2,
@@ -43,16 +29,10 @@ describe('移动支撑携带 × 交互物升降梯', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: () => canvasCtxStub(), configurable: true, writable: true,
-        })
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: originalGetContext, configurable: true, writable: true,
-        })
         warnSpy.mockRestore()
     })
 

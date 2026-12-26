@@ -22,8 +22,7 @@ const objectCount = (group: Group): number => {
 /** 各体形计划的公共不变量（人形 / 狼 / 马 / wyvern 一体验证） */
 describe('体形计划公共契约（全部注册体形）', () => {
     it('注册表非空且 bodyFormOf 回退人形', () => {
-        /* 人形 / 狼 / 马 / wyvern */
-        expect(BODY_FORM_IDS.length).toBeGreaterThanOrEqual(4)
+        expect(BODY_FORM_IDS).toContain('humanoid')
         expect(bodyFormOf(undefined).id).toBe('humanoid')
         expect(bodyFormOf('nope').id).toBe('humanoid')
     })
@@ -35,7 +34,7 @@ describe('体形计划公共契约（全部注册体形）', () => {
             const jointIds = new Set(skeleton.joints.map(joint => joint.id))
 
             it('碰撞布局节点均在骨架内', () => {
-                expect(form.skeleton.colliderLayout.length).toBeGreaterThan(0)
+                expect(form.skeleton.colliderLayout[0]?.kind).toBe('capsule')
                 for (const spec of form.skeleton.colliderLayout) {
                     expect(jointIds.has(spec.nodeId), spec.nodeId).toBe(true)
                 }
@@ -133,6 +132,13 @@ describe('体形计划公共契约（全部注册体形）', () => {
                 expect(form.weapons.length).toBeGreaterThan(0)
                 for (const weapon of form.weapons) {
                     expect(weapon.formId, weapon.id).toBe(form.id)
+                    for (const module of weapon.attackModules) {
+                        for (const segment of Object.values(weaponAttacksOf(weapon, module.id).segments)) {
+                            for (const joint of segment.hitMountJointIds ?? []) {
+                                expect(jointIds.has(joint), segment.id).toBe(true)
+                            }
+                        }
+                    }
                 }
                 for (const [slot, weaponId] of Object.entries(form.defaultWeaponLoadout)) {
                     expect(isKnownWeaponId(weaponId), `${form.id}/${slot}`).toBe(true)

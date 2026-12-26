@@ -9,32 +9,6 @@ import type {FragmentSink} from '../../common/destruction/types'
 import type {BoxEntityContext, BoxConfig} from '../types'
 import {DEFAULT_BOX_CONFIG} from '../validation.ts'
 
-/**
- * happy-dom 不支持 canvas 2d，注入 2d 上下文桩（表面材质纹理 / 网格遮罩纹理需要）。
- * 用 Proxy 吞掉全部绘制调用：纹理生成只关心「不抛错」，像素内容在单测中无意义。
- */
-const canvasCtxStub = (): unknown => new Proxy({}, {
-    get: () => () => undefined,
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 /** 组装完整箱子配置（补齐 material 等默认值） */
 const boxConfig = (over: Partial<BoxConfig>): BoxConfig => ({
     ...DEFAULT_BOX_CONFIG,
@@ -53,13 +27,11 @@ describe('unified box 刚体质量（config.mass 参与物理）', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         /* 屏蔽 three 对材质 map=undefined 的警告噪音 */
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

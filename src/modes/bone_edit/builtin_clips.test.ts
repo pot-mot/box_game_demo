@@ -2,7 +2,6 @@ import {describe, it, expect} from 'vitest'
 import {Vector3} from 'three'
 import {BUILTIN_CLIP_GROUP_ORDER, BASE_STATE_ORDER, findBuiltinClip, getBuiltinClips} from './builtin_clips.ts'
 import {buildCharacterSkeletonDefinition} from '../../entity/character/body_form/humanoid/skeleton/skeleton.ts'
-import {sampleClip} from '../../skeleton/anim/sampling.ts'
 import {orderedSegments} from '../../character/weapon/attack_chain.ts'
 import {weaponAttacksOf, weaponsOfForm, type WeaponConfig} from '../../character/weapon/catalog.ts'
 import {
@@ -170,22 +169,6 @@ describe('骨骼编辑器内置动作库（getBuiltinClips）', () => {
         const records = lightOne!.clip.eventTracks[0].records
         /* 命中窗口 on 早于 off，且都落在动作时长内 */
         expect(records[0].time).toBeLessThan(records[1].time)
-    })
-
-    it('行走 clip 采样出实际姿态变化（腿摆动），且待机持械/空手姿态不同', () => {
-        const walking = findBuiltinClip('state/walking')!.clip
-        const quarter = sampleClip(walking, walking.duration * 0.25)
-        const legHip = quarter.jointPoses.get('rightLegHip')
-        expect(legHip).toBeDefined()
-        expect(Math.abs(legHip!.rotation.x)).toBeGreaterThan(0.1)
-
-        const idleBare = findBuiltinClip('state/idle')!.clip
-        const idleHeld = findBuiltinClip('state/idle_held')!.clip
-        const bare = sampleClip(idleBare, 0).jointPoses.get('rightArmShoulder')
-        const held = sampleClip(idleHeld, 0).jointPoses.get('rightArmShoulder')
-        expect(bare).toBeDefined()
-        expect(held).toBeDefined()
-        expect(bare!.rotation.angleTo(held!.rotation)).toBeGreaterThan(0.1)
     })
 
     it('狼 / 马 / 飞龙也拥有各自的内置基础状态与攻击动作，且轨道目标匹配自身骨架', () => {

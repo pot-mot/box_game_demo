@@ -1,4 +1,4 @@
-import {describe, it, expect, beforeAll, afterAll} from 'vitest'
+import {describe, it, expect, beforeAll} from 'vitest'
 import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../../../physics/world.ts'
@@ -6,40 +6,6 @@ import {createTerrainContextImpl} from '.'
 import {DEFAULT_TERRAIN_CONFIG} from '../validation.ts'
 import flatGenerator from '../generators/flat.ts'
 import type {BaseTerrainConfig, TerrainContext} from '../types'
-
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（地形纹理需要） */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0,
-    lineCap: '',
-    fillRect: () => {},
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    fill: () => {},
-    stroke: () => {},
-    arc: () => {},
-    ellipse: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
 
 const FLAT_CONFIG: BaseTerrainConfig = {...DEFAULT_TERRAIN_CONFIG, generatorId: 'flat'}
 
@@ -57,12 +23,8 @@ const makeContext = (): Omit<TerrainContext, 'panel'> => {
 describe('地形 Y 高度调整', () => {
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
     })
 
-    afterAll(() => {
-        restoreCanvas2d()
-    })
 
     it('add 使用传入的 y 作为地形原点高度', () => {
         const ctx = makeContext()

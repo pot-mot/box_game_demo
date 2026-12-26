@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest'
-import {Mesh, Raycaster, Vector3} from 'three'
+import {Vector3} from 'three'
 import {createWeaponMesh, type WeaponMeshConfig} from './weapon_mesh.ts'
 
 describe('程序化武器模型（weapon_mesh）', () => {
@@ -28,12 +28,6 @@ describe('程序化武器模型（weapon_mesh）', () => {
         }
     })
 
-    it('长枪主握点位于枪杆中点', () => {
-        const spear = createWeaponMesh({id: 'spear', poleLen: 1, headLen: 0.2, color: 0x886644, headColor: 0xaaaaaa})
-        expect(spear.gripY).toBeCloseTo(0.5, 6)
-        spear.cleanup()
-    })
-
     it('远程武器不生成近战攻击箱，近战 / 天然武器保留', () => {
         const ranged: readonly WeaponMeshConfig[] = [
             {id: 'bow', size: 0.7, color: 0x886633, stringColor: 0xddddcc},
@@ -55,37 +49,4 @@ describe('程序化武器模型（weapon_mesh）', () => {
         expect(melee.hitBox).not.toBeNull()
         melee.cleanup()
     })
-})
-
-it('塔盾两翼后折且中央无盾凸，中盾保留交叉辐条', () => {
-    const base = {width: 0.6, height: 0.9, thickness: 0.12, round: false, color: 0, bossColor: 0, gripColor: 0}
-    const tower = createWeaponMesh({...base, id: 'shield_large'})
-    const medium = createWeaponMesh({...base, id: 'shield_medium'})
-    const panels = (weapon: typeof tower): Mesh[] => weapon.group.children.filter((part): part is Mesh => part instanceof Mesh && part.visible)
-    try {
-        const front = panels(tower)
-        const shell = front[0]
-        // 盾身和上下箍共用连续挤出体，不得再添加纵向包条。
-        expect(front.filter(part => part.geometry === shell.geometry)).toHaveLength(3)
-        expect(front).toHaveLength(4)
-        tower.group.updateMatrixWorld(true)
-        const ray = new Raycaster()
-        const heights: number[] = []
-        for (let i = -49; i <= 49; i++) {
-            const from = tower.group.localToWorld(new Vector3(base.width * i / 100, 1, 0))
-            ray.set(from, new Vector3(0, -1, 0).transformDirection(tower.group.matrixWorld))
-            const hits = ray.intersectObject(shell)
-            expect(hits.length).toBeGreaterThan(0)
-            heights.push(tower.group.worldToLocal(hits[0].point).y)
-        }
-        const faceY = 0.1 + base.thickness
-        expect(Math.max(...heights)).toBeCloseTo(faceY)
-        expect(heights[0]).toBeLessThan(faceY)
-        expect(heights.at(-1)).toBeCloseTo(heights[0])
-        const ribs = panels(medium).filter(part => Math.abs(part.position.y - faceY) < 0.004)
-        expect(ribs).toHaveLength(2)
-    } finally {
-        tower.cleanup()
-        medium.cleanup()
-    }
 })

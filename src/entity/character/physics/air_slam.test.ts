@@ -17,38 +17,6 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
  * 否则角色会在窗口开启前落地、判定扑空。
  */
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0,
-    lineCap: '',
-    fillRect: () => {},
-    beginPath: () => {},
-    fill: () => {},
-    stroke: () => {},
-    arc: () => {},
-    ellipse: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 const saveConfig = (weaponId: string): CharacterSaveConfig => ({
     speed: 6,
     jumpHeight: 2,
@@ -75,12 +43,10 @@ describe('空中砸地冲量（段内冲击，打击帧施加）', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

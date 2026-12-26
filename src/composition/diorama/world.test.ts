@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest'
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest'
 import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
@@ -12,27 +12,11 @@ import type {TerrainContext} from '../../entity/terrain/base/types/index.ts'
 import {setupDioramas} from './world.ts'
 import {DIORAMA_BLUEPRINT_VERSION, type DioramaBlueprint, type DioramaPorts} from './types.ts'
 
-const canvasCtxStub = (): Record<string, unknown> => ({
-    strokeStyle: '', fillStyle: '', lineWidth: 0,
-    save: () => {}, restore: () => {}, translate: () => {}, beginPath: () => {},
-    closePath: () => {}, moveTo: () => {}, lineTo: () => {}, arc: () => {},
-    stroke: () => {}, fill: () => {}, fillRect: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 beforeAll(async () => {
     await RAPIER.init()
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(), configurable: true, writable: true,
-    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext, configurable: true, writable: true,
-    })
-})
 
 const blueprint = (): DioramaBlueprint => ({
     version: DIORAMA_BLUEPRINT_VERSION,

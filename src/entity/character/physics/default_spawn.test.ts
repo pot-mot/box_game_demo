@@ -1,22 +1,12 @@
-import {describe, it, expect, beforeAll, afterAll} from 'vitest'
+import {describe, it, expect, beforeAll} from 'vitest'
 import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-const patch = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => ({fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '', fillRect: () => {}, beginPath: () => {}, fill: () => {}, stroke: () => {}, arc: () => {}, ellipse: () => {}}),
-        configurable: true,
-        writable: true,
-    })
-}
-
 describe('默认生成角色', () => {
     let system: CharacterEntitySystem
-    beforeAll(async () => { await RAPIER.init(); patch() })
-    afterAll(() => { Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {value: originalGetContext, configurable: true, writable: true}) })
+    beforeAll(async () => { await RAPIER.init() })
     it('双手均为空手', () => {
         system = setupCharacterEntities(new Scene(), createSharedWorld())
         system.spawnAt(0, 1, 0)

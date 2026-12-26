@@ -13,8 +13,10 @@
 - `pnpm build` — `tsc && vite build`（必须先检查类型再打包）
 - `pnpm preview` — 预览构建产物
 - `pnpm type-check` — `tsc --noEmit` 仅类型检查
-- `pnpm test` — `vitest run` 全量单元测试
-- `pnpm verify` — 全量测试 + 构建 + 架构检查（收尾唯一验收入口）
+- `pnpm test` — `vitest run` 默认单元测试（`logic` Node 纯逻辑组 + `scene` happy-dom 场景组，不含压力与性能套件）
+- `pnpm test:stress` — 独立运行 `*.stress.test.ts` 长时间物理稳定性与多种子生成压力测试
+- `pnpm test:perf` — 独立运行 `*.perf.test.ts` 与姿态处理性能测试
+- `pnpm verify` — 默认全量测试 + 构建 + 架构检查（共享底层与大范围收尾验收入口）
 - `pnpm benchmark:diorama` — 测量箱庭蓝图、体素、全量网格与编码压缩，见[基线](docs/design/diorama_performance_baseline.md)
 - `pnpm benchmark:stream` — 测量 3×3 区调度、Worker 网格任务、驻留缓冲与回收
 - `pnpm benchmark:world --check` — 万米往返、跨版本扩展、远景、存储增长及[参考机预算](docs/design/world_performance_baseline.md)，异机采样去掉 `--check`
@@ -27,17 +29,27 @@
 
 ## 测试与验证
 
+### 测试取舍
+
+1. 自动化测试保护稳定的行为契约、算法和跨模块不变量。改动前先查已有覆盖，仅为未覆盖的长期行为或可复现且值得防止复发的缺陷补测试。已有用例足够时无需新增。
+2. **迭代过程中禁止新增低价值测试**：美术造型、具体姿势与运动轨迹、动作幅度和频率、UI 视觉效果通过展示模式、动作预览或实际游玩验收。除用户明确要求外，禁止为这些细节、内容数量、平衡参数或一次性调参结果编写固定断言；临时调试检查不纳入常规测试；长时间稳定性与多种子生成压力测试必须放入 `*.stress.test.ts`，性能预算必须放入 `*.perf.test.ts` 或基准脚本，禁止混入默认 `pnpm test`。
+3. 保留动画进度连续性、采样与插值、根关节隔离、命中事件、碰撞、装备挂载与资源释放等约束。用输入输出关系、配置推导或合成数据验证机制，避免复制当前资产和配置作为预期值。
+4. 共享机制在所属模块集中验证。多体形、武器和装备优先遍历注册数据验证通用契约。相同流程用参数化用例或共享场景，保留有独立行为差异的边界条件。性能预算使用专门的基准测试。
+5. 测试失败时先核对行为契约。契约仍有效则修复回归，契约已变更则改写或删除失效断言。禁止仅为通过验收更新预期值或放宽阈值。
+
+### 验证范围
+
 **非必要不重复运行全量测试。** 验证遵循「最小充分」原则：
 
-1. **开发迭代期** — 只跑 `pnpm type-check` 加与本次改动直接相关的用例（`pnpm vitest run src/xxx/yyy.test.ts`），不跑全量。
-2. **任务收尾时** — 再跑一次全量 `pnpm test`；改动涉及构建配置、依赖或入口链路时追加 `pnpm build`。
-3. **禁止重复验证** — 同一份改动已经全量通过后，不得为「再确认一次」重跑同一套全量测试；后续改动只做受影响的增量验证。
-4. **必须全量的情形** — 改动落在共享底层（`physics/`、`render/`、`input/`、`save_load/`、`main.ts` 的单 RAF 链路）、跨分包重构、或删除/重命名被广泛引用的导出。
+1. **日常开发迭代期** — 只跑 `pnpm type-check` 加与本次改动直接相关的用例（`pnpm vitest run src/xxx/yyy.test.ts`），不跑全量；纯动作、造型与 UI 视觉调整走展示模式 / 实际游玩人工验收，无需新增自动化测试。
+2. **默认全量与构建** — 改动落在共享底层（`physics/`、`render/`、`input/`、`save_load/`、`main.ts` 的单 RAF 链路）、跨分包重构、或删除/重命名被广泛引用的导出时运行 `pnpm test`；涉及构建配置、依赖或入口链路时追加 `pnpm build`（汇总验收用 `pnpm verify`）。
+3. **压力与性能独立执行** — `pnpm test:stress` 与 `pnpm test:perf` 仅在改动相应物理稳定性、程序化生成或性能路径时单独执行，不随日常改动反复运行。
+4. **禁止重复验证** — 同一份改动已经通过对应验证后，不得为「再确认一次」重跑同一套全量测试；后续改动只做受影响的增量验证。
 
 ## 工程标准
 
 1. **无占位实现** — 不提交 TODO、空实现或调试用 `console.log`；未完成的能力要么不合并，要么在对应模块文档中记录设计方案。
-2. **改动完整** — 功能改动必须同时补齐类型、单元测试、相关模块的同名文档，以及根 AGENTS.md 中受影响的结构/约定描述。
+2. **改动完整** — 功能改动须同步维护类型、相关模块的同名文档及根 AGENTS.md 中受影响的结构和约定。按「测试取舍」评估覆盖缺口，选择自动化测试或人工验收，并说明实际验证范围。
 3. **兼容性** — 存档格式（`save_load/`）与本地存储（如键位绑定 `localStorage`）变更必须考虑旧数据：校验层需安全回退到默认值，不得抛错崩溃。**无法解析的单个实体元素按元素粒度跳过**（`parseSaveData` 返回 `skipped: {index, type, reason}[]`，仅结构性失败才抛错），并经 `ui/components/message_dialog.ts` 的 `showSkippedEntitiesNotice` 弹出对话框列出全部被跳过的 `index + type`；禁止因单元素非法而整档失败。见 [`src/save_load/save_load.md`](src/save_load/save_load.md)。
 4. **性能** — 帧内逻辑避免无谓分配（复用向量与临时对象），更新路径中禁止创建 DOM；纹理、材质、几何体按需单例复用。
 5. **玩家可读性** — 面向玩家的 UI 文案、代码注释与文档一律中文；标识符沿用既有英文命名习惯。**UI 文案禁止硬编码**：Vue 组件经 `src/i18n/vue.ts` 的 `useI18n()` 取用，非 Vue 逻辑经 `src/i18n/` 的 `translate`（详见 [`docs/i18n.md`](docs/i18n.md)）；数据名称经 `weaponDisplayName` / `armorPieceDisplayName` / `itemDisplayName` 等映射，序列化字段（如骨架关节名）不改数据、仅显示层翻译。

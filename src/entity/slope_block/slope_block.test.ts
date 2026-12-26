@@ -1,5 +1,5 @@
 import {nextTick} from 'vue'
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import {Raycaster, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
@@ -11,27 +11,11 @@ import {setupSlopeBlocks} from './physics/world.ts'
 import {parseSaveData} from '../../save_load/validation.ts'
 import {DEFAULT_SLOPE_BLOCK_CONFIG, SlopeBlockConfigSchema} from './validation.ts'
 
-const canvasCtxStub = (): Record<string, unknown> => ({
-    strokeStyle: '', fillStyle: '', lineWidth: 0,
-    save: () => {}, restore: () => {}, translate: () => {}, beginPath: () => {},
-    closePath: () => {}, moveTo: () => {}, lineTo: () => {}, arc: () => {},
-    stroke: () => {}, fill: () => {}, fillRect: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 beforeAll(async () => {
     await RAPIER.init()
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(), configurable: true, writable: true,
-    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext, configurable: true, writable: true,
-    })
-})
 
 describe('预制斜面块', () => {
     it.each(['x', 'z'] as const)('沿 %s 起坡时，从上方可以命中坡面的两个三角形', axis => {

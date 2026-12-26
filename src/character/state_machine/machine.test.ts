@@ -8,7 +8,6 @@ import {createWeaponRuntime, type WeaponRuntime} from '../weapon/weapon_runtime.
 import {createCombatComponent} from '../combat/types.ts'
 import {ROLL_COOLDOWN} from '../combat/roll_skill.ts'
 import {createTestWeaponRuntime, TEST_WEAPON_CHARGE_HOLD} from '../../test_fixtures/test_weapon.ts'
-import {orderedSegments} from '../weapon/attack_chain.ts'
 import {MELEE_HEAVY_WINDUP} from '../weapon/melee_attacks.ts'
 import {FLINCH_IMMUNITY_DURATION} from '../combat/attack_phases.ts'
 import {INTERACTION_DURATION} from '../interaction/types.ts'
@@ -197,28 +196,6 @@ describe('连段守卫（test_weapon 蓄力/方向组合键）', () => {
         expect(strikeFrame).toBeGreaterThanOrEqual(0)
         /* 按 → 挥斩总时长不低于前摇（下限），即没有把前摇整段跳过 */
         expect((12 + strikeFrame) * DT).toBeGreaterThanOrEqual(MELEE_HEAVY_WINDUP - 1e-6)
-    })
-
-    it('长枪蓄力统一到重击：重击段可蓄力，轻击键不再有旧蓄力突刺段', () => {
-        const spear = createWeaponRuntime('spear', {}, 'two_handed')
-        const heavy = spear.attacks.segments['spear_two_handed_heavy_1']
-        expect(heavy.chargeFullTime).toBe(1)
-        expect(orderedSegments(spear.attacks).some(seg => seg.id === 'spear_two_handed_charge_thrust')).toBe(false)
-    })
-
-    it('巨剑三段轻链（双手链）：按住轻击键依次 轻1 → 轻2 → 轻3 → 轻1', () => {
-        const e = makeMock(createWeaponRuntime('heavy_sword', {}, 'two_handed'))
-        e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
-        e.stateMachine.update(DT, e)
-        expect(e.state.combat.activeSegment?.id).toBe('heavy_sword_two_handed_light_1')
-        for (const expected of ['heavy_sword_two_handed_light_2', 'heavy_sword_two_handed_light_3', 'heavy_sword_two_handed_light_1']) {
-            e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
-            for (let i = 0; i < 90 && e.state.combat.activeSegment?.id !== expected; i++) {
-                e.stateMachine.update(DT, e)
-            }
-            expect(e.state.combat.activeSegment?.id).toBe(expected)
-            expect(e.stateMachine.currentState).toBe('attacking')
-        }
     })
 
     it('起手段全冷却时不进入 attacking', () => {
@@ -822,21 +799,13 @@ describe('空中攻击（air_attacking）', () => {
         e.stateMachine.update(DT, e)
     }
 
-    it('跳跃中按攻击键走武器 air 链（而非地面轻重链）', () => {
+    it.each(['light', 'heavy'] as const)('跳跃中按 %s 走武器空中攻击链', key => {
         const e = makeMock(createWeaponRuntime('long_sword'))
         jumpOff(e)
-        pressAttack(e)
+        pressAttack(e, key)
         expect(e.stateMachine.currentState).toBe('air_attacking')
-        expect(e.state.combat.activeSegment?.id).toBe('long_sword_one_handed_air_1')
+        expect(e.state.combat.activeSegment?.id).toBe(e.state.combat.attacks.chains.air.steps[0])
         expect(e.state.combat.attackActive).toBe(true)
-    })
-
-    it('空中攻击与按下的攻击键无关（按重击键同样走 air 链）', () => {
-        const e = makeMock(createWeaponRuntime('long_sword'))
-        jumpOff(e)
-        pressAttack(e, 'heavy')
-        expect(e.stateMachine.currentState).toBe('air_attacking')
-        expect(e.state.combat.activeSegment?.id).toBe('long_sword_one_handed_air_1')
     })
 
     it('空中段播完仍悬空 → falling；落地 → idle', () => {
@@ -1075,7 +1044,6 @@ describe('体力 / 跑步 / 飞行', () => {
         expect(e.stateMachine.currentState).toBe('falling')
         expect(getMockBody(e).gravityScale()).toBe(1)
     })
-
 
     it('体力不足时无法进入翻滚 / 跳跃 / 攻击', () => {
         const e = makeMock()

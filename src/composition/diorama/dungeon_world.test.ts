@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import {Group, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
@@ -17,27 +17,11 @@ import {createDungeonBlueprint} from './recipes/dungeon.ts'
 
 const stubItemModel = () => ({group: new Group(), size: new Vector3(1, 1, 1), dispose: () => {}})
 
-const canvasCtxStub = (): Record<string, unknown> => ({
-    strokeStyle: '', fillStyle: '', lineWidth: 0,
-    save: () => {}, restore: () => {}, translate: () => {}, beginPath: () => {},
-    closePath: () => {}, moveTo: () => {}, lineTo: () => {}, arc: () => {},
-    stroke: () => {}, fill: () => {}, fillRect: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 beforeAll(async () => {
     await RAPIER.init()
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(), configurable: true, writable: true,
-    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext, configurable: true, writable: true,
-    })
-})
 
 describe('地下城箱庭生成', () => {
     it('经全部端口生成建筑、门闸、升降梯与开关', () => {

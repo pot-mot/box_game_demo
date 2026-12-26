@@ -8,38 +8,6 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 /** 帧步长（与物理固定步长一致） */
 const DT = 1 / 60
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0,
-    lineCap: '',
-    fillRect: () => {},
-    beginPath: () => {},
-    fill: () => {},
-    stroke: () => {},
-    arc: () => {},
-    ellipse: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 const meleeSaveConfig = (): CharacterSaveConfig => ({
     speed: 6,
     jumpHeight: 2,
@@ -63,12 +31,10 @@ describe('角色接触不被当作地面', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

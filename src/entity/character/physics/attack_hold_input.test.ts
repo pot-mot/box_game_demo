@@ -13,38 +13,6 @@ import type {CharacterSaveConfig} from '../../../save_load/types.ts'
  * 2. **预输入只在后摇窗口接受**：抬手 / 挥斩等出招阶段的按键被忽略，后摇按键才在段末推进下一段。
  */
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩 */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 0,
-    lineCap: '',
-    fillRect: () => {},
-    beginPath: () => {},
-    fill: () => {},
-    stroke: () => {},
-    arc: () => {},
-    ellipse: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 const saveConfig = (weaponId: string): CharacterSaveConfig => ({
     speed: 6,
     jumpHeight: 2,
@@ -64,12 +32,10 @@ describe('攻击键保持 / 连段预输入路由', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

@@ -1,31 +1,9 @@
-import {describe, it, expect, beforeAll, afterAll, beforeEach} from 'vitest'
+import {describe, it, expect, beforeAll, beforeEach} from 'vitest'
 import {Scene, type Object3D} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
-
-/** happy-dom 不支持 canvas 2d：注入最小上下文桩（外观装配用） */
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => ({
-            fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '',
-            fillRect: () => {}, beginPath: () => {}, fill: () => {}, stroke: () => {}, arc: () => {}, ellipse: () => {},
-        }),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
 
 const characterConfig = (overrides: Partial<CharacterSaveConfig> = {}): CharacterSaveConfig => ({
     speed: 6,
@@ -53,12 +31,8 @@ describe('持握模式运行时（setHoldMode / cyclePlayerHoldMode / 副手挂�
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
     })
 
-    afterAll(() => {
-        restoreCanvas2d()
-    })
 
     beforeEach(() => {
         system = setupCharacterEntities(new Scene(), createSharedWorld())

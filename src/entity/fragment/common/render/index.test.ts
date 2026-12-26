@@ -3,32 +3,13 @@ import {createFragmentMesh} from './index.ts'
 import {TILE_SIZE} from '../../../../render/constants.ts'
 import type {FragmentData} from '../../../common/destruction/types'
 
-/**
- * happy-dom 不支持 canvas 2d，注入 2d 上下文桩（表面材质纹理需要）。
- * Proxy 吞掉全部绘制调用：纹理内容在单测中无意义，只要求不抛错。
- */
-const canvasCtxStub = (): unknown => new Proxy({}, {
-    get: () => () => undefined,
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
 let warnSpy: ReturnType<typeof vi.spyOn>
 
 beforeAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
     warnSpy.mockRestore()
 })
 

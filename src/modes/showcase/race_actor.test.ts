@@ -1,17 +1,8 @@
-import {afterAll, beforeAll, describe, it, expect, vi} from 'vitest'
+import {beforeAll, describe, it, expect, vi} from 'vitest'
 import {Scene} from 'three'
 import {createRaceActor} from './race_actor.ts'
 import {ARMOR_SET_SHOWCASE, HUMANOID_FORMATIONS, RACE_SHOWCASE_ROSTER} from './constants.ts'
 import {SHOWCASE_ACTIONS} from './actor_handle.ts'
-
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（模型脸部纹理用） */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '',
-    fillRect: () => {}, beginPath: () => {}, fill: () => {}, stroke: () => {},
-    arc: () => {}, ellipse: () => {}, moveTo: () => {}, lineTo: () => {}, closePath: () => {},
-    quadraticCurveTo: () => {},
-})
-const originalGetContext = HTMLCanvasElement.prototype.getContext
 
 const spawn = (index: number) => {
     const entry = RACE_SHOWCASE_ROSTER[index]
@@ -25,15 +16,7 @@ const spawn = (index: number) => {
 
 describe('展示模式：种族 / 套装展示角色', () => {
     beforeAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: () => canvasCtxStub(), configurable: true, writable: true,
-        })
         vi.spyOn(console, 'warn').mockImplementation(() => {})
-    })
-    afterAll(() => {
-        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-            value: originalGetContext, configurable: true, writable: true,
-        })
     })
 
     it('四阵从左至右各有一名原貌角色与两列三排完整套装', () => {

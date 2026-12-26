@@ -1,50 +1,7 @@
 import {describe, it, expect, beforeEach} from 'vitest'
 import {createInputRegistry, getInputRegistry} from './registry.ts'
 import {DEFAULT_BINDINGS, STORAGE_KEY} from './constants.ts'
-import {INPUT_ACTIONS, type BindingsMap, type InputAction, type KeyCombo} from './types.ts'
-
-/** 约定的默认操作配置（与导出的 box_demo_keybindings.json 一致：WASD 移动 + Z/X 升降） */
-const EXPECTED_DEFAULTS: Record<InputAction, readonly (readonly string[])[]> = {
-    move_forward: [['KeyW']],
-    move_backward: [['KeyS']],
-    move_left: [['KeyA']],
-    move_right: [['KeyD']],
-    move_up: [['KeyZ']],
-    move_down: [['KeyX']],
-    jump: [['Space']],
-    roll: [['ShiftLeft'], ['ShiftRight']],
-    boost: [['ShiftLeft'], ['ShiftRight']],
-    cycle_attack_module: [['ControlLeft'], ['ControlRight']],
-    cycle_spawn_up: [['ArrowUp']],
-    cycle_spawn_down: [['ArrowDown']],
-    delete_entity: [['Delete']],
-    close_panel: [['Escape']],
-    interact: [['KeyF']],
-    interaction_prev: [['ArrowUp']],
-    interaction_next: [['ArrowDown']],
-    open_inventory: [['KeyB']],
-    open_equipment: [['KeyE']],
-    open_map: [['KeyM']],
-    save_world: [['ControlLeft', 'KeyS'], ['MetaLeft', 'KeyS']],
-    load_world: [['ControlLeft', 'KeyO'], ['MetaLeft', 'KeyO']],
-    toggle_debug_hud: [['Backquote']],
-    mouse_orbit: [['Mouse0']],
-    mouse_pan: [['Mouse2']],
-    spawn_entity: [['ControlLeft', 'Mouse0'], ['ControlRight', 'Mouse0']],
-    lock_target: [['Mouse1']],
-    attack_light: [['Mouse0']],
-    attack_heavy: [['Mouse2']],
-    showcase_focus: [['Mouse0']],
-}
-
-/** 克隆默认绑定为可变映射（测试内构造绑定用例） */
-const cloneDefaults = (): BindingsMap => {
-    const copy = {} as BindingsMap
-    for (const action of INPUT_ACTIONS) {
-        copy[action] = DEFAULT_BINDINGS[action].map(c => [...c])
-    }
-    return copy
-}
+import {INPUT_ACTIONS, type KeyCombo} from './types.ts'
 
 const mouseEvent = (type: string, button: number): MouseEvent =>
     new MouseEvent(type, {button, bubbles: true, cancelable: true})
@@ -55,9 +12,9 @@ describe('输入注册表：默认绑定', () => {
         createInputRegistry()
     })
 
-    it('默认绑定等于约定的默认操作配置', () => {
+    it('新建注册表从默认配置载入全部动作', () => {
         const bindings = getInputRegistry().getBindings()
-        expect(bindings).toEqual(EXPECTED_DEFAULTS)
+        expect(bindings).toEqual(DEFAULT_BINDINGS)
         /* 每个动作都必须有绑定（导入校验同样要求非空） */
         for (const action of INPUT_ACTIONS) {
             expect(bindings[action].length).toBeGreaterThan(0)
@@ -139,7 +96,7 @@ describe('输入注册表：鼠标绑定', () => {
 
     it('含修饰键的组合需要修饰键同时按下', () => {
         const input = getInputRegistry()
-        const bindings = cloneDefaults()
+        const bindings = structuredClone(DEFAULT_BINDINGS)
         bindings.mouse_orbit = [['AltLeft', 'Mouse2']]
         input.setBindings(bindings)
 

@@ -580,45 +580,9 @@ describe('NavSensor 坡面检测', () => {
         navConfig = {checkRadius: 0.5, checkDistance: 1.5, stuckTimeout: 2}
     })
 
-    it('17. 10° 上坡 → 视为可行走表面，返回 clear', () => {
-        const slope = createSlopeMesh(1.0, -0.3, 0, 10)
-        obstacles.push(slope)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('clear')
-    })
-
-    it('18. 30° 上坡 → 视为可行走表面，返回 clear', () => {
-        const slope = createSlopeMesh(1.0, -0.5, 0, 30)
-        obstacles.push(slope)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('clear')
-    })
-
-    it('19. 45° 上坡 → 视为可行走表面，返回 clear', () => {
-        const slope = createSlopeMesh(1.0, -0.7, 0, 45)
-        obstacles.push(slope)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('clear')
-    })
-
-    it('20. 60° 上坡 → 视为可行走表面，返回 clear', () => {
-        const slope = createSlopeMesh(1.0, -0.9, 0, 60)
-        obstacles.push(slope)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('clear')
-    })
-
-    it('21. 80° 上坡 → 面法线 Y≈0.174 > 0.06，视为可行走，返回 clear', () => {
-        const slope = createSlopeMesh(1.0, -1.0, 0, 80)
-        obstacles.push(slope)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        /* 80° 时 normal.y = cos(80°) ≈ 0.174 > 0.06，应视为可行走 */
-        expect(result.result).toBe('clear')
+    it.each([[10, -0.3], [30, -0.5], [45, -0.7], [60, -0.9], [80, -1]])('%i° 可行走上坡返回 clear', (angle, y) => {
+        obstacles.push(createSlopeMesh(1, y, 0, angle))
+        expect(sensor.sense(entity, 1, 0, navConfig).result).toBe('clear')
     })
 
     it('22. 90° 垂直墙 → 返回 blocked_wall', () => {
@@ -798,54 +762,9 @@ describe('NavSensor 各类实体障碍检测', () => {
         navConfig = {checkRadius: 0.5, checkDistance: 1.5, stuckTimeout: 2}
     })
 
-    it('25. 普通箱（1x3x1）在前方 → blocked_wall', () => {
-        /* 普通箱子：默认尺寸 1x1x1 低于跳跃高度，用高箱测试 */
-        const box = createBoxMesh(1.2, 1.5, 0, 1, 3, 1)
-        obstacles.push(box)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('blocked_wall')
-    })
-
-    it('26. 可破坏箱（1x1x1 可破坏箱）在前方 → blocked_low（矮于跳跃高度）', () => {
-        const box = createBoxMesh(1.2, 0.5, 0, 1, 1, 1)
-        obstacles.push(box)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        /* 高 1 ≤ jumpHeight 2 → 可跳过 */
-        expect(result.result).toBe('blocked_low')
-    })
-
-    it('27. 燃烧箱（1x3x1 燃烧箱）在前方 → blocked_wall', () => {
-        const box = createBoxMesh(1.2, 1.5, 0, 1, 3, 1)
-        obstacles.push(box)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('blocked_wall')
-    })
-
-    it('28. 磁力箱（1x3x1 磁力箱）在前方 → blocked_wall', () => {
-        const box = createBoxMesh(1.2, 1.5, 0, 1, 3, 1)
-        obstacles.push(box)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('blocked_wall')
-    })
-
-    it('29. 弹性箱（1x3x1 弹性箱）在前方 → blocked_wall', () => {
-        const box = createBoxMesh(1.2, 1.5, 0, 1, 3, 1)
-        obstacles.push(box)
-
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('blocked_wall')
-    })
-
-    it('30. 区域（area）— 生产环境中被 world.ts 过滤，传感器不接收其 mesh → clear', () => {
-        /* 区域（area，含水体）mesh 不应出现在障碍物列表中（world.ts 的 setupAI 排除区域类型）。
-         * 此测试验证：障碍物列表中不含区域 mesh 时，前方返回 clear */
-        /* 不向 obstacles 添加任何东西，模拟过滤后的列表 */
-        const result = sensor.sense(entity, 1, 0, navConfig)
-        expect(result.result).toBe('clear')
+    it.each([[1, 'blocked_low'], [3, 'blocked_wall']] as const)('按箱体高度 %i 判断能否跳过', (height, expected) => {
+        obstacles.push(createBoxMesh(1.2, height / 2, 0, 1, height, 1))
+        expect(sensor.sense(entity, 1, 0, navConfig).result).toBe(expected)
     })
 
     it('31. fragment/common（碎片 0.5x0.5x0.5）在前方矮障碍 → blocked_low', () => {

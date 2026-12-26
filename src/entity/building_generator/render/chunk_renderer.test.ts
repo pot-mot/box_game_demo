@@ -1,45 +1,13 @@
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import {Group, Vector3} from 'three'
 import {SURFACE_MATERIAL_INDEX} from '../../../render/materials/ids.ts'
 import {setBlock, type ChunkStore} from '../grid/block_world.ts'
 import {createWorldMeshRenderer} from './chunk_renderer.ts'
 
-/** happy-dom 不支持 canvas 2d，注入最小 2d 上下文桩（材质图集需要） */
-const canvasCtxStub = (): Record<string, unknown> => ({
-    strokeStyle: '',
-    fillStyle: '',
-    lineWidth: 0,
-    save: () => {},
-    restore: () => {},
-    translate: () => {},
-    beginPath: () => {},
-    closePath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    arc: () => {},
-    stroke: () => {},
-    fill: () => {},
-    fillRect: () => {},
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
 beforeAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-})
 
 const createFloorChunk = (): ChunkStore => {
     const chunks: ChunkStore = new Map()

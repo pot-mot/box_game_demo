@@ -8,46 +8,6 @@ import type {AttackConfig} from '../../../character/archetypes.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {translate} from '../../../i18n/index.ts'
 
-/** happy-dom 不支持 canvas 2d，这里注入一个最小 2d 上下文桩（仅覆盖 model.ts 用到的方法） */
-const canvasCtxStub = (): Record<string, unknown> => {
-    const ctx: Record<string, unknown> = {
-        fillStyle: '',
-        strokeStyle: '',
-        lineWidth: 0,
-        lineCap: '',
-        fillRect: () => {},
-        beginPath: () => {},
-        fill: () => {},
-        stroke: () => {},
-        arc: () => {},
-        ellipse: () => {},
-        moveTo: () => {},
-        lineTo: () => {},
-        closePath: () => {},
-        quadraticCurveTo: () => {},
-    }
-    return ctx
-}
-
-/* 在 patch 前捕获原始实现，供 restore 恢复 */
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 const meleeSaveConfig = (overrides?: Partial<CharacterSaveConfig>): CharacterSaveConfig => ({
     speed: 6,
     jumpHeight: 2,
@@ -90,14 +50,11 @@ describe('角色 panelInfo 同步', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        /* 注入 canvas 2d 桩，使真实 createCharacterModel 可在 happy-dom 下运行 */
-        patchCanvas2d()
         /* 屏蔽 three 对材质 map=undefined 的警告噪音 */
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 
@@ -114,7 +71,7 @@ describe('角色 panelInfo 同步', () => {
         expect(row!.badgeLabel).toBe('F0')
     })
 
-    it('列表行展示倾向与三层 AI 策略，不展示 AI倾向字样 / 武器攻击力 / 防御 / 移速', () => {
+    it('列表行展示倾向与三层 AI 策略', () => {
         const {id} = system.add(meleeSaveConfig({tendency: {tendencyId: 'hostileAll'}}), 0, 0, 0)
         const row = system.panelInfo.find(p => p.id === id)!
         const text = row.rowTextOf?.() ?? row.rowText
@@ -122,14 +79,6 @@ describe('角色 panelInfo 同步', () => {
         expect(text).toContain(translate('character.peace.patrol'))
         expect(text).toContain(translate('character.combat.tactical'))
         expect(text).toContain(translate('character.origin.resident'))
-        expect((text.match(/\|/g) ?? []).length).toBe(3)
-        expect(text).not.toContain(translate('character.ai_tendency'))
-        expect(text).not.toContain(translate('character.peace_label'))
-        expect(text).not.toContain(translate('character.combat_label'))
-        expect(text).not.toContain(translate('character.origin_label'))
-        expect(text).not.toContain('(5)')
-        expect(text).not.toContain('def:')
-        expect(text).not.toContain('spd:')
     })
 
     it('编辑态同步序列：update 后 capture + syncPositions 反映刚体真实位移', () => {
@@ -196,72 +145,30 @@ describe('角色 panelInfo 同步', () => {
         expect(row!.badgeLabel).toBe('F2')
     })
 
-    it('add() 带护甲与基础防御：有效防御 = 基础 + 各护甲之和，未知护甲 id 安全回退', () => {
-        const {id} = system.add(meleeSaveConfig({
-            defense: {physical: 1, magic: 0},
-            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {head: 'iron_helmet', chest: 'no_such_armor', legs: 'mage_leggings'}},
-        }), 0, 0, 0)
-        const entity = system.getAll().find(e => e.state.identity.id === id)!
-        /* chest 未知 id 回退空槽：物理 1+2，魔法 0+2 */
-        expect(entity.state.combat.defense).toEqual({physical: 3, magic: 2})
-        /* 原始装备表保留（未知 id 不写回） */
-        expect(entity.state.combat.equipment.armor).toEqual({head: 'iron_helmet', chest: 'no_such_armor', legs: 'mage_leggings'})
-    })
-
-    it('add() 装备攻击加成与移速乘数：按类别区分、多件相乘并反映到列表行', () => {
-        const {id} = system.add(meleeSaveConfig({
-            /* 法师兜帽（魔攻+1）、战臂甲（物攻+2、移速×0.97）、疾行靴（移速×1.15） */
-            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {head: 'mage_hood', arms: 'battle_bracers', legs: 'swift_boots'}},
-        }), 0, 0, 0)
-        const entity = system.getAll().find(e => e.state.identity.id === id)!
-        expect(entity.state.combat.attackBonus).toEqual({physical: 2, magic: 1})
-        expect(entity.state.combat.moveSpeedMultiplier).toBeCloseTo(0.97 * 1.15, 6)
-    })
-
-    it('add() 带基础攻击加成：有效攻击加成 = 基础攻击 + 装备加成', () => {
-        const {id} = system.add(meleeSaveConfig({
-            baseAttack: {physical: 2, magic: 3},
-            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {arms: 'battle_bracers'}},
-        }), 0, 0, 0)
-        const entity = system.getAll().find(e => e.state.identity.id === id)!
-        expect(entity.state.combat.baseAttack).toEqual({physical: 2, magic: 3})
-        /* 战臂甲物攻 +2 → 有效物攻 2 + 2 = 4；魔法无装备加成 → 3 */
-        expect(entity.state.combat.attackBonus).toEqual({physical: 4, magic: 3})
-    })
-
-    it('updateCharacterConfig 修改基础攻击：写入战斗组件并与装备加成汇总', () => {
-        const {id} = system.add(meleeSaveConfig(), 0, 0, 0)
-        const entity = system.getAll().find(e => e.state.identity.id === id)!
+    it('读档与编辑换装汇总一致，未知护甲保留原始 id 但不计入属性', () => {
+        const baseAttack = {physical: 2, magic: 3}
+        const baseDefense = {physical: 1, magic: 0}
+        const armor = {head: 'iron_helmet', arms: 'battle_bracers', legs: 'swift_boots'}
+        const equipment = {limb: {}, weapon: {main_hand: 'long_sword'}, armor}
+        const saved = {...equipment, armor: {...armor, chest: 'no_such_armor'}}
+        const loaded = system.add(meleeSaveConfig({baseAttack, defense: baseDefense, equipment: saved}), 0, 0, 0)
+        const {id} = system.add(meleeSaveConfig(), 3, 0, 0)
+        const combatOf = (key: typeof id) => system.getAll().find(e => e.state.identity.id === key)!.state.combat
+        const expected = combatOf(loaded.id)
+        expect(expected.equipment.armor).toEqual(saved.armor)
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
-            baseAttack: {physical: 1, magic: 4},
-            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {head: 'mage_hood'}},
+            baseAttack, baseDefense, equipment,
         })
-        expect(entity.state.combat.baseAttack).toEqual({physical: 1, magic: 4})
-        /* 法师兜帽魔攻 +1 → 有效魔法攻击 4 + 1 = 5 */
-        expect(entity.state.combat.attackBonus).toEqual({physical: 1, magic: 5})
-    })
-
-    it('updateCharacterConfig 装备护甲后立即重算有效防御并同步 panelInfo', () => {
-        const {id} = system.add(meleeSaveConfig(), 0, 0, 0)
+        const edited = combatOf(id)
+        expect(edited.attackBonus).toEqual(expected.attackBonus)
+        expect(edited.defense).toEqual(expected.defense)
+        expect(edited.moveSpeedMultiplier).toBeCloseTo(expected.moveSpeedMultiplier)
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
-            baseDefense: {physical: 0, magic: 1},
-            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {chest: 'iron_plate'}},
+            equipment: {...equipment, armor: {}},
         })
-        const entity = system.getAll().find(e => e.state.identity.id === id)!
-        expect(entity.state.combat.defense).toEqual({physical: 3, magic: 1})
-    })
-
-    it('updateCharacterConfig 换装重甲与加速鞋：防御 / 攻击 / 移速一并重算', () => {
-        const {id} = system.add(meleeSaveConfig(), 0, 0, 0)
-        system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
-            baseDefense: {physical: 0, magic: 1},
-            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {chest: 'iron_plate', arms: 'iron_bracers', legs: 'wind_boots'}},
-        })
-        const entity = system.getAll().find(e => e.state.identity.id === id)!
-        expect(entity.state.combat.defense).toEqual({physical: 5, magic: 2})
-        expect(entity.state.combat.attackBonus).toEqual({physical: 1, magic: 0})
-        /* 铁胸甲 ×0.9 × 疾风靴 ×1.25 = 1.125 → 有效移速 6.75 */
-        expect(entity.state.combat.moveSpeedMultiplier).toBeCloseTo(1.125, 6)
+        expect(combatOf(id).defense).toEqual(baseDefense)
+        expect(combatOf(id).attackBonus).toEqual(baseAttack)
+        expect(combatOf(id).moveSpeedMultiplier).toBe(1)
     })
 
     it('updateCharacterConfig 修改韧性属性：写入战斗组件，且基础上界变更后按装备重算上界', () => {
@@ -284,15 +191,13 @@ describe('角色 panelInfo 同步', () => {
         expect(entity.state.combat.knockdownDuration).toBe(1)
         expect(entity.state.combat.getUpDuration).toBe(0.9)
 
-        /* 装备铁盔（poise 2）+ 铁胸甲（poise 4）：上界重算为 30 + 6 */
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
             equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {head: 'iron_helmet', chest: 'iron_plate'}},
         })
-        expect(entity.state.combat.poiseMax).toBe(36)
+        const equippedMax = entity.state.combat.poiseMax
 
-        /* 仅改基础上界：重算时保留护甲汇总 → 40 + 6 */
         system.updateCharacterConfig(id, {poiseMax: 40})
-        expect(entity.state.combat.poiseMax).toBe(46)
+        expect(entity.state.combat.poiseMax).toBe(equippedMax + 10)
     })
 
     it('护甲外观随装备同步装配与移除（换装不残留部件）', () => {

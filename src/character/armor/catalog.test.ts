@@ -1,6 +1,10 @@
 import {beforeAll, describe, it, expect} from 'vitest'
 import {
     allArmorPresets,
+    attackTermsOf,
+    defenseTermsOf,
+    moveSpeedTermsOf,
+    poiseTermsOf,
     allLimbPresets,
     armorPiecesOfSlot,
     equipmentAttackOf,
@@ -131,4 +135,12 @@ describe('数值汇总（护甲 / 肢体同一口径）', () => {
         expect(equipmentMoveSpeedOf([])).toBe(1)
         expect(equipmentPoiseOf([])).toBe(0)
     })
+})
+
+it('属性来源按伤害类别筛选并省略无贡献的装备', () => {
+    const armor = {head: ARMOR_A}
+    expect(defenseTermsOf('physical', armor)).toEqual([{name: ARMOR_A.name, value: 2}])
+    expect(attackTermsOf('magic', armor)).toEqual([])
+    expect(poiseTermsOf({head: ARMOR_B})).toEqual([])
+    expect(moveSpeedTermsOf(armor)).toEqual([{name: ARMOR_A.name, value: 0.9}])
 })

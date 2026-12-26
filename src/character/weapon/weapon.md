@@ -28,7 +28,7 @@
 ## 扩展指南
 
 - **调参位置**：基础姿态改 `body_form/humanoid/skeleton_animation/pose_fns.ts`（随后烘焙支撑手）；攻击动作改 `body_form/<form>/skeleton_animation/attack_clips/<weapon>.ts`；段时长/阶段/伤害/`next` 改 `melee_attacks.ts` / `ranged_attacks.ts`；模组与握点改 `body_form/<form>/equipment/weapons.ts` 与 `weapon_mesh.ts`；精修动作使用 `modes/bone_edit/`。
-- **关键测试**：`attack_chain.test.ts`、`melee_weapon.test.ts`、`ranged_weapon.test.ts`、`attack_data.test.ts`、`support_hand_data.test.ts`、`support_hand_bake.test.ts`、`system.test.ts`、`machine.test.ts`。
+- **关键测试**：`attack_chain.test.ts`、`melee_weapon.test.ts`、`ranged_weapon.test.ts`、`attack_data.test.ts`、`support_hand_data.test.ts`、`system.test.ts`、`machine.test.ts`。
 
 ## 关联
 

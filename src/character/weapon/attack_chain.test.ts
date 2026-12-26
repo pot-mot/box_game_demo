@@ -1,5 +1,6 @@
 import {describe, it, expect} from 'vitest'
 import {
+    ATTACK_KEYS,
     allOf,
     always,
     anyOf,
@@ -9,7 +10,6 @@ import {
     hasMoveInput,
     holdAtLeast,
     holdLessThan,
-    isChargeableKey,
     noMoveInput,
     not,
     orderedSegments,
@@ -22,10 +22,7 @@ import {
     type AttackTransitionContext,
 } from './attack_chain.ts'
 import type {AttackSegment, WeaponAttacks} from './attack_chain.ts'
-import {allWeaponPresets, defaultAttackModule, findWeaponPreset, weaponAttacksOf, weaponPresetOrDefault} from './catalog.ts'
-import type {MeleeWeaponConfig} from './melee_weapon.ts'
-import type {WeaponConfig} from './catalog.ts'
-import type {RangedWeaponConfig} from './ranged_weapon.ts'
+import {allWeaponPresets, findWeaponPreset, weaponAttacksOf, weaponPresetOrDefault} from './catalog.ts'
 import {buildMeleeAttacks} from './melee_attacks.ts'
 import {createWeaponRuntime} from './weapon_runtime.ts'
 import {
@@ -34,20 +31,7 @@ import {
     TEST_WEAPON_ID,
 } from '../../test_fixtures/test_weapon.ts'
 
-const attackModuleIds = (weapon: WeaponConfig | MeleeWeaponConfig): readonly string[] =>
-    weapon.attackModules.map(module => module.id)
-
-const MELEE_WEAPON_IDS = ['short_sword', 'long_sword', 'heavy_sword', 'spear', 'dual_axe', 'war_hammer']
-const RANGED_WEAPON_IDS = ['longbow', 'crossbow', 'shotgun', 'staff', 'magic_wand', 'throwing_axe', 'grenade', 'molotov', 'throwing_dart']
-
-/* 注册表（体形武器装配后）按 id 索引：等价原全局预设表 */
 const ALL_WEAPON_PRESETS = allWeaponPresets()
-const MELEE_WEAPON_PRESETS: Record<string, MeleeWeaponConfig> = Object.fromEntries(
-    allWeaponPresets().filter((w): w is MeleeWeaponConfig => w.type === 'melee').map(w => [w.id, w]),
-)
-const RANGED_WEAPON_PRESETS: Record<string, RangedWeaponConfig> = Object.fromEntries(
-    allWeaponPresets().filter((w): w is RangedWeaponConfig => w.type === 'ranged').map(w => [w.id, w]),
-)
 
 /** 段转换上下文（默认：无攻击输入、无冷却） */
 const ctxOf = (overrides: Partial<AttackTransitionContext> = {}): AttackTransitionContext => ({
@@ -59,186 +43,30 @@ const ctxOf = (overrides: Partial<AttackTransitionContext> = {}): AttackTransiti
     ...overrides,
 })
 
-const segmentIdOf = (weaponId: string, holdMode: string, suffix: string): string => `${weaponId}_${holdMode}_${suffix}`
-
-/** 默认持握模式（全部近战 = 单持）的主干段编排 */
-const MELEE_CHAIN_STEPS: Readonly<Record<string, {light: readonly string[]; heavy: readonly string[]}>> = {
-    short_sword: {light: ['light_1', 'light_2'], heavy: ['heavy_1', 'heavy_2']},
-    long_sword: {light: ['light_1', 'light_2'], heavy: ['heavy_1', 'heavy_2']},
-    heavy_sword: {light: ['light_1', 'light_2'], heavy: ['heavy_1', 'heavy_2']},
-    spear: {light: ['light_1', 'light_2'], heavy: ['heavy_1', 'heavy_2']},
-    dual_axe: {light: ['light_1', 'light_2'], heavy: ['heavy_1', 'heavy_2']},
-    war_hammer: {light: ['light_1', 'light_2'], heavy: ['heavy_1', 'heavy_2']},
-}
-
-describe('近战武器攻击链（武器类固有数据，默认单持）', () => {
-    it.each(MELEE_WEAPON_IDS)('%s：默认模式主干段与链编排一致', (weaponId) => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS[weaponId])
-        const mode = defaultAttackModule(MELEE_WEAPON_PRESETS[weaponId])
-        const expected = MELEE_CHAIN_STEPS[weaponId]
-        const stepIds = new Set([...expected.light, ...expected.heavy].map(step => segmentIdOf(weaponId, mode, step)))
-        const allIds = Object.keys(attacks.segments)
-        /* 主干段恰好是编排里的那些段；追加的条件变体段不属于主干 */
-        expect(allIds.filter(id => stepIds.has(id)).sort()).toEqual([...stepIds].sort())
-        expect(allIds.length).toBeGreaterThanOrEqual(stepIds.size)
-        expect(chainOf(attacks, 'light').steps).toEqual(expected.light.map(step => segmentIdOf(weaponId, mode, step)))
-        expect(chainOf(attacks, 'heavy').steps).toEqual(expected.heavy.map(step => segmentIdOf(weaponId, mode, step)))
-    })
-
-    it.each(MELEE_WEAPON_IDS)('%s：轻重键起手候选分别为 轻 1 / 重 1（蓄力由段内 chargeFullTime 表达，不再用起手变体）', (weaponId) => {
-        const weapon = MELEE_WEAPON_PRESETS[weaponId]
-        const mode = defaultAttackModule(weapon)
-        const attacks = weaponAttacksOf(weapon)
-        expect(chainOf(attacks, 'light').entries).toEqual([{segmentId: segmentIdOf(weaponId, mode, 'light_1')}])
-        expect(chainOf(attacks, 'heavy').entries).toEqual([{segmentId: segmentIdOf(weaponId, mode, 'heavy_1')}])
-    })
-
-    it.each(MELEE_WEAPON_IDS)('%s：同链依编排推进（末段回到首段 = 循环链）', (weaponId) => {
-        const weapon = MELEE_WEAPON_PRESETS[weaponId]
-        const mode = defaultAttackModule(weapon)
-        const attacks = weaponAttacksOf(weapon)
-        const expected = MELEE_CHAIN_STEPS[weaponId]
-        for (const key of ['light', 'heavy'] as const) {
-            const steps = expected[key].map(step => segmentIdOf(weaponId, mode, step))
-            for (let i = 0; i < steps.length; i++) {
-                const segment = findSegment(attacks, steps[i])!
-                const nextId = steps[(i + 1) % steps.length]
-                expect(resolveNextSegment(attacks, segment, ctxOf({attackKey: key}))?.id).toBe(nextId)
-            }
-        }
-    })
-
-    it.each(MELEE_WEAPON_IDS)('%s：主干段时长/伤害倍率（轻 0.6+0.5、重 0.72+0.6 ×1.6）', (weaponId) => {
-        const weapon = MELEE_WEAPON_PRESETS[weaponId]
-        const mode = defaultAttackModule(weapon)
-        const attacks = weaponAttacksOf(weapon)
-        const expected = MELEE_CHAIN_STEPS[weaponId]
-        const stepIds = new Set([...expected.light, ...expected.heavy].map(step => segmentIdOf(weaponId, mode, step)))
-        for (const segment of Object.values(attacks.segments)) {
-            if (!stepIds.has(segment.id)) continue
-            if (segment.key === 'light') {
-                expect(segmentTotalDuration(segment), segment.id).toBeCloseTo(1.1, 6)
-                expect(segment.damageMultiplier, segment.id).toBe(1)
-            } else {
-                expect(segmentTotalDuration(segment), segment.id).toBeCloseTo(1.32, 6)
-                expect(segment.damageMultiplier, segment.id).toBeCloseTo(1.6, 6)
-            }
-        }
-    })
-
-    it('巨剑双手链为三段：轻 1 → 轻 2 → 轻 3 → 轻 1', () => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS.heavy_sword, 'two_handed')
-        expect(chainOf(attacks, 'light').steps).toEqual([
-            'heavy_sword_two_handed_light_1', 'heavy_sword_two_handed_light_2', 'heavy_sword_two_handed_light_3',
-        ])
-        expect(orderedSegments(attacks).map(segment => segment.id)).toEqual([
-            'heavy_sword_two_handed_light_1', 'heavy_sword_two_handed_light_2', 'heavy_sword_two_handed_light_3',
-            'heavy_sword_two_handed_heavy_1', 'heavy_sword_two_handed_heavy_2',
-            'heavy_sword_two_handed_air_1', 'heavy_sword_two_handed_air_2',
-        ])
-        expect(segmentDisplayName(findSegment(attacks, 'heavy_sword_two_handed_light_3')!)).toBe('轻击三段')
-    })
-
-    it('通用重击蓄力：所有近战武器每种模式的重击段均可蓄力（时长/伤害加成/冷却），轻击段不可', () => {
-        for (const weaponId of MELEE_WEAPON_IDS) {
-            for (const mode of attackModuleIds(MELEE_WEAPON_PRESETS[weaponId])) {
-                const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS[weaponId], mode)
-                const heavy1 = findSegment(attacks, `${weaponId}_${mode}_heavy_1`)!
-                expect(heavy1.chargeFullTime, `${weaponId}/${mode}`).toBe(1)
-                expect(heavy1.chargeDamageBonus).toBe(1)
-                expect(heavy1.chargeCooldown).toBeGreaterThan(0)
-                /* 重击 windup（抬手）阶段为蓄力锚点（按住冻结在抬手起始帧） */
-                expect(heavy1.phases.some(phase => phase.name === 'windup' && phase.chargeable === true)).toBe(true)
-                /* 轻击段不可蓄力 */
-                expect(findSegment(attacks, `${weaponId}_${mode}_light_1`)!.chargeFullTime).toBeUndefined()
-                expect(isChargeableKey(attacks, 'heavy')).toBe(true)
-                expect(isChargeableKey(attacks, 'light')).toBe(false)
-            }
-        }
-    })
-
-    it('全部近战武器类：三种持握模式各自声明独立连段（段 id 带模式命名空间）', () => {
-        for (const weaponId of MELEE_WEAPON_IDS) {
-            const weaponClass = MELEE_WEAPON_PRESETS[weaponId]
-            expect(attackModuleIds(weaponClass), weaponId).toEqual(['one_handed', 'two_handed', 'dual_wield'])
-            for (const mode of attackModuleIds(weaponClass)) {
-                const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS[weaponId], mode)
-                const segments = orderedSegments(attacks)
-                expect(segments.length, `${weaponId}/${mode}`).toBeGreaterThanOrEqual(4)
-                for (const segment of segments) {
-                    expect(segment.id, `${weaponId}/${mode}`).toContain(`_${mode}_`)
+describe('注册武器攻击链', () => {
+    it('各模组的起手、主干和后继引用有效，展示顺序覆盖全部段', () => {
+        expect(ALL_WEAPON_PRESETS.length).toBeGreaterThan(0)
+        for (const weapon of ALL_WEAPON_PRESETS) {
+            for (const mode of weapon.attackModules) {
+                const label = `${weapon.id}/${mode.id}`
+                const attacks = weaponAttacksOf(weapon, mode.id)
+                const ordered = orderedSegments(attacks)
+                expect(ordered.length, label).toBeGreaterThan(0)
+                expect(ordered.map(segment => segment.id).sort(), label).toEqual(Object.keys(attacks.segments).sort())
+                for (const key of ATTACK_KEYS) {
+                    const chain = chainOf(attacks, key)
+                    const group = ordered.filter(segment => segment.key === key)
+                    expect(group.slice(0, chain.steps.length).map(segment => segment.id), label).toEqual(chain.steps)
+                    for (const entry of chain.entries) {
+                        expect(findSegment(attacks, entry.segmentId)?.key, label).toBe(key)
+                    }
+                    if (chain.entries.length === 0) expect(resolveEntrySegment(attacks, key, ctxOf()), label).toBeUndefined()
                 }
-            }
-            /* 三模式链互不相同（独立连段数据） */
-            const lightSteps = new Set(attackModuleIds(weaponClass).map(mode => weaponAttacksOf(MELEE_WEAPON_PRESETS[weaponId], mode).chains.light.steps.join(',')))
-            expect(lightSteps.size, weaponId).toBe(3)
-        }
-    })
-
-    it('主干段冷却全为 0（节奏由动作 + 恢复时间形成；条件变体段可自带冷却）', () => {
-        for (const weaponId of MELEE_WEAPON_IDS) {
-            for (const mode of attackModuleIds(MELEE_WEAPON_PRESETS[weaponId])) {
-                const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS[weaponId], mode)
-                const stepIds = new Set([...chainOf(attacks, 'light').steps, ...chainOf(attacks, 'heavy').steps])
-                for (const segment of Object.values(attacks.segments)) {
-                    if (!stepIds.has(segment.id)) continue
-                    expect(segment.cooldown, segment.id).toBe(0)
+                for (const segment of ordered) {
+                    expect(segmentTotalDuration(segment), segment.id).toBeGreaterThan(0)
+                    if (segment.key === 'air') expect(segment.chargeFullTime, segment.id).toBeUndefined()
+                    for (const next of segment.next) expect(findSegment(attacks, next.to), segment.id).toBeDefined()
                 }
-            }
-        }
-    })
-})
-
-describe('远程武器攻击链（单段开火动作）', () => {
-    it.each(RANGED_WEAPON_IDS)('%s：单段、轻键起手、无连段', (weaponId) => {
-        const attacks = weaponAttacksOf(RANGED_WEAPON_PRESETS[weaponId])
-        const segments = orderedSegments(attacks)
-        expect(segments).toHaveLength(1)
-        expect(segments[0].key).toBe('light')
-        expect(segments[0].next).toEqual([])
-        expect(chainOf(attacks, 'light').entries).toEqual([{segmentId: segments[0].id}])
-        /* 远程无重击链 */
-        expect(chainOf(attacks, 'heavy').entries).toEqual([])
-        expect(chainOf(attacks, 'heavy').steps).toEqual([])
-    })
-
-    it('段 id 沿用原远程技能 id（动画键稳定）', () => {
-        expect(orderedSegments(weaponAttacksOf(RANGED_WEAPON_PRESETS.longbow))[0].id).toBe('longbow_shot')
-        expect(orderedSegments(weaponAttacksOf(RANGED_WEAPON_PRESETS.throwing_dart))[0].id).toBe('throwing_dart_fling')
-    })
-
-    it.each(RANGED_WEAPON_IDS)('%s：重击键起手解析恒失败（无重击链）', (weaponId) => {
-        const attacks = weaponAttacksOf(RANGED_WEAPON_PRESETS[weaponId])
-        expect(resolveEntrySegment(attacks, 'heavy', ctxOf())).toBeUndefined()
-        /* 轻击键仍可正常起手 */
-        expect(resolveEntrySegment(attacks, 'light', ctxOf())?.id).toBe(orderedSegments(attacks)[0].id)
-    })
-})
-
-describe('段清单顺序（orderedSegments）', () => {
-    it('每把近战武器默认链：轻击键段整体在重击键段之前，且每键内先主干段（按编排顺序）后变体段', () => {
-        for (const weaponId of MELEE_WEAPON_IDS) {
-            const weapon = MELEE_WEAPON_PRESETS[weaponId]
-            const mode = defaultAttackModule(weapon)
-            const attacks = weaponAttacksOf(weapon)
-            const ordered = orderedSegments(attacks)
-            const lightSegments = ordered.filter(segment => segment.key === 'light')
-            const heavySegments = ordered.filter(segment => segment.key === 'heavy')
-            const airSegments = ordered.filter(segment => segment.key === 'air')
-            /* 轻链整体位于重链之前，空中链整体位于最后 */
-            expect(ordered.map(segment => segment.id)).toEqual([
-                ...lightSegments.map(segment => segment.id),
-                ...heavySegments.map(segment => segment.id),
-                ...airSegments.map(segment => segment.id),
-            ])
-            /* 每键内：主干段按编排顺序连续排在前面，变体段接在其后 */
-            const expected = MELEE_CHAIN_STEPS[weaponId]
-            expect(lightSegments.slice(0, expected.light.length).map(segment => segment.id))
-                .toEqual(expected.light.map(step => segmentIdOf(weaponId, mode, step)))
-            expect(heavySegments.slice(0, expected.heavy.length).map(segment => segment.id))
-                .toEqual(expected.heavy.map(step => segmentIdOf(weaponId, mode, step)))
-            for (const variant of [...lightSegments.slice(expected.light.length), ...heavySegments.slice(expected.heavy.length)]) {
-                expect(expected.light.includes(variant.id.replace(`${weaponId}_${mode}_`, ''))).toBe(false)
             }
         }
     })
@@ -255,35 +83,23 @@ describe('段清单顺序（orderedSegments）', () => {
             'test_weapon_air_1',
         ])
     })
-
-    it('全部生产武器的段顺序中，轻链整体位于重链之前', () => {
-        for (const weapon of ALL_WEAPON_PRESETS) {
-            for (const mode of attackModuleIds(weapon)) {
-                const segments = orderedSegments(weaponAttacksOf(weapon, mode))
-                const lastLight = segments.map(segment => segment.key).lastIndexOf('light')
-                const firstHeavy = segments.map(segment => segment.key).indexOf('heavy')
-                if (firstHeavy === -1) continue
-                expect(lastLight).toBeLessThan(firstHeavy)
-            }
-        }
-    })
 })
 
 describe('起手解析（resolveEntrySegment）', () => {
     it('无条件候选：直接返回起手段', () => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS.short_sword)
+        const attacks = weaponAttacksOf(weaponPresetOrDefault('short_sword'))
         expect(resolveEntrySegment(attacks, 'light', ctxOf())?.id).toBe('short_sword_one_handed_light_1')
         expect(resolveEntrySegment(attacks, 'heavy', ctxOf())?.id).toBe('short_sword_one_handed_heavy_1')
     })
 
     it('冷却未就绪 → 无候选（undefined）', () => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS.short_sword)
+        const attacks = weaponAttacksOf(weaponPresetOrDefault('short_sword'))
         const ctx = ctxOf({cooldownRemaining: (id) => id === 'short_sword_one_handed_light_1' ? 0.5 : 0})
         expect(resolveEntrySegment(attacks, 'light', ctx)).toBeUndefined()
     })
 
     it('不切到自身（攻击中重复按同键不应重启本段）', () => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS.short_sword)
+        const attacks = weaponAttacksOf(weaponPresetOrDefault('short_sword'))
         expect(resolveEntrySegment(attacks, 'light', ctxOf(), 'short_sword_one_handed_light_1')).toBeUndefined()
     })
 
@@ -317,11 +133,6 @@ describe('段转换（resolveNextSegment）', () => {
         expect(resolveNextSegment(attacks, charge, ctxOf({attackKey: 'light'}))).toBeUndefined()
     })
 
-    it('远程单段武器无下一状态', () => {
-        const attacks = weaponAttacksOf(RANGED_WEAPON_PRESETS.longbow)
-        const shot = orderedSegments(attacks)[0]
-        expect(resolveNextSegment(attacks, shot, ctxOf({attackKey: 'light'}))).toBeUndefined()
-    })
 })
 
 describe('守卫原语（武器模组组合使用）', () => {
@@ -441,7 +252,7 @@ describe('武器扩展：链编排与追加段（buildMeleeAttacks 选项）', (
 
 describe('段展示名（segmentDisplayName）', () => {
     it('缺省按 轻击/重击 + 中文序号', () => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS.long_sword)
+        const attacks = weaponAttacksOf(weaponPresetOrDefault('long_sword'))
         expect(segmentDisplayName(findSegment(attacks, 'long_sword_one_handed_light_1')!)).toBe('轻击一段')
         expect(segmentDisplayName(findSegment(attacks, 'long_sword_one_handed_light_2')!)).toBe('轻击二段')
         expect(segmentDisplayName(findSegment(attacks, 'long_sword_one_handed_heavy_1')!)).toBe('重击一段')
@@ -457,16 +268,18 @@ describe('段展示名（segmentDisplayName）', () => {
 describe('武器运行时（createWeaponRuntime）', () => {
     it('伤害覆写生效，未覆写时取预设', () => {
         expect(createWeaponRuntime('long_sword', {damage: 99}).weapon.damage).toBe(99)
-        expect(createWeaponRuntime('long_sword').weapon.damage).toBe(MELEE_WEAPON_PRESETS.long_sword.damage)
+        expect(createWeaponRuntime('long_sword').weapon.damage).toBe(weaponPresetOrDefault('long_sword').damage)
     })
 
     it('起手段冷却覆写只作用于起手段（链中段保持预设）', () => {
+        const preset = weaponAttacksOf(weaponPresetOrDefault('long_sword'))
+        const original = preset.segments.long_sword_one_handed_light_1.cooldown
         const runtime = createWeaponRuntime('long_sword', {cooldown: 0.8})
         expect(runtime.attacks.segments.long_sword_one_handed_light_1.cooldown).toBe(0.8)
         expect(runtime.attacks.segments.long_sword_one_handed_heavy_1.cooldown).toBe(0.8)
-        expect(runtime.attacks.segments.long_sword_one_handed_light_2.cooldown).toBe(0)
+        expect(runtime.attacks.segments.long_sword_one_handed_light_2.cooldown).toBe(preset.segments.long_sword_one_handed_light_2.cooldown)
         /* 不修改武器预设共享数据 */
-        expect(weaponAttacksOf(MELEE_WEAPON_PRESETS.long_sword).segments.long_sword_one_handed_light_1.cooldown).toBe(0)
+        expect(preset.segments.long_sword_one_handed_light_1.cooldown).toBe(original)
     })
 
     it('远程弹道数值覆写生效', () => {
@@ -495,61 +308,5 @@ describe('武器运行时（createWeaponRuntime）', () => {
         expect(findWeaponPreset(TEST_WEAPON_ID)).toBeUndefined()
         const attacks: WeaponAttacks = runtime.attacks
         expect(Object.keys(attacks.segments)).toHaveLength(7)
-    })
-})
-
-describe('空中攻击链（跳跃中按攻击键，武器种类独立模组）', () => {
-    it.each(MELEE_WEAPON_IDS)('%s：每种模式都声明 air 链，起手为第一段、段键为 air、不可蓄力', (weaponId) => {
-        for (const mode of attackModuleIds(MELEE_WEAPON_PRESETS[weaponId])) {
-            const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS[weaponId], mode)
-            const air = chainOf(attacks, 'air')
-            expect(air.entries.length, `${weaponId}/${mode}`).toBeGreaterThan(0)
-            expect(air.entries[0].segmentId).toBe(air.steps[0])
-            for (const segmentId of air.steps) {
-                const segment = findSegment(attacks, segmentId)!
-                expect(segment.key).toBe('air')
-                expect(segment.chargeFullTime).toBeUndefined()
-                expect(segment.id).toBe(`${weaponId}_${mode}_air_${segment.step}`)
-            }
-            expect(resolveEntrySegment(attacks, 'air', ctxOf())?.id).toBe(air.steps[0])
-        }
-    })
-
-    it('空中段动画自烘焙：pose 指向段自身（不再复用地面段 pose）', () => {
-        for (const weaponId of MELEE_WEAPON_IDS) {
-            const weapon = MELEE_WEAPON_PRESETS[weaponId]
-            for (const mode of attackModuleIds(weapon)) {
-                const attacks = weaponAttacksOf(weapon, mode)
-                for (const segmentId of chainOf(attacks, 'air').steps) {
-                    const segment = findSegment(attacks, segmentId)!
-                    expect(segment.poseId, segmentId).toBe(segmentId)
-                }
-            }
-        }
-    })
-
-    it('武器种类独立模组：巨剑两段、长枪单段、战锤单段砸地（段内冲击）', () => {
-        expect(chainOf(weaponAttacksOf(MELEE_WEAPON_PRESETS.heavy_sword, 'two_handed'), 'air').steps)
-            .toEqual(['heavy_sword_two_handed_air_1', 'heavy_sword_two_handed_air_2'])
-        expect(findSegment(weaponAttacksOf(MELEE_WEAPON_PRESETS.spear), 'spear_one_handed_air_1')?.poseId)
-            .toBe('spear_one_handed_air_1')
-        const hammerAir = findSegment(weaponAttacksOf(MELEE_WEAPON_PRESETS.war_hammer), 'war_hammer_one_handed_air_1')
-        expect(hammerAir?.impulses?.length).toBe(1)
-        expect(hammerAir?.impulses?.[0].speed).toBeGreaterThan(0)
-        expect(chainOf(weaponAttacksOf(MELEE_WEAPON_PRESETS.war_hammer), 'air').steps)
-            .toEqual(['war_hammer_one_handed_air_1'])
-    })
-
-    it('空中链单段非循环时无 next（播完收招）', () => {
-        const attacks = weaponAttacksOf(MELEE_WEAPON_PRESETS.long_sword)
-        const air1 = findSegment(attacks, 'long_sword_one_handed_air_1')!
-        expect(air1.next).toEqual([])
-        expect(resolveNextSegment(attacks, air1, ctxOf({attackKey: 'air'}))).toBeUndefined()
-    })
-
-    it.each(RANGED_WEAPON_IDS)('%s：无空中攻击链（空链，起手解析恒失败）', (weaponId) => {
-        const attacks = weaponAttacksOf(RANGED_WEAPON_PRESETS[weaponId])
-        expect(chainOf(attacks, 'air')).toEqual({key: 'air', entries: [], steps: []})
-        expect(resolveEntrySegment(attacks, 'air', ctxOf())).toBeUndefined()
     })
 })

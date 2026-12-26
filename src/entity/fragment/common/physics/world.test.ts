@@ -8,32 +8,6 @@ import {setupFragmentEntities} from './world.ts'
 import type {FragmentEntityContext} from '../types'
 import type {FragmentData} from '../../../common/destruction/types'
 
-/**
- * happy-dom 不支持 canvas 2d，注入 2d 上下文桩（表面材质纹理 / 网格遮罩纹理需要）。
- * 用 Proxy 吞掉全部绘制调用：纹理生成只关心「不抛错」，像素内容在单测中无意义。
- */
-const canvasCtxStub = (): unknown => new Proxy({}, {
-    get: () => () => undefined,
-})
-
-const originalGetContext = HTMLCanvasElement.prototype.getContext
-
-const patchCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: () => canvasCtxStub(),
-        configurable: true,
-        writable: true,
-    })
-}
-
-const restoreCanvas2d = (): void => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value: originalGetContext,
-        configurable: true,
-        writable: true,
-    })
-}
-
 /** 简单四面体碎片数据（4 顶点 / 4 三角面），足够驱动网格与凸包碰撞体构建 */
 const tetraData = (): FragmentData => ({
     renderVertices: new Float32Array([
@@ -63,12 +37,10 @@ describe('fragment 表面材质继承（沿用原箱子材质）', () => {
 
     beforeAll(async () => {
         await RAPIER.init()
-        patchCanvas2d()
         warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     })
 
     afterAll(() => {
-        restoreCanvas2d()
         warnSpy.mockRestore()
     })
 

@@ -1,3 +1,4 @@
+import {phaseDurationOf, resolvePhases} from '../combat/attack_phases.ts'
 import {describe, it, expect} from 'vitest'
 import {chargeDamageBonusOf, chargeDamageScale} from './charge_tuning.ts'
 import {createWeaponRuntime} from './weapon_runtime.ts'
@@ -42,16 +43,12 @@ describe('蓄力调参（一次函数）', () => {
         expect(segment.chargeDamageBonus).toBeCloseTo(2, 6)
     })
 
-    it('近战重击蓄力时长下限 = 抬手段（2:1:2.5 中的「2」）：配置更短也完整播完前摇', () => {
-        const segment = createWeaponRuntime('long_sword', {charge: {maxChargeTime: 0.2}})
-            .attacks.segments['long_sword_one_handed_heavy_1']
-        expect(segment.chargeFullTime).toBeCloseTo(0.48, 6)
-    })
-
-    it('蓄力时间为 0 时同样取前摇下限（不跳过前摇）', () => {
-        const segment = createWeaponRuntime('long_sword', {charge: {maxChargeTime: 0}})
-            .attacks.segments['long_sword_one_handed_heavy_1']
-        expect(segment.chargeFullTime).toBeCloseTo(0.48, 6)
+    it.each([0, 0.2])('近战蓄力时间 %f 不会跳过前摇', maxChargeTime => {
+        const {attacks} = createWeaponRuntime('long_sword', {charge: {maxChargeTime}})
+        const segment = attacks.segments[attacks.chains.heavy.steps[0]]
+        const windup = resolvePhases(segment.phases)[0]
+        const minimum = phaseDurationOf(windup, segment.duration, segment.recovery)
+        expect(segment.chargeFullTime).toBeCloseTo(Math.max(minimum, maxChargeTime))
     })
 
     it('远程段不受前摇下限影响，直接取配置值', () => {
