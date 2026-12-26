@@ -57,9 +57,9 @@ export const createCombatStep = (
         }
     }
 
-    const meleeExecutor = createMeleeExecutor(getAllCharacters, getModel, (id) => facingAngles.get(id) ?? 0, (x, y, z) => {
+    const meleeExecutor = createMeleeExecutor(getAllCharacters, getModel, (id) => facingAngles.get(id) ?? 0, (x, y, z, involvesPlayer) => {
         hitstopTimer = HITSTOP_DURATION
-        meleeImpactListener?.(x, y, z)
+        if (involvesPlayer) meleeImpactListener?.(x, y, z)
     }, () => worldDamageTargets?.() ?? [])
     const rangedExecutor = createRangedExecutor(
         shared,

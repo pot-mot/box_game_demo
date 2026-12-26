@@ -11,18 +11,19 @@
   - 普通游玩与箱庭游玩由 `createSceneOrigin` 装配每个世界独立的 `worldOrigin`（平台和乘客移动后、Rapier 步进前取玩家刚体位置，无玩家时用自由相机）；渲染根按父子关系去重，角色与交互物经系统端口迁移内部状态。编辑与展示模式不启用。
 - **玩家主控与复用**：`setupPlayPlayer` 在游玩模式与展示模式（背包/交互物场景）间共用，统一接入输入、攻击模组、蓄力、锁定、交互、命中震动与状态条（展示退出经 `AbortSignal` 释放）。跨系统依赖（`EntityInfoSource[]`、`BuildingGeneratorContext`、交互物系统）由 `main.ts` 注入。
 - **相机与远程蓄力**：
-  - 有玩家时使用 `createPlayerControl` 第三人称环绕相机，跟随点取渲染插值后的玩家身体中心 `getPlayerRenderPosition()`（无跟随 EMA，仅保留聚焦进出/缩放/锁定转向平滑）；无玩家时回退 `applyFreeFlightMovement`。
+  - 有玩家时使用 `createPlayerControl` 第三人称环绕相机，跟随点取渲染插值后的玩家身体中心 `getPlayerRenderPosition()`，构图见[操作方案](../control/control.md)；无玩家时回退 `applyFreeFlightMovement`。
   - 默认左键拖拽旋转视角、松开轻击，右键松开重击（无右键平移），滚轮缩放；拖拽超过点击阈值时不触发攻击。
   - 弓 / 投掷类左键按住蓄力（HUD 显示 `CHARGE` 条）、松开出手，按住后拖拽旋转或失焦取消；连弩/霰弹枪/法杖/魔杖不支持蓄力。
-  - 近战命中触发短促相机震动（`applyHitShake`）。不创建独立 `camera-info` 面板，偏航/俯仰由调试 HUD 显示。
+  - 战斗构图由主控攻击、受击、敌方以主控为目标触发。单纯锁定不触发。场景球扫命中后，`occlusion.ts` 按视线临时复制遮挡网格的不透明材质，淡至 24%，解除或退出时恢复和释放。角色不参与淡出，物理遮挡、AI 视线不变。
+  - 仅涉及主控的近战命中触发短促相机震动（`applyHitShake`）。不创建独立 `camera-info` 面板，偏航/俯仰由调试 HUD 显示。
 - **移动、体力与攻击模组切换**：
   - `WASD` 移动、空格跳跃（允许飞行时双击切换，`Z`/`X` 升降）、`Shift` 短按翻滚/长按跑步。跑步、飞行、持盾格挡持续消耗体力；攻击、翻滚、跳跃进入时消耗。
   - `cycle_attack_module`（默认单按 Ctrl，受最长组合遮蔽避免与 Ctrl+S / Ctrl+O 冲突）按角色全部武器槽解析结果环切，由 `world.ts` 的 `setAttackModule` 同步攻击链、冷却与副手挂点。
 - **镜头锁定**：默认鼠标中键（可改绑键盘）切换锁定；手动拖拽超 5 px 解除。
-  - 发起锁定（`lock_on.ts` 的 `selectLockOnTarget`）：以玩家身体中心为顶点、相机三维朝向为轴，接受偏角 ≤ 60°、距离 ≤ `LOCK_ON_RADIUS`（10 m）且视线无遮挡的锁定点，取空间偏角最小者（同角取近）。
+  - 发起锁定（`lock_on.ts` 的 `selectLockOnTarget`）：以相机世界位置为顶点、相机三维朝向为轴，接受偏角 ≤ 60°、距玩家身体中心 ≤ `LOCK_ON_RADIUS`（10 m）且视线无遮挡的锁定点，取空间偏角最小者（同角取近）。
   - 锁定点（`src/character/lock_point.ts`）：下标 0 恒为身体中心，额外点绑定关节本地偏移。
   - 保持锁定：当前点被遮挡或超 `LOCK_ON_RELEASE_RADIUS`（12 m）时自动切至同目标下一个可见点，无可见点/目标死亡/移除则解除（120° 圆锥仅用于发起）。
-  - 表现：相机以指数平滑转向并混合玩家与目标瞄准点，`lock_marker.ts` 绘制白色圆点。
+  - 表现：镜头独立按死区取景，角色按锁定点转身，`lock_marker.ts` 绘制白色圆点。
 - **交互、地图、传送与脱困**：
   - `interaction/` 合并范围内可主动交互物与掉落物，默认优先镜头前方最近项；多目标时接管画布滚轮或上下键循环选择，按交互键锁存并仅激活选中目标。掉落丢弃/拾取由 `world_items.ts` 与展示模式共用。
   - `hakoniwa.ts` 装配背包、装备、地图、传送与脱困（输入事件驱动，不占每帧 updater）。输入动作：`interact`（F）、`open_inventory`（B / Tab）、`open_equipment`（E）、`open_map`（M）。

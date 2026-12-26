@@ -46,6 +46,7 @@ export interface LockOnCharacterSource {
 
 /** 锁定所需的相机最小接口，返回世界空间的前向单位向量。 */
 export interface LockOnCamera {
+    readonly getWorldPosition?: (target: Vector3) => Vector3
     readonly getWorldDirection: (target: Vector3) => Vector3
 }
 
@@ -57,6 +58,7 @@ export const selectLockOnTarget = (
     playerPos: Readonly<Pick<Vector3, 'x' | 'y' | 'z'>>,
     viewDirection: Readonly<Vector3>,
     candidates: readonly LockOnCandidate[],
+    eye = playerPos,
 ): LockOnCandidate | undefined => {
     let best: LockOnCandidate | undefined
     let bestCosine = -Infinity
@@ -67,8 +69,13 @@ export const selectLockOnTarget = (
         const dz = candidate.z - playerPos.z
         const distSq = dx * dx + dy * dy + dz * dz
         if (distSq > LOCK_ON_RADIUS * LOCK_ON_RADIUS) continue
-        /* 与玩家重合的锁定点视为正前方。 */
-        const cosine = distSq === 0 ? 1 : (dx * viewDirection.x + dy * viewDirection.y + dz * viewDirection.z) / Math.sqrt(distSq)
+        /* 角度以镜头为顶点，独立于玩家身边的距离与视线判断。 */
+        const vx = candidate.x - eye.x
+        const vy = candidate.y - eye.y
+        const vz = candidate.z - eye.z
+        const length = Math.hypot(vx, vy, vz)
+        if (length === 0 && eye !== playerPos) continue
+        const cosine = length === 0 ? 1 : (vx * viewDirection.x + vy * viewDirection.y + vz * viewDirection.z) / length
         if (cosine < LOCK_ON_HALF_ANGLE_COS - Number.EPSILON) continue
         if (cosine > bestCosine || (cosine === bestCosine && distSq < bestDistSq)) {
             best = candidate
@@ -132,6 +139,7 @@ export const createPlayerLockOn = (
     const aimPoint = new Vector3()
     const viewDirection = new Vector3()
     /* 复用的候选缓冲与锁定点坐标池，避免切换锁定 / 逐帧解析时反复分配 */
+    const cameraEye = new Vector3()
     const candidates: LockOnCandidate[] = []
     const pointPool: Vector3[] = []
 
@@ -163,7 +171,7 @@ export const createPlayerLockOn = (
                 candidates.push({actorId: other.state.identity.id, pointIndex: index, x: point.x, y: point.y, z: point.z})
             }
         }
-        const best = selectLockOnTarget(playerPos, viewDirection, candidates)
+        const best = selectLockOnTarget(playerPos, viewDirection, candidates, camera.getWorldPosition?.(cameraEye))
         if (best) {
             targetId = best.actorId
             targetPointIndex = best.pointIndex

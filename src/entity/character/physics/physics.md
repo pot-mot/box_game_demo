@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 主控锁定偏航与镜头输入分别传递，锁定时角色面向目标，挥击发力时保持出手方向。近战反馈仅将涉及主控的命中通知相机。
+
 ### 子系统装配（`world.ts`）
 
 `world.ts` 保留 `CharacterEntitySystem`、`setupCharacterEntities` 与物理步顺序；每个世界只装配一次各子系统，依赖经 `Pick` 限定，子系统不反向导入入口：

@@ -231,7 +231,7 @@ export const attackBoxOBB = (joint: Group, box: WeaponAttackBoxSpec): OBB => {
 }
 
 /** 命中回调：参数为命中点世界坐标（供顿帧/相机震动等打击感系统消费） */
-export type MeleeHitCallback = (x: number, y: number, z: number) => void
+export type MeleeHitCallback = (x: number, y: number, z: number, involvesPlayer: boolean) => void
 
 /** 无受击子块时的兜底命中块 id */
 const FALLBACK_HURT_BLOCK: readonly string[] = ['body']
@@ -384,7 +384,7 @@ export const createMeleeExecutor = (
                     })
                     target.state.combat.guard = Math.max(0, target.state.combat.guard - blockedDamage)
                     combat.attackedTargets.add(target.state.identity.id)
-                    onHit?.(wx, wy, wz)
+                    onHit?.(wx, wy, wz, entity.state.identity.isPlayer || target.state.identity.isPlayer)
                     if (hasDir) {
                         const kb = slotWeapon.knockbackForce * block.blockKnockbackMultiplier
                         target.body.applyImpulseAtPoint(
@@ -410,7 +410,7 @@ export const createMeleeExecutor = (
                     ...(hasDir ? {dirX, dirZ} : {}),
                 })
                 combat.attackedTargets.add(target.state.identity.id)
-                onHit?.(wx, wy, wz)
+                onHit?.(wx, wy, wz, entity.state.identity.isPlayer || target.state.identity.isPlayer)
 
                 if (hasDir) {
                     target.body.applyImpulseAtPoint(
@@ -443,7 +443,7 @@ export const createMeleeExecutor = (
                     const wdirZ = whasDir ? _tmpVec.z / wlen : 0
                     if (wt.onAttacked('melee', slotWeapon.damageType, damage, wdirX, wdirZ)) {
                         combat.attackedTargets.add(wt.key)
-                        onHit?.(wx, wy, wz)
+                        onHit?.(wx, wy, wz, entity.state.identity.isPlayer)
                     }
                 }
             }

@@ -50,6 +50,7 @@ export const localeEn: MainLocale = {
     'settings.operations': '🎮 Controls',
     'settings.save_world': 'Save World',
     'settings.teleport_save': '🪄 Teleport to Latest Save',
+    'settings.camera_shake': 'Camera shake',
     'settings.lighting': 'Lighting',
     'settings.sunny': 'Warm sun',
     'settings.cloudy': 'Overcast',

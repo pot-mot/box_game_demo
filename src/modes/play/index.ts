@@ -1,5 +1,8 @@
 import {MathUtils, Vector3, type Scene, type PerspectiveCamera, type WebGLRenderer} from 'three'
 import type {SharedWorld} from '../../physics/world.ts'
+import {cameraShakeEnabled} from '../../ui/camera_shake.ts'
+import {bodyFormOf} from '../../entity/character/body_form/index.ts'
+import {createOcclusion} from './occlusion.ts'
 import {createCameraCollisionResolver} from '../../physics/camera_collision.ts'
 import type {TerrainContext} from '../../entity/terrain/base/types'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
@@ -58,17 +61,49 @@ export const setupPlayPlayer = (
     const interaction = setupPlayInteraction(camera, characterSystem, renderer.domElement)
     /* 相机跟随目标取身体中心（mesh 原点在脚底，直接用 mesh.position 会导致相机压低） */
     const cameraTarget = new Vector3()
+    const probe = options.shared && createCameraCollisionResolver(options.shared)
+    const fade = probe && options.initialDistance === undefined ? createOcclusion(scene, probe) : undefined
     const lockOn = createPlayerLockOn(characterSystem, camera)
+    let aim: Vector3 | undefined
+    let playerHit = false
+    let lastHealth: number | undefined
     const playerControl = createPlayerControl(camera, renderer.domElement, {
         getTarget: () => {
-            /* 取渲染插值位置（滞后一拍），相机无需再叠一层 EMA 平滑 */
+            /* 跟随点使用渲染插值位置。 */
             const p = characterSystem.getPlayerRenderPosition()
-            if (!p) return undefined
+            if (!p) {
+                aim = undefined
+                lockOn.release()
+                lastHealth = undefined
+                return undefined
+            }
             cameraTarget.set(p.x, p.y, p.z)
             return cameraTarget
         },
-        move: (dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift) =>
-            characterSystem.setPlayerMove(dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift),
+        getHeight: options.initialDistance !== undefined ? undefined : () => {
+            const config = characterSystem.getPlayerCharacter()?.state.config
+            return config ? bodyFormOf(config.bodyFormId).base.size.height * config.scale : 0
+        },
+        isAirborne: () => characterSystem.getPlayerCharacter()?.state.physics.isOnGround === false,
+        isEngaged: () => {
+            const player = characterSystem.getPlayerCharacter()
+            if (!player) return false
+            const {combat, identity} = player.state
+            const hit = playerHit || (lastHealth !== undefined && combat.health < lastHealth)
+            playerHit = false
+            lastHealth = combat.health
+            if (hit || combat.attackActive) return true
+            for (const other of characterSystem.getAll()) {
+                if (!other.state.combat.isDead && other.body.isEnabled()
+                    && characterSystem.combatTarget(other.state.identity.id) === identity.id) return true
+            }
+            return false
+        },
+        move: (dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift) => {
+            const pos = aim && characterSystem.getPlayerRenderPosition()
+            const lockYaw = aim && pos ? Math.atan2(aim.x - pos.x, aim.z - pos.z) : undefined
+            characterSystem.setPlayerMove(dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift, lockYaw)
+        },
         cycleAttackModule: () => characterSystem.cyclePlayerAttackModule(),
         combat: {
             onLightAttackStart: () => characterSystem.beginPlayerAttackHold('light'),
@@ -80,18 +115,26 @@ export const setupPlayPlayer = (
         },
         lock: {
             onToggle: lockOn.toggle,
-            getAimPoint: lockOn.getAimPoint,
-            onOrbit: lockOn.release,
+            getAimPoint: () => {
+                aim = lockOn.getAimPoint()
+                return aim
+            },
+            onOrbit: () => {
+                lockOn.release()
+                aim = undefined
+            },
         },
         pointerActions: MOUSE_ACTIONS_BY_MODE.play,
         signal: options.signal,
         initialDistance: options.initialDistance,
         initialYaw: options.initialYaw,
-        ...(options.shared !== undefined ? {resolveCameraDistance: createCameraCollisionResolver(options.shared)} : {}),
+        resolveCameraDistance: fade ? undefined : probe,
     })
     const lockMarker = setupLockMarker(scene)
     const hud = createPlayerHUD(options.hudBottomRight)
     options.signal?.addEventListener('abort', () => {
+        fade?.dispose()
+        characterSystem.setOnMeleeImpact(null)
         interaction.dispose()
         hud.destroy()
         lockMarker.dispose()
@@ -100,11 +143,13 @@ export const setupPlayPlayer = (
     /* 近战命中相机震动：由角色系统命中冲击回调触发，叠加在轨道相机更新之后 */
     let shakeTime = 0
     characterSystem.setOnMeleeImpact(() => {
-        shakeTime = HIT_SHAKE_DURATION
+        playerHit = true
+        if (cameraShakeEnabled()) shakeTime = HIT_SHAKE_DURATION
     })
     const applyHitShake = (dt: number): void => {
         if (shakeTime <= 0) return
         shakeTime -= dt
+        if (!cameraShakeEnabled()) return
         const k = Math.max(shakeTime / HIT_SHAKE_DURATION, 0) * HIT_SHAKE_AMPLITUDE
         camera.position.x += (Math.random() * 2 - 1) * k
         camera.position.y += (Math.random() * 2 - 1) * k
@@ -124,9 +169,10 @@ export const setupPlayPlayer = (
 
     const renderUpdate = (dt: number): void => {
         playerControl.update(dt)
-        lockMarker.update(lockOn.getAimPoint())
+        lockMarker.update(aim)
         applyHitShake(dt)
         const player = characterSystem.getPlayerCharacter()
+        fade?.update(camera.position, player && !playerControl.isFocused() ? cameraTarget : undefined, dt, characterSystem.getAll())
         hud.setVisible(player !== undefined)
         if (player) {
             hud.update({
@@ -147,6 +193,10 @@ export const setupPlayPlayer = (
     return {
         orbit: playerControl,
         shiftOrigin: (dx, dz) => {
+            if (aim) {
+                aim.x += dx
+                aim.z += dz
+            }
             playerControl.shiftOrigin(dx, dz)
             interaction.shiftOrigin(dx, dz)
         },

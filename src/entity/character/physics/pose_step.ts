@@ -136,7 +136,7 @@ export const createPoseStep = (
         | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates' | 'swimPitchAngles'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
-    player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ'>,
+    player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ' | 'lockYaw'>,
 ) => {
     const {
         charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, facingAngles,
@@ -348,11 +348,17 @@ export const createPoseStep = (
                     ? Math.atan2(tdx, tdz)
                     : currentAngle
             } else if (rangedWeapon && inAttacking) {
-                /* 玩家远程攻击：转向瞄准方向（相机前方），draw/aim 阶段完成转向后武器才对准目标 */
+                /* 玩家远程攻击：转向锁定点或相机前方，draw/aim 阶段完成转向后武器才对准目标 */
                 const aimLen = Math.hypot(entity.state.combat.attackDirX, entity.state.combat.attackDirZ)
                 targetAngle = aimLen > VELOCITY_DIR_THRESHOLD
                     ? Math.atan2(entity.state.combat.attackDirX, entity.state.combat.attackDirZ)
                     : currentAngle
+            } else if (player.lockYaw() !== undefined) {
+                /* 锁定独立于镜头，挥击发力期间保持本次出手方向。 */
+                const c = entity.state.combat
+                const phase = inAttacking ? resolvePhases(c.activeSegment?.phases)[c.phaseIndex] : undefined
+                targetAngle = phase?.name === 'strike' || phase?.name === 'spin'
+                    ? currentAngle : player.lockYaw() ?? currentAngle
             } else if (inputLen > VELOCITY_DIR_THRESHOLD) {
                 targetAngle = Math.atan2(player.moveX(), player.moveZ())
             } else {
@@ -392,7 +398,7 @@ export const createPoseStep = (
             newAngle = currentAngle + Math.max(-step, Math.min(step, turnDiff))
         } else {
             let diff = targetAngle - currentAngle
-            diff = ((diff + Math.PI) % (2 * Math.PI)) - Math.PI
+            diff = Math.atan2(Math.sin(diff), Math.cos(diff))
             newAngle = currentAngle + diff * Math.min(ROTATION_SPEED * dt, 1)
         }
         facingAngles.set(entity.state.identity.id, newAngle)

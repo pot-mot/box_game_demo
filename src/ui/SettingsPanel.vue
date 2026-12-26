@@ -3,6 +3,7 @@ import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {LOCALE_DISPLAY_NAMES, isLocale} from '../i18n/constants.ts'
 import {useI18n} from '../i18n/vue.ts'
 import {lightingOptions, type LightingPreset} from '../render/lighting.ts'
+import {cameraShakeEnabled, setCameraShake} from './camera_shake.ts'
 import Icon from './icons/Icon.vue'
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
 
 const {locale, locales, t, setLocale} = useI18n()
 
+const shake = ref(cameraShakeEnabled())
 const lighting = ref<LightingPreset>('sunny')
 const open = ref(false)
 const btnRef = ref<HTMLButtonElement | null>(null)
@@ -102,6 +104,10 @@ onBeforeUnmount(() => {
         <div v-if="props.onTeleportToSave !== undefined" class="dc-menu-item" @click="handleTeleportToSave">
             {{ t('settings.teleport_save') }}
         </div>
+        <label class="dc-menu-item settings-lang-row">
+            <span>{{ t('settings.camera_shake') }}</span>
+            <input id="settings-camera-shake" v-model="shake" type="checkbox" @change="setCameraShake(shake)">
+        </label>
         <label v-if="props.onLightingChange" class="dc-menu-item settings-lang-row">
             <span>{{ t('settings.lighting') }}</span>
             <select id="settings-lighting" v-model="lighting" class="dc-select" @change="props.onLightingChange(lighting)">

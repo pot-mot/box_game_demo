@@ -1,3 +1,4 @@
+import {createFraming, framingDistance} from './framing.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
@@ -6,10 +7,9 @@ import {applyFreeFlightMovement} from './free_flight.ts'
 import {
     CAMERA_ORBIT_FOCUS_DISTANCE,
     CAMERA_ORBIT_FOCUS_LERP,
+    FRAMING,
     FREE_FLIGHT_ACCEL_DURATION,
     FREE_FLIGHT_MAX_SPEED_MULTIPLIER,
-    LOCK_ON_BLEND_FACTOR,
-    LOCK_ON_TURN_FACTOR,
     PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED,
     PLAYER_CAMERA_COLLISION_PULL_IN_FACTOR,
     PLAYER_CAMERA_COLLISION_RECOVER_DELAY,
@@ -73,6 +73,9 @@ export interface PlayerControlOptions {
     readonly lock?: CameraLockTarget
     /** 可重绑的指针动作集合（让位给「修饰键+鼠标」绑定动作） */
     readonly pointerActions: readonly InputAction[]
+    readonly getHeight?: () => number
+    readonly isAirborne?: () => boolean
+    readonly isEngaged?: () => boolean
     readonly initialYaw?: number
     readonly initialPitch?: number
     readonly initialDistance?: number
@@ -155,15 +158,10 @@ export const createPlayerControl = (
     let lightButton: number | undefined
     let heavyButton: number | undefined
 
-    /** 相机跟随点：直接使用目标（隐式 = 物理插值后的角色位置），仅聚焦过渡做平滑 */
+    const framing = createFraming()
     const followTarget = new Vector3()
     let hasFollowTarget = false
-    /** 视点（lookAt 目标）：锁定/取消锁定时在玩家与锁定目标之间平滑混合 */
-    const lookPoint = new Vector3()
-    /** 最近一次有效锁定瞄准点（解除锁定后淡出期间继续使用） */
-    const lastAimPoint = new Vector3()
-    /** 视点混合权重（0 = 对准玩家，1 = 对准锁定目标） */
-    let lockViewBlend = 0
+    let locked = false
     /** 聚焦目标（展示模式点击聚焦交互物 / 建筑等）；null = 未聚焦 */
     let focusPoint: Vector3 | null = null
     let focusDistance = CAMERA_ORBIT_FOCUS_DISTANCE
@@ -286,6 +284,7 @@ export const createPlayerControl = (
         dragDist += Math.hypot(mx, my)
         /* 达到点击阈值才算真实拖拽才解除锁定（与 click/drag 判定一致），避免攻击点击时的指针抖动误解除 */
         if (dragDist >= PLAYER_CLICK_DRAG_THRESHOLD) lock?.onOrbit()
+        if (mx !== 0 || my !== 0) framing.manual(performance.now() / 1000)
         const desiredYaw = yaw - mx * ORBIT_SENSITIVITY
         const desiredPitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch - my * ORBIT_SENSITIVITY))
         if (focusPoint === null && hasFollowTarget && options.resolveCameraDistance !== undefined) {
@@ -344,6 +343,10 @@ export const createPlayerControl = (
             e.preventDefault()
             /* 用户主动缩放取消聚焦回归动画 */
             returning = false
+            if (options.getHeight && focusPoint === null) {
+                framing.zoom(Math.exp(e.deltaY * PLAYER_CAMERA_WHEEL_SENSITIVITY))
+                return
+            }
             /* 指数缩放（距离按比例）：缩小视角时同样平缓，避免近距时一步跨度过大 */
             distance = Math.max(
                 PLAYER_CAMERA_MIN_DISTANCE,
@@ -376,6 +379,15 @@ export const createPlayerControl = (
         /* 飞行升降：Z 上升 / X 下降（与纯摄像机自由飞行的按键一致） */
         const flyLift = (input.isActionActive('move_up') ? 1 : 0) - (input.isActionActive('move_down') ? 1 : 0)
         const now = performance.now()
+        if (options.getHeight && !locked && focusPoint === null) {
+            const side = Math.round(dx * rightX + dz * rightZ)
+            const direction = framing.steer(fwdInput, side, yaw, now / 1000)
+            if (direction !== undefined) {
+                const length = Math.hypot(dx, dz)
+                dx = -Math.sin(direction) * length
+                dz = -Math.cos(direction) * length
+            }
+        }
         /* 双击跳跃键切换飞行：两次按下间隔在窗口内即触发一次切换边沿 */
         let fly = false
         if (input.wasActionPressed('jump')) {
@@ -433,6 +445,8 @@ export const createPlayerControl = (
         if (input.wasActionPressed('lock_target')) lock?.onToggle()
         const target = options.getTarget()
         if (target === undefined) {
+            hasFollowTarget = false
+            locked = false
             /* 无玩家：退化为自由飞行（与纯摄像机一致，持续移动平滑加速至 4×） */
             camera.rotation.order = 'YXZ'
             camera.rotation.set(pitch, yaw, 0)
@@ -444,7 +458,10 @@ export const createPlayerControl = (
         freeFlightHoldTime = 0
 
         const focusK = 1 - Math.exp(-CAMERA_ORBIT_FOCUS_LERP * dt)
+        const height = options.getHeight?.()
+        const ratio = framing.advance(dt, options.isEngaged?.() === true)
         if (!hasFollowTarget) {
+            if (height) renderDistance = distance = framingDistance(height, camera.getEffectiveFOV(), ratio, PLAYER_CAMERA_DEFAULT_PITCH)
             followTarget.copy(target)
             hasFollowTarget = true
         }
@@ -453,21 +470,28 @@ export const createPlayerControl = (
             followTarget.lerp(focusPoint, focusK)
             distance += (focusDistance - distance) * focusK
         } else {
-            /* 正常跟随：直接取目标（目标已是物理插值后的角色位置），不再叠加跟随 EMA。
-             * 取消聚焦后的「回归玩家」属于聚焦过渡动画，仍需平滑，避免镜头瞬跳。 */
             if (returning) {
                 followTarget.lerp(target, focusK)
+            } else if (height) {
+                framing.follow(followTarget, target, height, options.isAirborne?.() === true, dt)
+                distance = framingDistance(height, camera.getEffectiveFOV(), ratio, PLAYER_CAMERA_DEFAULT_PITCH)
             } else {
                 followTarget.copy(target)
             }
-            /* 锁定期间：环绕角平滑转向「玩家 → 目标」方向（相机绕到目标对侧） */
             const aimPoint = lock?.getAimPoint()
-            if (aimPoint) {
-                lastAimPoint.copy(aimPoint)
-                const desiredYaw = Math.atan2(followTarget.x - aimPoint.x, followTarget.z - aimPoint.z)
-                yaw += wrapAngle(desiredYaw - yaw) * (1 - Math.exp(-LOCK_ON_TURN_FACTOR * dt))
+            locked = aimPoint !== undefined
+            if (height && aimPoint && !returning) {
+                /* 锁定时限制跳跃和急停造成的中心偏移，优先保证玩家位于死区。 */
+                const tan = Math.tan(camera.getEffectiveFOV() * Math.PI / 360)
+                const bound = tan * Math.min(FRAMING.width * camera.aspect, FRAMING.height)
+                const limit = Math.min(distance, renderDistance) * bound / Math.hypot(1, bound)
+                const offset = target.distanceTo(followTarget)
+                if (offset > limit) followTarget.lerp(target, 1 - limit / offset)
             }
-            lockViewBlend += (((aimPoint !== undefined) ? 1 : 0) - lockViewBlend) * (1 - Math.exp(-LOCK_ON_BLEND_FACTOR * dt))
+            const orbit = framing.frame(camera, followTarget, aimPoint, yaw, pitch, distance, dt)
+            yaw = orbit.yaw
+            pitch = orbit.pitch
+            if (height) distance = orbit.distance
             /* 取消聚焦后观察距离平滑回归进入聚焦前的距离 */
             if (returning) {
                 returnTimer += dt
@@ -530,20 +554,12 @@ export const createPlayerControl = (
             followTarget.y + actualDistance * dirY,
             followTarget.z + actualDistance * dirZ,
         )
-        if (focusPoint !== null) {
-            lookPoint.copy(followTarget)
-        } else {
-            /* 视点平滑过渡：锁定/解除均不跳变（解除后沿用最后瞄准点淡出回玩家） */
-            lookPoint.copy(followTarget).lerp(lastAimPoint, lockViewBlend)
-        }
-        camera.lookAt(lookPoint)
+        camera.lookAt(followTarget)
     }
 
     const shiftOrigin = (dx: number, dz: number): void => {
         followTarget.x += dx
         followTarget.z += dz
-        lastAimPoint.x += dx
-        lastAimPoint.z += dz
         if (focusPoint) {
             focusPoint.x += dx
             focusPoint.z += dz
@@ -551,6 +567,3 @@ export const createPlayerControl = (
     }
     return {focusTo, isFocused, getYaw: () => yaw, move: readMove, update, shiftOrigin}
 }
-
-/** 归一化角度到 (-π, π] */
-const wrapAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle))
