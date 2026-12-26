@@ -58,6 +58,7 @@ type CoreLocale = {
     'settings.operations': string
     'settings.save_world': string
     'settings.teleport_save': string
+    'settings.camera_shake': string
     'settings.lighting': string
     'settings.sunny': string
     'settings.cloudy': string

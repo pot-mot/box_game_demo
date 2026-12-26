@@ -23,6 +23,7 @@ export const createPlayerInput = (
     let playerSprint = false
     let playerSwimLift = 0
     let playerFlyLift = 0
+    let lockedYaw: number | undefined
     let playerForwardX = 0
     let playerForwardZ = 1
     /** 玩家交互脉冲与目标坐标（帧末与攻击脉冲一同归零；目标坐标供 interacting 朝向使用） */
@@ -41,7 +42,7 @@ export const createPlayerInput = (
     /** 盾按住已持续时长（秒）：达到 block.holdThreshold 后进入格挡 */
     let playerShieldHoldTime = 0
 
-    const setPlayerMove = (dx: number, dz: number, jump: boolean, forwardX: number, forwardZ: number, roll?: boolean, swimLift?: number, sprint?: boolean, fly?: boolean, flyLift?: number): void => {
+    const setPlayerMove = (dx: number, dz: number, jump: boolean, forwardX: number, forwardZ: number, roll?: boolean, swimLift?: number, sprint?: boolean, fly?: boolean, flyLift?: number, lockYaw?: number): void => {
         playerDx = dx
         playerDz = dz
         /* 跳跃 / 翻滚 / 飞行切换是渲染帧采样的按下边沿：高刷下会出现「0 物理步」的渲染帧，
@@ -52,6 +53,7 @@ export const createPlayerInput = (
         playerSprint = sprint ?? false
         playerSwimLift = swimLift ?? 0
         playerFlyLift = flyLift ?? 0
+        lockedYaw = lockYaw
         playerForwardX = forwardX
         playerForwardZ = forwardZ
     }
@@ -214,11 +216,11 @@ export const createPlayerInput = (
             && entity.stateMachine.currentState !== 'guard_broken'
             && playerShieldHoldTime >= block.holdThreshold
         entity.stateMachine.setInput(playerDx, playerDz, playerJump, playerAttackPending, playerRoll, playerAttackKey, playerAttackHoldDuration, playerAttackHeld, playerInteractPending, playerBlockHeld, playerSwimLift, playerSprint, playerFly, playerFlyLift, playerForwardX, playerForwardZ)
-        /* 攻击期间（含待起手帧）瞄准方向持续取相机前方：角色随之转向瞄准方向，
+        /* 攻击期间（含待起手帧）瞄准方向优先取锁定点，未锁定时取相机前方：角色随之转向瞄准方向，
          * 弹道也按该瞄准方向发射（不随武器骨骼姿态偏差偏轴） */
         if (playerAttackPending || entity.state.combat.attackActive) {
-            entity.state.combat.attackDirX = playerForwardX
-            entity.state.combat.attackDirZ = playerForwardZ
+            entity.state.combat.attackDirX = lockedYaw === undefined ? playerForwardX : Math.sin(lockedYaw)
+            entity.state.combat.attackDirZ = lockedYaw === undefined ? playerForwardZ : Math.cos(lockedYaw)
         }
     }
 
@@ -241,6 +243,6 @@ export const createPlayerInput = (
             playerInteractTargetZ += dz
         },
         setPlayerMove, setPlayerAttack, beginPlayerAttackHold, endPlayerAttackHold, cancelPlayerAttackHold,
-        setPlayerInteract, getPlayerCharacter, applyInput, finishStep, moveX, moveZ,
+        setPlayerInteract, getPlayerCharacter, applyInput, finishStep, moveX, moveZ, lockYaw: () => lockedYaw,
     }
 }

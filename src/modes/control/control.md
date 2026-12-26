@@ -12,8 +12,10 @@
   - 玩家主控：`WASD` 相对相机水平移动、`roll`（默认 `Shift`）短按松开翻滚 / 长按超 `PLAYER_ROLL_SPRINT_HOLD_THRESHOLD`（`0.3s`）进入跑步、`jump`（空格）跳跃且窗口内双击切换飞行、`Z`/`X`（`move_up`/`move_down`）在飞行态升降、左键拖拽旋转视角、滚轮缩放（多交互目标时切换目标）；可选攻击 / 锁定 / 点击聚焦 / 交互。**不提供右键平移**。
   - 纯摄像机：`WASD` + `Z`/`X` 自由飞行（`boost` 默认 `Shift` 加速，持续按住移动键在 `FREE_FLIGHT_ACCEL_DURATION` 内从 `1×` 平滑升至 `FREE_FLIGHT_MAX_SPEED_MULTIPLIER`）、左键拖拽旋转、右键 `mouse_pan` 平移、滚轮缩放（可 `setZoomEnabled(false)` 让位）、可选 `focusTo` / `setFollow` / 点击聚焦。
   - `roll` 与 `boost` 默认同绑 `Shift`，分属两套方案，运行时不并发消费。
-- **玩家相机平滑与浮动原点**：玩家主控跟随点直接取渲染插值位置（滞后一拍），不做 EMA 平滑；仅聚焦进出过渡、滚轮距离、锁定转向保留平滑。换原点时同步平移跟随点、聚焦点与锁定过渡的最后瞄准点，相机自身由场景统一平移。
-- **第三人称物理防穿模**：`PlayerControlOptions.resolveCameraDistance` 由游玩与展示模式注入 `physics/camera_collision.ts` 的 `createCameraCollisionResolver`（`castShape(Ball)` 球扫 + `toi <= probeRadius` 时中心 `castRay` 复核）。独立维护 `collisionDistance`（不改逻辑 `distance`），下限 `CAMERA_COLLISION_MIN_DISTANCE`（`0.9m`）；旋转撞墙按 `yaw` / `pitch` 二分贴边拦截，水平撞墙继续用力拖拽超阈值时允许缓慢缩近；解除遮挡先等防抖延迟再限速指数恢复；`focusTo` 聚焦模式下不启用避障截断。
+- **玩家构图**：`framing.ts` 根据站姿高度、默认俯角与固定 FOV 反算距离。默认占高 30%，滚轮限制 20%～50%。进入战斗约 2 秒过渡至 40%，战中滚轮优先，离战 5 秒后恢复探索设置。无角色时自由飞行，明确指定距离的展示场景保留原距离控制。
+- **跟随与转向**：插值后水平短缓动，垂直过滤普通跳跃，长落差与传送重新跟进。换原点同步移动跟随点、聚焦点与锁定点缓存。输入变化时仅向前 ±60° 可触发自动对齐，记录世界航向以免斜跑自旋。手动转镜立即取消，最近 0.2 秒内的输入变化不触发对齐。
+- **锁定构图**：以玩家为环绕中心，在相机空间检查目标的水平 60%、垂直 40% 死区。超出时先尝试拉远至多 1.5 倍，仍越界才转动相应轴。锁定时限制跟随滞后以优先保留玩家。
+- **第三人称物理防穿模**：`PlayerControlOptions.resolveCameraDistance` 供指定距离的展示模式注入 `physics/camera_collision.ts` 的 `createCameraCollisionResolver`（`castShape(Ball)` 球扫 + `toi <= probeRadius` 时中心 `castRay` 复核）。独立维护 `collisionDistance`（不改逻辑 `distance`），下限 `CAMERA_COLLISION_MIN_DISTANCE`（`0.9m`）；旋转撞墙按 `yaw` / `pitch` 二分贴边拦截，水平撞墙继续用力拖拽超阈值时允许缓慢缩近；解除遮挡先等防抖延迟再限速指数恢复；`focusTo` 聚焦模式下不启用避障截断。
 - **盾牌短按 / 长按路由**：复用攻击键（主手盾轻重击键皆可长按格挡；副手盾仅重击键），短按松开出盾击、长按进 `blocking`。路由在 `entity/character/physics/world.ts` 的 `beginPlayerAttackHold` / `endPlayerAttackHold` / `cancelPlayerAttackHold`，本模块仅通过回调转发。
 - **API 入口**：见 `player_control.ts` 的 `createPlayerControl` / `PlayerControlOptions` 与 `camera_control.ts` 的 `createCameraControl` / `CameraControlOptions`。
 

@@ -1,6 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {nextTick} from 'vue'
 import {translate} from '../i18n/index.ts'
+import {cameraShakeEnabled, setCameraShake} from './camera_shake.ts'
 import {setupSettingsPanel} from './settings_panel.ts'
 
 const openMenu = async (onSaveWorld?: () => void, onReturnHome?: () => void) => {
@@ -76,4 +77,23 @@ it('按模式提供光照选择并即时通知宿主', async () => {
     const other = setupSettingsPanel(vi.fn())
     expect(other.host.querySelector('#settings-lighting')).toBeNull()
     other.unmount()
+})
+
+it('切换镜头震动立即生效并持久化', async () => {
+    const initial = cameraShakeEnabled()
+    const saved = localStorage.getItem('box_demo_camera_shake')
+    const {menu, unmount} = await openMenu()
+    try {
+        const checkbox = menu.querySelector<HTMLInputElement>('#settings-camera-shake')!
+        expect(checkbox.checked).toBe(initial)
+        checkbox.click()
+        await nextTick()
+        expect(cameraShakeEnabled()).toBe(!initial)
+        expect(localStorage.getItem('box_demo_camera_shake')).toBe(String(!initial))
+    } finally {
+        unmount()
+        setCameraShake(initial)
+        if (saved === null) localStorage.removeItem('box_demo_camera_shake')
+        else localStorage.setItem('box_demo_camera_shake', saved)
+    }
 })

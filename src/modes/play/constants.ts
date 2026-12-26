@@ -11,7 +11,10 @@ export const LOCK_MARKER_DIAMETER = 0.2
 export const HIT_SHAKE_DURATION = 0.15
 
 /** 近战命中相机震动：最大位移幅度（m，随剩余时间线性衰减） */
-export const HIT_SHAKE_AMPLITUDE = 0.05
+export const HIT_SHAKE_AMPLITUDE = 0.022
 
 /** 丢弃物品与玩家的水平距离。 */
 export const DROP_DISTANCE = 1.2
+
+/** 遮挡淡出、恢复速率和最低不透明度。 */
+export const OCCLUSION = {enter: 10, leave: 4, opacity: 0.24} as const

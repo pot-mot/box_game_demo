@@ -102,6 +102,23 @@ describe('攻击键保持 / 连段预输入路由', () => {
     const player = (): NonNullable<ReturnType<CharacterEntitySystem['getPlayerCharacter']>> =>
         system.getPlayerCharacter()!
 
+    it('锁定时后退仍面向目标，近战发力后不追转', () => {
+        spawnPlayer('long_sword')
+        const steer = (yaw: number): void =>
+            system.setPlayerMove(-1, 0, false, 0, 1, false, 0, false, false, 0, yaw)
+        steer(Math.PI / 2)
+        for (let i = 0; i < 45; i++) frame()
+        expect(player().state.animation.params.facingYaw).toBeCloseTo(Math.PI / 2, 1)
+        system.beginPlayerAttackHold('light')
+        system.endPlayerAttackHold('light', 0)
+        for (let i = 0; i < 28; i++) frame()
+        expect(player().state.combat.phaseIndex).toBe(1)
+        const angle = player().state.animation.params.facingYaw
+        steer(-Math.PI / 2)
+        for (let i = 0; i < 5; i++) frame()
+        expect(player().state.animation.params.facingYaw).toBeCloseTo(angle)
+    })
+
     it('蓄力松开即结束蓄力：动作阶段再按住不再冻结 / 续蓄', () => {
         spawnPlayer('long_sword')
         system.beginPlayerAttackHold('heavy')

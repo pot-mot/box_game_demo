@@ -73,10 +73,14 @@ export const PLAYER_CAMERA_MAX_DISTANCE = 30
 /** 取消聚焦后回到玩家跟随的最长过渡时间（秒）：玩家持续移动时也保证过渡结束 */
 export const PLAYER_CAMERA_RETURN_MAX_TIME = 1.5
 
-/** 锁定后相机转向目标的角速度系数（1/s，同 EMA 形式） */
-export const LOCK_ON_TURN_FACTOR = 10
-/** 锁定/取消锁定时视点在玩家与目标之间混合的速率（1/s，同 EMA 形式） */
-export const LOCK_ON_BLEND_FACTOR = 8
+/** 第三人称构图。占比以站姿高度和屏幕高度为基准。 */
+export const FRAMING = {
+    exploration: 0.3, combat: 0.4, min: 0.2, max: 0.5,
+    transition: 2, disengage: 5,
+    followRate: 22, verticalRate: 9, jumpBand: 0.72, snapHeights: 3,
+    manualGrace: 0.2, assistSpeed: Math.PI / 3, assistCos: 0.5,
+    width: 0.6, height: 0.4, maxPull: 1.5, lockRate: 5, maxPitch: Math.PI / 2 - 0.01,
+} as const
 
 /** 判定为「点击」的最大拖拽位移（px，超过视为拖拽旋转视角，不触发攻击 / 不解除锁定） */
 export const PLAYER_CLICK_DRAG_THRESHOLD = 5

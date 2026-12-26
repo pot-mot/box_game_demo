@@ -287,3 +287,14 @@ describe('createPlayerLockOn', () => {
     })
 
 })
+
+it('俯视近敌以镜头为圆锥顶点，距离仍按玩家身体计算', () => {
+    const eye = new Vector3(0, 6, -5)
+    const player = new Vector3()
+    const view = new Vector3(0, -6, 4).normalize()
+    const near = candidate(1, 0, 0, -1)
+    const far = candidate(2, 0, 0, LOCK_ON_RADIUS + 1)
+    expect(selectLockOnTarget(player, view, [near])).toBeUndefined()
+    expect(selectLockOnTarget(player, view, [near], eye)).toBe(near)
+    expect(selectLockOnTarget(player, view, [far], eye)).toBeUndefined()
+})

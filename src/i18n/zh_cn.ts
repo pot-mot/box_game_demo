@@ -50,6 +50,7 @@ export const localeZhCn: MainLocale = {
     'settings.operations': '🎮 操作设置',
     'settings.save_world': '保存世界',
     'settings.teleport_save': '🪄 传送至最近存档点',
+    'settings.camera_shake': '镜头震动',
     'settings.lighting': '场景光照',
     'settings.sunny': '晴日暖阳',
     'settings.cloudy': '阴天柔光',
