@@ -193,7 +193,7 @@ src/
 | 通用体形进度动画 | [`src/entity/character/body_form/common/skeleton_animation/progress_creature.ts`](src/entity/character/body_form/common/skeleton_animation/progress_creature.ts) | wolf/horse/wyvern 基础/攻击组合树、步态速度、转向瞄准、falling 收腿 |
 | 角色 AI | [`src/entity/character/ai/ai.md`](src/entity/character/ai/ai.md) | 寻路索敌、导航避障、朝向 |
 | 方块人外观（共享工具） | [`src/entity/character/appearance/appearance.md`](src/entity/character/appearance/appearance.md) | 跨体形网格构建器、武器网格、桥接 |
-| 人形分包 | [`src/entity/character/body_form/humanoid/humanoid.md`](src/entity/character/body_form/humanoid/humanoid.md) | 人形骨架/模型/进度组合树/支撑手烘焙 |
+| 人形分包 | [`src/entity/character/body_form/humanoid/humanoid.md`](src/entity/character/body_form/humanoid/humanoid.md) | 人形骨架、旅行者 Blender 模型导出与肘膝蒙皮、进度组合树、支撑手烘焙 |
 | 体形计划 | [`src/entity/character/body_form/body_form.md`](src/entity/character/body_form/body_form.md) | 基础模组（骨架/碰撞布局/受击子块/装备槽/武器策略）、运行时切换 |
 | 弹丸 | [`src/entity/character/projectile/projectile.md`](src/entity/character/projectile/projectile.md) | 弹丸物理/视觉/对象池 |
 | 角色物理 | [`src/entity/character/physics/physics.md`](src/entity/character/physics/physics.md) | body/mesh 同步、移动平台载客 |

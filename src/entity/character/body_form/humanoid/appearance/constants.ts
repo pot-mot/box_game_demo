@@ -1,0 +1,12 @@
+/** 第五版模型的离线顶点格式与关节混合范围。 */
+export const TRAVELER_VERTEX_STRIDE = 9
+export const TRAVELER_HEIGHT_PRECISION = 100000
+export const TRAVELER_WIDTH_PRECISION = 1000
+export const TRAVELER_NORMAL_PRECISION = 127
+export const TRAVELER_COLOR_PRECISION = 65535
+export const TRAVELER_JOINT_BLEND = 0.19
+export const TRAVELER_TORSO_HALF_WIDTH = 22
+export const TRAVELER_LIMB_RADIUS = 8
+export const TRAVELER_HEAD_HEIGHT = 32.8
+export const TRAVELER_HEAD_SCALE = 1.19
+export const TRAVELER_LEG_RADIUS = 11
