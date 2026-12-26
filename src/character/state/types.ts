@@ -151,6 +151,11 @@ export interface CharacterInteractionState {
  */
 export interface CharacterAnimationParams {
     horizontalSpeed: number
+    /** 固定步积分的步态进度、局部纵向速度和起停、着地响应。 */
+    strideProgress?: number
+    forwardSpeed?: number
+    drive?: number
+    landing?: number
     verticalSpeed: number
     turnRate: number
     aimDirection: {readonly x: number; readonly y: number; readonly z: number}

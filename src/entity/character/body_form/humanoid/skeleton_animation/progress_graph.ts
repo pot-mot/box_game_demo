@@ -30,7 +30,7 @@ import {
 import {getAttackBodyClipById, getAttackSupportHandClip} from './clips/attack_clips.ts'
 import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from './pose_fns.ts'
 import {walkSpeedScale} from '../../../appearance/constants.ts'
-import {ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
+import {BODY_MOTION as MOTION, ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 
 export interface HumanoidFrame {
     readonly key: string
@@ -97,6 +97,7 @@ const baseProgress = (state: BaseClipState, ctx: AnimationContext, climbProgress
     if (state === 'ladder_climb' && climbProgress !== undefined) {
         return climbProgress - Math.floor(climbProgress)
     }
+    if ((state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined) return ctx.strideProgress
     const meta = BASE_CLIP_META[state]
     const duration = ctx.stateDuration ?? meta.duration
     const speedScale = state === 'walking' || state === 'sprinting' || state === 'swimming' ? walkSpeedScale(ctx.horizontalSpeed) : 1
@@ -114,10 +115,47 @@ const attackProgress = (ctx: AnimationContext): number => {
 const switchKindCodeOf = (kind: WeaponSwitchKind | undefined): number =>
     kind === 'sheath' ? 1 : kind === 'draw' ? 2 : kind === 'creature_stance' ? 3 : 0
 
-const buildParams = (ctx: AnimationContext, stateProgress: number, walkProgress: number): ProgressAnimationParams => {
+/** 关键帧负责主姿态，附加层只调整重心和头部反向补偿。 */
+const bodyPitch = (state: CharacterStateName, ctx: AnimationContext, progress: number): number => {
+    const pulse = Math.sin(progress * Math.PI)
+    const wave = Math.sin(progress * 2 * Math.PI)
+    const weight = (ctx.drive ?? 0) * MOTION.lean + (ctx.landing ?? 0) * MOTION.compress
+    const phase = Math.sin(clamp01(ctx.attackPhaseProgress) * Math.PI)
+    switch (state) {
+        case 'idle': return weight + wave * MOTION.breath
+        case 'walking':
+        case 'sprinting': return weight
+        case 'blocking': return weight + MOTION.brace + wave * MOTION.breath
+        case 'swimming':
+        case 'floating': return wave * MOTION.stroke
+        case 'flying': return wave * MOTION.breath
+        case 'jumping': return -pulse * MOTION.rise
+        case 'falling': return MOTION.rise * clamp01(-(ctx.verticalSpeed ?? 0) / MOTION.landingSpeed)
+        case 'flinching':
+        case 'guard_broken': return -wave * MOTION.recoil
+        case 'rolling':
+        case 'getting_up': return pulse * MOTION.brace
+        case 'knockdown':
+        case 'dying': return pulse * MOTION.release
+        case 'interacting': return pulse * MOTION.rise
+        case 'attacking':
+        case 'swim_attacking':
+        case 'air_attacking': {
+            const base = state === 'attacking' ? weight : 0
+            if (ctx.attackPhase === 'windup') return base - phase * MOTION.recoil
+            if (ctx.attackPhase === 'strike') return base + phase * MOTION.force
+            if (ctx.attackPhase === 'recovery') return base - phase * MOTION.release
+            return base
+        }
+        default: return 0
+    }
+}
+
+const buildParams = (state: CharacterStateName, ctx: AnimationContext, stateProgress: number, walkProgress: number): ProgressAnimationParams => {
     const facingYaw = ctx.facingYaw ?? 0
     const aim = ctx.aimDirection ?? {x: Math.sin(facingYaw), y: 0, z: Math.cos(facingYaw)}
     return {
+        pitch: bodyPitch(state, ctx, stateProgress),
         horizontalSpeed: ctx.horizontalSpeed,
         verticalSpeed: ctx.verticalSpeed ?? 0,
         turnRate: ctx.turnRate ?? 0,
@@ -247,16 +285,17 @@ const TURN_AIM_LEAF: ProgressAnimationLeaf = {
         const facing = numberParam(params, 'facingYaw', 0)
         const aim = vectorParam(params, 'aimDirection', [0, 0, 1])
         let delta = Math.atan2(aim[0], aim[2]) - facing
-        delta = ((delta + Math.PI) % (Math.PI * 2)) - Math.PI
+        delta = Math.atan2(Math.sin(delta), Math.cos(delta))
+        const pitch = numberParam(params, 'pitch', 0)
         const spine = restRotation('spine')
         const head = restRotation('headNeck')
         return {
             spine: {
-                rotation: [spine[0], spine[1] + delta * 0.03, spine[2] - turn * 0.015],
+                rotation: [spine[0] + pitch, spine[1] + delta * 0.03, spine[2] - turn * 0.015],
                 position: CHARACTER_JOINT_REST_POSITIONS.spine,
             },
             headNeck: {
-                rotation: [head[0], head[1] + delta * 0.1, head[2] + turn * 0.01],
+                rotation: [head[0] - pitch * MOTION.counter, head[1] + delta * 0.1, head[2] + turn * 0.01],
                 position: CHARACTER_JOINT_REST_POSITIONS.headNeck,
             },
         }
@@ -264,6 +303,9 @@ const TURN_AIM_LEAF: ProgressAnimationLeaf = {
 }
 
 const TURN_AIM_LAYER = {source: TURN_AIM_LEAF, from: 0, to: 1, weight: 1, mode: 'additive' as const}
+
+const moveWeight = (params: ProgressAnimationParams): number =>
+    clamp01((numberParam(params, 'horizontalSpeed', 0) - ENGAGED_WALK_MIN_SPEED) / MOTION.footBlendSpeed)
 
 const baseGraphCache = new Map<string, ProgressAnimationComposition>()
 
@@ -282,8 +324,6 @@ const baseGraph = (
     const bodyJointWeights: Record<string, ProgressWeight> = Object.fromEntries(
         [...blockedJoints].map(jointId => [jointId, 0]),
     )
-    const moveWeight = (params: ProgressAnimationParams): number =>
-        numberParam(params, 'horizontalSpeed', 0) >= ENGAGED_WALK_MIN_SPEED ? 1 : 0
     if (state === 'blocking') {
         for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - moveWeight(params)
     }
@@ -380,8 +420,6 @@ const attackGraph = (
         ? getCanonicalBaseClip('floating', false, 0, handedness)
         : getWalkLegsClip(handedness)
     const supportJoints = supportClip?.jointTracks.map(track => track.targetId) ?? []
-    const moveWeight = (params: ProgressAnimationParams): number =>
-        numberParam(params, 'horizontalSpeed', 0) >= ENGAGED_WALK_MIN_SPEED ? 1 : 0
     const bodyJointWeights: Record<string, ProgressWeight> = {}
     for (const jointId of supportJoints) bodyJointWeights[jointId] = 0
     if (inWater) {
@@ -453,7 +491,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
             key: resolved.key,
             graph: resolved.graph,
             progress,
-            params: buildParams(ctx, progress, walkProgress),
+            params: buildParams(state, ctx, progress, state === 'attacking' ? ctx.strideProgress ?? walkProgress : walkProgress),
             restPose,
             events: resolved.events,
         }
@@ -468,7 +506,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
         key: resolved.key,
         graph: resolved.graph,
         progress,
-        params: buildParams(ctx, progress, walkProgress),
+        params: buildParams(state, ctx, progress, state === 'blocking' ? ctx.strideProgress ?? walkProgress : walkProgress),
         restPose,
         events: [],
     }

@@ -100,3 +100,18 @@ export const SHIELD_FACE_NET_X = Math.PI / 2
 
 /** 副手盾挂背时的额外倾角（rad，绕武器本地 X） */
 export const SHIELD_STOW_TILT_X = -Math.PI / 2
+
+/** 交替屈膝、肩带反扭与手臂滞后，角度单位为弧度。 */
+export const STRIDE = {
+    walk: {knee: 0.48, twist: 0.085, sway: 0.034, armLag: 0.17},
+    run: {knee: 0.88, twist: 0.14, sway: 0.055, armLag: 0.24},
+    supportBend: 0.065, hipFlex: 0.38,
+} as const
+
+/** 固定步惯性响应与组合层姿态幅度。 */
+export const BODY_MOTION = {
+    driveDecay: 10, landingDecay: 13, landingSpeed: 8, driveSpeed: 5,
+    lean: 0.17, compress: 0.23, counter: 0.64, force: 0.11, recoil: 0.055,
+    breath: 0.022, stroke: 0.07, rise: 0.06, brace: 0.085, release: 0.04,
+    footBlendSpeed: 1.6,
+} as const

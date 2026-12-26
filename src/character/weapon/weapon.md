@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 近战类的 `footwork` 声明地面速度响应率与输入倍率，长短剑可快速后撤，巨剑保留更多动量。巨剑轻、重首段在各自前摇结束时由 `impulses` 增补一次前冲。
+
 - **分层与归属**：玩法数据在 `character/weapon/`（`melee_weapon.ts` / `ranged_weapon.ts` / `attack_chain.ts` / `melee_attacks.ts` / `ranged_attacks.ts` / `catalog.ts` / `weapon_runtime.ts`），模型与网格数据在 `entity/character/body_form/<form>/equipment/weapons.ts`。每把武器仅属于单一 `formId`；跨体形切换按新体形 `defaultWeaponLoadout` 回填全部武器槽（见根 `AGENTS.md`）。
 - **段 id 与连段**：近战段 id 为 `{classId}_{moduleId}_{模板键}`，远程单模式沿用 `{classId}_{动作}`。`WeaponAttacks`（见 `attack_chain.ts`）以 `chains`（`light` / `heavy` 起手候选 `entries` 与主干 `steps`）和 `segments`（`duration` / `recovery` / `cooldown` / `phases` / `damageMultiplier` / `impact` / `poiseDamage` / `next`）声明完整攻击链。`resolveEntrySegment` 负责起手解析，`resolveNextSegment` 负责段末按 `next` 声明顺序求值。
 - **阶段与时间模型**：阶段名见 `character/combat/attack_phases.ts`（`ATTACK_PHASES`）。`duration` 不含后摇，`recovery` 独立计长，`phaseDurationOf` 对非 `recovery` 阶段按 `durationRatio` 分摊 `duration`；未声明 `phases` 时回退单阶段 `strike`。

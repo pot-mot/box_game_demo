@@ -1,18 +1,21 @@
 import {Quaternion, Vector3} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
+import {BODY_MOTION as MOTION} from '../body_form/humanoid/state/constants.ts'
+import {HUMANOID_CLIP_STATE_META} from '../body_form/humanoid/state/form_base.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
 import {isAttackState} from '../../../character/state_machine/types.ts'
 import type {AIContext} from '../ai/types.ts'
 import {leadAimDirection} from '../ai/combat/aim.ts'
 import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
-import {ROTATION_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
+import {walkSpeedScale, ROTATION_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
 import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
 import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
 import {INTERACTION_DURATION} from '../../../character/interaction/types.ts'
-import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../character/state_machine/constants.ts'
+import type {LineOfSightChecker} from '../ai/line_of_sight.ts'
+import {ATTACK_FOOTWORK, LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../character/state_machine/constants.ts'
 import {holdModeOf} from './equipment_runtime.ts'
 import {originToCenterY} from './collider_desc.ts'
 import type {CharacterRegistry} from './character_registry.ts'
@@ -137,11 +140,37 @@ export const createPoseStep = (
     view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
     player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ' | 'lockYaw'>,
+    getSight: () => LineOfSightChecker | null,
 ) => {
     const {
         charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, facingAngles,
         previousFacingAngles, smoothedTurnRates, swimPitchAngles,
     } = registry
+
+    /** 非锁定时仅在每段起手取一次可见近敌。挥动后不因击中或目标横移重新索敌。 */
+    const assistYaw = (entity: CharacterEntity, yaw: number): number => {
+        const pos = entity.body.translation()
+        const combat = entity.state.combat
+        const sight = getSight()
+        const radius = ATTACK_FOOTWORK.assistRadius * entity.state.config.scale
+        let best = radius
+        let result = yaw
+        for (const other of charById.values()) {
+            if (other === entity || other.state.combat.isDead || !other.body.isEnabled()
+                || !combat.attackTendency(combat.faction, other.state.combat.faction)) continue
+            const point = other.body.translation()
+            const x = point.x - pos.x
+            const z = point.z - pos.z
+            const length = Math.hypot(x, z)
+            if (length < VELOCITY_DIR_THRESHOLD || x * Math.sin(yaw) + z * Math.cos(yaw)
+                < length * Math.cos(ATTACK_FOOTWORK.assistAngle)) continue
+            const distance = Math.hypot(length, point.y - pos.y)
+            if (distance >= best || (sight && !sight.hasLOS(pos.x, pos.y, pos.z, point.x, point.y, point.z, other.mesh, entity.mesh))) continue
+            best = distance
+            result = Math.atan2(x, z)
+        }
+        return result
+    }
 
     const advanceAnimation = (
         entity: CharacterEntity, dt: number, model: CreatureModel, sys: AppearanceSystem,
@@ -237,6 +266,23 @@ export const createPoseStep = (
             ? (entity.state.interaction.ladder?.verticalSpeed ?? 0)
             : linvel.y
         const animParams = entity.state.animation.params
+        if (isHumanoid) {
+            const forward = linvel.x * aimDirection.x + linvel.z * aimDirection.z
+            const drive = (animParams.drive ?? 0) * Math.exp(-MOTION.driveDecay * dt)
+                + (forward - (animParams.forwardSpeed ?? 0)) / MOTION.driveSpeed
+            animParams.drive = Math.max(-1, Math.min(1, drive))
+            animParams.forwardSpeed = forward
+            const impact = entity.state.physics.isOnGround && entity.state.physics.groundedTime <= dt
+                ? -animParams.verticalSpeed / MOTION.landingSpeed : 0
+            animParams.landing = Math.max((animParams.landing ?? 0) * Math.exp(-MOTION.landingDecay * dt), Math.min(1, impact))
+            /* 累积相位，不用总状态时长乘瞬时速度。换招及走跑切换保留支撑脚。 */
+            if (animState === 'walking' || animState === 'sprinting' || animState === 'blocking' || animState === 'attacking') {
+                const cycle = animState === 'sprinting' ? HUMANOID_CLIP_STATE_META.sprinting : HUMANOID_CLIP_STATE_META.walking
+                const rate = hSpeed > VELOCITY_DIR_THRESHOLD ? walkSpeedScale(hSpeed) : 0
+                const phase = (animParams.strideProgress ?? 0) + (forward < 0 ? -1 : 1) * dt * rate / cycle.duration
+                animParams.strideProgress = phase - Math.floor(phase)
+            }
+        }
         animParams.horizontalSpeed = hSpeed
         animParams.verticalSpeed = verticalSpeedForAnim
         animParams.turnRate = turnRate
@@ -258,6 +304,9 @@ export const createPoseStep = (
             stateTime: animStateTime,
             ...(stateDuration !== undefined ? {stateDuration} : {}),
             horizontalSpeed: hSpeed,
+            strideProgress: animParams.strideProgress,
+            drive: animParams.drive,
+            landing: animParams.landing,
             verticalSpeed: verticalSpeedForAnim,
             turnRate,
             facingYaw: facingYawForAnim,
@@ -353,12 +402,17 @@ export const createPoseStep = (
                 targetAngle = aimLen > VELOCITY_DIR_THRESHOLD
                     ? Math.atan2(entity.state.combat.attackDirX, entity.state.combat.attackDirZ)
                     : currentAngle
-            } else if (player.lockYaw() !== undefined) {
-                /* 锁定独立于镜头，挥击发力期间保持本次出手方向。 */
+            } else if (inAttacking && !rangedWeapon) {
                 const c = entity.state.combat
-                const phase = inAttacking ? resolvePhases(c.activeSegment?.phases)[c.phaseIndex] : undefined
-                targetAngle = phase?.name === 'strike' || phase?.name === 'spin'
-                    ? currentAngle : player.lockYaw() ?? currentAngle
+                const phase = resolvePhases(c.activeSegment?.phases)[c.phaseIndex]
+                if (phase?.name === 'windup') {
+                    c.assistedYaw ??= player.lockYaw() ?? assistYaw(entity, currentAngle)
+                    targetAngle = player.lockYaw() ?? c.assistedYaw
+                } else {
+                    targetAngle = phase?.name === 'recovery' ? player.lockYaw() ?? currentAngle : currentAngle
+                }
+            } else if (player.lockYaw() !== undefined) {
+                targetAngle = player.lockYaw() ?? currentAngle
             } else if (inputLen > VELOCITY_DIR_THRESHOLD) {
                 targetAngle = Math.atan2(player.moveX(), player.moveZ())
             } else {

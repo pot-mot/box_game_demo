@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 默认翻滚前 20% 可受击，后 80% 无敌。相对朝向的攻击冲量使用动画参数中的实际朝向，避免使用未随转身旋转的物理胶囊。
+
 - **执行器契约**：`executor.ts` 仅声明接口。每套角色系统在 `entity/character/physics/combat_step.ts` 装配近战与远程执行器，攻击结束、武器类型切换或角色删除时由接收起手的同一执行器收尾。
 - **必填伤害事件字段**：`DamageEvent`（见 `damage.ts`）的 `damageType`、`impact`、`poiseDamage` 为必填，新增伤害路径漏填即编译报错。`damageType` 为武器固有属性（近战/远程直取武器，爆炸继承所属武器）。`hitHurtBlocks` 记录命中子块 id 列表，并随 `onDeath` 透传。
 - **伤害结算顺序**：`applyDamage`（见 `damage.ts`）内依次执行：免疫短路 → `damageModifiers` → 按 `damageType` 固定减伤（`reduceByDefense`，见 `defense.ts`：`amount < MIN_DAMAGE` 保持原值，否则 `max(MIN_DAMAGE, amount - defense)`）。`baseAmount` 保持原始伤害，`finalAmount` 为实际扣血。

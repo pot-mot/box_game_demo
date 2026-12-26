@@ -3,7 +3,7 @@ export const AIR_DAMPING = 0.95
 /** 空中转向速度（每帧向目标方向靠拢的比例，0~1，越小越迟缓） */
 export const AIR_CONTROL_FACTOR = 0.15
 /** 翻滚位移速度倍率 */
-export const ROLL_SPEED_MULTIPLIER = 1.8
+export const ROLL_SPEED_MULTIPLIER = 1.55
 /** 斜坡行走法线 Y 分量下限（cos 坡度角）。0.06 → 约 86.6°，覆盖 85° 以下斜坡；90° 垂直面（ny=0）不算着地 */
 export const SLOPE_WALK_THRESHOLD = 0.06
 /** 行走瞬态棱法线容忍下限：胶囊单点接触跨过 trimesh 网格棱线时，接触法线会瞬时读成
@@ -42,7 +42,11 @@ export const SWIM_LIFT_SPEED = 3.5
 
 /* ── 跑步 / 飞行 ── */
 /** 跑步移速倍率（相对角色基础移速） */
-export const SPRINT_SPEED_MULTIPLIER = 1.7
+export const SPRINT_SPEED_MULTIPLIER = 1.36
+export const ATTACK_FOOTWORK = {
+    settleSpeed: 0.15, response: 8, recoveryResponse: 10, control: 1, recoveryCancel: 0.55,
+    assistRadius: 2.5, assistAngle: Math.PI / 3,
+} as const
 /** 飞行水平移速倍率 */
 export const FLY_SPEED_MULTIPLIER = 1.2
 /** 飞行升降速度（m/s） */

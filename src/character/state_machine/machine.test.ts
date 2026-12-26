@@ -665,15 +665,48 @@ describe('受击硬直与保护窗口', () => {
         expect(e.stateMachine.currentState).toBe('attacking')
     }
 
-    it('默认阶段行为：移动输入驱动推进（速度 = config.speed × moveSpeedMultiplier）', () => {
+    it('巨剑保留冲刺速度，在横斩发力时沿实际面朝方向补步一次', () => {
+        const e = makeMock(createWeaponRuntime('heavy_sword'))
+        const body = getMockBody(e)
+        body.setLinvel({x: 8, y: 0, z: 0})
+        e.state.animation.params.facingYaw = Math.PI / 2
+        enterAttacking(e)
+        e.stateMachine.setInput(0, 0, false, false)
+        e.stateMachine.update(DT, e)
+        expect(body.linvel().x).toBeGreaterThan(7)
+        let previous = body.linvel().x
+        let pushes = 0
+        for (let i = 0; i < 40; i++) {
+            e.stateMachine.update(DT, e)
+            if (body.linvel().x > previous + 1) pushes++
+            previous = body.linvel().x
+        }
+        expect(pushes).toBe(1)
+        expect(body.linvel().z).toBeCloseTo(0)
+    })
+
+    it('单手剑后退挥砍，只有前摇及后摇末段能翻滚取消', () => {
+        for (const steps of [5, 30, 40, 58]) {
+            const e = makeMock()
+            enterAttacking(e)
+            e.stateMachine.setInput(0, -1, false, false)
+            for (let i = 0; i < steps; i++) e.stateMachine.update(DT, e)
+            expect(getMockBody(e).linvel().z).toBeLessThan(-1)
+            e.stateMachine.setInput(0, -1, false, false, true)
+            e.stateMachine.update(DT, e)
+            expect(e.stateMachine.currentState).toBe(steps === 5 || steps === 58 ? 'rolling' : 'attacking')
+        }
+    })
+
+    it('单手剑起手按响应率向阶段目标速度推进', () => {
         const e = makeMock()
         enterAttacking(e)
         /* 按住攻击同时推移动方向（镜像 AI attack 状态的 setInput(adx, adz, true)）；
-         * 轻 1 strike 阶段 moveSpeedMultiplier = 0.3，speed = 6 → 1.8 */
+         * 轻击阶段倍率 0.3，单手剑步法系数 2，响应率 12。 */
         e.stateMachine.setInput(1, 0, false, true, false, 'light', 0)
         e.stateMachine.update(DT, e)
         const b = getMockBody(e)
-        expect(b.linvel().x).toBeCloseTo(6 * 0.3, 5)
+        expect(b.linvel().x).toBeCloseTo(6 * 0.3 * 2 * (1 - Math.exp(-12 * DT)), 5)
         expect(e.stateMachine.currentState).toBe('attacking')
     })
 
@@ -686,12 +719,12 @@ describe('受击硬直与保护窗口', () => {
         e.stateMachine.update(DT, e)
         expect(e.state.combat.attackHolding).toBe(true)
         const b = getMockBody(e)
-        expect(b.linvel().x).toBeCloseTo(6 * 0.5, 5)
+        expect(b.linvel().x).toBeCloseTo(6 * 0.5 * 2 * (1 - Math.exp(-12 * DT)), 5)
     })
 
-    it('不蓄力的重击 strike 移速仍为 moveSpeedMultiplier（0.3）', () => {
+    it('不蓄力的重击按普通出手倍率推进', () => {
         const e = makeMock(createWeaponRuntime('long_sword'))
-        /* 第一帧进入 attacking（dx=0），第二帧推移动方向：不蓄力 → 6 × 0.3 */
+        /* 第一帧进入 attacking（dx=0），第二帧推移动方向：不蓄力使用普通出手倍率 */
         e.stateMachine.setInput(0, 0, false, true, false, 'heavy', 0)
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('attacking')
@@ -699,7 +732,7 @@ describe('受击硬直与保护窗口', () => {
         e.stateMachine.update(DT, e)
         expect(e.state.combat.attackHolding).toBe(false)
         const b = getMockBody(e)
-        expect(b.linvel().x).toBeCloseTo(6 * 0.3, 5)
+        expect(b.linvel().x).toBeCloseTo(6 * 0.3 * 2 * (1 - Math.exp(-12 * DT)), 5)
     })
 
     it('攻击中被击中（pendingFlinch）立即进入 flinching 并中断攻击', () => {

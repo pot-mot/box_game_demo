@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 走跑双膝错开半周期屈伸，反扭肩带并补偿头部。走跑、格挡与地面攻击沿用同一支撑相位，腿部动作按水平速度渐入。起停、着地、攻击蓄势及回弹、水中划动和受击等修正通过进度组合的躯干与头颈附加层求值，保留原关键帧和双手烘焙。
+
 - **入口与工厂**：`body_form.ts` 装配 `BodyForm`；`createCharacterModel(config, faction, plan)` 显式接收 `BodyForm`，`createHumanoidModel(config, faction)` 为人形便捷入口。
 - **单一真源**：
   - 骨架与碰撞布局：`skeleton/skeleton.ts`（`buildCharacterSkeletonDefinition()`、`HUMANOID_COLLIDER_LAYOUT`）；骨架与静止姿势共用 `SHOULDER_HEIGHT`（躯干高度 84%）。
@@ -32,10 +34,10 @@
 用 Blender 4.5 在项目根目录执行以下命令。日常运行、测试和打包直接使用已提交的网格，不需要安装 Blender。
 
 ```sh
-blender --background --factory-startup scripts/traveler/traveler_v5.blend --python-exit-code 1 --python scripts/traveler/export.py
+blender --background --factory-startup blender/character/humanoid/traveler_v5.blend --python-exit-code 1 --python scripts/blender/export_traveler.py
 ```
 
-- [源模型](../../../../../scripts/traveler/traveler_v5.blend)保留第五版造型。[导出器](../../../../../scripts/traveler/export.py)按对象名与材质名识别部位，求值修改器，将 Blender 的负 Y 朝前、Z 向上转换为游戏的正 Z 朝前、Y 向上。变更部件名、材质、比例或膝部边环时同步复核导出规则。
+- [源模型](../../../../../blender/character/humanoid/traveler_v5.blend)保留第五版造型。[导出器](../../../../../scripts/blender/export_traveler.py)按对象名与材质名识别部位，求值修改器，将 Blender 的负 Y 朝前、Z 向上转换为游戏的正 Z 朝前、Y 向上。变更部件名、材质、比例或膝部边环时同步复核导出规则。
 - `appearance/traveler.json` 为生成文件。各部位记录定点化的三维位置、法线、线性顶点颜色与按材质分组的三角形索引。纵向位置按骨骼段归一化，横向尺寸由 `appearance/constants.ts` 与预设骨架尺寸适配。眼睛等固定配色保留，衣裤、皮肤与头发按角色调色板着色。
 - `appearance/traveler.ts` 按需建立共享几何，最后一个角色或编辑预览销毁时释放。角色独占材质和蒙皮骨骼。修改后检查 `appearance/traveler.test.ts`、抬肩屈髋、双手持握、种族替换和戴盔卸盔。
 

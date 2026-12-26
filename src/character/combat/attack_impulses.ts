@@ -5,6 +5,7 @@ import {isSupportedOn} from '../state_machine/ground.ts'
 import {SLOPE_WALK_THRESHOLD} from '../state_machine/constants.ts'
 
 const _dir = new Vector3()
+const _up = new Vector3(0, 1, 0)
 const _quat = new Quaternion()
 
 /**
@@ -26,8 +27,8 @@ export const fireSegmentImpulses = (c: CombatComponent, entity: CharacterEntity)
         if (impulse.requireAirborne === true && isSupportedOn(entity, SLOPE_WALK_THRESHOLD)) continue
         _dir.set(impulse.direction.x, impulse.direction.y, impulse.direction.z)
         if (impulse.relativeToFacing === true) {
-            const rot = entity.body.rotation()
-            _quat.set(rot.x, rot.y, rot.z, rot.w)
+            /* 胶囊的刚体旋转不跟随角色转身，使用上一步实际攻击姿态。 */
+            _quat.setFromAxisAngle(_up, entity.state.animation.params.facingYaw)
             _dir.applyQuaternion(_quat)
         }
         const len = _dir.length()

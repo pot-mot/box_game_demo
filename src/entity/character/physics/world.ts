@@ -169,7 +169,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const attacks = createCombatStep(registry)
     const life = createCharacterLifecycle(registry, view, collision, attacks)
     const config = createCharacterConfiguration(registry, view, collision, attacks)
-    const pose = createPoseStep(registry, view, collision, player)
+    const pose = createPoseStep(registry, view, collision, player, ai.getLineOfSight)
     let onCharacterDeath: ((entity: CharacterEntity) => void) | null = null
 
     const setOnCharacterDeath = (listener: ((entity: CharacterEntity) => void) | null): void => {

@@ -7,6 +7,8 @@ export const MAX_TWIST = Math.PI / 3
 export const ANCHOR_HOLD_DISTANCE = 0.055
 export const ANCHOR_RELEASE_DISTANCE = 0.125
 export const IDLE_RELEASE_STEPS = 4
+/** 站定后为待机呼吸和躯干摆动保留一半水平锚定余量。 */
+export const IDLE_HOLD_RATIO = 0.5
 export const MAX_REACH_RATIO = 1.04
 export const BODY_RESPONSE = 16
 export const MAX_BODY_SHIFT = 0.24

@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 动画上下文可接收物理步累积的步相及起停、落地响应。预览缺少这些参数时沿用采样进度，惯性增量为零。
+
 - **目录边界**：
   - `types.ts`：`FormModel` / `AnimationContext` / `HumanoidAnimationContext` / `WeaponEquipConfig` / `AppearanceSystem` / `CharacterColorPalette`。
   - `constants.ts`：阵营调色板、`factionColorOf`、`SELECT_PALETTE`、`walkSpeedScale`、`STATE_BLEND_DURATION`、`WEAPON_GRIP_FLEX`、`PRESET_PALETTE`、格挡/死亡姿态时长等共享常量。

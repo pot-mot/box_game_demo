@@ -1,3 +1,4 @@
+import {BASE_POSE_SAMPLERS, BASE_CLIP_META} from './pose_fns.ts'
 import {describe, it, expect} from 'vitest'
 import {Vector3} from 'three'
 import type {AnimationContext} from '../../../appearance/types.ts'
@@ -391,4 +392,15 @@ describe('外观系统基础动画播放（play() 修复回归）', () => {
         expect(Math.abs(fastHip - slowHip)).toBeGreaterThan(0.05)
         model.dispose()
     })
+})
+
+it('走跑的两膝交替屈伸，间隔半个周期交换承重腿', () => {
+    for (const state of ['walking', 'sprinting'] as const) {
+        const ctx = {weaponHeld: false, horizontalSpeed: WALK_SPEED}
+        const first = BASE_POSE_SAMPLERS[state](0, ctx)
+        const second = BASE_POSE_SAMPLERS[state](BASE_CLIP_META[state].duration / 2, ctx)
+        expect(first.leftLegKnee.rx).toBeGreaterThan(first.rightLegKnee.rx)
+        expect(first.leftLegKnee.rx).toBeCloseTo(second.rightLegKnee.rx)
+        expect(first.rightLegKnee.rx).toBeCloseTo(second.leftLegKnee.rx)
+    }
 })

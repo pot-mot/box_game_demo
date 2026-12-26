@@ -15,6 +15,7 @@ import {
     BLOCK_IDLE_SHOULDER,
     BLOCK_IDLE_ELBOW,
     SHIELD_FACE_NET_X,
+    STRIDE,
     WALK_CYCLE_FREQ,
     SWIM_CYCLE_FREQ,
     JUMP_EXTEND_END as EXTEND_END,
@@ -126,9 +127,12 @@ const idlePose = (t: number, ctx: PoseContext): PoseState => {
 
 const walkingPose = (t: number, ctx: PoseContext): PoseState => {
     const legSwing = Math.sin(t) * 0.5
-    const kneeBend = Math.max(0, -Math.cos(t)) * 0.35
-    const swingAbs = Math.abs(Math.sin(t))
-    const armSwing = -Math.sin(t) * 0.35
+    const stride = STRIDE.walk
+    const transfer = Math.cos(t)
+    const rightBend = STRIDE.supportBend + Math.max(0, -transfer) ** 2 * stride.knee
+    const leftBend = STRIDE.supportBend + Math.max(0, transfer) ** 2 * stride.knee
+    const twist = Math.sin(t) * stride.twist
+    const armSwing = -Math.sin(t - stride.armLag) * 0.35
     const armBend = Math.max(0, Math.cos(t)) * 0.2
     const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
     const walkShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - Math.sin(t) * WEAPON_WALK_ARM_SWING : armSwing
@@ -144,12 +148,12 @@ const walkingPose = (t: number, ctx: PoseContext): PoseState => {
         leftHandPivot: ZERO,
         leftWristPivot: ZERO,
         leftWeaponMount: ctx.weaponHeld ? GRIP_BONE_POSE : ZERO,
-        rightLegHip: {rx: legSwing, ry: 0, rz: 0},
-        rightLegKnee: {rx: swingAbs < 0.3 ? kneeBend : kneeBend * (1 - (swingAbs - 0.3) / 0.7), ry: 0, rz: 0},
-        leftLegHip: {rx: -legSwing, ry: 0, rz: 0},
-        leftLegKnee: {rx: swingAbs > 0.7 ? kneeBend * ((1 - swingAbs) / 0.3) : kneeBend, ry: 0, rz: 0},
-        headNeck: {rx: Math.abs(Math.sin(t * 2)) * 0.04 - 0.02, ry: 0, rz: 0},
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        rightLegHip: {rx: legSwing - rightBend * STRIDE.hipFlex, ry: 0, rz: 0},
+        rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
+        leftLegHip: {rx: -legSwing - leftBend * STRIDE.hipFlex, ry: 0, rz: 0},
+        leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
+        headNeck: {rx: Math.abs(Math.sin(t * 2)) * 0.04 - 0.02, ry: -twist, rz: transfer * stride.sway},
+        spine: {rotation: {rx: 0.045, ry: twist, rz: -transfer * stride.sway}, position: [0, HIP_Y, 0]},
         root: {rotation: ZERO},
     }
 }
@@ -157,9 +161,12 @@ const walkingPose = (t: number, ctx: PoseContext): PoseState => {
 /** 跑步：更大步幅与摆臂、躯干前倾；武器仍保持戒备握持 */
 const sprintingPose = (t: number, ctx: PoseContext): PoseState => {
     const legSwing = Math.sin(t) * 0.78
-    const kneeBend = Math.max(0, -Math.cos(t)) * 0.62
-    const swingAbs = Math.abs(Math.sin(t))
-    const armSwing = -Math.sin(t) * 0.62
+    const stride = STRIDE.run
+    const transfer = Math.cos(t)
+    const rightBend = STRIDE.supportBend + Math.max(0, -transfer) ** 2 * stride.knee
+    const leftBend = STRIDE.supportBend + Math.max(0, transfer) ** 2 * stride.knee
+    const twist = Math.sin(t) * stride.twist
+    const armSwing = -Math.sin(t - stride.armLag) * 0.62
     const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
     const armBend = Math.max(0, Math.cos(t)) * 0.35 + 0.15
     const runShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - Math.sin(t) * WEAPON_WALK_ARM_SWING * 1.5 : armSwing
@@ -175,12 +182,12 @@ const sprintingPose = (t: number, ctx: PoseContext): PoseState => {
         leftHandPivot: ZERO,
         leftWristPivot: ZERO,
         leftWeaponMount: ctx.weaponHeld ? GRIP_BONE_POSE : ZERO,
-        rightLegHip: {rx: legSwing, ry: 0, rz: 0},
-        rightLegKnee: {rx: swingAbs < 0.35 ? kneeBend : kneeBend * (1 - (swingAbs - 0.35) / 0.65), ry: 0, rz: 0},
-        leftLegHip: {rx: -legSwing, ry: 0, rz: 0},
-        leftLegKnee: {rx: swingAbs > 0.65 ? kneeBend * ((1 - swingAbs) / 0.35) : kneeBend, ry: 0, rz: 0},
-        headNeck: {rx: -0.12 + Math.abs(Math.sin(t * 2)) * 0.03, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0.16, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        rightLegHip: {rx: legSwing - rightBend * STRIDE.hipFlex, ry: 0, rz: 0},
+        rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
+        leftLegHip: {rx: -legSwing - leftBend * STRIDE.hipFlex, ry: 0, rz: 0},
+        leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
+        headNeck: {rx: -0.12 + Math.abs(Math.sin(t * 2)) * 0.03, ry: -twist, rz: transfer * stride.sway},
+        spine: {rotation: {rx: 0.19, ry: twist, rz: -transfer * stride.sway}, position: [0, HIP_Y, 0]},
         root: {rotation: ZERO},
     }
 }
