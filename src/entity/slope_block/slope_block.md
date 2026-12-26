@@ -11,6 +11,7 @@
 ## 陷阱
 
 - **低角原点**：实体位置是三角柱最低角而非几何中心，放置高度按目标面计算。
+- **单面渲染**：以三角柱内部的重心校正各面绕序。包围盒中心恰好落在斜面上，用它判断朝向会导致 Z 向坡面从上方看被剔除。
 - **视觉/物理同源**：修改几何必须同步 `render/index.ts` 的 `buildSlopeBlockGeometry` 与 `buildSlopeBlockTrimesh`，禁止两套顶点。
 - **共享材质禁止 `dispose`**：只释放本实体几何，不释放 `getSurfaceMaterial(...)`。
 - `axis` 仅决定局部起坡方向；任意水平朝向通过实体 `yawQuarter` / 面板偏航表达。

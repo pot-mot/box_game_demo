@@ -35,7 +35,12 @@ const prismFaces = (size: number, axis: 'x' | 'z'): FaceVertex[][] => {
         [c, a, d, f],
     ]
 
-    const center: Vec3 = [(a[0] + c[0] + d[0] + f[0]) / 4, (a[1] + c[1] + d[1] + f[1]) / 4, (a[2] + c[2] + d[2] + f[2]) / 4]
+    // 三角形 abc 的重心沿挤出方向平移一半，保证参考点严格位于柱体内部。
+    const center: Vec3 = [
+        (a[0] + b[0] + c[0]) / 3 + d[0] / 2,
+        (a[1] + b[1] + c[1]) / 3 + d[1] / 2,
+        (a[2] + b[2] + c[2]) / 3 + d[2] / 2,
+    ]
     const faces: FaceVertex[][] = []
     for (const polygon of polygons) {
         const faceCenter: Vec3 = [

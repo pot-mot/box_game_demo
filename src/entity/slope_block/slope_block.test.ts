@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest'
-import {Scene} from 'three'
+import {Raycaster, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
 import {collectWorldState} from '../../save_load/serialize.ts'
@@ -32,6 +32,19 @@ afterAll(() => {
 })
 
 describe('预制斜面块', () => {
+    it.each(['x', 'z'] as const)('沿 %s 起坡时，从上方可以命中坡面的两个三角形', axis => {
+        const ctx = setupSlopeBlocks(new Scene(), createSharedWorld())
+        const {mesh} = ctx.add({...DEFAULT_SLOPE_BLOCK_CONFIG, size: 4, axis}, 0, 0, 0)
+        mesh.updateMatrixWorld()
+        for (const x of [1, 3]) {
+            const ray = new Raycaster(new Vector3(x, 5, 2), new Vector3(0, -1, 0))
+            const hits = ray.intersectObject(mesh, false)
+            expect(hits).toHaveLength(1)
+            expect(hits[0].point.y).toBeCloseTo(axis === 'x' ? x : 2)
+            expect(hits[0].face?.normal.y).toBeCloseTo(Math.SQRT1_2)
+        }
+    })
+
     it('几何为整数边长三角柱，配置更新后重建', () => {
         const ctx = setupSlopeBlocks(new Scene(), createSharedWorld())
         const entity = ctx.add(DEFAULT_SLOPE_BLOCK_CONFIG, 1, 2, 3)
