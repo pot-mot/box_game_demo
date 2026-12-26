@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch, type ShallowRef} from 'vue'
+import {computed, ref, watch, type Ref} from 'vue'
 import type {EntityType} from '../../../entity/constants.ts'
 import {useI18n} from '../../../i18n/vue.ts'
 import type {DebugViewSource} from '../../../ui/DebugViewPanel.vue'
@@ -18,8 +18,8 @@ import {
 } from './ai_terrain_spawn.ts'
 
 const props = defineProps<{
-    readonly rows: ShallowRef<readonly ElementRowSnapshot[]>
-    readonly details: ShallowRef<CharacterDetailsSnapshot | undefined>
+    readonly rows: Ref<readonly ElementRowSnapshot[]>
+    readonly details: Ref<CharacterDetailsSnapshot | undefined>
     readonly debug: DebugViewSource
     readonly onSelect: (type: EntityType, id: number) => void
     readonly onReset: (generation: AiTerrainGeneration) => void

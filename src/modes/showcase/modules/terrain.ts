@@ -1,6 +1,6 @@
 import type {ShowcaseModule} from '../module.ts'
 import {BoxGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Object3D} from 'three'
-import {reactive, ref} from 'vue'
+import {ref} from 'vue'
 import {setupShowcaseScene} from '../scene.ts'
 import {setupClickFocus} from '../focus.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
@@ -138,7 +138,7 @@ export const terrainModule: ShowcaseModule = {
         const overlayEntries: OverlayEntry[] = []
 
         let generatorId = TERRAIN_DEFAULT_GENERATOR
-        const form = reactive<{
+        const form = ref<{
             viewMode: 'single' | 'gallery'
             packId: string
             recipe: string
@@ -215,7 +215,7 @@ export const terrainModule: ShowcaseModule = {
             clearOverlayMeshes()
             for (const entry of overlayEntries) {
                 const [ox, oy, oz] = entry.origin
-                if (form.showSockets) {
+                if (form.value.showSockets) {
                     for (const socket of entry.layout.sockets) {
                         const geo = new BoxGeometry(0.9, 0.9, 0.9)
                         const mat = new MeshBasicMaterial({color: SOCKET_COLORS[socket.kind] ?? 0x38bdf8, wireframe: true})
@@ -226,7 +226,7 @@ export const terrainModule: ShowcaseModule = {
                         overlayRoot.add(mesh)
                     }
                 }
-                if (form.showAnchors) {
+                if (form.value.showAnchors) {
                     for (const anchor of entry.layout.anchors) {
                         const geo = new SphereGeometry(0.45, 8, 6)
                         const mat = new MeshBasicMaterial({color: ANCHOR_COLORS[anchor.kind] ?? 0xfbbf24, wireframe: true})
@@ -282,32 +282,32 @@ export const terrainModule: ShowcaseModule = {
         }
 
         const applyBatch = (): void => {
-            const opsPerStep = Math.max(1, Number.parseInt(form.ops, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
-            if (worldId === undefined || form.cursor >= ops.length) {
-                form.playing = false
+            const opsPerStep = Math.max(1, Number.parseInt(form.value.ops, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
+            if (worldId === undefined || form.value.cursor >= ops.length) {
+                form.value.playing = false
                 return
             }
-            const count = Math.max(1, Math.min(opsPerStep, ops.length - form.cursor))
+            const count = Math.max(1, Math.min(opsPerStep, ops.length - form.value.cursor))
             for (let i = 0; i < count; i++) {
-                const op = ops[form.cursor + i]
+                const op = ops[form.value.cursor + i]
                 if (op !== undefined) building.setBlock(worldId, op.x, op.y, op.z, op.material)
             }
-            form.cursor += count
-            if (form.cursor >= ops.length) form.playing = false
+            form.value.cursor += count
+            if (form.value.cursor >= ops.length) form.value.playing = false
         }
 
         /** 单建筑 / 单预制体生成（immediate = true 直接完整呈现，否则从第 0 块进入逐块回放） */
         const buildSingle = (immediate = false): void => {
             clearPlacedWorlds()
-            const {recipe} = form
+            const {recipe} = form.value
             const defaults = sizeOf(recipe)
-            const sizeX = Math.max(1, Number.parseInt(form.sizeX, 10) || defaults.x)
-            const sizeY = Math.max(1, Number.parseInt(form.sizeY, 10) || defaults.y)
-            const sizeZ = Math.max(1, Number.parseInt(form.sizeZ, 10) || defaults.z)
-            const seed = Number.parseInt(form.seed, 10) || 0
+            const sizeX = Math.max(1, Number.parseInt(form.value.sizeX, 10) || defaults.x)
+            const sizeY = Math.max(1, Number.parseInt(form.value.sizeY, 10) || defaults.y)
+            const sizeZ = Math.max(1, Number.parseInt(form.value.sizeZ, 10) || defaults.z)
+            const seed = Number.parseInt(form.value.seed, 10) || 0
             const config: BuildingConfig = {recipe, seed, sizeX, sizeY, sizeZ}
-            Object.assign(form, {seed: String(seed), sizeX: String(sizeX), sizeY: String(sizeY), sizeZ: String(sizeZ)})
-            form.playing = false
+            Object.assign(form.value, {seed: String(seed), sizeX: String(sizeX), sizeY: String(sizeY), sizeZ: String(sizeZ)})
+            form.value.playing = false
             stepTimer = 0
 
             const y = (terrain.getHeightAt(0, 0, 20) ?? 0) + 0.05
@@ -323,13 +323,13 @@ export const terrainModule: ShowcaseModule = {
 
             if (immediate || recipe === 'stormveil_castle') {
                 ops = []
-                form.cursor = 1
-                form.total = 1
+                form.value.cursor = 1
+                form.value.total = 1
             } else {
                 ops = captureBuildingOps(config)
                 for (const op of ops) building.setBlock(world.id, op.x, op.y, op.z)
-                form.cursor = 0
-                form.total = ops.length
+                form.value.cursor = 0
+                form.value.total = ops.length
             }
             rebuildOverlays()
             const maxSize = Math.max(sizeX, sizeY, sizeZ)
@@ -340,11 +340,11 @@ export const terrainModule: ShowcaseModule = {
         /** 按所选风格预制包在场地上全景陈列全部预制模块、材质与装饰件 */
         const buildGallery = (): void => {
             clearPlacedWorlds()
-            form.playing = false
+            form.value.playing = false
             ops = []
-            form.cursor = 0
-            form.total = 0
-            const pack = findPrefabPack(form.packId) ?? PREFAB_PACKS[0]
+            form.value.cursor = 0
+            form.value.total = 0
+            const pack = findPrefabPack(form.value.packId) ?? PREFAB_PACKS[0]
             if (pack === undefined) return
 
             const cols = 4
@@ -381,7 +381,7 @@ export const terrainModule: ShowcaseModule = {
         }
 
         const regenerate = (immediate = false): void => {
-            if (form.viewMode === 'gallery') buildGallery()
+            if (form.value.viewMode === 'gallery') buildGallery()
             else buildSingle(immediate)
         }
 
@@ -396,34 +396,34 @@ export const terrainModule: ShowcaseModule = {
                 friction: TERRAIN_FRICTION,
                 generatorId,
             })
-            regenerate(form.viewMode === 'gallery' || findPrefabSpecByRecipe(form.recipe) !== undefined)
+            regenerate(form.value.viewMode === 'gallery' || findPrefabSpecByRecipe(form.value.recipe) !== undefined)
         }
 
         const selectRecipe = (recipe: string, immediate = false): void => {
             const size = sizeOf(recipe)
-            form.viewMode = 'single'
-            form.recipe = recipe
-            form.sizeX = String(size.x)
-            form.sizeY = String(size.y)
-            form.sizeZ = String(size.z)
+            form.value.viewMode = 'single'
+            form.value.recipe = recipe
+            form.value.sizeX = String(size.x)
+            form.value.sizeY = String(size.y)
+            form.value.sizeZ = String(size.z)
             const isPrefab = findPrefabSpecByRecipe(recipe) !== undefined
-            form.ops = String(recipe === 'dungeon' || isPrefab ? Math.max(BUILDING_DEFAULT_OPS_PER_STEP, 128) : BUILDING_DEFAULT_OPS_PER_STEP)
+            form.value.ops = String(recipe === 'dungeon' || isPrefab ? Math.max(BUILDING_DEFAULT_OPS_PER_STEP, 128) : BUILDING_DEFAULT_OPS_PER_STEP)
             buildSingle(immediate || isPrefab)
         }
 
         const onSwitchViewMode = (mode: 'single' | 'gallery'): void => {
-            if (form.viewMode === mode) return
-            form.viewMode = mode
+            if (form.value.viewMode === mode) return
+            form.value.viewMode = mode
             if (mode === 'gallery') buildGallery()
-            else buildSingle(findPrefabSpecByRecipe(form.recipe) !== undefined)
+            else buildSingle(findPrefabSpecByRecipe(form.value.recipe) !== undefined)
         }
 
         const onSelectPack = (packId: string): void => {
-            form.packId = packId
-            if (form.viewMode === 'gallery') buildGallery()
+            form.value.packId = packId
+            if (form.value.viewMode === 'gallery') buildGallery()
         }
 
-        selectRecipe(form.recipe, false)
+        selectRecipe(form.value.recipe, false)
 
         const panelHandle = mountVue(TerrainPanel, {
             generators: TERRAIN_GENERATORS.map(id => ({id, labelKey: GENERATOR_LABELS[id]})),
@@ -438,7 +438,7 @@ export const terrainModule: ShowcaseModule = {
                     labelKey: RECIPE_LABELS[s.recipeId] ?? 'recipe.keep',
                 })),
             })),
-            form,
+            form: form.value,
             onSwitchViewMode,
             onSelectPack,
             onSelectGenerator: applyGenerator,
@@ -447,8 +447,8 @@ export const terrainModule: ShowcaseModule = {
             onRegenerate: () => regenerate(false),
             onStep: applyBatch,
             onPlay: () => {
-                if (form.cursor >= ops.length) buildSingle(false)
-                form.playing = !form.playing
+                if (form.value.cursor >= ops.length) buildSingle(false)
+                form.value.playing = !form.value.playing
             },
             onToggleOverlays: rebuildOverlays,
         })
@@ -482,14 +482,14 @@ export const terrainModule: ShowcaseModule = {
             onFocus: id => {
                 if (id === null) return
                 const entry = overlayEntries.find(e => e.worldId === id)
-                if (entry !== undefined) form.recipe = entry.recipeId
+                if (entry !== undefined) form.value.recipe = entry.recipeId
             },
         })
 
         const updater = (dt: number): void => {
-            if (form.playing) {
+            if (form.value.playing) {
                 stepTimer += dt
-                while (form.playing && stepTimer >= BUILDING_STEP_INTERVAL) {
+                while (form.value.playing && stepTimer >= BUILDING_STEP_INTERVAL) {
                     stepTimer -= BUILDING_STEP_INTERVAL
                     applyBatch()
                 }

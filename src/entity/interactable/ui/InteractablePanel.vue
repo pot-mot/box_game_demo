@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onMounted, reactive, ref, watch, type Ref} from 'vue'
+import {onMounted, ref, watch, type Ref} from 'vue'
 import type {InteractableConfig, InteractableContext} from '../types.ts'
 import {
     INTERACTABLE_KINDS,
@@ -38,7 +38,7 @@ const travel = ref('0')
 const speed = ref('0')
 const health = ref('10')
 const switchMode = ref<'toggle' | 'momentary'>('toggle')
-const breakableMap = reactive<Record<BreakableSource, boolean>>({
+const breakableMap = ref<Record<BreakableSource, boolean>>({
     melee: false,
     ranged: false,
     roll: false,
@@ -68,7 +68,7 @@ const refreshValues = (): void => {
     if (c.kind === 'breakable') {
         health.value = String(c.health)
         for (const source of BREAKABLE_SOURCES) {
-            breakableMap[source] = c.breakableBy.includes(source)
+            breakableMap.value[source] = c.breakableBy.includes(source)
         }
     }
 }
@@ -97,7 +97,7 @@ const readConfigFromPanel = (): InteractableConfig => {
     }
     if (cfg.kind === 'breakable') {
         cfg.health = parseFloat(health.value) || cfg.health
-        const chosen = BREAKABLE_SOURCES.filter(source => breakableMap[source])
+        const chosen = BREAKABLE_SOURCES.filter(source => breakableMap.value[source])
         if (chosen.length > 0) cfg.breakableBy = [...chosen]
     }
     return cfg

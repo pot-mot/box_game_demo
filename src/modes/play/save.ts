@@ -1,8 +1,4 @@
-import type {InventorySaveData} from '../../inventory/types.ts'
+import type {ModeInfoJSON} from '../../save_load/types.ts'
 
 /** play 模式的持久化附加数据（存于 modeInfo.play） */
-export interface PlaySaveData {
-    inventory?: InventorySaveData
-    /** 已解锁的传送点键 */
-    knownTeleports?: string[]
-}
+export type PlaySaveData = Pick<NonNullable<ModeInfoJSON['play']>, 'inventory' | 'teleports'>

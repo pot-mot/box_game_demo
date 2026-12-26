@@ -1,6 +1,6 @@
 import type {ShowcaseModule} from '../module.ts'
 import {Vector3, type Object3D} from 'three'
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import {setupShowcaseStage} from '../scene.ts'
 import {setupClickFocus} from '../focus.ts'
 import {setupShowcasePlayer} from '../player.ts'
@@ -187,7 +187,7 @@ export const interactablesModule: ShowcaseModule = {
         let showcaseBag = createInventory(6, 4)
         const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INTERACTABLE_CAMERA_DISTANCE, items)
 
-        const rowsRef = shallowRef<readonly InteractableShowcaseRow[]>([])
+        const rowsRef = ref<readonly InteractableShowcaseRow[]>([])
         const statusKey = ref<StringLocaleKey>('showcase.interact.hint')
         const setStatus = (key: StringLocaleKey): void => { statusKey.value = key }
 

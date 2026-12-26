@@ -13,6 +13,15 @@ const makeValidSave = () => ({
 })
 
 describe('validateSaveData', () => {
+    it('箱庭旧导出的当次传送点覆盖旧缓存，重存只保留标准字段', () => {
+        const read = (play: unknown) => parseSaveData({entities: [], modeInfo: {play}}).data.modeInfo?.play
+        const restored = read({knownTeleports: ['gate'], teleports: ['old']})
+        expect(restored).toEqual({teleports: ['gate']})
+        expect(read(restored)).toEqual(restored)
+        expect(read({knownTeleports: [], teleports: ['old']})?.teleports).toEqual([])
+        expect(read({knownTeleports: 3, teleports: ['gate']})?.teleports).toEqual(['gate'])
+    })
+
     it('校验通过有效存档数据', () => {
         const data = makeValidSave()
         const result = validateSaveData(data)

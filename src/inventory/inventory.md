@@ -19,6 +19,7 @@
   - 左侧角色与装备槽、右侧物品栏。单击打开共享详情窗 `ItemDetail.vue`（拖动或旋转不打开）；网格物品可在详情中顺时针旋转 90°（经 `moveStack` 校验，重叠/越界保留原位并提示，已装备物品无此按钮）。
   - 人形武器按可用槽位提供主/副手操作与换手（目标槽预检失败时禁用）；其他装备按适用槽位快捷装备。
   - `chest` 交互物持有独立 6×4 `container`。开箱收起普通背包，打开双栏容器面板（`container_ui/panel.ts`，左栏玩家背包、右栏箱子，独立滚动，换箱取消拖拽），详情覆盖来源栏；内容随 `InteractableSaveEntry.container` 持久化。
+  - 容器面板通过 `getChest` 读取当前背包原引用，沿用 `version` 通知网格刷新，关闭即释放引用。拖拽按背包身份区分移动与转移，预览复用开始拖拽时查到的只读物品定义。
 - **缩略图与装备预览**：`inventory_ui/item_view.ts` 共用单个惰性离屏 WebGL 渲染器绘制 `ItemSilhouette` 三维缩略图（格子/拖拽/装备槽为静态剪影，仅详情顶部悬停时由主循环旋转，移出复位并释放模型，最后组件卸载时释放渲染器）。`equipment_ui/preview.ts` 持有独立惰性 `WebGLRenderer`，首次打开及切体形缩放为 1（滚轮限制 `0.5–1.5`），`layout.ts` 按初始投影固定左右槽位，旋转/缩放仅更新挂点引线。
 - **存档与兼容**：类型 `InventorySaveData` 存于 `modeInfo.play.inventory`，掉落物为 `SavableItem`（当前 `SAVE_FORMAT_VERSION = 24`，见 `src/save_load/types.ts`）。`validation.ts` 对 `inventory` 与各字段安全 `.catch` 回退；读档时背包、箱子与掉落物均按当前目录 `savedStackCount` 截断单堆数量（超出部分舍弃，不拆新实例）。
 

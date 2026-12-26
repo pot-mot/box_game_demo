@@ -56,7 +56,7 @@ export const setupHakoniwa = (
     requestTeleport?: (point: {x: number; y: number; z: number}) => void,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
-    const knownTeleports = new Set<string>(saved?.knownTeleports ?? [])
+    const knownTeleports = new Set<string>(saved?.teleports ?? [])
 
     const playerForm = (): ReturnType<typeof bodyFormOf> | undefined => {
         const player = characterSystem.getPlayerCharacter()
@@ -218,7 +218,7 @@ export const setupHakoniwa = (
 
     const getSaveData = (): PlaySaveData => ({
         inventory: inventoryToSave(inventory),
-        knownTeleports: [...knownTeleports],
+        teleports: [...knownTeleports],
     })
 
     const hasKey = (keyDefId: string): boolean => hasItem(inventory, keyDefId, 1)

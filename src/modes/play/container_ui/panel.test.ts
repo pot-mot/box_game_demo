@@ -1,8 +1,41 @@
-import {nextTick} from 'vue'
+import {nextTick, ref} from 'vue'
 import {expect, it, vi} from 'vitest'
 import {CONTAINER_DETAIL_DELAY_MS} from '../inventory_ui/constants.ts'
 import {addItem, createInventory} from '../../../inventory/index.ts'
 import {createContainerPanel} from './panel.ts'
+
+it('容器保留共享背包，切换箱子时取消旧拖拽并刷新当前物品', async () => {
+    const player = createInventory()
+    const first = createInventory()
+    const second = ref(createInventory())
+    addItem(first, 'key_rusted', 1)
+    const panel = createContainerPanel({getPlayerInventory: () => player})
+    const right = () => document.querySelector<HTMLElement>('[data-side="chest"] [data-instance-id]')
+    try {
+        panel.open(first)
+        await nextTick()
+        right()!.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))
+        await nextTick()
+        expect(document.querySelector('.container-panel__ghost')?.getAttribute('data-item')).toBe('key_rusted')
+        panel.open(second.value)
+        await nextTick()
+        expect(document.querySelector('.container-panel__ghost')).toBeNull()
+        expect(right()).toBeNull()
+        addItem(second.value, 'material_stone', 4)
+        panel.refresh()
+        await nextTick()
+        right()!.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))
+        await nextTick()
+        expect(second.value.stacks).toHaveLength(0)
+        expect(first.stacks[0].defId).toBe('key_rusted')
+        expect(player.stacks[0]).toMatchObject({defId: 'material_stone', count: 4})
+        panel.close()
+        await nextTick()
+        expect(right()).toBeNull()
+    } finally {
+        panel.destroy()
+    }
+})
 
 it('双击与跨栏拖拽都能补满无空格的同类堆，余数留在原栏', async () => {
     const player = createInventory(1, 1)

@@ -1,7 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {WebGLRenderer, type Camera, type Scene} from 'three'
-import {nextTick, shallowRef} from 'vue'
+import {nextTick, ref} from 'vue'
 import {mountVue} from '../../../ui/mount.ts'
 import type {ElementRowSnapshot} from '../../../ui/ElementListPanel.vue'
 import AiTerrainHud from './AiTerrainHud.vue'
@@ -57,10 +57,10 @@ it('装备和肢体分别随机，抽出的内容均属于人形槽位', () => {
 })
 
 it('展示面板可折叠和选择实体，详情只读，重开时提交有效配置', async () => {
-    const rows = shallowRef<readonly ElementRowSnapshot[]>([{
+    const rows = ref<readonly ElementRowSnapshot[]>([{
         key: 'character-8', id: 8, type: 'character', badgeLabel: 'F1', badgeColor: 'red', rowText: '#8', selected: false,
     }])
-    const details = shallowRef<CharacterDetailsSnapshot>()
+    const details = ref<CharacterDetailsSnapshot>()
     const onReset = vi.fn()
     const onSelect = vi.fn()
     const {host, unmount} = mountVue(AiTerrainHud, {

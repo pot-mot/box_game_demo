@@ -15,7 +15,7 @@
   - 局部类叠加通用类（如 `class="dc-panel sch-panel"`），`<style scoped>` 只写差异，不重复抄写背景/边框。
 - **内联样式边界**：内联 `:style` 仅用于真正随运行时数据变化的动态绑定（如进度条宽度、坐标定位、动态颜色）；静态布局/主题样式一律写进 `<style scoped>` 或 `.dc-*` 类。
 - **半透明浮层**：用 `color-mix()` 或由令牌底色派生的 `rgba`，并注释说明来源。
-- **选择器和性能**：选择器保持 1–2 层扁平；高频刷新面板/列表使用不可变快照 + `shallowRef` 变更比对；过渡只作用于 `background / color / border-color / box-shadow / opacity`。
+- **选择器和性能** 选择器保持 1–2 层扁平，过渡只作用于 `background / color / border-color / box-shadow / opacity`。高频面板和列表的状态更新遵循 [UI 模块约定](../../src/ui/ui.md)。
 - **DOM 契约**：修改存量 UI 必须保留既有 `id`（如 `#execute-panel`、`#character-panel`、`#settings-btn`、`#bone-timeline`）、语义类名（`.bp-*`、`.sch-*`、`.lock-point-*`、`[data-id]` 等）、`data-*` 属性与 i18n 文案。
 - **滚动条与图标**：全局滚动条仅在 `theme.css` 定义，滚动容器统一用 `.dc-scroll`（`scrollbar-gutter: stable`）；图标统一用 `src/ui/icons/Icon.vue`（定义于 `sprite.ts`）。
 

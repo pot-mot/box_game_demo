@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 时间轴通过 `ref` 向轨道列表发布行快照。动画记录和关键帧选择仍由编辑器持有，列表只通过回调发起编辑。
+
 - **轨道编排**：唯一模式为轨道编辑（`#bone-timeline`），每体形持有独立 `AnimationStore`（`form_store.ts`），切换互不覆盖；撤销快照含 `formId`。内置动作库由各体形 `BodyForm.animation.previewClip` 采样生产进度组合树烘焙，载入时深拷贝为可编辑副本。动画列表仅支持新建、改名、载入内置动作，无删除动画入口。
 - **体形与武器**：`form_catalog.ts` 的 `BONE_EDIT_FORM_PROFILES` 覆盖全部 `BODY_FORM_IDS`。切换体形聚焦对应骨架实体（不存在则经 `SkeletonPresetSource` 新建）并重置播放头与选择，非聚焦骨架隐藏且不参与拾取。武器下拉按体形重建，切换自动同步默认武器；惯用手控件仅 `humanoid` 可见。
 - **外观驱动**：每帧骨架 FK 后调用 `SkeletonAppearance.update`，使翅膜等骨骼驱动部件随关节拉伸。

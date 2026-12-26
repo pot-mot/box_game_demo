@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, type Ref, type ShallowRef} from 'vue'
+import {computed, type Ref} from 'vue'
 import type {PlayerHUDData} from './player_hud.ts'
 import {useI18n} from '../../i18n/vue.ts'
 
@@ -13,7 +13,7 @@ const FILL_INFO = 'var(--dc-info)'
 const props = defineProps<{
     readonly bottomRight?: boolean
     readonly visible: Ref<boolean>
-    readonly data: ShallowRef<PlayerHUDData>
+    readonly data: Ref<PlayerHUDData>
 }>()
 
 const {t} = useI18n()

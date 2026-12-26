@@ -1,6 +1,6 @@
 import type {UnequipResult} from '../../../inventory/inventory.ts'
 import type {SlotAnchors} from '../equipment_ui/layout.ts'
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import type {EquipSlot, InventoryState, Placement} from '../../../inventory/types.ts'
 import type {EquipSlotDef} from '../../../character/equipment/types.ts'
 import {mountVue} from '../../../ui/mount.ts'
@@ -34,8 +34,8 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
     const visible = ref(false)
     const version = ref(0)
 
-    const anchors = shallowRef<SlotAnchors>(new Map())
-    const layoutAnchors = shallowRef<SlotAnchors>(new Map())
+    const anchors = ref<SlotAnchors>(new Map())
+    const layoutAnchors = ref<SlotAnchors>(new Map())
 
     const setVisible = (v: boolean): void => {
         visible.value = v

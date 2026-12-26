@@ -1,4 +1,4 @@
-import {shallowRef} from 'vue'
+import {ref} from 'vue'
 import type {BoneJointTrack, BoneSegmentTrack} from '../../skeleton/anim/types.ts'
 import type {TransitionSpec} from '../../skeleton/transition.ts'
 import type {SkeletonEntitiesContext} from '../../entity/skeleton/world.ts'
@@ -54,7 +54,7 @@ export const setupTrackView = (host: TrackViewHost): TrackView => {
     canvas.tabIndex = 0
     canvasWrap.appendChild(canvas)
 
-    const rowsRef = shallowRef<readonly TrackRowItem[]>([])
+    const rowsRef = ref<readonly TrackRowItem[]>([])
 
     const buildTracks = (): readonly TimelineCanvasTrack[] => {
         const clip = store.current

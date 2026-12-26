@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type {ShallowRef} from 'vue'
+import type {Ref} from 'vue'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
 import {TRACK_ROW_HEIGHT} from './constants.ts'
@@ -20,7 +20,7 @@ const INTERP_OPTIONS: ReadonlyArray<readonly [string, StringLocaleKey]> = [
 ]
 
 const props = defineProps<{
-    readonly rows: ShallowRef<readonly TrackRowItem[]>
+    readonly rows: Ref<readonly TrackRowItem[]>
     readonly onInterpChange: (kind: 'joint' | 'bone', targetId: string, value: string) => void
 }>()
 

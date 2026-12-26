@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {reactive, ref} from 'vue'
+import {ref} from 'vue'
 import {CHARACTER_DEBUG_VIEWS, type CharacterDebugView} from '../character/debug_views.ts'
 import type {StringLocaleKey} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
@@ -26,7 +26,7 @@ const {t} = useI18n()
 const focusedOnly = ref(false)
 const expanded = ref(true)
 
-const checkedMap = reactive<Record<CharacterDebugView, boolean>>({
+const checkedMap = ref<Record<CharacterDebugView, boolean>>({
     collision: false,
     attack: false,
     hurt: false,
@@ -40,7 +40,7 @@ for (const view of CHARACTER_DEBUG_VIEWS) {
 
 const onToggle = (view: CharacterDebugView, e: Event): void => {
     const input = e.target as HTMLInputElement
-    checkedMap[view] = input.checked
+    checkedMap.value[view] = input.checked
     props.source.setDebugVisible(view, input.checked)
 }
 

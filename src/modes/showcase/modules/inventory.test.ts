@@ -1,8 +1,39 @@
-import {expect, it} from 'vitest'
+import {expect, it, vi} from 'vitest'
+import {nextTick, ref} from 'vue'
+import {mountVue} from '../../../ui/mount.ts'
+import InventoryHud from './InventoryHud.vue'
 import {BODY_FORMS} from '../../../entity/character/body_form/index.ts'
 import {addItem, createInventory, findItemDef, moveStack} from '../../../inventory/index.ts'
 import {SCATTER_COUNT} from '../constants.ts'
 import {scatterItems, createShowcaseInventory, resizeShowcaseChest, visibleSlots} from './inventory.ts'
+
+it('背包展示的尺寸草稿只在应用时提交，再次编辑不会污染已应用设置', async () => {
+    const settings = {width: 8, height: 6, chestWidth: 6, chestHeight: 4, hideLimbs: false}
+    const onApply = vi.fn()
+    const {host, unmount} = mountVue(InventoryHud, {
+        forms: [], formId: ref('humanoid'), settings, onApply,
+        moduleKey: ref('character.idle'), statusKey: ref('showcase.inventory.hint'),
+        onToggleInventory: vi.fn(), onScatter: vi.fn(), onRefreshItems: vi.fn(), onChangeForm: vi.fn(),
+    })
+    const editWidth = async (width: number) => {
+        host.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click()
+        await nextTick()
+        const input = host.querySelector<HTMLInputElement>('input[type="number"]')!
+        input.value = String(width)
+        input.dispatchEvent(new Event('input'))
+    }
+    try {
+        await editWidth(9)
+        expect(settings.width).toBe(8)
+        expect(onApply).not.toHaveBeenCalled()
+        host.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable: true}))
+        await nextTick()
+        await editWidth(10)
+        expect(onApply).toHaveBeenCalledExactlyOnceWith({...settings, width: 9})
+    } finally {
+        unmount()
+    }
+})
 
 it('散落物分布在玩家前方，遵守体形、肢体开关及单堆数量限制', () => {
     for (const form of Object.values(BODY_FORMS)) {

@@ -1,5 +1,5 @@
 import {ITEM_DRAG_THRESHOLD} from './constants.ts'
-import {onBeforeUnmount, shallowRef, watch, type Ref} from 'vue'
+import {onBeforeUnmount, ref, watch, type Ref} from 'vue'
 import {buildOccupancy, canPlace, findPlacement, shapeInfo} from '../../../inventory/grid.ts'
 import {findStack, mergeTargetAt} from '../../../inventory/inventory.ts'
 import {findItemDef, type ItemDef} from '../../../inventory/items.ts'
@@ -23,7 +23,7 @@ interface DragGhost {
 
 /** 背包和双栏容器共用抓取点、旋转、吸附及合法性判断。 */
 export const useGridDrag = (visible: Ref<boolean>) => {
-    const dragGhost = shallowRef<DragGhost>()
+    const dragGhost = ref<DragGhost>()
     let events: AbortController | undefined
     const endDrag = (): void => {
         events?.abort()

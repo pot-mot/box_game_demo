@@ -512,8 +512,11 @@ const ModeInfo = z.object({
         inventory: InventorySaveSchema,
         /* 已解锁传送点键 */
         teleports: z.array(z.string()).optional().catch(undefined),
+        knownTeleports: z.array(z.string()).optional().catch(undefined),
         simulation: simulationSaveSchema.optional().catch(undefined),
-    }).optional(),
+    }).transform(({knownTeleports, ...play}) =>
+        // 旧版导出在缓存上叠加当次解锁列表，两键并存时采用当次值。
+        knownTeleports === undefined ? play : {...play, teleports: knownTeleports}).optional(),
     boneEdit: z.object({
         cameraInfo: CameraInfo.optional(),
     }).optional(),

@@ -1,5 +1,5 @@
 import {Vector3, type Object3D} from 'three'
-import {shallowRef} from 'vue'
+import {ref} from 'vue'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {armorPieceDisplayName, findArmorPreset, findLimbPreset} from '../../../character/armor/catalog.ts'
 import {weaponDisplayName} from '../../../character/weapon/catalog.ts'
@@ -121,8 +121,8 @@ export const aiTerrainModule: ShowcaseModule = {
         sceneCtx.orbit.target.set(0, AI_CAMERA_TARGET_Y, 0)
         sceneCtx.orbit.setDistance(AI_CAMERA_DISTANCE)
 
-        const rows = shallowRef<readonly ElementRowSnapshot[]>([])
-        const details = shallowRef<CharacterDetailsSnapshot>()
+        const rows = ref<readonly ElementRowSnapshot[]>([])
+        const details = ref<CharacterDetailsSnapshot>()
         let focusedCharacter: CharacterEntity | undefined
         const focusPoint = new Vector3()
         const marker = new Vector3()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type {ShallowRef} from 'vue'
+import type {Ref} from 'vue'
 import type {EntityType} from '../entity/constants.ts'
 import DebugViewPanel, {type DebugViewSource} from './DebugViewPanel.vue'
 import ElementListPanel, {type ElementRowSnapshot} from './ElementListPanel.vue'
@@ -8,7 +8,7 @@ const props = defineProps<{
     readonly top?: number
     readonly label?: string
     readonly debug?: DebugViewSource
-    readonly rows: ShallowRef<readonly ElementRowSnapshot[]>
+    readonly rows: Ref<readonly ElementRowSnapshot[]>
     readonly onSelect: (type: EntityType, id: number) => void
     readonly onDelete?: (type: EntityType, id: number) => void
     readonly onHover?: (type: EntityType | undefined, id: number | undefined) => void

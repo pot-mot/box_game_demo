@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {reactive, ref, type Ref} from 'vue'
+import {ref, type Ref} from 'vue'
 import type {ShowcaseInventorySettings} from './inventory.ts'
 import {SHOWCASE_GRID_MIN, SHOWCASE_GRID_MAX_WIDTH, SHOWCASE_GRID_MAX_HEIGHT} from '../constants.ts'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
@@ -21,7 +21,7 @@ const props = defineProps<{
 const {t} = useI18n()
 
 const configuring = ref(false)
-const draft = reactive({...props.settings})
+const draft = ref({...props.settings})
 const toggleSettings = () => { configuring.value = !configuring.value }
 const dimensions = [
     {key: 'showcase.inventory.bag_size', width: 'width', height: 'height'},
@@ -33,7 +33,7 @@ const dimensions = [
 }[]
 
 const apply = () => {
-    props.onApply({...draft})
+    props.onApply({...draft.value})
     configuring.value = false
 }
 

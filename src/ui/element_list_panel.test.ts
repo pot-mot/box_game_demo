@@ -1,6 +1,7 @@
 import {describe, it, expect, beforeEach} from 'vitest'
-import {nextTick} from 'vue'
-import {setupElementListPanel} from './element_list_panel.ts'
+import {nextTick, ref} from 'vue'
+import {refreshElementRows, setupElementListPanel} from './element_list_panel.ts'
+import type {ElementRowSnapshot} from './ElementListPanel.vue'
 import {createInputRegistry} from '../input/registry.ts'
 import {createEmitter, type SourceEmitter} from '../entity/common/types/event_emitter.ts'
 import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
@@ -54,6 +55,21 @@ const pressDelete = (): void => {
 }
 
 describe('编辑模式实体列表', () => {
+    it('重复刷新复用未变化的列表，业务侧变更选择时整体替换展示快照', () => {
+        const {source} = createFakeSource('box')
+        setPanelInfo(source, 1, 'box')
+        const rows = ref<readonly ElementRowSnapshot[]>([])
+        refreshElementRows(rows, [source])
+        const first = rows.value
+        refreshElementRows(rows, [source])
+        expect(rows.value).toBe(first)
+        source.select(1)
+        refreshElementRows(rows, [source])
+        expect(rows.value).not.toBe(first)
+        expect(first[0].selected).toBe(false)
+        expect(rows.value[0].selected).toBe(true)
+    })
+
     beforeEach(() => {
         document.body.innerHTML = ''
         localStorage.clear()

@@ -1,4 +1,4 @@
-import {reactive} from 'vue'
+import {ref} from 'vue'
 import type {PanelContext} from '../../common/ui/index.ts'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
 import {SLOPE_BLOCK_MAX_SIZE} from '../constants.ts'
@@ -8,13 +8,13 @@ import SlopeBlockPanel from './SlopeBlockPanel.vue'
 
 export const createSlopeBlockPanel = (ctx: Omit<SlopeBlockContext, 'panel'>): PanelContext => {
     let handle: VueMountHandle | undefined
-    const form = reactive({...DEFAULT_SLOPE_BLOCK_CONFIG, x: 0, y: 0, z: 0, yaw: 0})
+    const form = ref({...DEFAULT_SLOPE_BLOCK_CONFIG, x: 0, y: 0, z: 0, yaw: 0})
     const refresh = (): void => {
         if (handle === undefined || handle.host.contains(document.activeElement)) return
         const entity = ctx.getById(ctx.getSelectedId() ?? -1)
         if (entity === undefined) return
         const {position, rotation} = entity.mesh
-        Object.assign(form, entity.config, {
+        Object.assign(form.value, entity.config, {
             x: Number(position.x.toFixed(2)),
             y: Number(position.y.toFixed(2)),
             z: Number(position.z.toFixed(2)),
@@ -24,8 +24,8 @@ export const createSlopeBlockPanel = (ctx: Omit<SlopeBlockContext, 'panel'>): Pa
     const onApply = (): void => {
         const id = ctx.getSelectedId()
         if (id === undefined) return
-        const {x, y, z, yaw, axis, material} = form
-        const size = Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(form.size) || DEFAULT_SLOPE_BLOCK_CONFIG.size))
+        const {x, y, z, yaw, axis, material} = form.value
+        const size = Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(form.value.size) || DEFAULT_SLOPE_BLOCK_CONFIG.size))
         ctx.updateConfig(id, {size, axis, material})
         if ([x, y, z].every(Number.isFinite)) {
             ctx.setTransform(id, {x, y, z}, {x: 0, y: Number.isFinite(yaw) ? yaw : 0, z: 0})
@@ -38,7 +38,7 @@ export const createSlopeBlockPanel = (ctx: Omit<SlopeBlockContext, 'panel'>): Pa
     return {
         render: container => {
             handle?.unmount()
-            handle = mountVue(SlopeBlockPanel, {form, onApply, onDelete}, container)
+            handle = mountVue(SlopeBlockPanel, {form: form.value, onApply, onDelete}, container)
             refresh()
         },
         destroy: () => {

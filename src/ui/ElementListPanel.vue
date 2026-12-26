@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, type ShallowRef} from 'vue'
+import {computed, ref, type Ref} from 'vue'
 import type {EntityType} from '../entity/constants.ts'
 import type {StringLocaleKey} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
@@ -49,7 +49,7 @@ export interface ElementRowSnapshot {
 }
 
 const props = defineProps<{
-    readonly rows: ShallowRef<readonly ElementRowSnapshot[]>
+    readonly rows: Ref<readonly ElementRowSnapshot[]>
     readonly onSelect: (type: EntityType, id: number) => void
     readonly onDelete?: (type: EntityType, id: number) => void
     readonly onHover?: (type: EntityType | undefined, id: number | undefined) => void

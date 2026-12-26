@@ -42,6 +42,9 @@
 
 ## 陷阱
 
+- **启动页存档保持普通对象** 文件导入和本地缓存解析后，只有显示状态需要响应式更新。不要将存档放进 Vue 深响应式容器。区域配置和箱庭蓝图恢复时使用 `structuredClone`，嵌套代理会导致加载失败。
+- **已解锁传送点** 统一读写 `modeInfo.play.teleports`。旧导出的 `knownTeleports` 是当次状态，校验通过时优先于缓存中的旧列表。
+
 - **建筑与集合校验不得抛错**：建筑存档使用显式 `palette` + 每 chunk RLE(Base64)，`worlds` / `chunks` / `palette` 非法输入一律 `.catch([])` 回退，未知材质 id 解码为空。
 - **交互物 `breakableBy` 默认保底**：缺失/非法回退 `['melee', 'roll']`，避免对象永久无敌；`channel` 与 `name` 允许空串。
 - **箱庭归属与读档不重生**：`owner` 必须在各 zod schema 显式声明（否则会被剥离），非法 `owner` 仅丢弃归属、保留实体；归属索引键为 `{type, runtimeId}`，建筑世界用运行时 world id。读档时 `diorama.add(..., materialize=false)` 只恢复蓝图与根变换，子实体以显式条目恢复。

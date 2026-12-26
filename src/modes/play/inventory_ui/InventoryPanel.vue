@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch, type ShallowRef, type Ref} from 'vue'
+import {computed, ref, watch, type Ref} from 'vue'
 import type {EquipSlot, Placement} from '../../../inventory/types.ts'
 import {layoutSlots, type SlotAnchors} from '../equipment_ui/layout.ts'
 import {PREVIEW_WIDTH, PREVIEW_HEIGHT, SLOT_WIDTH} from '../equipment_ui/constants.ts'
@@ -19,8 +19,8 @@ const props = defineProps<{
     readonly visible: Ref<boolean>
     readonly version: Ref<number>
     readonly onRequestClose: () => void
-    readonly anchors: ShallowRef<SlotAnchors>
-    readonly layoutAnchors: ShallowRef<SlotAnchors>
+    readonly anchors: Ref<SlotAnchors>
+    readonly layoutAnchors: Ref<SlotAnchors>
 }>()
 
 const {locale, t} = useI18n()

@@ -1,4 +1,4 @@
-import {shallowRef} from 'vue'
+import {ref} from 'vue'
 import {type PerspectiveCamera} from 'three'
 import {translate} from '../i18n/index.ts'
 import {mountVue} from './mount.ts'
@@ -7,7 +7,7 @@ import CameraInfo, {type CameraInfoSnapshot} from './CameraInfo.vue'
 const toDeg = (v: number): string => (v * 180 / Math.PI).toFixed(1)
 
 export const setupCameraInfo = (camera: PerspectiveCamera): (() => void) => {
-    const info = shallowRef<CameraInfoSnapshot>({pos: '', rot: '', zoom: ''})
+    const info = ref<CameraInfoSnapshot>({pos: '', rot: '', zoom: ''})
     mountVue(CameraInfo, {info})
 
     return () => {

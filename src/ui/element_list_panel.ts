@@ -1,4 +1,4 @@
-import {shallowRef, type ShallowRef} from 'vue'
+import {ref, type Ref} from 'vue'
 import type {OwnershipStore} from '../types/ownership_store.ts'
 import type {EntityInfoSource, EntityPanelInfo} from '../entity/common/types/entity_info.ts'
 import type {EntityType} from '../entity/constants.ts'
@@ -38,7 +38,7 @@ const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRow
 
 /** 编辑与展示共用列表快照，从系统选择状态同步高亮。 */
 export const refreshElementRows = (
-    rows: ShallowRef<readonly ElementRowSnapshot[]>,
+    rows: Ref<readonly ElementRowSnapshot[]>,
     sources: readonly Pick<EntityInfoSource, 'getSelectedId' | 'panelInfo'>[],
     options: Pick<ElementListPanelOptions, 'ownership' | 'dioramaIdToEntityId'> = {},
 ): void => {
@@ -76,7 +76,7 @@ export const setupElementListPanel = (
         })
     }
 
-    const rows = shallowRef<readonly ElementRowSnapshot[]>([])
+    const rows = ref<readonly ElementRowSnapshot[]>([])
     let hoveredId: number | undefined
     let hoveredType: EntityType | undefined
 

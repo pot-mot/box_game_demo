@@ -1,4 +1,4 @@
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import type {InteractionTarget} from '../../../character/interaction/types.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
 import {keyComboToDisplay} from '../../../input/display.ts'
@@ -8,7 +8,7 @@ import InteractionPromptView from './InteractionPrompt.vue'
 
 /** 目标位置每帧变化，只有列表、选中项、键位或语言改变时更新界面。 */
 export const createInteractionPrompt = () => {
-    const rows = shallowRef<readonly {key: string; text: string}[]>([])
+    const rows = ref<readonly {key: string; text: string}[]>([])
     const active = ref<string>()
     const hint = ref('')
     const actionKey = ref('')

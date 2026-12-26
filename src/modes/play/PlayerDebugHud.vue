@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type {Ref, ShallowRef} from 'vue'
+import type {Ref} from 'vue'
 import type {PlayerDebugHUDData, TimerCellData} from './player_debug_hud.ts'
 import {useI18n} from '../../i18n/vue.ts'
 
 const props = defineProps<{
     readonly visible: Ref<boolean>
-    readonly data: ShallowRef<PlayerDebugHUDData | undefined>
+    readonly data: Ref<PlayerDebugHUDData | undefined>
 }>()
 
 const {t} = useI18n()

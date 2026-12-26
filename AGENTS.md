@@ -105,6 +105,12 @@
 10. **state 单一真源** — `character/state` 声明基础接口，每个 `body_form/<form>/state` 实现具体 state。state 是角色**唯一权威数据存储**：属性、装备、全部计时器、状态机信息、物理量、AI、交互、环境、动画参数与动画当前信息都只存于 state。Rapier / Three 等引擎句柄放在 `CharacterRuntime`，不得进入 state。`CharacterEntity` 只保留 state、引擎句柄与状态机逻辑对象，不得再暴露游戏数据访问器；一律 `entity.state.*`。详见 [`docs/design/character_state.md`](docs/design/character_state.md)。
 11. **动画组合 + 进度控制** — 所有体形、所有骨骼动画统一为动画组合树；子组合权重只在引用边，边可带每关节权重；normal 贡献按有效权重归一化加权平均，additive 在归一化后叠加；叶子可为烘焙 clip。组合**不得**持有时间/时长/倍速，只用 progress；绝对时间与倍速只由动作/运行时在根驱动。动作模组必须覆盖其声明要控制的全部 joints 且节点内权重 1；与移动/跳跃共存由父组合按关节分配权重。持握是跨状态常驻组合。详见 [`docs/design/animation_composition.md`](docs/design/animation_composition.md)。
 
+### Vue 响应式边界
+
+1. **普通变量优先**。无需驱动 UI 更新的数据禁止响应式化，包括仅用于暂存、计算、缓存或向业务层转交的数据。
+2. **UI 状态统一使用 `ref`**。需要驱动界面更新的可变状态统一用 `ref` 整体管理，派生值可用 `computed`。保留合理的共享关系、对象身份和更新粒度。
+3. **允许 UI 与业务层共享数据**。UI 可以直接读取业务对象，也可以向业务方法传递响应式对象。业务层保持框架无关，不依赖 Vue 管理状态。仅在导出、持久化、深拷贝、Worker 传输等边界按目标接口要求处理数据，禁止为形式统一而复制对象。见 [UI 模块](src/ui/ui.md)。
+
 ## 高危红线（跨模块，必须遵守）
 
 这些规则漏了会引发跨模块、难定位的故障，故始终在场；细节见对应模块文档。
@@ -119,7 +125,7 @@
 - **AI 与玩家视线** — AI 发现目标与玩家索敌均使用球形距离并检查遮挡。AI 发现目标排除以角色背向为轴、开口 90° 的圆锥盲区，保持目标与全向重选跳过朝向限制；失视调查只使用 `CharacterState.ai` 中最后可见位置快照（运行期不入档）。远程弹丸在 release 阶段再次检查实际发射起点到目标中心的遮挡。玩家索敌使用沿相机三维朝向（含俯仰）、开口 120° 的圆锥，逐个过滤锁定点遮挡并复用角色系统 Rapier 查询。
 - **攻击模组由武器槽决定** — Ctrl 切换的可用模组来自角色全部武器槽当前装备（含天然默认）；禁止按体形硬编码模组列表。人形 `holdMode` 只是模组的人形握持语义，不是跨体形选择器。
 - **攻击箱 / 检测箱数组** — 武器攻击箱与 AI 检测箱均为数组，每项显式绑定 `jointId` + 局部坐标 + 旋转；`AttackSegment.hitMountJointIds` 仅作关节子集过滤。天然武器攻击箱写在武器数据中，禁止写入体型基础模型或受击块。
-- **存档兼容** — 改存档结构必须同步 `save_load/types.ts` / `validation.ts` / `serialize.ts`，可选字段旧档缺失一律安全回退默认、未知 id 安全丢弃，不得抛错。见 [`src/save_load/save_load.md`](src/save_load/save_load.md)。
+- **存档兼容** — 启动页向模式传递普通存档对象，避免 Vue 深层代理进入实体恢复流程。改存档结构必须同步 `save_load/types.ts` / `validation.ts` / `serialize.ts`，可选字段旧档缺失一律安全回退默认、未知 id 安全丢弃，不得抛错。见 [`src/save_load/save_load.md`](src/save_load/save_load.md)。
 - **箱庭只经公开端口** — 组合层不得直接操作其它实体内部：生成 / 删除 / 变换子实体一律经实体公开上下文；建筑世界归属按运行时 world id 记录。读档时箱庭只恢复蓝图与根变换（`materialize=false`），子实体以显式存档为准，禁止自动重生。见 [`src/composition/diorama/diorama.md`](src/composition/diorama/diorama.md)。
 - **state 唯一权威** — 角色游戏数据只能存在 `CharacterState`；禁止在 `CharacterEntity`、动画、骨骼、战斗、AI 中另存副本。引擎句柄只在 `CharacterRuntime`。动画系统只写 `state.animation.current`，不得回写参数。见 [`docs/design/character_state.md`](docs/design/character_state.md)。
 - **动画组合禁止时间与整身变体** — 动画组合只能使用 progress，禁止出现时间/时长/倍速；禁止整身离散变体烘焙（falling 档、盾臂、武器类、持握模式、支撑手合并）与播放倍速步态。所有体形共用组合树，动作按关节权重与移动/跳跃共存。见 [`docs/design/animation_composition.md`](docs/design/animation_composition.md)。

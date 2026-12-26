@@ -26,6 +26,8 @@
 
 ## 陷阱
 
+- 背包展示的尺寸和隐藏肢体开关使用独立草稿。点击应用后才提交本次设置，后续编辑不能提前改变已应用的尺寸。
+
 - 自建 `SharedWorld` 的子模块一律经 `physics/fixed_step.ts` 的 `createFixedStepStepper` 步进（内聚 `clearAllForces`），严禁手写 `world.step` / `eventBus.drain` 循环。
 - 勿绕过运行器手动 `syncPositions()`：须按 `syncTrueTransforms → fixedUpdate → captureRenderState → syncPositions(alpha)` 顺序，漏掉 `captureRenderState` 会导致模型停在原地而物理 / 骨骼继续运动。
 - `actions` 切换 Tab 时必须清空旧 Tab 在飞弹丸，防止视觉残留。

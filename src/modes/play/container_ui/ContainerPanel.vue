@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, watch, type Ref, type ShallowRef} from 'vue'
+import {computed, onBeforeUnmount, ref, watch, type Ref} from 'vue'
 import type {InventoryState, Placement} from '../../../inventory/types.ts'
 import GridPiece from '../inventory_ui/GridPiece.vue'
 import {useGridDrag} from '../inventory_ui/drag.ts'
@@ -16,7 +16,7 @@ type PaneSide = typeof sides[number]
 const props = defineProps<{
     readonly cb: ContainerPanelCallbacks
     readonly visible: Ref<boolean>
-    readonly chest: ShallowRef<InventoryState | undefined>
+    readonly getChest: () => InventoryState | undefined
     readonly titleId: Ref<number | undefined>
     readonly version: Ref<number>
     readonly onRequestClose: () => void
@@ -38,7 +38,7 @@ const clearSelection = (): void => {
     full.value = false
 }
 onBeforeUnmount(clearSelection)
-watch([props.visible, props.chest, props.version], clearSelection)
+watch([props.visible, props.version], clearSelection)
 watch(quantity, () => { full.value = false })
 
 const titleText = computed(() =>
@@ -47,8 +47,12 @@ const titleText = computed(() =>
         : t({key: 'play.container.named', args: [String(props.titleId.value)]}),
 )
 
+const chest = computed(() => {
+    void props.version.value
+    return props.visible.value ? props.getChest() : undefined
+})
 const invOf = (side: PaneSide): InventoryState | undefined =>
-    side === 'player' ? props.cb.getPlayerInventory() : props.chest.value
+    side === 'player' ? props.cb.getPlayerInventory() : chest.value
 
 const selectedStack = computed(() => {
     const choice = selected.value
@@ -95,17 +99,17 @@ const moveSelected = (): void => {
 }
 
 const {dragGhost, startDrag: drag, endDrag} = useGridDrag(props.visible)
-watch(props.chest, endDrag)
+watch(chest, endDrag)
 const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void => {
     ev.stopPropagation()
     if (ev.button !== 0) return
     clearSelection()
     const player = {inventory: props.cb.getPlayerInventory(), host: grids.player}
-    const chest = {inventory: props.chest.value, host: grids.chest}
-    const source = from === 'player' ? player : chest
+    const container = {inventory: chest.value, host: grids.chest}
+    const source = from === 'player' ? player : container
     const src = source.inventory
     if (!src) return
-    drag(ev, instanceId, source, [player, chest], (target, placement) => {
+    drag(ev, instanceId, source, [player, container], (target, placement) => {
         const changed = target === src
             ? moveStack(src, instanceId, placement)
             : transferStack(src, target, instanceId, placement)
@@ -135,8 +139,8 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
                 <div class="container-panel__viewport dc-scroll">
                     <div :ref="el => setGrid(side, el)" class="container-panel__grid-wrap">
                         <InventoryGrid
-                            v-if="props.chest.value"
-                            :inventory="side === 'player' ? props.cb.getPlayerInventory() : props.chest.value"
+                            v-if="chest"
+                            :inventory="side === 'player' ? props.cb.getPlayerInventory() : chest"
                             :version="props.version.value"
                             :selected-id="selected?.side === side ? selected.id : undefined"
                             :on-item-pointer-down="(ev, id) => startDrag(ev, id, side)"

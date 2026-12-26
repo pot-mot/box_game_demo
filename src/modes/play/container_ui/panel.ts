@@ -1,4 +1,4 @@
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import type {InventoryState} from '../../../inventory/types.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import ContainerPanelView from './ContainerPanel.vue'
@@ -24,18 +24,20 @@ export interface ContainerPanel {
  */
 export const createContainerPanel = (cb: ContainerPanelCallbacks): ContainerPanel => {
     const visible = ref(false)
-    const chest = shallowRef<InventoryState | undefined>(undefined)
+    // 两栏拖拽按背包身份区分栏内移动和跨栏转移。沿用容器原引用，由版本号通知界面。
+    let chest: InventoryState | undefined
     const titleId = ref<number | undefined>(undefined)
     const version = ref(0)
 
     const close = (): void => {
         visible.value = false
+        chest = undefined
     }
 
     const handle = mountVue(ContainerPanelView, {
         cb,
         visible,
-        chest,
+        getChest: () => chest,
         titleId,
         version,
         onRequestClose: close,
@@ -43,7 +45,7 @@ export const createContainerPanel = (cb: ContainerPanelCallbacks): ContainerPane
 
     return {
         open: (container, containerId) => {
-            chest.value = container
+            chest = container
             titleId.value = containerId
             visible.value = true
             version.value += 1

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type {Ref, ShallowRef} from 'vue'
+import type {Ref} from 'vue'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {useI18n} from '../../../i18n/vue.ts'
 
@@ -9,7 +9,7 @@ export interface InteractableShowcaseRow {
 }
 
 const props = defineProps<{
-    readonly rows: ShallowRef<readonly InteractableShowcaseRow[]>
+    readonly rows: Ref<readonly InteractableShowcaseRow[]>
     readonly moduleKey: Ref<StringLocaleKey>
     readonly statusKey: Ref<StringLocaleKey>
     readonly onActivate: (id: number) => void

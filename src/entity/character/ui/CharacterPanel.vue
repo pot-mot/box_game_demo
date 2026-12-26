@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, reactive, ref, watch, type Ref} from 'vue'
+import {computed, onMounted, ref, watch, type Ref} from 'vue'
 import type {CharacterEntitySystem} from '../physics/world.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
@@ -109,13 +109,13 @@ const targetFactions = ref('')
 const mainWeaponId = ref('')
 const offhandWeaponId = ref('')
 const attackModuleId = ref('')
-const extraWeapons = reactive<Record<string, string>>({})
+const extraWeapons = ref<Record<string, string>>({})
 
-const mainAttackFields = reactive(createDefaultAttackFields())
-const offhandAttackFields = reactive(createDefaultAttackFields())
+const mainAttackFields = ref(createDefaultAttackFields())
+const offhandAttackFields = ref(createDefaultAttackFields())
 
-const armorSelections = reactive<Record<string, string>>({})
-const limbSelections = reactive<Record<string, string>>({})
+const armorSelections = ref<Record<string, string>>({})
+const limbSelections = ref<Record<string, string>>({})
 
 /* 属性 / 韧性 / 体力 */
 const curHP = ref('15')
@@ -139,12 +139,12 @@ const curStamina = ref('20')
 const staminaMax = ref('20')
 const staminaRegenRate = ref('2')
 const staminaRegenDelay = ref('0.5')
-const staminaDrain = reactive<Record<StaminaDrainState, string>>({
+const staminaDrain = ref<Record<StaminaDrainState, string>>({
     sprinting: '0.2',
     flying: '0.2',
     blocking: '0.2',
 })
-const staminaEntry = reactive<Record<StaminaEntryAction, string>>({
+const staminaEntry = ref<Record<StaminaEntryAction, string>>({
     attack: '0.5',
     roll: '0.5',
     jump: '0.5',
@@ -164,7 +164,7 @@ const STAMINA_ENTRY_ROWS: ReadonlyArray<{readonly key: StaminaEntryAction; reado
 
 const lockPoints = ref<LockPointEditRow[]>([])
 
-const aiModel = reactive<AiFormModel>({
+const aiModel = ref<AiFormModel>({
     isPlayer: false,
     peaceStrategy: 'patrol',
     combatStrategy: 'tactical',
@@ -237,7 +237,7 @@ const availableModules = computed(() => {
         slots.set('off_hand', createWeaponRuntime(offhandWeaponId.value))
     }
     for (const slot of extraWeaponSlots.value) {
-        const wId = extraWeapons[slot.bodyPart]
+        const wId = extraWeapons.value[slot.bodyPart]
         if (wId !== undefined && wId.length > 0) slots.set(slot.bodyPart, createWeaponRuntime(wId))
     }
     return resolveAttackModules(slots, 'off_hand', sheathedFallbackForPlan(form))
@@ -309,7 +309,7 @@ const limbPieceForForm = (form: BodyForm, slot: string, id: string | undefined):
 const readArmorLoadout = (form: BodyForm): ArmorLoadout => {
     const loadout: Record<string, string> = {}
     for (const {armor} of EQUIP_ROWS) {
-        const piece = armorPieceForForm(form, armor, armorSelections[armor])
+        const piece = armorPieceForForm(form, armor, armorSelections.value[armor])
         if (piece !== undefined) loadout[armor] = piece.id
     }
     return loadout
@@ -318,7 +318,7 @@ const readArmorLoadout = (form: BodyForm): ArmorLoadout => {
 const readLimbLoadout = (form: BodyForm): LimbLoadout => {
     const loadout: Record<string, string> = {}
     for (const {limb} of EQUIP_ROWS) {
-        const piece = limbPieceForForm(form, limb, limbSelections[limb])
+        const piece = limbPieceForForm(form, limb, limbSelections.value[limb])
         if (piece !== undefined) loadout[limb] = piece.id
     }
     return loadout
@@ -374,12 +374,12 @@ const staminaEntryMultipliers = (key: StaminaEntryAction): StatTerm[] => [
 const needsTargetFactions = computed(() => tendencyId.value === 'hostileTo' || tendencyId.value === 'hostileExcept')
 
 const onMainWeaponChange = (): void => {
-    if (mainWeaponId.value.length > 0) fillAttackFieldsFromWeapon(mainWeaponId.value, mainAttackFields)
+    if (mainWeaponId.value.length > 0) fillAttackFieldsFromWeapon(mainWeaponId.value, mainAttackFields.value)
     syncAttackModuleSelection()
 }
 
 const onOffhandWeaponChange = (): void => {
-    if (offhandWeaponId.value.length > 0) fillAttackFieldsFromWeapon(offhandWeaponId.value, offhandAttackFields)
+    if (offhandWeaponId.value.length > 0) fillAttackFieldsFromWeapon(offhandWeaponId.value, offhandAttackFields.value)
     syncAttackModuleSelection()
 }
 
@@ -389,10 +389,10 @@ const onBodyFormChange = (): void => {
     mainWeaponId.value = (pSlot !== undefined ? form.defaultWeaponLoadout[pSlot] : undefined) ?? ''
     offhandWeaponId.value = form.defaultWeaponLoadout.off_hand ?? ''
     for (const slot of extraWeaponSlots.value) {
-        extraWeapons[slot.bodyPart] = form.defaultWeaponLoadout[slot.bodyPart] ?? ''
+        extraWeapons.value[slot.bodyPart] = form.defaultWeaponLoadout[slot.bodyPart] ?? ''
     }
-    if (mainWeaponId.value.length > 0) fillAttackFieldsFromWeapon(mainWeaponId.value, mainAttackFields)
-    if (offhandWeaponId.value.length > 0) fillAttackFieldsFromWeapon(offhandWeaponId.value, offhandAttackFields)
+    if (mainWeaponId.value.length > 0) fillAttackFieldsFromWeapon(mainWeaponId.value, mainAttackFields.value)
+    if (offhandWeaponId.value.length > 0) fillAttackFieldsFromWeapon(offhandWeaponId.value, offhandAttackFields.value)
     syncAttackModuleSelection()
 }
 
@@ -434,10 +434,10 @@ const refreshLiveValues = (): void => {
 
 const echoEquipSelections = (entity: CharacterEntity, form: BodyForm): void => {
     for (const {armor} of EQUIP_ROWS) {
-        armorSelections[armor] = armorPieceForForm(form, armor, entity.state.combat.equipment.armor[armor])?.id ?? ''
+        armorSelections.value[armor] = armorPieceForForm(form, armor, entity.state.combat.equipment.armor[armor])?.id ?? ''
     }
     for (const {limb} of EQUIP_ROWS) {
-        limbSelections[limb] = limbPieceForForm(form, limb, entity.state.combat.equipment.limb[limb])?.id ?? ''
+        limbSelections.value[limb] = limbPieceForForm(form, limb, entity.state.combat.equipment.limb[limb])?.id ?? ''
     }
 }
 
@@ -467,7 +467,7 @@ const refreshFullConfig = (): void => {
 
     const pSlot = primarySlotOf(form)
     mainWeaponId.value = (pSlot !== undefined ? sel.state.combat.equipment.weapon[pSlot] : undefined) ?? ''
-    fillAttackFieldsFromRuntime(sel.state.combat.weapon, sel.state.combat.attacks, mainAttackFields)
+    fillAttackFieldsFromRuntime(sel.state.combat.weapon, sel.state.combat.attacks, mainAttackFields.value)
 
     const offhandW = sel.state.combat.offhand?.weapon
     const offhandDefault = form.defaultWeaponLoadout.off_hand
@@ -480,14 +480,14 @@ const refreshFullConfig = (): void => {
     }
 
     if (sel.state.combat.offhand !== undefined) {
-        fillAttackFieldsFromRuntime(sel.state.combat.offhand.weapon, sel.state.combat.offhand.attacks, offhandAttackFields)
+        fillAttackFieldsFromRuntime(sel.state.combat.offhand.weapon, sel.state.combat.offhand.attacks, offhandAttackFields.value)
     } else if (offhandWeaponId.value.length > 0) {
-        fillAttackFieldsFromWeapon(offhandWeaponId.value, offhandAttackFields)
+        fillAttackFieldsFromWeapon(offhandWeaponId.value, offhandAttackFields.value)
     }
 
     for (const slot of form.equipSlots) {
         if (slot.kind !== 'weapon' || slot.bodyPart === pSlot || slot.bodyPart === 'off_hand') continue
-        extraWeapons[slot.bodyPart] = sel.state.combat.equipment.weapon[slot.bodyPart]
+        extraWeapons.value[slot.bodyPart] = sel.state.combat.equipment.weapon[slot.bodyPart]
             ?? form.defaultWeaponLoadout[slot.bodyPart]
             ?? ''
     }
@@ -512,28 +512,28 @@ const refreshFullConfig = (): void => {
     curStamina.value = formatNumber(sel.state.stamina.current)
     staminaRegenDelay.value = formatNumber(staminaCfg.regenDelay)
     staminaRegenRate.value = formatNumber(staminaCfg.regenPerSec)
-    staminaDrain.sprinting = formatNumber(staminaCfg.drainPerSec.sprinting)
-    staminaDrain.flying = formatNumber(staminaCfg.drainPerSec.flying)
-    staminaDrain.blocking = formatNumber(staminaCfg.drainPerSec.blocking)
-    staminaEntry.attack = formatNumber(staminaCfg.entryCost.attack)
-    staminaEntry.roll = formatNumber(staminaCfg.entryCost.roll)
-    staminaEntry.jump = formatNumber(staminaCfg.entryCost.jump)
+    staminaDrain.value.sprinting = formatNumber(staminaCfg.drainPerSec.sprinting)
+    staminaDrain.value.flying = formatNumber(staminaCfg.drainPerSec.flying)
+    staminaDrain.value.blocking = formatNumber(staminaCfg.drainPerSec.blocking)
+    staminaEntry.value.attack = formatNumber(staminaCfg.entryCost.attack)
+    staminaEntry.value.roll = formatNumber(staminaCfg.entryCost.roll)
+    staminaEntry.value.jump = formatNumber(staminaCfg.entryCost.jump)
 
     lockPoints.value = sel.state.lockPoints.map(point => ({
         jointId: point.jointId,
         offset: [formatNumber(point.offset[0]), formatNumber(point.offset[1]), formatNumber(point.offset[2])],
     }))
 
-    aiModel.isPlayer = sel.state.identity.isPlayer
-    aiModel.peaceStrategy = sel.state.ai.peaceStrategy
-    aiModel.combatStrategy = sel.state.ai.combatStrategy
-    aiModel.navEnabled = sel.state.ai.navEnabled
-    aiModel.aiDisabled = sel.state.ai.aiEnabled === false
-    aiModel.originStrategy = sel.state.ai.originStrategy
-    aiModel.originInterval = formatNumber(sel.state.ai.originInterval)
-    aiModel.chaseRadius = formatNumber(sel.state.ai.chaseLeashRadius)
-    aiModel.aiBlockDuration = formatNumber(sel.state.ai.aiBlockDuration)
-    aiModel.aiBlockCooldown = formatNumber(sel.state.ai.aiBlockCooldown)
+    aiModel.value.isPlayer = sel.state.identity.isPlayer
+    aiModel.value.peaceStrategy = sel.state.ai.peaceStrategy
+    aiModel.value.combatStrategy = sel.state.ai.combatStrategy
+    aiModel.value.navEnabled = sel.state.ai.navEnabled
+    aiModel.value.aiDisabled = sel.state.ai.aiEnabled === false
+    aiModel.value.originStrategy = sel.state.ai.originStrategy
+    aiModel.value.originInterval = formatNumber(sel.state.ai.originInterval)
+    aiModel.value.chaseRadius = formatNumber(sel.state.ai.chaseLeashRadius)
+    aiModel.value.aiBlockDuration = formatNumber(sel.state.ai.aiBlockDuration)
+    aiModel.value.aiBlockCooldown = formatNumber(sel.state.ai.aiBlockCooldown)
 
     refreshOriginAndSegment(sel)
 }
@@ -569,27 +569,27 @@ const handleApply = (): void => {
     const fd = parseFloat(facingDeg.value)
     if (!isNaN(fd)) props.ctx.setFacing?.(id, fd)
 
-    if (aiModel.isPlayer) props.ctx.markPlayer(id)
+    if (aiModel.value.isPlayer) props.ctx.markPlayer(id)
     else if (cur.state.identity.isPlayer) props.ctx.unmarkPlayer()
 
-    props.ctx.setNavEnabled?.(id, aiModel.navEnabled)
-    props.ctx.setCharacterAIEnabled?.(id, !aiModel.aiDisabled)
-    if (isPeaceSubStrategy(aiModel.peaceStrategy)) props.ctx.setPeaceStrategy?.(id, aiModel.peaceStrategy)
-    if (isCombatSubStrategy(aiModel.combatStrategy)) props.ctx.setCombatStrategy?.(id, aiModel.combatStrategy)
-    if (isOriginSubStrategy(aiModel.originStrategy)) props.ctx.setOriginStrategy?.(id, aiModel.originStrategy)
+    props.ctx.setNavEnabled?.(id, aiModel.value.navEnabled)
+    props.ctx.setCharacterAIEnabled?.(id, !aiModel.value.aiDisabled)
+    if (isPeaceSubStrategy(aiModel.value.peaceStrategy)) props.ctx.setPeaceStrategy?.(id, aiModel.value.peaceStrategy)
+    if (isCombatSubStrategy(aiModel.value.combatStrategy)) props.ctx.setCombatStrategy?.(id, aiModel.value.combatStrategy)
+    if (isOriginSubStrategy(aiModel.value.originStrategy)) props.ctx.setOriginStrategy?.(id, aiModel.value.originStrategy)
 
-    const originIntervalVal = parseFloat(aiModel.originInterval)
+    const originIntervalVal = parseFloat(aiModel.value.originInterval)
     if (!isNaN(originIntervalVal) && originIntervalVal > 0) props.ctx.setOriginInterval?.(id, originIntervalVal)
-    const chaseRadiusVal = parseFloat(aiModel.chaseRadius)
+    const chaseRadiusVal = parseFloat(aiModel.value.chaseRadius)
     if (!isNaN(chaseRadiusVal) && chaseRadiusVal > 0) props.ctx.setChaseLeashRadius?.(id, chaseRadiusVal)
-    const blockDurVal = parseFloat(aiModel.aiBlockDuration)
+    const blockDurVal = parseFloat(aiModel.value.aiBlockDuration)
     if (!isNaN(blockDurVal) && blockDurVal > 0) props.ctx.setAIBlockDuration?.(id, blockDurVal)
-    const blockCdVal = parseFloat(aiModel.aiBlockCooldown)
+    const blockCdVal = parseFloat(aiModel.value.aiBlockCooldown)
     if (!isNaN(blockCdVal) && blockCdVal > 0) props.ctx.setAIBlockCooldown?.(id, blockCdVal)
 
-    if (aiModel.peaceStrategy === 'build') {
+    if (aiModel.value.peaceStrategy === 'build') {
         const boxTypes: BoxSpawnEntry[] = []
-        for (const bt of aiModel.boxTypes) {
+        for (const bt of aiModel.value.boxTypes) {
             if (!isBoxPresetId(bt.preset)) continue
             boxTypes.push({
                 preset: bt.preset,
@@ -605,17 +605,17 @@ const handleApply = (): void => {
             })
         }
         props.ctx.setPeaceConfig?.(id, {
-            buildInterval: parseFloat(aiModel.buildInterval) || 3,
+            buildInterval: parseFloat(aiModel.value.buildInterval) || 3,
             boxTypes,
         })
     }
 
     const targetForm = currentForm.value
-    const newAttack = attackConfigFromFields(mainWeapon.value, mainAttackFields, mainWeaponId.value)
+    const newAttack = attackConfigFromFields(mainWeapon.value, mainAttackFields.value, mainWeaponId.value)
     const offhandFallbackId = targetForm.defaultWeaponLoadout.off_hand
     const newOffhand: AttackConfig | null = !hasOffhandSlot.value
         ? null
-        : attackConfigFromFields(offhandWeapon.value, offhandAttackFields, offhandWeapon.value?.id ?? offhandFallbackId ?? offhandWeaponId.value)
+        : attackConfigFromFields(offhandWeapon.value, offhandAttackFields.value, offhandWeapon.value?.id ?? offhandFallbackId ?? offhandWeaponId.value)
 
     const armorLoadout = readArmorLoadout(targetForm)
     const limbLoadout = readLimbLoadout(targetForm)
@@ -637,14 +637,14 @@ const handleApply = (): void => {
         regenDelay: parseOpt(staminaRegenDelay.value) ?? DEFAULT_STAMINA_REGEN_DELAY,
         regenPerSec: parseOpt(staminaRegenRate.value) ?? DEFAULT_STAMINA_REGEN_PER_SEC,
         entryCost: {
-            attack: parseOpt(staminaEntry.attack) ?? DEFAULT_STAMINA_ENTRY_COST,
-            roll: parseOpt(staminaEntry.roll) ?? DEFAULT_STAMINA_ENTRY_COST,
-            jump: parseOpt(staminaEntry.jump) ?? DEFAULT_STAMINA_ENTRY_COST,
+            attack: parseOpt(staminaEntry.value.attack) ?? DEFAULT_STAMINA_ENTRY_COST,
+            roll: parseOpt(staminaEntry.value.roll) ?? DEFAULT_STAMINA_ENTRY_COST,
+            jump: parseOpt(staminaEntry.value.jump) ?? DEFAULT_STAMINA_ENTRY_COST,
         },
         drainPerSec: {
-            sprinting: parseOpt(staminaDrain.sprinting) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
-            flying: parseOpt(staminaDrain.flying) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
-            blocking: parseOpt(staminaDrain.blocking) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
+            sprinting: parseOpt(staminaDrain.value.sprinting) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
+            flying: parseOpt(staminaDrain.value.flying) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
+            blocking: parseOpt(staminaDrain.value.blocking) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
         },
     }
 
@@ -657,7 +657,7 @@ const handleApply = (): void => {
     if (newOffhand !== null) weaponLoadout.off_hand = newOffhand.weaponId
     else delete weaponLoadout.off_hand
     for (const slot of extraWeaponSlots.value) {
-        const wId = extraWeapons[slot.bodyPart]
+        const wId = extraWeapons.value[slot.bodyPart]
         if (wId !== undefined && wId.length > 0) weaponLoadout[slot.bodyPart] = wId
     }
 

@@ -1,4 +1,4 @@
-import {reactive} from 'vue'
+import {ref} from 'vue'
 import type {PerspectiveCamera, Scene, WebGLRenderer} from 'three'
 import type {DioramaContext, DioramaSizeSpec} from '../../composition/diorama/types.ts'
 import {createDioramaBlueprint, DIORAMA_RECIPE_IDS, findDioramaRecipe} from '../../composition/diorama/recipes/index.ts'
@@ -96,7 +96,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     const initialBounds = findDioramaRecipe(initialRecipeId)?.sizeBounds ?? STORMVEIL_SIZE_BOUNDS
     const initialSize = options.initialSize ?? initialBounds.defaultSize
 
-    const state = reactive<{
+    const state = ref<{
         viewMode: DioramaPlayViewMode
         expanded: boolean
         showPaths: boolean
@@ -156,7 +156,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     const enterOverview = (): void => {
         disposePlaySession()
         disposeOverviewSession()
-        state.viewMode = 'overview'
+        state.value.viewMode = 'overview'
         const abort = new AbortController()
         const onOuterAbort = (): void => { abort.abort() }
         signal?.addEventListener('abort', onOuterAbort, {once: true})
@@ -171,7 +171,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         })
         const pathOverlay = createVerifiedPathOverlay(scene)
         pathOverlay.setPaths(currentVerifiedPaths)
-        pathOverlay.setVisible(state.showPaths && currentVerifiedPaths.length > 0)
+        pathOverlay.setVisible(state.value.showPaths && currentVerifiedPaths.length > 0)
 
         overviewSession = {abort, camera: overviewCamera, pathOverlay}
         overviewCamera.setEnabled(true)
@@ -181,7 +181,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     const enterPlay = (): void => {
         disposeOverviewSession()
         disposePlaySession()
-        state.viewMode = 'play'
+        state.value.viewMode = 'play'
         const session = createPlaySession()
         playSession = session
         /* 直接复用 Play 模式标准第三人称跟踪游玩会话，玩家外观全程可见 */
@@ -198,7 +198,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     }
 
     const setShowPaths = (visible: boolean): void => {
-        state.showPaths = visible
+        state.value.showPaths = visible
         if (overviewSession !== undefined) {
             overviewSession.pathOverlay.setVisible(visible && currentVerifiedPaths.length > 0)
         }
@@ -207,25 +207,25 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     const parseRequestedSize = (recipeId: string): DioramaSizeSpec | undefined | null => {
         const bounds = findDioramaRecipe(recipeId)?.sizeBounds
         if (bounds === undefined) return undefined
-        const sx = parseStrictInt(state.sizeX)
-        const sy = parseStrictInt(state.sizeY)
-        const sz = parseStrictInt(state.sizeZ)
+        const sx = parseStrictInt(state.value.sizeX)
+        const sy = parseStrictInt(state.value.sizeY)
+        const sz = parseStrictInt(state.value.sizeZ)
         if (sx === undefined || sy === undefined || sz === undefined) return null
         return {sizeX: sx, sizeY: sy, sizeZ: sz}
     }
 
     const regenerate = (params?: {recipeId?: string; seed?: number; size?: DioramaSizeSpec}): void => {
-        const recipeId = params?.recipeId ?? state.recipeId
+        const recipeId = params?.recipeId ?? state.value.recipeId
         const seed = params?.seed !== undefined
             ? (Number.isSafeInteger(params.seed) ? params.seed : undefined)
-            : parseStrictInt(state.seed)
+            : parseStrictInt(state.value.seed)
         if (seed === undefined) return
         const requestedSize = params?.size !== undefined ? params.size : parseRequestedSize(recipeId)
         if (requestedSize === null) return
         const blueprint = createDioramaBlueprint(recipeId, seed, requestedSize)
         if (blueprint === undefined) return
 
-        const resumeMode = state.viewMode
+        const resumeMode = state.value.viewMode
         /* 先完整回收当前模式的运行资产与瞬态产物，再清空并重建世界 */
         disposePlaySession()
         disposeOverviewSession()
@@ -239,15 +239,15 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
 
         const recipe = findDioramaRecipe(blueprint.recipeId)
         currentVerifiedPaths = recipe?.getVerifiedPaths?.(blueprint.seed, blueprint.size) ?? []
-        state.hasVerifiedPaths = currentVerifiedPaths.length > 0
+        state.value.hasVerifiedPaths = currentVerifiedPaths.length > 0
 
-        state.recipeId = blueprint.recipeId
-        state.seed = String(blueprint.seed)
+        state.value.recipeId = blueprint.recipeId
+        state.value.seed = String(blueprint.seed)
         if (blueprint.size !== undefined) {
             currentSpan = blueprint.size
-            state.sizeX = String(blueprint.size.sizeX)
-            state.sizeY = String(blueprint.size.sizeY)
-            state.sizeZ = String(blueprint.size.sizeZ)
+            state.value.sizeX = String(blueprint.size.sizeX)
+            state.value.sizeY = String(blueprint.size.sizeY)
+            state.value.sizeZ = String(blueprint.size.sizeZ)
         } else {
             currentSpan = {sizeX: 48, sizeY: 20, sizeZ: 48}
         }
@@ -255,17 +255,17 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     }
 
     const onSelectRecipe = (recipeId: string): void => {
-        state.recipeId = recipeId
+        state.value.recipeId = recipeId
         const bounds = findDioramaRecipe(recipeId)?.sizeBounds
         if (bounds !== undefined) {
-            state.sizeX = String(bounds.defaultSize.sizeX)
-            state.sizeY = String(bounds.defaultSize.sizeY)
-            state.sizeZ = String(bounds.defaultSize.sizeZ)
+            state.value.sizeX = String(bounds.defaultSize.sizeX)
+            state.value.sizeY = String(bounds.defaultSize.sizeY)
+            state.value.sizeZ = String(bounds.defaultSize.sizeZ)
         }
     }
 
     const onApplyPreset = (preset: 'compact' | 'default' | 'grand'): void => {
-        const bounds = findDioramaRecipe(state.recipeId)?.sizeBounds
+        const bounds = findDioramaRecipe(state.value.recipeId)?.sizeBounds
         if (bounds === undefined) return
         const target = preset === 'compact'
             ? bounds.min
@@ -276,14 +276,14 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
                     sizeZ: Math.min(bounds.max.sizeZ, 160),
                 }
                 : bounds.defaultSize
-        state.sizeX = String(target.sizeX)
-        state.sizeY = String(target.sizeY)
-        state.sizeZ = String(target.sizeZ)
+        state.value.sizeX = String(target.sizeX)
+        state.value.sizeY = String(target.sizeY)
+        state.value.sizeZ = String(target.sizeZ)
     }
 
     const onRandomRegenerate = (): void => {
         const nextSeed = randomSeed()
-        state.seed = String(nextSeed)
+        state.value.seed = String(nextSeed)
         regenerate({seed: nextSeed})
     }
 
@@ -295,7 +295,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     const onKeyDown = (e: KeyboardEvent): void => {
         if (e.code !== 'KeyV' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
         if (isEditableElement(e.target)) return
-        applyViewMode(state.viewMode === 'overview' ? 'play' : 'overview')
+        applyViewMode(state.value.viewMode === 'overview' ? 'play' : 'overview')
     }
     window.addEventListener('keydown', onKeyDown, {signal})
 
@@ -315,9 +315,9 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     document.body.appendChild(host)
     const panelHandle = mountVue(DioramaPlayPanel, {
         recipes: recipeOptions,
-        state,
+        state: state.value,
         onSetViewMode: applyViewMode,
-        onToggleShowPaths: () => setShowPaths(!state.showPaths),
+        onToggleShowPaths: () => setShowPaths(!state.value.showPaths),
         onExportSave: exportSave,
         onSelectRecipe,
         onApplyPreset,
@@ -329,9 +329,9 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
     regenerate({recipeId: initialRecipeId, seed: initialSeed, size: initialSize})
 
     return {
-        getViewMode: () => state.viewMode,
+        getViewMode: () => state.value.viewMode,
         setViewMode: applyViewMode,
-        getShowPaths: () => state.showPaths,
+        getShowPaths: () => state.value.showPaths,
         setShowPaths,
         getVerifiedPathCount: () => overviewSession?.pathOverlay.getLineCount() ?? currentVerifiedPaths.length,
         getPlayMode: () => playSession?.playMode,
@@ -339,7 +339,7 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         exportSave,
         regenerate,
         renderOverview: (dt: number) => {
-            if (state.viewMode === 'overview') overviewSession?.camera.update(dt)
+            if (state.value.viewMode === 'overview') overviewSession?.camera.update(dt)
         },
         dispose: () => {
             window.removeEventListener('keydown', onKeyDown)

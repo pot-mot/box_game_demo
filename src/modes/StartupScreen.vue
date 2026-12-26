@@ -2,7 +2,6 @@
 import {computed, onMounted, ref} from 'vue'
 import type {GameMode} from './constants.ts'
 import type {SaveData} from '../save_load/types.ts'
-import type {ParsedSaveData} from '../save_load/validation.ts'
 import {cacheSaveData, loadCachedSaveData, clearCachedSaveData} from '../save_load/cache.ts'
 import {LOCALE_DISPLAY_NAMES, isLocale} from '../i18n/constants.ts'
 import {showSkippedEntitiesNotice} from '../ui/components/message_dialog.ts'
@@ -24,8 +23,9 @@ type ImportStatus =
     | {readonly kind: 'parse_failed'}
 
 const importStatus = ref<ImportStatus>({kind: 'idle'})
-const importedParsed = ref<ParsedSaveData | undefined>(undefined)
-const cachedParsed = ref<ParsedSaveData | undefined>(undefined)
+// 只让导入状态参与渲染。存档必须保持普通对象，区域和箱庭恢复时会用 structuredClone。
+let importedData: SaveData | undefined
+let cachedData: SaveData | undefined
 const hasCache = ref(false)
 
 const importLabelText = computed(() => {
@@ -64,7 +64,7 @@ const handleFileChange = (): void => {
             import('../save_load/validation.ts').then(({parseSaveData}) => {
                 try {
                     const parsed = parseSaveData(raw)
-                    importedParsed.value = parsed
+                    importedData = parsed.data
                     cacheSaveData(parsed.data)
                     void showSkippedEntitiesNotice(parsed.skipped)
                     hasCache.value = false
@@ -82,7 +82,7 @@ const handleFileChange = (): void => {
 
 const handleClearCache = (): void => {
     clearCachedSaveData()
-    cachedParsed.value = undefined
+    cachedData = undefined
     hasCache.value = false
 }
 
@@ -90,14 +90,14 @@ const startMode = (mode: GameMode): void => {
     /* 展示 / 骨骼动画 / 箱庭游玩为独立干净场景，不加载旧编辑存档缓存 */
     const saveData = mode === 'showcase' || mode === 'bone_edit' || mode === 'diorama_play'
         ? undefined
-        : importedParsed.value?.data ?? cachedParsed.value?.data
+        : importedData ?? cachedData
     props.onStart(mode, saveData)
 }
 
 onMounted(() => {
     const cached = loadCachedSaveData()
     if (cached !== undefined) {
-        cachedParsed.value = cached
+        cachedData = cached.data
         hasCache.value = true
         void showSkippedEntitiesNotice(cached.skipped)
     }

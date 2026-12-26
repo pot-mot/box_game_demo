@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type {ShallowRef} from 'vue'
+import type {Ref} from 'vue'
 
 export interface CameraInfoSnapshot {
     readonly pos: string
@@ -8,7 +8,7 @@ export interface CameraInfoSnapshot {
 }
 
 const props = defineProps<{
-    readonly info: ShallowRef<CameraInfoSnapshot>
+    readonly info: Ref<CameraInfoSnapshot>
 }>()
 </script>
 

@@ -1,8 +1,10 @@
 # 游玩模式（play/）
 
-第三人称游玩模式（启动屏第二个按钮「游玩模式」），共享主页渲染器与单 RAF 循环；`main.ts` 调用 `setupPlayMode(...)`（`src/modes/play/index.ts`），返回 `sampleInput` / `fixedUpdate` / `renderUpdate` 接入固定步调度。不新增 `GameMode`，游玩即箱庭游玩。
+第三人称游玩模式（启动屏第二个按钮「游玩模式」），共享主页渲染器与单 RAF 循环。`main.ts` 调用 `setupPlayMode(...)`（`src/modes/play/index.ts`），返回 `sampleInput` / `fixedUpdate` / `renderUpdate` 接入固定步调度。箱庭第三人称会话复用同一控制器。
 
 ## 约定
+
+- 玩家 HUD、调试 HUD 和交互提示通过 `ref` 发布显示数据。调试 HUD 隐藏时只保留最近一次数据，重新显示时立即使用该值。
 
 - **固定步时序与浮动原点**：
   - `sampleInput()` 每渲染帧采集输入并解析交互目标、锁存 `interact` 按下边沿；`fixedUpdate(FIXED_TIME_STEP)` 每物理步推进交互与区域演化，并在首个物理步消费一次边沿（须早于 `characterSystem.update`）；`renderUpdate(delta)` 在插值同步后更新相机、锁定标记、命中震动、血条与 HUD。

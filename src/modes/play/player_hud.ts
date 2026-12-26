@@ -1,7 +1,7 @@
 /**
  * 玩家 HUD — 左上角常驻显示生命、韧性、体力、格挡与蓄力
  */
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import {mountVue} from '../../ui/mount.ts'
 import PlayerHudView from './PlayerHud.vue'
 
@@ -46,7 +46,7 @@ const hudDataEqual = (a: PlayerHUDData, b: PlayerHUDData): boolean =>
 
 export const createPlayerHUD = (bottomRight = false): PlayerHUD => {
     const visible = ref(false)
-    const data = shallowRef<PlayerHUDData>({
+    const data = ref<PlayerHUDData>({
         health: 0,
         maxHealth: 1,
         poise: 0,

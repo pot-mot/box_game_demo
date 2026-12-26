@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {reactive} from 'vue'
+import {ref} from 'vue'
 import type {SkeletonEntitiesContext, SkeletonViewSettings} from '../../entity/skeleton/world.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
@@ -11,7 +11,7 @@ const props = defineProps<{
 
 const {t} = useI18n()
 
-const settings = reactive<SkeletonViewSettings>({...props.world.getViewSettings()})
+const settings = ref<SkeletonViewSettings>({...props.world.getViewSettings()})
 
 const ROWS: ReadonlyArray<{
     readonly key: keyof SkeletonViewSettings
@@ -27,7 +27,7 @@ const ROWS: ReadonlyArray<{
 const onToggle = (key: keyof SkeletonViewSettings, e: Event): void => {
     const checked = (e.target as HTMLInputElement).checked
     props.world.setViewSettings({[key]: checked})
-    Object.assign(settings, props.world.getViewSettings())
+    Object.assign(settings.value, props.world.getViewSettings())
 }
 </script>
 

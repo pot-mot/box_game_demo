@@ -2,7 +2,7 @@
  * 玩家调试 HUD — 默认隐藏，按键由输入动作 `toggle_debug_hud` 控制（默认 ~）。
  * 展示状态 / 装备 / 坐标 / 朝向 / 相机角度与技能计时等调试数据。
  */
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import {mountVue} from '../../ui/mount.ts'
 import PlayerDebugHudView from './PlayerDebugHud.vue'
 
@@ -64,7 +64,7 @@ export interface PlayerDebugHUD {
 
 export const createPlayerDebugHUD = (): PlayerDebugHUD => {
     const visible = ref(false)
-    const data = shallowRef<PlayerDebugHUDData | undefined>(undefined)
+    const data = ref<PlayerDebugHUDData | undefined>(undefined)
     let latest: PlayerDebugHUDData | undefined
 
     const handle = mountVue(PlayerDebugHudView, {visible, data})

@@ -1,7 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import {Color, InstancedMesh, PerspectiveCamera, Scene} from 'three'
 import {beforeAll, expect, it, onTestFinished, vi} from 'vitest'
+import {ref} from 'vue'
 import {createLiveStream} from '../modes/play/streaming/live.ts'
+import {setupStartupScreen, type StartupHandlers} from '../modes/startup_screen.ts'
+import {cacheSaveData, clearCachedSaveData, loadCachedSaveData} from '../save_load/cache.ts'
 import {TERRAIN_CONFIG_DEFAULTS} from '../entity/terrain/constants.ts'
 import {createSharedWorld} from '../physics/world.ts'
 import {createPhysicsEnv} from '../physics/env.ts'
@@ -38,6 +41,7 @@ import {createCharacterSupportState} from '../character/state/support.ts'
 import {setupPlayMode} from '../modes/play'
 import {createInputRegistry} from '../input/registry.ts'
 import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
+import type {GameMode} from '../modes/constants.ts'
 
 beforeAll(async () => { await RAPIER.init() })
 
@@ -73,6 +77,50 @@ const setup = () => {
     })
     return {shared, scene, camera, sources, origin, save, systems, ownership, shiftControls}
 }
+
+it('缓存持久化截取嵌套响应式数据的当前值，读回后可深拷贝', () => {
+    onTestFinished(clearCachedSaveData)
+    const teleports = ref(['gate'])
+    cacheSaveData({entities: [], modeInfo: {play: {teleports: teleports.value}}})
+    teleports.value.push('tower')
+    const restored = loadCachedSaveData()?.data
+    expect(structuredClone(restored)?.modeInfo?.play?.teleports).toEqual(['gate'])
+})
+
+it.each(['edit', 'play'] as const satisfies readonly GameMode[])('启动页从文件或缓存恢复箱庭导出到 %s', async mode => {
+    const first = setup()
+    first.sources.diorama.add(createStormveilBlueprint(42, STORMVEIL_SIZE_BOUNDS.min), 0, 0, 0)
+    const raw = JSON.stringify(first.save('diorama_play'))
+    const parsed = parseSaveData(JSON.parse(raw) as unknown)
+    expect(parsed.skipped).toEqual([])
+    onTestFinished(clearCachedSaveData)
+    for (const fromFile of [true, false]) {
+        clearCachedSaveData()
+        if (!fromFile) cacheSaveData(parsed.data)
+        const start = vi.fn<StartupHandlers['onStart']>()
+        const screen = setupStartupScreen({onStart: start})
+        onTestFinished(screen.unmount)
+        if (fromFile) {
+            const input = screen.host.querySelector<HTMLInputElement>('.startup-file-input')!
+            Object.defineProperty(input, 'files', {value: [new File([raw], 'castle.json')]})
+            input.dispatchEvent(new Event('change'))
+            await vi.waitFor(() => expect(screen.host.querySelector('.dc-text-success')).toBeTruthy())
+        }
+        screen.host.querySelectorAll<HTMLButtonElement>('.startup-modes button')[mode === 'edit' ? 0 : 1].click()
+        const [selected, data] = start.mock.calls[0]
+        expect(selected).toBe(mode)
+        if (!data) throw new Error('启动页未传递存档')
+        expect(() => structuredClone(data)).not.toThrow()
+        const second = setup()
+        const local = mode === 'play' ? preparePlaySave(data, second.origin) : data
+        const result = loadWorldFromData(local, second.systems, [second.sources.terrain], second.ownership)
+        expect(result.editCameraPos).toBeDefined()
+        expect(result.playCameraPos).toBeDefined()
+        expect(second.sources.diorama.getAll()).toHaveLength(1)
+        expect(second.sources.character.getAll()).toHaveLength(data.entities.filter(e => e.type === 'character').length)
+        expect(second.sources.area.getAll()).toHaveLength(data.entities.filter(e => e.type === 'area').length)
+    }
+})
 
 it('固定步越区死亡落回出生区，保存死亡动画、离屏再占领与读档保持一致', () => {
     const {camera, shared, sources, origin, ownership, systems} = setup()

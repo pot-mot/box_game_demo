@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, type Ref, type ShallowRef} from 'vue'
+import {computed, ref, type Ref} from 'vue'
 import type {ActorStatus, SkillTimerStatus} from './actor.ts'
 import {SHOWCASE_DEBUG_KINDS, type ShowcaseDebugKind} from './actor_debug.ts'
 import {SPEED_OPTIONS} from './constants.ts'
@@ -23,9 +23,9 @@ export interface ShowcaseRefreshState {
 }
 
 const props = defineProps<{
-    readonly infos: ShallowRef<readonly PanelRowInfo[]>
+    readonly infos: Ref<readonly PanelRowInfo[]>
     readonly activeTabKey: Ref<string | undefined>
-    readonly state: ShallowRef<ShowcaseRefreshState>
+    readonly state: Ref<ShowcaseRefreshState>
     readonly callbacks: PanelCallbacks
     readonly options?: PanelOptions
 }>()

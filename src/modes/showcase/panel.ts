@@ -1,4 +1,4 @@
-import {ref, shallowRef} from 'vue'
+import {ref} from 'vue'
 import type {ActorStatus} from './actor.ts'
 import type {ShowcaseDebugKind} from './actor_debug.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
@@ -63,9 +63,9 @@ export const createPanel = (
     callbacks: PanelCallbacks,
     options?: PanelOptions,
 ): ShowcasePanel => {
-    const infos = shallowRef<readonly PanelRowInfo[]>(initialInfos)
+    const infos = ref<readonly PanelRowInfo[]>(initialInfos)
     const activeTabKey = ref<string | undefined>(options?.tabs?.[0]?.key)
-    const state = shallowRef<ShowcaseRefreshState>({
+    const state = ref<ShowcaseRefreshState>({
         statuses: [],
         playing: true,
         speed: 1,
