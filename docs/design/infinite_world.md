@@ -1,6 +1,6 @@
 # 无限箱庭世界与分片存档设计方案
 
-> 状态：前三阶段与第四阶段游玩接入已实现。参见[世界模块](../../src/world/world.md)和[游玩模式](../../src/modes/play/play.md)。离屏演化与大尺度压力测试尚未实施。
+> 状态：已实现至第五阶段。参见[世界模块](../../src/world/world.md)和[游玩模式](../../src/modes/play/play.md)。群系过渡与大尺度压力测试待实施。
 > 关联文档：[箱庭](diorama.md) · [城堡配方](stormveil_diorama.md) · [存档](../../src/save_load/save_load.md) · [建筑](../../src/entity/building_generator/building_generator.md) · [固定步与插值](fixed_step_interpolation.md)
 
 ## 1. 世界目标与约束
@@ -196,6 +196,8 @@ interface RegionSimulationState {
 - 数据驻留、并发任务、主线程挂载、每步逻辑和写回队列分别设预算。积压时先停止低优先级预取，不能丢弃未提交变化。远景高度数据仅用于视觉，物理地形沿用 trimesh。
 
 ## 8. 实施顺序与验收
+
+第五阶段回归入口为 `src/test_integration/world_simulation.test.ts` 和 `play_origin.test.ts`。覆盖死亡动画期间保存、越区击杀与掉落、节点进度、清剿后再占领、可见时取消、长时间分批补算、归档与旧档回退。现有单地图采用敌对出生点作为候选，默认新营地一名巡逻守卫。分片端口允许显式多成员锚点和替换现场有效性检查。离屏事件时间只按实际执行的固定步累积。
 
 第四阶段分片端口覆盖按需读取、迁移、写回和重入。普通游玩与箱庭游玩共用实时需求规划、角色休眠、碰撞走廊预建、Worker 分块构建及地形远景。当前单地图保留原有存档身份、基础体素和全精度地形碰撞，未自动转换为数据库世界。跨区缝合适用于同一建筑局部网格和共享采样的地形，不会合并独立建筑或修改作者高度。验收见 `src/test_integration/world_stream.test.ts`、`world_archive.test.ts`、`play_origin.test.ts` 和 `src/entity/character/physics/clear_bullets.test.ts`。
 

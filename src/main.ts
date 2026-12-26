@@ -20,6 +20,7 @@ import {setupBoxes} from './entity/box/physics/world.ts'
 import {boxPresetConfig} from './entity/box/presets.ts'
 import {setupFragmentEntities} from './entity/fragment/common/physics/world.ts'
 import {setupAreas} from './entity/area/physics/world.ts'
+import {createLiveSimulation} from './modes/play/streaming/simulation.ts'
 import {createLiveStream} from './modes/play/streaming/live.ts'
 import {setupTerrain} from './entity/terrain/common/physics/world.ts'
 import {setupBuildingGenerator} from './entity/building_generator/world.ts'
@@ -159,7 +160,10 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
      * 子弹不属于存档实体（由角色战斗系统内部持有），必须显式清理，
      * 否则 Reset / 载入存档后会残留在还原后的世界里继续飞行。
      */
+    const editSpawnIds = new Map<number, string>()
     const clearWorld = (): void => {
+        editSpawnIds.clear()
+        simulation?.reset()
         liveStream?.reset()
         characterSystem.clearBullets()
         clearAllEntities(systemsByType, allTerrainSources)
@@ -186,6 +190,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }, (dx, dz) => activePlayMode()?.shiftOrigin?.(dx, dz)) : undefined
     const liveStream = worldOrigin && createLiveStream(scene, camera, shared, worldOrigin.coordinates,
         characterSystem, building, allTerrainSources)
+    const simulation = worldOrigin && createLiveSimulation(characterSystem, worldOrigin.coordinates, shared, camera,
+        ownership, () => dioramas.getAll()[0]?.seed ?? 0)
 
     // --- 从缓存/导入文件加载实体（必须在 mode setup 之前，确保角色存在后再激活 AI）---
     let loadResult: LoadWorldResult | undefined
@@ -207,7 +213,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             }
             clearWorld()
             const localData = worldOrigin ? preparePlaySave(dataToLoad, worldOrigin) : dataToLoad
-            loadResult = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership)
+            simulation?.reset(dataToLoad.modeInfo?.play?.simulation)
+            loadResult = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership, simulation?.spawnIds ?? editSpawnIds)
         }
     }
 
@@ -248,10 +255,12 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             camera.rotation,
             cached?.data.modeInfo,
             ownership,
+            simulation?.spawnIds ?? editSpawnIds,
         )
         const currentHakoniwa = activeHakoniwa()
         if (isPlayLike && currentHakoniwa !== undefined) {
-            state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}), ...currentHakoniwa.getSaveData()}}
+            state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}),
+                ...currentHakoniwa.getSaveData(), simulation: simulation?.snapshot()}}
         }
         return worldOrigin ? convertPlaySave(state, worldOrigin.coordinates, 'save', mode === 'diorama_play') : state
     }
@@ -286,6 +295,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                     playMode: sessionPlay,
                     hakoniwa: sessionHakoniwa,
                     dispose: () => {
+                        simulation?.reset()
                         liveStream?.reset()
                         sessionHakoniwa.dispose()
                         sessionPlay.dispose?.()
@@ -313,7 +323,10 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
     const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, liveStream?.teleport) : undefined
     interactables.setHooks({
-        onSavePoint: () => cacheSaveData(collectSave()),
+        onSavePoint: () => {
+            simulation?.secure()
+            cacheSaveData(collectSave())
+        },
         onOpenChest: (e) => activeHakoniwa()?.openChest(e),
         onTeleport: (e) => activeHakoniwa()?.onTeleport(e),
         hasKey: (keyDefId) => {
@@ -332,6 +345,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         },
     })
     characterSystem.setOnCharacterDeath((entity) => {
+        if (simulation && !simulation.death(entity)) return
         const drops = entity.state.config.drops
         if (drops === undefined || drops.length === 0) return
         const pos = entity.body.translation()
@@ -373,6 +387,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             camera.rotation,
             undefined,
             ownership,
+            editSpawnIds,
         )
         steppedSinceBaseline = false
     }
@@ -381,7 +396,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         if (!snapshot) return
         /* Reset 还原整个世界：实体由快照重建，执行期子弹一并清除 */
         clearWorld()
-        loadWorldFromData(snapshot, systemsByType, allTerrainSources, ownership)
+        loadWorldFromData(snapshot, systemsByType, allTerrainSources, ownership, editSpawnIds)
         saveSnapshot()
     }
 
@@ -456,7 +471,8 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             clearWorld()
             const localData = worldOrigin && (mode === 'play' || dioramaPlayMode?.getViewMode() === 'play')
                 ? preparePlaySave(data, worldOrigin) : data
-            const result = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership)
+            simulation?.reset(data.modeInfo?.play?.simulation)
+            const result = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership, simulation?.spawnIds ?? editSpawnIds)
             if (mode === 'edit') {
                 if (result.editCameraPos) camera.position.set(result.editCameraPos.x, result.editCameraPos.y, result.editCameraPos.z)
                 if (result.editCameraRot) camera.rotation.set(result.editCameraRot.x, result.editCameraRot.y, result.editCameraRot.z)
@@ -509,6 +525,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 for (let s = 0; s < steps; s++) {
                     // 运动走廊尚未建好时，平台、乘客和物理时钟一起等待。
                     if (liveStream && !liveStream.prepare()) break
+                    simulation?.captureBirths()
                     /* 移动平台先瞬移到位并注册速度，乘客在步进前对齐（避免顶起抖动） */
                     interactables.update(FIXED_TIME_STEP)
                     characterSystem.applySupportCarry(FIXED_TIME_STEP)
@@ -516,6 +533,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                     shared.world.step(shared.eventQueue)
                     /* 每个子步立即排空事件：autoDrain 会在下一步前清空队列 */
                     shared.eventBus.drain()
+                    if (liveStream) simulation?.tick(FIXED_TIME_STEP, liveStream.tiers)
                     characterSystem.clearEnvironments()
                     for (const sys of systems) { if (sys !== interactables) sys.preSync?.(FIXED_TIME_STEP, simTime) }
                     /* 交互脉冲须早于角色状态机更新，保证同一步生效 */

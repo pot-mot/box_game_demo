@@ -48,7 +48,10 @@ export const loadWorldFromData = (
     systems: Map<string, EntityInfoSource>,
     terrainSources: TerrainContext[],
     ownership?: OwnershipStore,
+    spawnIds?: Map<number, string>,
 ): LoadWorldResult => {
+    const dead = new Set(data.modeInfo?.play?.simulation?.regions.flatMap(r => r.state.deadEntityIds))
+    const restored = new Set<string>()
     const getSource = <K extends EntityType>(key: K): EntitySourceMap[K] | undefined =>
         systems.get(key) as EntitySourceMap[K] | undefined
 
@@ -182,10 +185,15 @@ export const loadWorldFromData = (
                 break
             }
             case 'character': {
+                if (entity.spawnId && !entity.config.isPlayer) {
+                    if (dead.has(entity.spawnId) || restored.has(entity.spawnId)) break
+                    restored.add(entity.spawnId)
+                }
                 /* 旧档迁移：身体中心 Y → 脚底原点 Y（按体形计划的中心偏移；缺省 humanoid） */
                 const halfH = bodyFormOf(entity.config.bodyFormId).base.centerOffsetY * entity.config.scale
                 const feetY = legacyCharacterPos ? y - halfH : y
                 const spawned = character?.add(entity.config, x, feetY, z, quat, {health: entity.health})
+                if (spawned && entity.spawnId) spawnIds?.set(spawned.id, entity.spawnId)
                 /* 朝向恢复（旧存档无 facing 字段时保持缺省 0） */
                 if (spawned !== undefined && entity.facing !== undefined) {
                     character?.setFacing(spawned.id, entity.facing)

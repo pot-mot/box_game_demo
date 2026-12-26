@@ -56,7 +56,9 @@ export const archiveSchema = z.object({
     entries: z.array(z.tuple([id, z.string()])), checksum: z.int(),
 })
 
+export const nodeProgressSchema = z.object({nodeId: id, bosses: z.array(id), tasks: z.array(id), unlocks: z.array(id)})
 export const progressSchema = z.object({
+    nodes: z.array(nodeProgressSchema).optional(),
     clock: z.number().nonnegative(), anchor: position,
     player: z.object({position: position.optional().catch(undefined),
         facing: z.number(), state: z.json(), equipment: z.json(), inventory: z.json()}),

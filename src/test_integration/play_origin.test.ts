@@ -22,7 +22,9 @@ import {setupAreas} from '../entity/area/physics/world.ts'
 import {setupSlopeBlocks} from '../entity/slope_block/physics/world.ts'
 import {setupDioramas} from '../composition/diorama/world.ts'
 import {createStormveilBlueprint, STORMVEIL_SIZE_BOUNDS} from '../composition/diorama/recipes/stormveil'
-import {STORMVEIL_PLAYER_CONFIG} from '../composition/diorama/recipes/stormveil/constants.ts'
+import {STORMVEIL_PLAYER_CONFIG, stormveilGuardConfig} from '../composition/diorama/recipes/stormveil/constants.ts'
+import {createLiveSimulation} from '../modes/play/streaming/simulation.ts'
+import {parseSaveData} from '../save_load/validation.ts'
 import {createOwnershipStore} from '../types/ownership_store.ts'
 import {collectWorldState} from '../save_load/serialize.ts'
 import {loadWorldFromData} from '../save_load/deserialize.ts'
@@ -71,6 +73,49 @@ const setup = () => {
     })
     return {shared, scene, camera, sources, origin, save, systems, ownership, shiftControls}
 }
+
+it('固定步越区死亡落回出生区，保存死亡动画、离屏再占领与读档保持一致', () => {
+    const {camera, shared, sources, origin, ownership, systems} = setup()
+    const {character, terrain} = sources
+    const simulation = createLiveSimulation(character, origin.coordinates, shared, camera, ownership, () => 42)
+    character.add(STORMVEIL_PLAYER_CONFIG, 3, 0, 3)
+    character.add(stormveilGuardConfig(), 10, 0, 10)
+    const guard = character.getAll()[1]
+    simulation.tick(FIXED_TIME_STEP, new Map([['0,0', 'active']]))
+    const key = simulation.spawnIds.get(guard.state.identity.id)!
+    expect(simulation.state('0,0')?.status).toBe('hostile')
+    guard.body.setTranslation({x: 300, y: 1, z: 0}, true)
+    guard.state.timers.dropsSpawned = true
+    expect(simulation.death(guard)).toBe(true)
+    expect(simulation.death(guard)).toBe(false)
+    simulation.secure()
+    expect(simulation.state('0,0')?.status).toBe('safe')
+    expect(simulation.state('0,0')?.deadEntityIds).toEqual([key])
+    const save = () => {
+        const data = collectWorldState(systems, [terrain], 'play', camera.position, camera.rotation,
+            {play: {simulation: simulation.snapshot()}}, ownership, simulation.spawnIds)
+        return parseSaveData(JSON.parse(JSON.stringify(data)) as unknown).data
+    }
+    expect(save().entities.filter(e => e.type === 'character')).toHaveLength(1)
+    character.remove(guard.state.identity.id)
+    character.getPlayerCharacter()!.body.setTranslation({x: 400, y: 1, z: 0}, true)
+    camera.position.set(400, 2, 0)
+    createFixedStepStepper(shared, [character])(FIXED_TIME_STEP, 0)
+    simulation.tick(1, new Map([['1,0', 'active']]))
+    simulation.tick(700, new Map([['1,0', 'active']]))
+    expect(character.getAll()).toHaveLength(1)
+    simulation.tick(FIXED_TIME_STEP, new Map([['1,0', 'active'], ['0,0', 'distant']]))
+    expect(simulation.state('0,0')?.status).toBe('contested')
+    const data = save()
+    expect(data.entities.filter(e => e.type === 'character')).toHaveLength(2)
+    const restored = setup()
+    const next = createLiveSimulation(restored.sources.character, restored.origin.coordinates,
+        restored.shared, restored.camera, restored.ownership, () => 0)
+    next.reset(data.modeInfo?.play?.simulation)
+    loadWorldFromData(data, restored.systems, [restored.sources.terrain], restored.ownership, next.spawnIds)
+    expect(next.snapshot()).toEqual(simulation.snapshot())
+    expect(restored.sources.character.getAll()).toHaveLength(2)
+})
 
 it('传送等待实际物理步刷新查询，缺少承托时保留玩家位置', () => {
     const {scene, camera, sources, shared, origin} = setup()

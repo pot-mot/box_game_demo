@@ -43,8 +43,9 @@ import type {SlopeBlockContext} from '../entity/slope_block/types.ts'
  * v21 起新增 diorama 实体（蓝图 + 根变换），可保存实体增加可选 owner，建筑世界存档增加可选 owner。
  * v22 起新增 slope_block 预制斜面块实体。
  * v23 起新增交互物单向门 / 锁钥门 / 梯子 / 宝箱预置掉落与解锁态、角色击败掉落物 drops、箱庭三轴尺寸与外部世界接口、斜面块节点（均可选，旧档安全回退）。
+ * v24 起新增角色稳定出生键和游玩区域演化进度，旧档首次游玩时建立索引。
  */
-export const SAVE_FORMAT_VERSION = 23
+export const SAVE_FORMAT_VERSION = 24
 
 /** JSON-safe 坐标三元组 */
 export type Vec3JSON = [number, number, number]
@@ -237,6 +238,7 @@ export interface CharacterSaveConfig {
 }
 
 export interface SavableCharacter {
+    spawnId?: string
     type: 'character'
     config: CharacterSaveConfig
     health: number
@@ -265,6 +267,7 @@ export interface ModeInfoJSON {
         inventory?: InventorySaveData
         /** 已解锁传送点键（可选；旧档缺失 = 未解锁） */
         teleports?: string[]
+        simulation?: import('../world').SimulationSave
     }
     boneEdit?: {
         cameraInfo?: CameraInfoJSON

@@ -68,6 +68,7 @@ export const collectWorldState = (
     cameraRot?: {x: number; y: number; z: number},
     prevModeInfo?: ModeInfoJSON,
     ownership?: OwnershipStore,
+    spawnIds?: ReadonlyMap<number, string>,
 ): SaveData => {
     const entities: SavableEntity[] = []
 
@@ -217,12 +218,15 @@ export const collectWorldState = (
     const character = getSource('character')
     if (character?.getAll) {
         for (const e of character.getAll()) {
+            if ((mode === 'play' || mode === 'diorama_play') && !e.state.identity.isPlayer
+                && (e.state.timers.dropsSpawned || e.state.combat.isDead)) continue
             /* position 存脚底原点（实体原点语义）：物理身体中心回退半高 */
             const bodyPos = e.body.translation()
             const form = bodyFormOf(e.state.config.bodyFormId)
             const halfH = form.base.centerOffsetY * e.state.config.scale
             entities.push({
                 type: 'character',
+                spawnId: spawnIds?.get(e.state.identity.id),
                 config: {
                     speed: e.state.config.speed,
                     jumpHeight: e.state.config.jumpHeight,
@@ -303,7 +307,7 @@ export const collectWorldState = (
     } else if (mode === 'play') {
         const playEntry: NonNullable<typeof modeInfo.play> = {...(modeInfo.play ?? {})}
         if (cameraInfo) playEntry.cameraInfo = cameraInfo
-        if (playEntry.cameraInfo || playEntry.inventory || playEntry.teleports) modeInfo.play = playEntry
+        if (playEntry.cameraInfo || playEntry.inventory || playEntry.teleports || playEntry.simulation) modeInfo.play = playEntry
         // 不清除 edit 数据
     } else if (mode === 'diorama_play') {
         /* 箱庭模式导出存档同时写入 edit 与 play 相机信息，便于直接导入编辑模式或游玩模式继续使用 */

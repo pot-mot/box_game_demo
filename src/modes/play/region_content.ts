@@ -1,9 +1,10 @@
 import {z} from 'zod'
+import {resolveTendency} from '../../character/faction.ts'
 import {Quaternion, Vector3} from 'three'
 import {CHUNK_SIZE, CHUNK_VOLUME, VOXEL_SIZE} from '../../entity/building_generator/constants.ts'
 import {decodeRle, encodeRle} from '../../entity/building_generator/grid/rle.ts'
-import {clipRegions, compareIds, freezeRegions, readRegion, regionAt, regionId, worldPosition,
-    type Bounds, type FrozenWorld, type RegionRecord, type WorldNode, type WorldPlan} from '../../world'
+import {clipRegions, compareIds, createSimulation, freezeRegions, readRegion, regionAt, regionId, worldPosition,
+    type Bounds, type CampAnchor, type FrozenWorld, type RegionRecord, type WorldNode, type WorldPlan} from '../../world'
 import {regionCodec} from '../../save_load/region_codec.ts'
 import {parseSaveData, type SkippedEntity} from '../../save_load/validation.ts'
 import {showSkippedEntitiesNotice} from '../../ui/components/message_dialog.ts'
@@ -29,7 +30,7 @@ export const indexGeneratedEntities = (entities: readonly SavableEntity[]): read
             }
         } else {
             const id = JSON.stringify([entity.type, entity.owner?.dioramaId, entity.owner?.nodeId, ...entity.position])
-            result.push({id, entity})
+            result.push({id: entity.type === 'character' ? entity.spawnId ?? id : id, entity})
         }
     }
     return result.sort((a, b) => compareIds(a.id, b.id))
@@ -175,7 +176,27 @@ export const splitGeneratedEntities = (plan: WorldPlan, entries: readonly Genera
 
 export const freezeGeneratedWorld = (
     plan: WorldPlan, generatorVersion: string, entries: readonly GeneratedEntity[], explored: ReadonlySet<string>,
-): Promise<FrozenWorld> => freezeRegions({plan, generatorVersion, records: splitGeneratedEntities(plan, entries), explored}, regionCodec)
+    playerFaction?: number,
+): Promise<FrozenWorld> => {
+    const records = new Map(splitGeneratedEntities(plan, entries))
+    const threats = new Map<string, CampAnchor[]>()
+    for (const {id, entity} of entries) {
+        if (entity.type !== 'character' || entity.config.isPlayer || entity.config.tendency.tendencyId === 'pacifist') continue
+        if (playerFaction !== undefined && !resolveTendency(entity.config.tendency)(entity.config.faction, playerFaction)) continue
+        const [x, , z] = entity.position
+        const home = regionId(regionAt(x, z, plan.regionSize))
+        const list = threats.get(home) ?? []
+        list.push({id, position: worldPosition(...entity.position), kind: 'patrol', members: ['guard']})
+        threats.set(home, list)
+    }
+    for (const region of plan.regions) {
+        const id = regionId(region.key)
+        const anchors = threats.get(id) ?? []
+        const state = {...createSimulation(anchors.map(a => a.id), anchors), explored: explored.has(id)}
+        records.set(id, [...records.get(id) ?? [], {kind: 'simulation', id: 'simulation', json: JSON.stringify(state)}])
+    }
+    return freezeRegions({plan, generatorVersion, records, explored}, regionCodec)
+}
 
 /** 仅解压当前区及所需的邻区定义，跨区静态实体按稳定编号去重。 */
 export const readRegionContent = async (world: FrozenWorld, key: string): Promise<readonly RegionRecord[]> => {

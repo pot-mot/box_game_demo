@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {simulationSaveSchema} from './simulation.ts'
 import {BoxConfigSchema, DEFAULT_BOX_CONFIG} from '../entity/box/validation.ts'
 import {AreaConfigSchema, DEFAULT_AREA_CONFIG} from '../entity/area/validation.ts'
 import {BaseTerrainConfigSchema} from '../entity/terrain/base/validation.ts'
@@ -333,6 +334,7 @@ const CHARACTER_SAVE_CONFIG_DEFAULTS = {
 }
 
 const SavableCharacter = z.object({
+    spawnId: z.string().min(1).optional().catch(undefined),
     type: z.literal('character'),
     config: CharacterConfigInner.default(CHARACTER_SAVE_CONFIG_DEFAULTS),
     health: z.number().default(15),
@@ -510,6 +512,7 @@ const ModeInfo = z.object({
         inventory: InventorySaveSchema,
         /* 已解锁传送点键 */
         teleports: z.array(z.string()).optional().catch(undefined),
+        simulation: simulationSaveSchema.optional().catch(undefined),
     }).optional(),
     boneEdit: z.object({
         cameraInfo: CameraInfo.optional(),

@@ -1,3 +1,5 @@
+export {createSimulation, setExposure, recordDeath, setSafety, advanceSimulation, spawnKey,
+    type RegionSimulationState, type CampAnchor, type DynamicCampRecord, type SimulationSave} from './simulation'
 export {createRegionStream, planDemand, type StreamPort, type Demand, type Tier, type Focus} from './streaming'
 export {createWorldCoordinates, worldPosition} from './coordinates'
 export type {OriginShift, RegionKey, RegionPosition, RuntimePosition, WorldCoordinates, WorldPosition} from './coordinates'

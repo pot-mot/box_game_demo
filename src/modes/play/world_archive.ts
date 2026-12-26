@@ -4,6 +4,7 @@ import {applyChanges, clipRegions, compareIds, createBoundaryRegistry, readRegio
 import {regionBounds, compareRegions, freezeData} from '../../world/region/spatial.ts'
 import {verifyProgression, endpoint} from '../../world/planning/routes.ts'
 import {regionCodec} from '../../save_load/region_codec.ts'
+import {simulationSchema} from '../../save_load/simulation.ts'
 import {failure} from '../../save_load/world_storage/driver.ts'
 import {fingerprint} from '../../save_load/world_storage'
 import {DB_VERSION} from '../../save_load/world_storage/constants.ts'
@@ -140,6 +141,11 @@ const encode = async ({world, progress}: WorldCheckpoint) => {
     add('anchor', progress.anchor)
     add('teleports', progress.teleports)
     for (const node of plan.nodes) add('node/' + node.nodeId, node)
+    for (const node of progress.nodes ?? []) {
+        if (!rows.has('node/' + node.nodeId)) throw failure('corrupt')
+        add('progress/' + node.nodeId, node)
+    }
+    const dead = new Set<string>()
     for (const link of plan.connections) add('connection/' + link.connectionId, link)
     for (const edge of plan.boundaries) add('boundary/' + edge.id, edge)
     for (const snapshot of regions) {
@@ -154,8 +160,14 @@ const encode = async ({world, progress}: WorldCheckpoint) => {
         delta.changes.forEach((c, i) => add('change/' + blockKey(id, ids[i]), c))
         for (const record of await readRegion(snapshot, regionCodec)) {
             if (record.kind === 'entity') add('owner/' + record.id, id)
+            if (record.id === 'simulation' && record.kind === 'simulation') {
+                const state = simulationSchema.parse(parse(record.json))
+                if (state.explored !== metadata.explored || state.lastSimulatedAt > progress.clock) throw failure('corrupt')
+                for (const key of state.deadEntityIds) dead.add(key)
+            }
         }
     }
+    for (const key of dead) if (rows.has('owner/' + JSON.stringify(['entity', key]))) throw failure('corrupt')
     return rows
 }
 
@@ -221,7 +233,9 @@ const decode = async (rows: ReadonlyMap<string, string>, worldId: string, safe: 
     const world = worldSchema.parse({regions, plan: {...header, nodes: list('node/'), connections: list('connection/'),
         boundaries: list('boundary/'), regions: regions.map(r => r.metadata.region)}})
     const player = z.record(z.string(), z.unknown()).parse(parse(rows.get('player')))
+    const nodes = list('progress/')
     const progress = progressSchema.parse({clock: parse(rows.get('clock')),
+        nodes: nodes.length ? nodes : undefined,
         player: {...player, equipment: parse(rows.get('equipment')), inventory: parse(rows.get('inventory'))},
         anchor: parse(rows.get('anchor')), teleports: parse(rows.get('teleports'))})
     const checked = await encode({world, progress})

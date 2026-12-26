@@ -104,6 +104,9 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
                 || (physics.groundBodyHandle !== undefined && physics.groundBodyHandle !== null
                     && shared.movingSupports.has(physics.groundBodyHandle))) pinned.add(identity.id)
         }
+        for (const entity of entities) if (entity !== player && pinned.has(entity.state.identity.id)) {
+            focuses.push({from: absolute(entity.body.translation()), tier: 'active', radius: SUPPORT_RADIUS})
+        }
         const demand = planDemand(coordinates.regionSize, focuses, tiers)
         const movingCount = paths.length
         tiers.clear()
