@@ -5,6 +5,7 @@
 ## 约定
 
 - **共享内容分布**：`types/`（`BaseEntity`、`EntityInfoSource` / `EntityPanelInfo`、`createEmitter`、`health`）、`ui/`（`PanelContext`）、`render/index.ts`（线框创建与清理）、`render/mesh_builder.ts`（程序化几何 / 材质构建器）、`physics/`（`findNonOverlappingY`）、`validation.ts`（刚体通用 zod schema）、`destruction/`（`FragmentData`、`FragmentSink`、`geometry/voronoi_fracture.ts`）。
+- **坡道尺寸**：`types/slope.ts` 供建筑生成器、斜面块和箱庭布局共享坡度取值与水平占地计算。
 - **可破坏接口注入**：`box` 碎裂仅依赖 `FragmentSink.add(...)`，`fragment` 的 `FragmentEntityContext` 实现该接口，由 `main.ts` / `modes/` 注入。
 - **切面几何复用**：角色使用 `createMeshBuilder('faceted')` 生成平面着色的切面网格；同一构建器内同尺寸同截面的几何复用，可见部件同时投射并接收阴影。默认构建器保留通用几何。
 - **跨 entity 测试**：放于 `src/test_integration/`，不放进任何 entity 包。

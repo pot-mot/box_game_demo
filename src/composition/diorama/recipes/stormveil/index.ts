@@ -120,9 +120,9 @@ export const getStormveilVerifiedPaths = (
     solveStormveilCompositeLayout(seed, requestedSize).verifiedPaths
 
 /**
- * 构建完整的类史东薇尔城箱庭蓝图（体素建筑 + 地形 + 水/风物理区域 + 45° 斜面块 + 可破坏/燃烧物理箱 + 交互物 + 掉落物）：
+ * 构建完整的类史东薇尔城箱庭蓝图（体素建筑 + 地形 + 水/风物理区域 + 多坡度斜面块 + 可破坏/燃烧物理箱 + 交互物 + 掉落物）：
  * - 支持自定义 (sizeX, sizeY, sizeZ) 并严格执行最小尺寸下限 (64×36×64)；
- * - 全部主路跨高差自动铺设精准 45° slope_block 斜面块或梯子并经真实 3D 体素 BFS 验证 100% 步行可达；
+ * - 全部主路跨高差自动铺设多坡度斜面块或梯子并经真实 3D 体素 BFS 验证 100% 步行可达；
  * - 融合海崖起伏地形、环崖水域浮力场、高空海风风场、可破坏/燃烧物理刚体箱与屋顶掉落物，完整串联全套引擎物理子系统。
  */
 export const createStormveilBlueprint = (
@@ -205,7 +205,7 @@ export const createStormveilBlueprint = (
                 sizeZ: size.sizeZ,
             },
         },
-        /* 5. 经真实净空验证的 45° 斜面块主坡道（与体素画布 slopeMask 精准咬合，步行无需跳跃） */
+        /* 5. 经真实净空验证的多坡度主坡道（与体素画布 slopeMask 精准咬合，步行无需跳跃） */
         ...layout.slopes.map(slope => ({
             nodeId: slope.id,
             kind: 'slope_block' as const,
@@ -214,6 +214,8 @@ export const createStormveilBlueprint = (
             allowOverlap: true,
             config: {
                 size: slope.size,
+                width: slope.width,
+                runRatio: slope.runRatio,
                 axis: slope.axis,
                 material: slope.material,
             },

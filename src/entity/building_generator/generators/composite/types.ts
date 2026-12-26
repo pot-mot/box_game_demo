@@ -1,3 +1,4 @@
+import type {SlopeRunRatio} from '../../../common/types/slope.ts'
 import type {SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {BuildingPropKind} from '../../props/kinds.ts'
 
@@ -5,11 +6,13 @@ export type Vec3Tuple = readonly [number, number, number]
 
 export type SocketDir = '+x' | '-x' | '+z' | '-z'
 
-/** 45° 斜面块落位（与 entity/slope_block 几何严格对齐：yawQuarter 仅取 0 或 2） */
+/** 斜面块落位（与 entity/slope_block 几何严格对齐：yawQuarter 仅取 0 或 2） */
 export interface PlacedSlopeSpec {
     readonly id: string
     readonly boxMin: Vec3Tuple
     readonly size: number
+    readonly width: number
+    readonly runRatio: SlopeRunRatio
     readonly riseDir: SocketDir
     readonly axis: 'x' | 'z'
     readonly yawQuarter: 0 | 2

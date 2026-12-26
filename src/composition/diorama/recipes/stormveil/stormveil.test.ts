@@ -56,6 +56,8 @@ describe('类史东薇尔城箱庭生成器', () => {
             expect(plan.diagnostics.filter(d => d.severity === 'error')).toEqual([])
 
             const layout = solveStormveilCompositeLayout(TEST_SEED, bp!.size!)
+            expect(bp!.nodes.filter(node => node.kind === 'slope_block').map(node => [node.config.runRatio, node.config.width]))
+                .toEqual(layout.slopes.map(slope => [slope.runRatio, slope.width]))
             expect(layout.connectivity.bossWalkReachable).toBe(true)
             expect(layout.connectivity.exitWalkReachable).toBe(true)
             expect(layout.connectivity.walkReachableCount).toBe(layout.connectivity.totalNodes)

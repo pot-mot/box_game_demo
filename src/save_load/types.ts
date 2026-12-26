@@ -142,7 +142,7 @@ export interface SavableInteractable {
     owner?: DioramaOwner
 }
 
-/** 掉落物：物品定义 id + 数量 + 世界变换 */
+/** 斜面块：配置含可选水平延伸倍数，旧档按 1:1 恢复。 */
 export interface SavableSlopeBlock {
     type: 'slope_block'
     config: SlopeBlockConfig

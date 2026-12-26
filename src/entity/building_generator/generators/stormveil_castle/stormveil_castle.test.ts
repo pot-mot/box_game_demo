@@ -20,6 +20,8 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
             {seed: 20260501, sizeX: 160, sizeY: 72, sizeZ: 160},
         ]
 
+        const widths = new Set<number>()
+        const ratios = new Set<number>()
         for (const cfg of cases) {
             const label = `seed=${cfg.seed} ${cfg.sizeX}x${cfg.sizeY}x${cfg.sizeZ}`
             const {canvas, layout} = buildStormveilComposite({recipe: 'stormveil_castle', ...cfg})
@@ -51,9 +53,11 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
             expect(pathToExit, `${label}: A* boss -> exit`).toBeDefined()
             expect(pathToExit!.length).toBeGreaterThanOrEqual(2)
 
-            /* 4. 每块 45° 斜面块全程净空无体素遮挡，且低/高衔接台均可站立；主高差优先使用斜面块 */
+            /* 4. 每块 斜面块全程净空无体素遮挡，且低/高衔接台均可站立；主高差优先使用斜面块 */
             expect(layout.slopes.length, `${label}: slopes placed`).toBeGreaterThanOrEqual(1)
             for (const slope of layout.slopes) {
+                widths.add(slope.width)
+                ratios.add(slope.runRatio)
                 expect(verifySlopeEdges(canvas, slope).length, `${label}: slope ${slope.id}`).toBeGreaterThan(0)
             }
 
@@ -91,6 +95,8 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
                 expect(findVoxelPath(canvas, start, end, 'parkour', 32000), `${label}: parkour ${pp.id}`).toBeDefined()
             }
         }
+        for (const width of [3, 4, 5, 6]) expect(widths.has(width)).toBe(true)
+        expect(ratios).toEqual(new Set([1, 2, 3]))
     })
 
     it('不同种子经动态节点拼接生成各具差异的拓扑与入口布局（非固定线性模板）', () => {

@@ -657,9 +657,18 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
 
         if (node.kind === 'slope_block') {
             detail.appendChild(createSection('panel.config'))
-            addRow(detail, 'panel.size', numberInput(node.config.size, value => {
+            addRow(detail, 'panel.height', numberInput(node.config.size, value => {
                 patchNode(index, current => current.kind === 'slope_block'
-                    ? {...current, config: {...current.config, size: Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(value)))}}
+                    ? {...current, config: {
+                        ...current.config,
+                        width: current.config.width ?? current.config.size,
+                        size: Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(value))),
+                    }}
+                    : current)
+            }, {min: '1', max: String(SLOPE_BLOCK_MAX_SIZE), step: '1'}))
+            addRow(detail, 'diorama.panel.width', numberInput(node.config.width ?? node.config.size, value => {
+                patchNode(index, current => current.kind === 'slope_block'
+                    ? {...current, config: {...current.config, width: Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(value)))}}
                     : current)
             }, {min: '1', max: String(SLOPE_BLOCK_MAX_SIZE), step: '1'}))
             addRow(detail, 'entity.slope_axis', selectInput([

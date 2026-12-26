@@ -468,6 +468,7 @@ const DioramaBlueprintSchema: z.ZodType<DioramaBlueprint> = z.object({
     population: z.array(PopulationRuleSchema).default([]),
 })
 
+// 实体与蓝图节点共用坡度校验，缺省或非法倍数均按 1:1 恢复。
 const SavableSlopeBlock = z.object({
     type: z.literal('slope_block'),
     config: SlopeBlockConfigSchema,

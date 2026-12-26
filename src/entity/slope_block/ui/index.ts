@@ -13,12 +13,15 @@ export const createSlopeBlockPanel = (ctx: Omit<SlopeBlockContext, 'panel'>): Pa
         if (handle === undefined || handle.host.contains(document.activeElement)) return
         const entity = ctx.getById(ctx.getSelectedId() ?? -1)
         if (entity === undefined) return
-        const {position, rotation} = entity.mesh
+        const {position, quaternion} = entity.mesh
+        // 反向坡道的 XYZ 欧拉角会把半圈偏航分解到 X 和 Z。
+        const yaw = Math.round(Math.atan2(quaternion.y, quaternion.w) * 4 / Math.PI)
         Object.assign(form.value, entity.config, {
+            width: entity.config.width ?? entity.config.size,
             x: Number(position.x.toFixed(2)),
             y: Number(position.y.toFixed(2)),
             z: Number(position.z.toFixed(2)),
-            yaw: Math.round(rotation.y * 2 / Math.PI) * 90,
+            yaw: ((yaw % 4 + 4) % 4) * 90,
         })
     }
     const onApply = (): void => {
@@ -26,7 +29,10 @@ export const createSlopeBlockPanel = (ctx: Omit<SlopeBlockContext, 'panel'>): Pa
         if (id === undefined) return
         const {x, y, z, yaw, axis, material} = form.value
         const size = Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(form.value.size) || DEFAULT_SLOPE_BLOCK_CONFIG.size))
-        ctx.updateConfig(id, {size, axis, material})
+        const entity = ctx.getById(id)
+        if (entity === undefined) return
+        const width = Math.max(1, Math.min(SLOPE_BLOCK_MAX_SIZE, Math.trunc(form.value.width ?? size) || size))
+        ctx.updateConfig(id, {...entity.config, size, width, axis, material})
         if ([x, y, z].every(Number.isFinite)) {
             ctx.setTransform(id, {x, y, z}, {x: 0, y: Number.isFinite(yaw) ? yaw : 0, z: 0})
         }

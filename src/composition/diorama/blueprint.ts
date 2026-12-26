@@ -82,7 +82,7 @@ const validateNode = (node: DioramaNode, diagnostics: DioramaDiagnostic[]): void
             }
             break
         case 'slope_block':
-            if (!Number.isInteger(node.config.size) || node.config.size <= 0) {
+            if (![node.config.size, node.config.width ?? node.config.size].every(value => Number.isInteger(value) && value > 0)) {
                 diagnostics.push(error('node.slope.size', '斜面块尺寸必须为正整数', {nodeId: node.nodeId}))
             }
             break

@@ -1,10 +1,11 @@
+import {slopeFootprint, type SlopeRunRatio} from '../../../common/types/slope.ts'
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_INDEX, type SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {BlockWriter} from '../structures.ts'
 import type {PlacedElevatorSpec, PlacedLadderSpec, PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
 
 /**
  * 风格无关的通用 3D 复合体素建筑画布：
- * 承载结构方块、45° 斜面块占用、梯井保护掩码与升降梯垂直连边，
+ * 承载结构方块、斜面块占用、梯井保护掩码与升降梯垂直连边，
  * 供史东薇尔城及未来任意复合体素建筑生成器共用。
  */
 export interface VoxelCanvas {
@@ -45,6 +46,8 @@ export interface VoxelCanvas {
         riseDir: SocketDir,
         material: SurfaceMaterialId,
         landingMat?: SurfaceMaterialId,
+        runRatio?: SlopeRunRatio,
+        width?: number,
     ) => PlacedSlopeSpec | undefined
     readonly placeLadder: (
         id: string,
@@ -199,67 +202,72 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         riseDir: SocketDir,
         material: SurfaceMaterialId,
         landingMat: SurfaceMaterialId = 'dark_stone',
+        runRatio: SlopeRunRatio = 1,
+        width = size,
     ): PlacedSlopeSpec | undefined => {
         const n = Math.max(2, Math.min(10, Math.floor(size)))
+        const axis: 'x' | 'z' = riseDir === '+x' || riseDir === '-x' ? 'x' : 'z'
+        if (!Number.isInteger(width) || width < 1) return undefined
+        const {spanX, spanZ} = slopeFootprint(n, axis, runRatio, width)
         const ix = Math.floor(bx)
         const iy = Math.floor(by)
         const iz = Math.floor(bz)
         if (iy <= 0 || iy + n + 3 >= sizeY) return undefined
-        if (ix <= 0 || ix + n >= sizeX || iz <= 0 || iz + n >= sizeZ) return undefined
+        if (ix <= 0 || ix + spanX >= sizeX || iz <= 0 || iz + spanZ >= sizeZ) return undefined
 
         const clearTopY = Math.min(sizeY - 1, iy + n + 3)
-        for (let x = ix; x < ix + n; x++) {
+        for (let x = ix; x < ix + spanX; x++) {
             for (let y = iy; y <= clearTopY; y++) {
-                for (let z = iz; z < iz + n; z++) {
-                    if (slopeMask[idx(x, y, z)] !== 0) return undefined
+                for (let z = iz; z < iz + spanZ; z++) {
+                    const i = idx(x, y, z)
+                    if (slopeMask[i] !== 0 || ladderShaftMask[i] !== 0) return undefined
                 }
             }
         }
 
-        clearBox(ix, iy, iz, ix + n - 1, clearTopY, iz + n - 1)
-        for (let x = ix; x < ix + n; x++) {
+        clearBox(ix, iy, iz, ix + spanX - 1, clearTopY, iz + spanZ - 1)
+        for (let x = ix; x < ix + spanX; x++) {
             for (let y = iy; y <= clearTopY; y++) {
-                for (let z = iz; z < iz + n; z++) {
+                for (let z = iz; z < iz + spanZ; z++) {
                     slopeMask[idx(x, y, z)] = 1
                 }
             }
         }
-        fillBox(ix, iy - 1, iz, ix + n - 1, iy - 1, iz + n - 1, 'dark_stone')
+        fillBox(ix, iy - 1, iz, ix + spanX - 1, iy - 1, iz + spanZ - 1, 'dark_stone')
 
-        const axis: 'x' | 'z' = riseDir === '+x' || riseDir === '-x' ? 'x' : 'z'
         const yawQuarter: 0 | 2 = riseDir === '+x' || riseDir === '+z' ? 0 : 2
-        const origin: Vec3Tuple = yawQuarter === 0 ? [ix, iy, iz] : [ix + n, iy, iz + n]
-        const midX = ix + Math.floor(n / 2)
-        const midZ = iz + Math.floor(n / 2)
+        const origin: Vec3Tuple = yawQuarter === 0 ? [ix, iy, iz] : [ix + spanX, iy, iz + spanZ]
+        const midX = ix + Math.floor(spanX / 2)
+        const midZ = iz + Math.floor(spanZ / 2)
 
         let lowStand: Vec3Tuple
         let highStand: Vec3Tuple
         if (riseDir === '+x') {
             lowStand = [ix - 1, iy, midZ]
-            highStand = [ix + n, iy + n, midZ]
-            for (let z = iz; z < iz + n; z++) {
+            highStand = [ix + spanX, iy + n, midZ]
+            for (let z = iz; z < iz + spanZ; z++) {
                 ensureWalkablePad(ix - 1, iy, z, 0, landingMat, true)
-                ensureWalkablePad(ix + n, iy + n, z, 0, landingMat, true)
+                ensureWalkablePad(ix + spanX, iy + n, z, 0, landingMat, true)
             }
         } else if (riseDir === '-x') {
-            lowStand = [ix + n, iy, midZ]
+            lowStand = [ix + spanX, iy, midZ]
             highStand = [ix - 1, iy + n, midZ]
-            for (let z = iz; z < iz + n; z++) {
-                ensureWalkablePad(ix + n, iy, z, 0, landingMat, true)
+            for (let z = iz; z < iz + spanZ; z++) {
+                ensureWalkablePad(ix + spanX, iy, z, 0, landingMat, true)
                 ensureWalkablePad(ix - 1, iy + n, z, 0, landingMat, true)
             }
         } else if (riseDir === '+z') {
             lowStand = [midX, iy, iz - 1]
-            highStand = [midX, iy + n, iz + n]
-            for (let x = ix; x < ix + n; x++) {
+            highStand = [midX, iy + n, iz + spanZ]
+            for (let x = ix; x < ix + spanX; x++) {
                 ensureWalkablePad(x, iy, iz - 1, 0, landingMat, true)
-                ensureWalkablePad(x, iy + n, iz + n, 0, landingMat, true)
+                ensureWalkablePad(x, iy + n, iz + spanZ, 0, landingMat, true)
             }
         } else {
-            lowStand = [midX, iy, iz + n]
+            lowStand = [midX, iy, iz + spanZ]
             highStand = [midX, iy + n, iz - 1]
-            for (let x = ix; x < ix + n; x++) {
-                ensureWalkablePad(x, iy, iz + n, 0, landingMat, true)
+            for (let x = ix; x < ix + spanX; x++) {
+                ensureWalkablePad(x, iy, iz + spanZ, 0, landingMat, true)
                 ensureWalkablePad(x, iy + n, iz - 1, 0, landingMat, true)
             }
         }
@@ -268,6 +276,8 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             id,
             boxMin: [ix, iy, iz],
             size: n,
+            width,
+            runRatio,
             riseDir,
             axis,
             yawQuarter,

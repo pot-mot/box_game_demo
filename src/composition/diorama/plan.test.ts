@@ -79,6 +79,17 @@ describe('箱庭布局求解', () => {
         expect(plan.diagnostics.some(item => item.code === 'plan.overlap')).toBe(false)
     })
 
+    it('缓坡旋转后按实际水平长度占地', () => {
+        const plan = solveDioramaPlan(blueprintWith([{
+            kind: 'slope_block',
+            nodeId: 'ramp',
+            position: [0, 0, 0],
+            yawQuarter: 1,
+            config: {size: 4, axis: 'x', material: 'dark_stone', runRatio: 3, width: 5},
+        }]))
+        expect(plan.footprints[0]).toMatchObject({minX: -5, maxX: 0, minZ: 0, maxZ: 12, maxY: 4})
+    })
+
     it('连接端点解析到槽位', () => {
         const plan = solveDioramaPlan(blueprintWith([
             houseNode('a', [0, 0, 0], 0),

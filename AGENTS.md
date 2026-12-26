@@ -144,7 +144,7 @@ src/
 ├── skeleton/                    # 骨骼领域层（关节树 / IK / 组合动画）
 ├── character/                   # 角色领域模型：state / ai_strategy / interaction / weapon / combat / armor / state_machine / handedness
 ├── entity/
-│   ├── slope_block/             # 预制斜面块（整数边长三角柱，静态 trimesh）
+│   ├── slope_block/             # 预制斜面块（宽高独立，升高与水平长度比 1:1、1:2、1:3，静态 trimesh）
 │   ├── character/               # 角色实体（body_form/common + 体形分包 / appearance / pose_processing / combat / projectile / physics / ai / combat_vfx / ui）
 │   ├── skeleton/                # 通用骨架实体与编辑可视化（人形无关，预设外部注入）
 │   ├── interactable/            # 交互物实体系统（行为 + 信号联动 + 可破坏 + 网格 + 编辑面板）

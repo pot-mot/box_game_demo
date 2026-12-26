@@ -55,7 +55,7 @@ interface CellDraft {
 /**
  * 程序化 3D 紧致宏格节点图生成器：
  * - 不写死固定线性序列，按种子从边界随机起点生长不规则悬崖城堡群落；
- * - 相邻节点严密贴合共享边界，高差按单块 45° slope_block 可直走的 tierRise 逐级攀升；
+ * - 相邻节点严密贴合共享边界，高差按单块 slope_block 可直走的 tierRise 逐级攀升；
  * - 动态识别空间邻接回环放置单向门 / 踢落梯捷径，经支配集合校验动态配对锁钥，并在高檐屋顶群间编织跑酷网络。
  */
 export const generateStormveilMacroGraph = (
@@ -78,7 +78,7 @@ export const generateStormveilMacroGraph = (
     const gridOriginX = Math.floor((sizeX - cols * cellW) / 2)
     const gridOriginZ = Math.floor((sizeZ - rows * cellD) / 2)
 
-    /* 标高分层：每层高差 tierRise ∈ [4..7]，恰好由单块 45° slope_block 平滑直走爬升 */
+    /* 标高分层：每层高差 tierRise ∈ [4..7]，恰好由单块 slope_block 平滑直走爬升 */
     const baseY = clampInt(Math.floor(sizeY * 0.17), 6, 10)
     const maxTier = sizeY >= 48 ? 2 : 1
     const tierRise = clampInt(Math.floor((sizeY - baseY - 16) / Math.max(1, maxTier)), 4, 7)

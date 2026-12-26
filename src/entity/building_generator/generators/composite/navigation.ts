@@ -1,3 +1,5 @@
+import {SLOPE_RUN_RATIOS, type SlopeRunRatio} from '../../../common/types/slope.ts'
+import {SLOPE_LANDING_SPAN, SLOPE_WIDTHS} from '../../constants.ts'
 import type {SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
 import type {VoxelCanvas} from './canvas.ts'
@@ -16,22 +18,23 @@ const keyOf = (x: number, y: number, z: number): string => `${x},${y},${z}`
 export const verifySlopeEdges = (canvas: VoxelCanvas, slope: PlacedSlopeSpec): SlopeEdge[] => {
     const [bx, by, bz] = slope.boxMin
     const n = slope.size
-    for (let k = 0; k < n; k++) {
-        for (let w = 0; w < n; w++) {
-            const x = slope.riseDir === '+x' ? bx + k : slope.riseDir === '-x' ? bx + (n - 1 - k) : bx + w
-            const z = slope.riseDir === '+z' ? bz + k : slope.riseDir === '-z' ? bz + (n - 1 - k) : bz + w
-            const surfaceY = by + k
+    const run = n * slope.runRatio
+    for (let k = 0; k < run; k++) {
+        for (let w = 0; w < slope.width; w++) {
+            const x = slope.riseDir === '+x' ? bx + k : slope.riseDir === '-x' ? bx + (run - 1 - k) : bx + w
+            const z = slope.riseDir === '+z' ? bz + k : slope.riseDir === '-z' ? bz + (run - 1 - k) : bz + w
+            const surfaceY = by + Math.floor(k / slope.runRatio)
             for (let dy = 0; dy <= 3; dy++) {
                 if (canvas.isSolid(x, surfaceY + dy, z)) return []
             }
         }
     }
     const edges: SlopeEdge[] = []
-    for (let w = 0; w < n; w++) {
-        const lowX = slope.riseDir === '+x' ? bx - 1 : slope.riseDir === '-x' ? bx + n : bx + w
-        const lowZ = slope.riseDir === '+z' ? bz - 1 : slope.riseDir === '-z' ? bz + n : bz + w
-        const highX = slope.riseDir === '+x' ? bx + n : slope.riseDir === '-x' ? bx - 1 : bx + w
-        const highZ = slope.riseDir === '+z' ? bz + n : slope.riseDir === '-z' ? bz - 1 : bz + w
+    for (let w = 0; w < slope.width; w++) {
+        const lowX = slope.riseDir === '+x' ? bx - 1 : slope.riseDir === '-x' ? bx + run : bx + w
+        const lowZ = slope.riseDir === '+z' ? bz - 1 : slope.riseDir === '-z' ? bz + run : bz + w
+        const highX = slope.riseDir === '+x' ? bx + run : slope.riseDir === '-x' ? bx - 1 : bx + w
+        const highZ = slope.riseDir === '+z' ? bz + run : slope.riseDir === '-z' ? bz - 1 : bz + w
         const low: Vec3Tuple = [lowX, by, lowZ]
         const high: Vec3Tuple = [highX, by + n, highZ]
         if (!canvas.isWalkableStand(low[0], low[1], low[2]) || !canvas.isWalkableStand(high[0], high[1], high[2])) continue
@@ -60,7 +63,7 @@ const buildSpecialNavEdges = (canvas: VoxelCanvas): Map<string, SpecialNavEntry[
     }
     for (const slope of canvas.slopes) {
         for (const e of verifySlopeEdges(canvas, slope)) {
-            push(e.from, e.to, e.via, slope.size * 1.2)
+            push(e.from, e.to, e.via, Math.hypot(slope.size, slope.size * slope.runRatio))
         }
     }
     for (const ladder of canvas.ladders) {
@@ -388,12 +391,14 @@ const tryPlaceSlopeWithNudge = (
     size: number,
     riseDir: SocketDir,
     material: SurfaceMaterialId,
+    runRatio: SlopeRunRatio = 1,
+    width = size,
 ): PlacedSlopeSpec | undefined => {
     const nudges = [0, 2, -2, 4, -4]
     const perpX = riseDir === '+z' || riseDir === '-z' ? 1 : 0
     const perpZ = riseDir === '+x' || riseDir === '-x' ? 1 : 0
     for (const d of nudges) {
-        const res = canvas.placeSlopeRamp(id, baseX + perpX * d, baseY, baseZ + perpZ * d, size, riseDir, material, material)
+        const res = canvas.placeSlopeRamp(id, baseX + perpX * d, baseY, baseZ + perpZ * d, size, riseDir, material, material, runRatio, width)
         if (res !== undefined) return res
     }
     return undefined
@@ -406,6 +411,8 @@ export const buildAndVerifyWalkConnection = (
     to: Vec3Tuple,
     floorMat: SurfaceMaterialId,
     preferKickLadder = false,
+    maxRunRatio: SlopeRunRatio = 3,
+    preferredWidth?: number,
 ): {
     readonly path: readonly Vec3Tuple[] | undefined
     readonly midDoorPos: Vec3Tuple
@@ -452,19 +459,29 @@ export const buildAndVerifyWalkConnection = (
         const horizSpan = majorAxis === 'x' ? Math.abs(high[0] - low[0]) : Math.abs(high[2] - low[2])
 
         let placedSlope = false
-        if (rise >= 2 && rise <= 8 && horizSpan >= rise + 4) {
-            const halfW = Math.floor(rise / 2)
-            const bx = majorAxis === 'x'
-                ? Math.round((low[0] + high[0]) / 2 - rise / 2)
-                : Math.max(1, Math.min(canvas.sizeX - rise - 2, low[0] - halfW))
-            const bz = majorAxis === 'z'
-                ? Math.round((low[2] + high[2]) / 2 - rise / 2)
-                : Math.max(1, Math.min(canvas.sizeZ - rise - 2, low[2] - halfW))
-            const slope = tryPlaceSlopeWithNudge(canvas, `${idPrefix}_slope`, bx, low[1], bz, rise, riseDir, floorMat)
-            if (slope !== undefined) {
-                carveHorizontalRun(canvas, low[0], low[2], slope.lowStand[0], slope.lowStand[2], low[1], floorMat, 1)
-                carveHorizontalRun(canvas, slope.highStand[0], slope.highStand[2], high[0], high[2], high[1], floorMat, 1)
-                placedSlope = true
+        if (rise >= 2 && rise <= 8) {
+            const targetWidth = preferredWidth ?? rise
+            for (const runRatio of SLOPE_RUN_RATIOS) {
+                const run = rise * runRatio
+                if (runRatio > maxRunRatio || horizSpan < run + SLOPE_LANDING_SPAN) continue
+                let slope: PlacedSlopeSpec | undefined
+                for (let width = targetWidth; width >= Math.min(targetWidth, SLOPE_WIDTHS[0]); width--) {
+                    const halfW = Math.floor(width / 2)
+                    const bx = majorAxis === 'x'
+                        ? Math.round((low[0] + high[0] - run) / 2)
+                        : Math.max(1, Math.min(canvas.sizeX - width - 2, low[0] - halfW))
+                    const bz = majorAxis === 'z'
+                        ? Math.round((low[2] + high[2] - run) / 2)
+                        : Math.max(1, Math.min(canvas.sizeZ - width - 2, low[2] - halfW))
+                    slope = tryPlaceSlopeWithNudge(canvas, idPrefix + '_slope', bx, low[1], bz, rise, riseDir, floorMat, runRatio, width)
+                    if (slope !== undefined) break
+                }
+                if (slope !== undefined) {
+                    carveHorizontalRun(canvas, low[0], low[2], slope.lowStand[0], slope.lowStand[2], low[1], floorMat, 1)
+                    carveHorizontalRun(canvas, slope.highStand[0], slope.highStand[2], high[0], high[2], high[1], floorMat, 1)
+                    placedSlope = true
+                    break
+                }
             }
         }
         if (!placedSlope && rise > 8) {

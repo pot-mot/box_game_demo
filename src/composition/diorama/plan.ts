@@ -1,3 +1,4 @@
+import {slopeFootprint} from '../../entity/common/types/slope.ts'
 import {buildingAnchors, type BuildingAnchor} from '../../entity/building_generator/types/index.ts'
 import type {AreaConfig} from '../../entity/area/types/index.ts'
 import type {
@@ -160,8 +161,9 @@ const nodeFootprint = (node: DioramaNode, origin: Vec3, yawQuarter: number): Foo
         return areaFootprint(node.nodeId, node.config, origin, yawQuarter, node.allowOverlap)
     }
     if (node.kind === 'slope_block') {
-        const s = node.config.size
-        return rectFootprint(node.nodeId, origin, yawQuarter, 0, s, 0, s, 0, s, node.allowOverlap)
+        const {size, axis, runRatio, width} = node.config
+        const {spanX, spanZ} = slopeFootprint(size, axis, runRatio, width)
+        return rectFootprint(node.nodeId, origin, yawQuarter, 0, spanX, 0, size, 0, spanZ, node.allowOverlap)
     }
     return undefined
 }

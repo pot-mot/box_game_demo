@@ -18,8 +18,11 @@ const axes = ['x', 'y', 'z'] as const
 <template>
     <EntityPanelShell id="slope-block-panel" title-key="entity.slope_block_title">
         <div class="dc-section">{{ t('entity.params') }}</div>
-        <label class="dc-label">{{ t('panel.size') }}
+        <label class="dc-label">{{ t('panel.height') }}
             <input id="slope-block-size" v-model.number="props.form.size" class="dc-input" type="number" min="1" :max="SLOPE_BLOCK_MAX_SIZE" />
+        </label>
+        <label class="dc-label">{{ t('diorama.panel.width') }}
+            <input id="slope-block-width" v-model.number="props.form.width" class="dc-input" type="number" min="1" :max="SLOPE_BLOCK_MAX_SIZE" />
         </label>
         <label class="dc-label">{{ t('entity.slope_axis') }}
             <select id="slope-block-axis" v-model="props.form.axis" class="dc-select">

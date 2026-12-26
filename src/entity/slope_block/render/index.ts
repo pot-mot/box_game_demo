@@ -19,12 +19,13 @@ const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 /** 生成三角柱的 5 个外表面；每个面按几何中心朝外修正绕序 */
-const prismFaces = (size: number, axis: 'x' | 'z'): FaceVertex[][] => {
+const prismFaces = ({size, width = size, axis, runRatio = 1}: SlopeBlockConfig): FaceVertex[][] => {
     const n = size
+    const run = size * runRatio
     const a: Vec3 = [0, 0, 0]
-    const b: Vec3 = axis === 'x' ? [n, 0, 0] : [0, 0, n]
-    const c: Vec3 = axis === 'x' ? [n, n, 0] : [0, n, n]
-    const d: Vec3 = axis === 'x' ? [0, 0, n] : [n, 0, 0]
+    const b: Vec3 = axis === 'x' ? [run, 0, 0] : [0, 0, run]
+    const c: Vec3 = axis === 'x' ? [run, n, 0] : [0, n, run]
+    const d: Vec3 = axis === 'x' ? [0, 0, width] : [width, 0, 0]
     const e: Vec3 = [b[0] + d[0], b[1] + d[1], b[2] + d[2]]
     const f: Vec3 = [c[0] + d[0], c[1] + d[1], c[2] + d[2]]
     const polygons: Vec3[][] = [
@@ -61,7 +62,7 @@ const prismFaces = (size: number, axis: 'x' | 'z'): FaceVertex[][] => {
 }
 
 export const buildSlopeBlockGeometry = (config: SlopeBlockConfig): BufferGeometry => {
-    const faces = prismFaces(config.size, config.axis)
+    const faces = prismFaces(config)
     const positions: number[] = []
     const uvs: number[] = []
     const indices: number[] = []

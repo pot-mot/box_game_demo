@@ -13,7 +13,7 @@
 - **参数化配方**（注册表见 `recipes/index.ts`）：
   - `DioramaRecipe` 声明 `labelKey`（编辑面板与箱庭游玩唯一文案真源）、`themeId`、`generatorKind`（`'composite_voxel' | 'multi_building' | 'dungeon'`）、可选三轴 `sizeBounds`、`getVerifiedPaths` 与对外接驳口 `externalPortals`。
   - 内置配方：`fortress`（台地 + 平房 + 主楼 + 廊桥）、`dungeon`（多层不规则房间 / 廊道 / 楼梯 / 门闸 / 升降梯）、`loot`、`stormveil`（类史东薇尔城，尺寸范围定义见 `recipes/stormveil/constants.ts` 的 `STORMVEIL_SIZE_BOUNDS`：最小 `64×36×64`、默认 `112×56×128`、最大 `176×80×176`）。
-  - `stormveil` 融合环崖 FBM 地形、浮力水体与高空风暴区域、统一 3D 体素画布建筑（经 `building_generator/generators/stormveil_castle/` 动态紧致宏格节点图生成）、45° `slope_block` 主坡道、复用 `boxPresetConfig` 的可破坏/燃烧/重石物理箱与屋顶掉落物，并执行双轨（步行 / 跑酷）真实 3D 体素连通性校验与通用 `progression.ts` 锁钥/单向门进度闭环校验。
+  - `stormveil` 融合环崖 FBM 地形、浮力水体与高空风暴区域、统一 3D 体素画布建筑（经 `building_generator/generators/stormveil_castle/` 动态紧致宏格节点图生成）、1:1、1:2、1:3 的 `slope_block` 主坡道（蓝图可分别编辑高度和宽度，按实际坡长和宽度计算旋转后的占地）、复用 `boxPresetConfig` 的可破坏/燃烧/重石物理箱与屋顶掉落物，并执行双轨（步行 / 跑酷）真实 3D 体素连通性校验与通用 `progression.ts` 锁钥/单向门进度闭环校验。
 - **规则式人口**（`population.ts`）：按 `seed + nodeId + ruleId` 确定性派生，支持 `character` / `interactable` / `item` / `box` / `decor`；控制最小间距、避开建筑/区域足迹；未指定 `count` 而给 `density` 时按分区面积 `/ 16` 估算。`placement: 'roof' | 'interior'` 缺省回退分区建筑配方默认锚点。
 - **生成流水线**（`blueprint.ts` → `plan.ts` → `population.ts` → `materialize.ts`）：
   - 校验失败直接返回诊断，不删除旧子实体；重建顺序为「校验 → 删除旧归属子实体 → 重新生成」。

@@ -1,3 +1,4 @@
+import {GENTLE_SLOPE_CHANCE, SLOPE_SEED_SALT, SLOPE_WIDTHS, SLOPE_WIDTH_SEED_SALT} from '../../constants.ts'
 import type {BuildingConfig} from '../../validation.ts'
 import type {BlockWriter} from '../structures.ts'
 import {createRng} from '../rng.ts'
@@ -95,7 +96,7 @@ const findStandNear = (canvas: VoxelCanvas, center: Vec3Tuple, offsets: Readonly
 
 /**
  * 统一 3D 体素画布构建完整类史东薇尔城：
- * 动态节点拼接 + 45° 斜面块与梯井保护 + 双轨真实体素连通性校验 + 终态表面装饰吸附 + 室内照明/视线引导。
+ * 动态节点拼接 + 多坡度斜面块与梯井保护 + 双轨真实体素连通性校验 + 终态表面装饰吸附 + 室内照明/视线引导。
  */
 export const buildStormveilComposite = (config: BuildingConfig): {readonly canvas: VoxelCanvas; readonly layout: StormveilCompositeLayout} => {
     const key = cacheKeyOf(config)
@@ -107,6 +108,8 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
     const sizeY = Math.max(36, Math.min(80, Math.floor(config.sizeY)))
     const sizeZ = Math.max(64, Math.min(176, Math.floor(config.sizeZ)))
     const seed = config.seed
+    const widthRng = createRng(seed ^ SLOPE_WIDTH_SEED_SALT)
+    const slopeRng = createRng(seed ^ SLOPE_SEED_SALT)
     const rng = createRng(seed ^ 0x77aa3311)
 
     const canvas = createVoxelCanvas(sizeX, sizeY, sizeZ)
@@ -176,7 +179,11 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
 
         const preferKickLadder = edge.kind === 'kick_ladder'
         const mat = edge.kind === 'locked' ? 'gilded_stone' : 'dark_stone'
-        const result = buildAndVerifyWalkConnection(canvas, edge.id, fromNode.hub, toNode.hub, mat, preferKickLadder)
+        const maxRunRatio = slopeRng() >= 1 - GENTLE_SLOPE_CHANCE ? 3 : 2
+        const width = SLOPE_WIDTHS[Math.floor(widthRng() * SLOPE_WIDTHS.length)]
+        const result = buildAndVerifyWalkConnection(
+            canvas, edge.id, fromNode.hub, toNode.hub, mat, preferKickLadder, maxRunRatio, width,
+        )
         if (result.repaired) repairedEdges++
 
         if (result.path !== undefined) {

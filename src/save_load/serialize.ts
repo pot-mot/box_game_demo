@@ -190,7 +190,7 @@ export const collectWorldState = (
         for (const e of slopeBlocks.getAll()) {
             entities.push({
                 type: 'slope_block',
-                config: e.config,
+                config: {...e.config},
                 position: vec3ToTuple(e.mesh.position),
                 quaternion: quatToTuple(e.mesh.quaternion),
                 ...ownerField(ownership, {type: 'slope_block', runtimeId: e.id}),

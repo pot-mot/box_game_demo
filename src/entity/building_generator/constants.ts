@@ -33,3 +33,14 @@ export const MAX_FILL_BLOCKS = 65536
 
 /** 每条相邻遮挡边对线性亮度的衰减。 */
 export const CORNER_SHADE = 0.26
+
+/** 坡道两端合计预留的水平接驳距离。 */
+export const SLOPE_LANDING_SPAN = 4
+/** 坡度独立抽样，避免改变道具和人口随机序列。 */
+export const SLOPE_SEED_SALT = 0x52756e
+/** 有足够空间时优先尝试 1:3 的概率。 */
+export const GENTLE_SLOPE_CHANCE = 0.5
+
+/** 主通道的候选净宽，按格计。 */
+export const SLOPE_WIDTHS = [3, 4, 5, 6] as const
+export const SLOPE_WIDTH_SEED_SALT = 0x576964
