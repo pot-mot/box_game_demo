@@ -1,6 +1,6 @@
 # 无限箱庭世界与分片存档设计方案
 
-> 状态：设计记录，第一、二阶段已实现。[世界模块](../../src/world/world.md)提供浮动原点、规划、共享边界和内存分片快照，已记录[箱庭性能基线](diorama_performance_baseline.md)。数据库事务、流式加载和演化仍为目标设计。
+> 状态：设计记录，前三阶段已实现。[世界模块](../../src/world/world.md)提供浮动原点、规划、共享边界、分片快照和持久化端口，已记录[箱庭性能基线](diorama_performance_baseline.md)。流式加载和演化仍为目标设计。
 > 关联文档：[箱庭](diorama.md) · [城堡配方](stormveil_diorama.md) · [存档](../../src/save_load/save_load.md) · [建筑](../../src/entity/building_generator/building_generator.md) · [固定步与插值](fixed_step_interpolation.md)
 
 ## 1. 世界目标与约束
@@ -196,6 +196,12 @@ interface RegionSimulationState {
 - 数据驻留、并发任务、主线程挂载、每步逻辑和写回队列分别设预算。积压时先停止低优先级预取，不能丢弃未提交变化。远景高度数据仅用于视觉，物理地形沿用 trimesh。
 
 ## 8. 实施顺序与验收
+
+第四阶段已实现独立分级调度、存储读取、动态实体迁移、Worker 任务池和建筑分块资源接口。回归入口为 `src/test_integration/world_stream.test.ts`、`world_archive.test.ts`。轨迹用世界坐标线段模拟，覆盖高速跨区、弹丸走廊、传送等待、重入、写回失败与资源回收。原游玩模式仍使用单地图，实际角色休眠、弹丸与平台需求采集、跨区几何缝合和远景接入尚未完成。
+
+`pnpm benchmark:stream` 在 Node 工作线程运行 Vite 构建的 Worker 脚本，3×3 窗口往返 600 次调度，每区一个实心体素块。本机一次测得主线程调度 P95 0.067 ms、最大 2.283 ms、驻留峰值 9 区、未完成需求峰值 9 区，网格数组峰值 8208 字节，排空后 0 字节。仅统计返回的网格数组，不含线程堆、显存与引擎内存，耗时不代表实际游戏帧。
+
+第三阶段回归入口为 `src/test_integration/world_storage.test.ts`、`world_archive.test.ts` 和 `play_origin.test.ts`。内存和 IndexedDB 适配器共用事务测试，后者由 fake-indexeddb 提供接口，断写与配额错误在写入过程中注入。真实城堡经过归档导入再还原。世界接口由模式层显式调用，原单地图菜单和存档点仍沿用原格式。归档 v1 在内存暂存，尚无更早的分片格式需要迁移。完整检查点与归档会遍历整个世界，后续流式加载应走按键读取和局部事务。浏览器真实配额、进程强杀和大世界内存峰值尚未实测。
 
 第二阶段回归入口为 `src/world/planning/planning.test.ts`、`src/test_integration/region_content.test.ts` 与 `src/test_integration/play_origin.test.ts`。覆盖反向规划、共享角点、预留出口、跨版本扩展、单向锁钥、四区城堡还原、局部修改与压实。现阶段显式规划节点和连接，未替换单地图存档入口。
 

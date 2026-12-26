@@ -5,7 +5,8 @@ import {decodeRle, encodeRle} from '../../entity/building_generator/grid/rle.ts'
 import {clipRegions, compareIds, freezeRegions, readRegion, regionAt, regionId, worldPosition,
     type Bounds, type FrozenWorld, type RegionRecord, type WorldNode, type WorldPlan} from '../../world'
 import {regionCodec} from '../../save_load/region_codec.ts'
-import {parseSaveData} from '../../save_load/validation.ts'
+import {parseSaveData, type SkippedEntity} from '../../save_load/validation.ts'
+import {showSkippedEntitiesNotice} from '../../ui/components/message_dialog.ts'
 import {SAVE_FORMAT_VERSION, type SavableDiorama, type SavableEntity, type SaveData, type Vec3JSON} from '../../save_load/types.ts'
 
 /** 生成端提供稳定出生键，运行时自增编号不参与记录寻址。 */
@@ -202,7 +203,12 @@ export const readRegionContent = async (world: FrozenWorld, key: string): Promis
 }
 
 /** 将固化结果还原为现有显式实体格式，整个过程不调用配方或地形生成器。 */
-export const restoreGeneratedWorld = async (world: FrozenWorld): Promise<SaveData> => {
+export const restoreGeneratedWorld = async (
+    world: FrozenWorld, notify: (skipped: readonly SkippedEntity[]) => Promise<void> = showSkippedEntitiesNotice,
+): Promise<SaveData> => {
+    const skipped: SkippedEntity[] = []
+    const invalid = new Set<string>()
+    let index = 0
     const owners = new Map<string, {region: string; entity: SavableEntity}>()
     const fragments: RegionRecord[] = []
     const missing = new Set(world.plan.regions.map(r => regionId(r.key)))
@@ -217,7 +223,13 @@ export const restoreGeneratedWorld = async (world: FrozenWorld): Promise<SaveDat
             const [, id] = z.tuple([z.literal('entity'), z.string().min(1)]).parse(parse(record.id))
             const result = parseSaveData({version: SAVE_FORMAT_VERSION, entities: [parse(record.json)]})
             const entity = result.data.entities[0]
-            if (!entity || owners.has(id)) throw new Error(`实体定义缺失或重复：${id}`)
+            if (owners.has(id) || invalid.has(id)) throw new Error(`实体定义重复：${id}`)
+            const current = index++
+            if (!entity) {
+                invalid.add(id)
+                skipped.push(...result.skipped.map(entry => ({...entry, index: current})))
+                continue
+            }
             owners.set(id, {region, entity})
         }
     }
@@ -226,9 +238,11 @@ export const restoreGeneratedWorld = async (world: FrozenWorld): Promise<SaveDat
     for (const record of fragments) {
         if (record.kind === 'reference') {
             const ref = refSchema.parse(parse(record.json))
+            if (invalid.has(ref.owner)) continue
             if (owners.get(ref.owner)?.region !== ref.region) throw new Error('静态实体引用失效')
         } else if (record.kind === 'terrain') {
             const part = terrainSchema.parse(parse(record.json))
+            if (invalid.has(part.owner)) continue
             const terrain = owners.get(part.owner)?.entity
             if (terrain?.type !== 'terrain') throw new Error('地形归属缺失')
             const n = terrain.config.gridSize
@@ -239,6 +253,7 @@ export const restoreGeneratedWorld = async (world: FrozenWorld): Promise<SaveDat
             }
         } else if (record.kind === 'voxel') {
             const part = voxelSchema.parse(parse(record.json))
+            if (invalid.has(part.owner)) continue
             const entry = owners.get(part.owner)?.entity
             const building = entry?.type === 'building_generator' ? entry.worlds[part.building] : undefined
             const data = decodeRle(part.rle, CHUNK_VOLUME)
@@ -262,5 +277,6 @@ export const restoreGeneratedWorld = async (world: FrozenWorld): Promise<SaveDat
             for (let j = 0; j < n; j++) if (!Number.isFinite(entity.heights[i]?.[j])) throw new Error('地形片段不完整')
         }
     }
+    if (skipped.length) await notify(skipped)
     return {version: SAVE_FORMAT_VERSION, entities}
 }

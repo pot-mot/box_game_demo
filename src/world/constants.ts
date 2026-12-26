@@ -1,4 +1,6 @@
 export const WORLD_FORMAT = 1
+export const STREAM_BUDGET = {resident: 49, loads: 3, writes: 2, transitions: 6, workers: 2, queued: 16} as const
+export const STREAM_RADII = {active: 32, visible: 96, distant: 256, cached: 384, margin: 12} as const
 export const EDGE_INTERVALS = 16
 export const MAX_REGIONS_PER_FOOTPRINT = 65536
 export const MAX_BLOCK_BYTES = 16 * 1024 * 1024

@@ -16,6 +16,7 @@
 - `pnpm test` — `vitest run` 全量单元测试
 - `pnpm verify` — 全量测试 + 构建 + 架构检查（收尾唯一验收入口）
 - `pnpm benchmark:diorama` — 测量箱庭蓝图、体素、全量网格与编码压缩，见[基线](docs/design/diorama_performance_baseline.md)
+- `pnpm benchmark:stream` — 测量 3×3 区调度、Worker 网格任务、驻留缓冲与回收
 - 存档测试默认读取受版本控制的 `src/save_load/fixtures/`，个人目录另用 `pnpm vitest run src/save_load/saved_files.test.ts --mode local-saves` 检查。
 - `pnpm check:architecture` — 依赖检查覆盖 TypeScript 与 Vue 单文件组件的普通脚本和 `script setup`。
 - `pnpm vitest run <测试文件>` — 只跑指定单元测试（开发期首选）
@@ -126,7 +127,7 @@
 
 ```
 src/
-├── world/                       # 世界坐标、节点规划、共享边界、分片快照与差量；仅依赖自身和通用类型，save_load 仅引用其类型，实体与组合层不反向依赖
+├── world/                       # 世界坐标、节点规划、共享边界、分片快照与差量、事务端口与分级调度；仅依赖自身和通用类型，save_load 仅引用其类型，实体与组合层不反向依赖
 ├── types/                       # 通用类型定义
 ├── physics/                     # 共享物理世界（rapier3d-compat）
 ├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库，lighting.ts 管理可切换光照与阴影，faceted_geometry.ts 生成低多面体截面）
@@ -146,7 +147,7 @@ src/
 ├── composition/                 # 组合层：diorama 箱庭（蓝图 / 布局 / 人口 / 归属 / 场景装配）
 ├── modes/                       # control / bone_edit / edit / play / showcase
 ├── ui/                          # 面板（相机HUD、属性面板、列表侧栏、设置）
-├── save_load/                   # 存档序列化 / 反序列化
+├── save_load/                   # 单地图存档序列化 / 反序列化、世界分片存储适配器（内存与 IndexedDB）
 ├── assets/
 └── main.ts
 ```
@@ -208,7 +209,7 @@ src/
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |
 | AI 行为原点策略（设计记录，已实现） | [`docs/design/ai_origin_strategy.md`](docs/design/ai_origin_strategy.md) | 调整原点策略 / 追击半径设计前 |
 | 世界 | [`src/world/world.md`](src/world/world.md) | 空间规划、共享边界、生成固化与差量、换原点统一入口 |
-| 无限箱庭世界（设计记录，第一、二阶段已实现） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 世界分包、浮动原点、共享边界、分片事务与流式加载设计 |
+| 无限箱庭世界（设计记录，前三阶段已实现） | [`docs/design/infinite_world.md`](docs/design/infinite_world.md) | 世界分包、浮动原点、共享边界、分片事务与流式加载设计 |
 | 箱庭重构 + 生成对齐（设计记录，阶段 A-D 已实现基础版） | [`docs/design/diorama.md`](docs/design/diorama.md) | 箱庭架构决策 / 后续扩展前 |
 | 姿态处理 | [`src/entity/character/pose_processing/pose_processing.md`](src/entity/character/pose_processing/pose_processing.md) | 支撑意图、关节求解、锁脚、视觉分级 |
 | 角色贴地、运行时 IK 与非人形碰撞（实施中） | [`docs/design/character_grounding.md`](docs/design/character_grounding.md) | 调整姿态分层、支撑肢体、碰撞布局与运行时 IK 规范前 |

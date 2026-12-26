@@ -27,6 +27,8 @@ import {loadWorldFromData} from '../save_load/deserialize.ts'
 import {convertPlaySave} from '../save_load/play_coordinates.ts'
 import {createSceneOrigin, preparePlaySave} from '../modes/play/scene_origin.ts'
 import {planWorld, worldPosition} from '../world'
+import {createMemoryWorldStore} from '../save_load/world_storage'
+import {exportWorld, importWorld, loadCheckpoint, saveCheckpoint} from '../modes/play/world_archive.ts'
 import {freezeGeneratedWorld, indexGeneratedEntities, planDioramaNode, restoreGeneratedWorld} from '../modes/play/region_content.ts'
 import {createCharacterSupportState} from '../character/state/support.ts'
 import {setupPlayMode} from '../modes/play'
@@ -207,7 +209,15 @@ it('真实箱庭跨四区固化，未探索片段独立保留，恢复时无需�
         expect(region.metadata.directory.some(d => d.kind === 'voxel')).toBe(true)
         expect(region.metadata.directory.some(d => d.kind === 'terrain')).toBe(true)
     }
-    const restored = await restoreGeneratedWorld(structuredClone(frozen))
+    const source = createMemoryWorldStore('castle')
+    const target = createMemoryWorldStore('castle')
+    const anchor = worldPosition(0, 1, 0)
+    await saveCheckpoint(source, {world: frozen, progress: {anchor, clock: 30, teleports: [],
+        player: {position: anchor, facing: 0, state: {}, equipment: [], inventory: []}}}, 0, 'create')
+    await importWorld(target, await exportWorld(source), 0, 'restore', p => p.y === 1)
+    const loaded = await loadCheckpoint(target, p => p.y === 1)
+    expect(loaded.world.plan).toEqual(plan)
+    const restored = await restoreGeneratedWorld(loaded.world)
     const terrain = restored.entities.find(e => e.type === 'terrain')!
     terrain.config.generatorId = 'removed-generator'
     const second = setup()
