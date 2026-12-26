@@ -1,3 +1,4 @@
+import {MELEE_LIGHT_WINDUP, MELEE_HEAVY_WINDUP} from '../../../../../character/weapon/melee_attacks.ts'
 import type {WeaponConfig} from '../../../../../character/weapon/catalog.ts'
 import type {WeaponModelConfig} from '../../../../../character/weapon/weapon_class.ts'
 import {meleeClass, resolveMeleeWeapon, type MeleeWeaponClassConfig} from '../../../../../character/weapon/melee_weapon.ts'
@@ -81,6 +82,7 @@ const attackBoxesOfMeshBounds = (mesh: WeaponModelConfig['mesh']): readonly impo
 const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     short_sword: meleeClass({
         id: 'short_sword', type: 'melee',
+        footwork: {response: 12, control: 2},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
         damage: 2,
@@ -95,6 +97,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
     long_sword: meleeClass({
         id: 'long_sword', type: 'melee',
+        footwork: {response: 12, control: 2},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
         damage: 3,
@@ -110,6 +113,11 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     /* 巨剑：双手链轻型链加长为三段（轻 1 → 轻 2 → 轻 3 循环），重链保持两段 */
     heavy_sword: meleeClass({
         id: 'heavy_sword', type: 'melee',
+        footwork: {response: 2.4, control: 0.8},
+        impulses: {
+            light_1: [{at: MELEE_LIGHT_WINDUP, direction: {x: 0, y: 0, z: 1}, speed: 1.35, relativeToFacing: true}],
+            heavy_1: [{at: MELEE_HEAVY_WINDUP, direction: {x: 0, y: 0, z: 1}, speed: 1.9, relativeToFacing: true}],
+        },
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
         damage: 8,

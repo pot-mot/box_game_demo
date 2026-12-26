@@ -41,6 +41,8 @@ export interface MeleeWeaponClassConfig {
      * 人形空手与其它武器一样进入骨骼编辑器动作库。
      */
     readonly natural?: boolean
+    /** 地面出手时速度向输入收敛的响应率（每秒），越小越保留惯性。 */
+    readonly footwork?: {readonly response: number; readonly control: number}
     /**
      * 武器挂点关节 id（可选；仅生物体形使用）：覆盖体形默认主挂点（如马踢击挂后/前蹄、飞龙爪击挂翼爪）。
      * 缺省 = 体形 `createModel` 的默认主挂点（人形忽略此字段）。

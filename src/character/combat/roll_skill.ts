@@ -2,10 +2,10 @@
 export const ROLL_DURATION = 0.6
 /** 翻滚冷却时间（秒） */
 export const ROLL_COOLDOWN = 1.0
-/** 翻滚无敌帧起点（秒，自动作开始）：起手与收招可被命中，仅中段窗口免疫伤害 */
-export const ROLL_IFRAME_START = 0.15
+/** 翻滚无敌帧起点（秒，自动作开始）：前 20% 易受击，此后直至结束免疫伤害 */
+export const ROLL_IFRAME_START = ROLL_DURATION * 0.2
 /** 翻滚无敌帧终点（秒，自动作开始） */
-export const ROLL_IFRAME_END = 0.45
+export const ROLL_IFRAME_END = ROLL_DURATION
 
 /**
  * 翻滚技能配置 — 移动技能（属角色能力，不随武器变化）：无恢复段，冷却期间禁止再次翻滚。

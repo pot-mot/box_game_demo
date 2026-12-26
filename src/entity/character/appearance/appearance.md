@@ -5,6 +5,7 @@
 ## 约定
 
 - 加速飞行动作频率倍率、蹬水预览时长、竖直体形俯泳的目标角度与过渡角速度统一取自 `constants.ts`。
+- 动画上下文可接收物理步累积的步相及起停、落地响应。预览缺少这些参数时沿用采样进度，惯性增量为零。
 
 - **目录边界**：
   - `types.ts`：`FormModel` / `AnimationContext` / `HumanoidAnimationContext` / `WeaponEquipConfig` / `AppearanceSystem` / `CharacterColorPalette`。

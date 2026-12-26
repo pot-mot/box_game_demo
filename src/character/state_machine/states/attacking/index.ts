@@ -4,7 +4,7 @@ import {segmentTotalDuration} from '../../../weapon/attack_chain.ts'
 import {isWindupStrike, phaseDurationOf, resolvePhases} from '../../../combat/attack_phases.ts'
 import {inRecoveryWindow} from '../../../combat/attack_runtime.ts'
 import {fireSegmentImpulses} from '../../../combat/attack_impulses.ts'
-import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SWIM_ENTER_FLUID} from '../../constants.ts'
+import {ATTACK_FOOTWORK, SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SWIM_ENTER_FLUID} from '../../constants.ts'
 import {shouldFall, isSupportedOn, projectToSlope, projectToSlopeAtSpeed, applySlopeAntiGravity, applySlopeSink} from '../../ground.ts'
 import {fluidFractionOf} from '../../fluid.ts'
 import {moveSpeedOf} from '../../../types.ts'
@@ -129,21 +129,31 @@ export const attackingHandler: StateHandler = {
             return
         }
 
-        /* 默认阶段行为：moveSpeedMultiplier 缩放输入驱动的移动速度（攻击中推进/突进）。
-         * 无限连段下 AI 长期驻留 attacking，若只衰减存量速度会衰减到 0 且永不补充，
-         * 导致攻击一段时间后站桩不动；无移动输入时才衰减残留速度（站桩出招）。
-         * 蓄力保持期间（attackHolding）若阶段声明 chargeMoveSpeedMultiplier 则改用之
-         * （兼作下半身行走动画叠加的判定依据）。 */
+        /* 地面近战逐步收敛到阶段速度，保留跑动余速与招式冲量。蓄力阶段可独立配置。 */
         const phase = c.phaseIndex < phases.length ? phases[c.phaseIndex] : undefined
         const chargeMul = phase?.chargeMoveSpeedMultiplier
         const moveMul = phase === undefined
             ? 0.3
             : c.attackHolding && chargeMul !== undefined ? chargeMul : phase.moveSpeedMultiplier
         const inputLen = Math.hypot(input.dx, input.dz)
-        if (inputLen > 0.001) {
-            const speed = moveSpeedOf(entity) * moveMul
-            const dx = input.dx / inputLen
-            const dz = input.dz / inputLen
+        const weapon = c.activeWeapon ?? c.weapon
+        const melee = weapon.type === 'melee'
+        const gait = melee ? weapon.footwork ?? ATTACK_FOOTWORK : undefined
+        const response = phase?.name === 'recovery' ? ATTACK_FOOTWORK.recoveryResponse : gait?.response
+        const k = melee && response !== undefined ? 1 - Math.exp(-response * dt) : 1
+        const velocity = entity.body.linvel()
+        const scale = inputLen > 0.001 ? moveSpeedOf(entity) * moveMul * (gait?.control ?? 1) / inputLen : 0
+        const carry = !melee && scale === 0 ? moveMul : 1 - k
+        /* 去掉坡面贴地法向速度，避免把上一帧压地量当作横向惯性。 */
+        const n = entity.state.physics.groundNormal
+        const normal = isSupportedOn(entity, SLOPE_WALK_THRESHOLD)
+            ? Math.min(0, velocity.x * n.x + velocity.y * n.y + velocity.z * n.z) : 0
+        const vx = (velocity.x - normal * n.x) * carry + input.dx * scale * k
+        const vz = (velocity.z - normal * n.z) * carry + input.dz * scale * k
+        const speed = Math.hypot(vx, vz)
+        if (speed > (scale === 0 ? ATTACK_FOOTWORK.settleSpeed : 0.001)) {
+            const dx = vx / speed
+            const dz = vz / speed
             if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_WALK_THRESHOLD)) {
                 /* 行走阈值以下接触：可能是瞬态棱法线伪影，同 walking 保留二级投影防甩离表面 */
                 if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_TRANSIENT_MIN_NY)) {
@@ -156,7 +166,7 @@ export const attackingHandler: StateHandler = {
         } else {
             const linvel = entity.body.linvel()
             if (!projectToSlope(entity, 0, 0, SLOPE_WALK_THRESHOLD)) {
-                entity.body.setLinvel({x: linvel.x * moveMul, y: linvel.y, z: linvel.z * moveMul}, true)
+                entity.body.setLinvel({x: 0, y: linvel.y, z: 0}, true)
             } else {
                 applySlopeAntiGravity(entity)
             }
@@ -193,7 +203,12 @@ export const attackingHandler: StateHandler = {
                 if (entity.state.combat.phaseIndex >= phases.length) {
                     return entity.state.combat.attackTimer >= segmentTotalDuration(segment)
                 }
-                return phases[entity.state.combat.phaseIndex].cancellable
+                const phase = phases[entity.state.combat.phaseIndex]
+                if ((entity.state.combat.activeWeapon ?? entity.state.combat.weapon).type === 'melee') {
+                    if (phase.name === 'windup') return true
+                    if (phase.name === 'recovery') return entity.state.combat.phaseTimer >= segment.recovery * ATTACK_FOOTWORK.recoveryCancel
+                }
+                return phase.cancellable
             },
         },
         {

@@ -8,7 +8,7 @@ import {COLLISION_CATEGORY_BIT as bit} from '../../../../physics/collision_categ
 import type {RuntimeLimbChain} from '../../../../skeleton/runtime_ik/types.ts'
 import {
     ANCHOR_HOLD_DISTANCE, ANCHOR_RELEASE_DISTANCE, BODY_RESPONSE, CONTACT_MARGIN, CONTACT_WIDTH, MAX_BODY_SHIFT, MAX_REACH_RATIO, MAX_TILT,
-    IDLE_RELEASE_STEPS, MAX_TWIST, MIN_NORMAL, PROBE_HEIGHT, RECHECK_INTERVAL, SUPPORT_ENTER, SUPPORT_EXIT,
+    IDLE_HOLD_RATIO, IDLE_RELEASE_STEPS, MAX_TWIST, MIN_NORMAL, PROBE_HEIGHT, RECHECK_INTERVAL, SUPPORT_ENTER, SUPPORT_EXIT,
     SWING_HEIGHT, SWING_LOOKAHEAD, STATIC_RECHECK_STEPS, STATIC_REUSE_DISTANCE,
 } from '../constants.ts'
 
@@ -182,8 +182,9 @@ export const createGrounding = (
                 // 在平台变换后比较原动作与锚点。释放只向前推进，避免同一支撑期反复吸回旧落点。
                 const drift = Math.hypot(target.x - sample.position.x, target.z - sample.position.z) / scale
                 if (idle && state.release[i] > 0) state.release[i] = Math.min(1, state.release[i] + 1 / IDLE_RELEASE_STEPS)
-                if (drift > sample.holdDistance) {
-                    const t = Math.min(1, (drift - sample.holdDistance) / ANCHOR_RELEASE_DISTANCE)
+                const hold = idle ? sample.holdDistance * IDLE_HOLD_RATIO : sample.holdDistance
+                if (drift > hold) {
+                    const t = Math.min(1, (drift - hold) / ANCHOR_RELEASE_DISTANCE)
                     state.release[i] = Math.max(state.release[i], t * t * (3 - 2 * t))
                 }
                 if (point.distanceTo(target) > chain.reachableLength * MAX_REACH_RATIO + chain.contactOffset.length() * scale

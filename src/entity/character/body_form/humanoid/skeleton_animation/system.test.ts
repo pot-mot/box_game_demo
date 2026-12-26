@@ -1,3 +1,4 @@
+import {BASE_POSE_SAMPLERS, BASE_CLIP_META} from './pose_fns.ts'
 import {describe, it, expect} from 'vitest'
 import type {AnimationContext} from '../../../appearance/types.ts'
 import {BASE_CLIP_META} from './pose_fns.ts'
@@ -105,4 +106,15 @@ describe('人形动画运行时', () => {
             expect(resolveHumanoidFrame(state, makeCtx({stateTime: 2, stateDuration})).progress).toBe(1)
         }
     })
+})
+
+it('走跑的两膝交替屈伸，间隔半个周期交换承重腿', () => {
+    for (const state of ['walking', 'sprinting'] as const) {
+        const ctx = {weaponHeld: false, horizontalSpeed: WALK_SPEED}
+        const first = BASE_POSE_SAMPLERS[state](0, ctx)
+        const second = BASE_POSE_SAMPLERS[state](BASE_CLIP_META[state].duration / 2, ctx)
+        expect(first.leftLegKnee.rx).toBeGreaterThan(first.rightLegKnee.rx)
+        expect(first.leftLegKnee.rx).toBeCloseTo(second.rightLegKnee.rx)
+        expect(first.rightLegKnee.rx).toBeCloseTo(second.leftLegKnee.rx)
+    }
 })

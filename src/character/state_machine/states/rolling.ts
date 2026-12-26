@@ -6,7 +6,7 @@ import {moveSpeedOf} from '../../types.ts'
 import {spendStaminaEntry} from '../../stamina/runtime.ts'
 
 /**
- * 翻滚状态：向锁定方向位移一段距离，**中段无敌帧**（`rollSkill.config.iframeStart/End`）内
+ * 翻滚状态：向锁定方向位移一段距离，**翻滚无敌帧**（`rollSkill.config.iframeStart/End`）内
  * `combat.invincibleTimer > 0`，伤害结算完全免疫；无敌期间模型材质切换为半透明白（world 层驱动）。
  * 根自转（前滚翻）与死亡倒地同模式：clip 只含蜷缩姿态，world 层按状态驻留时间合成 2π 根旋转。
  */
@@ -32,7 +32,7 @@ export const rollingHandler: StateHandler = {
     },
     update: (_dt, _input, entity, ctx) => {
         const {config, dirX, dirZ} = entity.state.combat.rollSkill
-        /* 无敌帧：窗口内逐帧重算剩余时间（不累积计时；窗口外清零，起手/收招可被命中） */
+        /* 无敌帧：窗口内逐帧重算剩余时间（不累积计时；窗口外清零，默认起手前 20% 可被命中） */
         entity.state.combat.invincibleTimer = ctx.stateTime >= config.iframeStart && ctx.stateTime < config.iframeEnd
             ? config.iframeEnd - ctx.stateTime
             : 0
