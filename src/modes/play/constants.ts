@@ -1,3 +1,6 @@
+/** 头顶状态条的显示半径（米）。 */
+export const CHARACTER_BAR_RADIUS = 5
+
 /** 锁定目标搜索半径（m，以玩家为圆心） */
 export const LOCK_ON_RADIUS = 10
 /** 开口 120° 的锁敌圆锥，半角 60° 的余弦。 */

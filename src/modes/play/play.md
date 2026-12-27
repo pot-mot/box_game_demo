@@ -39,7 +39,7 @@
   - `region_content.ts`（`planDioramaNode` / `indexGeneratedEntities` / `freezeGeneratedWorld` / `splitGeneratedEntities` / `readRegionContent` / `restoreGeneratedWorld`）：显式生成结果的分区裁切、稳定出生键索引与跨区引用还原；世界层规则见 `src/world/world.md`。
   - `world_archive.ts`（`saveCheckpoint` / `loadCheckpoint` / `loadStoredRegion` / `migrateEntity` / `exportWorld` / `importWorld`）：基于 `WorldStore` 端口的检查点、损坏恢复、跨区动态实体原子迁移与归档导入导出；存储契约见 `src/save_load/save_load.md`。
 - **HUD**：
-  - 世界空间血条（`health_bar.ts`）：追加韧性条（按 `POISE_DRAW_STEP` 阈值节流重绘），持盾单位（`guardMax > 0`）追加格挡槽条。
+  - 头顶状态条（`health_bar.ts` / `CharacterBars.vue`）：在镜头跟随、构图和震动后，把主控 5 米内其他存活角色的插值脚底位置加体形高度投影到屏幕。超出视锥、禁用或无主控时隐藏。按同时可见人数复用显示槽，固定屏幕尺寸，不拦截鼠标。与玩家 HUD 共用 `HudBar.vue` 显示生命、韧性、体力和可选格挡槽。
   - 玩家基础 HUD（`player_hud.ts`）：有玩家即显示生命 / 韧性 / 格挡 / 蓄力 / 体力。
   - 调试 HUD（`player_debug_hud.ts`）：默认隐藏，`toggle_debug_hud`（`~`）切换，展示状态、装备、插值坐标、朝向、相机角与动作计时；隐藏时跳过计时构建。
 

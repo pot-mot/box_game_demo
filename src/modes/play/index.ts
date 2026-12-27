@@ -40,7 +40,7 @@ export interface PlayModeController {
     renderUpdate: (dt: number) => void
     /** 注册交互目标提供者（交互物 / 掉落物等系统） */
     registerInteractionProvider: (provider: InteractionProvider) => void
-    /** 释放游玩模式挂载的全部 HUD、监听、头顶血条与锁定标点（箱庭预览 ↔ 游玩切换回收用） */
+    /** 释放游玩模式挂载的全部 HUD、监听、头顶状态条与锁定标点（箱庭预览 ↔ 游玩切换回收用） */
     dispose?: () => void
 }
 
@@ -214,11 +214,7 @@ export const setupPlayMode = (
 
     const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal, shared, occluders: options.occluders})
     const cameraDir = new Vector3()
-    const healthBars = setupHealthBars(
-        scene,
-        () => characterSystem.getPlayerCharacter(),
-        () => characterSystem.getAll(),
-    )
+    const healthBars = setupHealthBars(characterSystem.getPlayerCharacter, characterSystem.getAll)
 
     const debugHud = createPlayerDebugHUD()
     /* 调试 HUD 默认关闭，输入动作 toggle_debug_hud（默认 ~，可在按键设置中修改）控制显隐 */
@@ -238,7 +234,7 @@ export const setupPlayMode = (
     const renderUpdate = (dt: number): void => {
         if (disposed) return
         controller.renderUpdate(dt)
-        healthBars.update(camera, dt)
+        healthBars.update(camera)
 
         const player = characterSystem.getPlayerCharacter()
         if (player) {

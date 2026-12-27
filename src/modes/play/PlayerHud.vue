@@ -2,13 +2,11 @@
 import {computed, type Ref} from 'vue'
 import type {PlayerHUDData} from './player_hud.ts'
 import {useI18n} from '../../i18n/vue.ts'
+import HudBar from './HudBar.vue'
 
 /** HUD 计时条填充色令牌（与主题色一致） */
-const FILL_SUCCESS = 'var(--dc-success)'
-const FILL_WARNING = 'var(--dc-warning)'
 const FILL_DANGER = 'var(--dc-danger)'
 const FILL_ORANGE = 'var(--dc-orange-bright)'
-const FILL_INFO = 'var(--dc-info)'
 
 const props = defineProps<{
     readonly bottomRight?: boolean
@@ -17,32 +15,6 @@ const props = defineProps<{
 }>()
 
 const {t} = useI18n()
-
-const hpPct = computed(() => {
-    const d = props.data.value
-    return d.maxHealth > 0 ? Math.max(0, Math.min(1, d.health / d.maxHealth)) : 0
-})
-
-const hpColor = computed(() => {
-    if (hpPct.value > 0.5) return FILL_SUCCESS
-    if (hpPct.value > 0.25) return FILL_WARNING
-    return FILL_DANGER
-})
-
-const poisePct = computed(() => {
-    const d = props.data.value
-    return d.poiseMax > 0 ? Math.max(0, Math.min(1, d.poise / d.poiseMax)) : 0
-})
-
-const staminaPct = computed(() => {
-    const d = props.data.value
-    return d.staminaMax > 0 ? Math.max(0, Math.min(1, d.stamina / d.staminaMax)) : 0
-})
-
-const guardPct = computed(() => {
-    const d = props.data.value
-    return d.guardMax > 0 ? Math.max(0, Math.min(1, d.guard / d.guardMax)) : 0
-})
 
 const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.charge)))
 </script>
@@ -57,12 +29,8 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
         <div class="dc-hint player-hud__label">
             {{ t('play.hud.hp') }}
         </div>
-        <div class="dc-bar player-hud__hp-bar">
-            <div
-                class="dc-bar__fill player-hud__fill-smooth"
-                :style="{width: `${hpPct * 100}%`, background: hpColor}"
-            />
-        </div>
+        <HudBar kind="health" class="player-hud__hp-bar" fill-class="player-hud__fill-smooth"
+            :value="props.data.value.health" :max="props.data.value.maxHealth" />
         <div class="player-hud__hp-text">
             {{ `${props.data.value.health} / ${props.data.value.maxHealth}` }}
         </div>
@@ -70,33 +38,21 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
         <div class="dc-hint player-hud__label">
             {{ t('play.hud.poise') }}
         </div>
-        <div class="dc-bar player-hud__sub-bar">
-            <div
-                class="dc-bar__fill player-hud__fill-smooth"
-                :style="{width: `${poisePct * 100}%`, background: poisePct > 0.25 ? FILL_INFO : FILL_DANGER}"
-            />
-        </div>
+        <HudBar kind="poise" class="player-hud__sub-bar" fill-class="player-hud__fill-smooth"
+            :value="props.data.value.poise" :max="props.data.value.poiseMax" />
 
         <div class="dc-hint player-hud__label">
             {{ t('play.hud.stamina') }}
         </div>
-        <div class="dc-bar player-hud__sub-bar">
-            <div
-                class="dc-bar__fill player-hud__fill-smooth"
-                :style="{width: `${staminaPct * 100}%`, background: staminaPct > 0.25 ? FILL_WARNING : FILL_DANGER}"
-            />
-        </div>
+        <HudBar kind="stamina" class="player-hud__sub-bar" fill-class="player-hud__fill-smooth"
+            :value="props.data.value.stamina" :max="props.data.value.staminaMax" />
 
         <div v-show="props.data.value.guardMax > 0" class="player-hud__extra-row">
             <div class="dc-hint player-hud__label">
                 {{ t('play.hud.guard') }}
             </div>
-            <div class="dc-bar player-hud__bar-compact">
-                <div
-                    class="dc-bar__fill player-hud__fill-smooth"
-                    :style="{width: `${guardPct * 100}%`, background: guardPct > 0.25 ? FILL_INFO : FILL_DANGER}"
-                />
-            </div>
+            <HudBar kind="guard" class="player-hud__bar-compact" fill-class="player-hud__fill-smooth"
+                :value="props.data.value.guard" :max="props.data.value.guardMax" />
         </div>
 
         <div v-show="props.data.value.charging" class="player-hud__extra-row">
@@ -155,11 +111,6 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
 
 .player-hud__bar-compact {
     height: 6px;
-}
-
-.player-hud__fill-smooth {
-    height: 100%;
-    transition: background var(--dc-transition);
 }
 
 .player-hud__fill-instant {
