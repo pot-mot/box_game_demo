@@ -17,6 +17,7 @@
 - `pnpm test:stress` — 独立运行 `*.stress.test.ts` 长时间模拟、大规模参数遍历与多种子生成压力测试
 - `pnpm test:perf` — 独立运行 `*.perf.test.ts` 与姿态处理性能测试
 - `pnpm verify` — 默认全量测试 + 构建 + 架构检查（共享底层与大范围收尾验收入口）
+- `pnpm benchmark:gameplay` — 独立临时 Chrome 测量单人、双人、20 人同体形和混合体形战斗，见[基线](docs/design/gameplay/performance.md)
 - `pnpm benchmark:diorama` — 测量箱庭蓝图、体素、全量网格与编码压缩，见[基线](docs/design/diorama_performance_baseline.md)
 - `pnpm benchmark:stream` — 测量 3×3 区调度、Worker 网格任务、驻留缓冲与回收
 - `pnpm benchmark:world --check` — 万米往返、跨版本扩展、远景、存储增长及[参考机预算](docs/design/world_performance_baseline.md)，异机采样去掉 `--check`

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:stress": "vitest run --mode stress",
     "test:perf": "vitest run --mode grounding-perf --no-file-parallelism --silent=false",
+    "benchmark:gameplay": "node scripts/benchmark_gameplay.mjs",
     "benchmark:diorama": "node --expose-gc --experimental-strip-types scripts/benchmark_diorama.mjs",
     "benchmark:stream": "node --expose-gc scripts/benchmark_stream.mjs",
     "benchmark:world": "node --expose-gc scripts/benchmark_stream.mjs --stress",
