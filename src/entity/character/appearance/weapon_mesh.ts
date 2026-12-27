@@ -1,4 +1,5 @@
-import {Euler, ExtrudeGeometry, Shape, Vector3, type Group, type Mesh} from 'three'
+import {MEDIUM_LARGE_SHIELD_SCALE} from './constants.ts'
+import {Box3, Euler, ExtrudeGeometry, Shape, Vector3, type Group, type Mesh} from 'three'
 import {createMeshBuilder, type MeshBuilder} from '../../common/render/mesh_builder.ts'
 
 import {WEAPON_MESH_IDS, type WeaponAttackBoxSpec, type WeaponMeshConfig, type WeaponMeshId, type WeaponLocalHitBox} from '../../../character/weapon/mesh_config.ts'
@@ -329,6 +330,15 @@ const genShield = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'shield_small' 
     }
     /* 背面横握把 */
     b.add(b.box(w * 0.5, 0.05, 0.05), gripMat, 0, plateY - t / 2 - 0.03, 0)
+
+    if (cfg.id !== 'shield_small') {
+        /* 只缩放可见部件，以含包边、盾凸和握把的局部包围盒中心为支点。 */
+        const center = new Box3().setFromObject(b.group).getCenter(new Vector3())
+        for (const part of b.group.children) {
+            part.position.sub(center).multiplyScalar(MEDIUM_LARGE_SHIELD_SCALE).add(center)
+            part.scale.multiplyScalar(MEDIUM_LARGE_SHIELD_SCALE)
+        }
+    }
 
     const hitMargin = 0.04
     const hitHalfX = w / 2 + hitMargin

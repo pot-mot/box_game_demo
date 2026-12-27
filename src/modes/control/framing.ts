@@ -3,10 +3,32 @@ import {FRAMING as F} from './constants.ts'
 
 const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle))
 
-/** 按屏幕中心的站姿参考高度换算，不随角色蹲伏、翻滚或镜头俯仰抽动。 */
+/** 按站姿参考高度换算，不随角色蹲伏、翻滚或镜头俯仰抽动。 */
 export const framingDistance = (height: number, fov: number, ratio: number, referencePitch = 0): number => {
     const slope = Math.cos(referencePitch) / (Math.tan(MathUtils.degToRad(fov) / 2) * ratio)
     return height * (slope + Math.hypot(slope, 2 * Math.sin(referencePitch))) / 4
+}
+
+/** 平移视窗，不移动环绕轨迹，也不改变投影比例。 */
+export const createPlayerView = (camera: PerspectiveCamera) => {
+    let applied = 0
+    const set = (amount: number): void => {
+        if (amount === applied) return
+        applied = amount
+        if (amount === 0) camera.clearViewOffset()
+        else {
+            const width = camera.aspect
+            camera.setViewOffset(width, 1, -F.offsetX * width * amount, -F.offsetY * amount, width, 1)
+        }
+    }
+    return {
+        update: (focused: boolean, blend: number): void => {
+            const goal = focused ? 0 : 1
+            const next = MathUtils.lerp(applied, goal, blend)
+            set(Math.abs(goal - next) < F.projectionEpsilon ? goal : next)
+        },
+        reset: () => set(0),
+    }
 }
 
 export const createFraming = () => {
@@ -21,6 +43,30 @@ export const createFraming = () => {
     let heading: number | undefined
     const delta = new Vector3()
     const orbit = {yaw: 0, pitch: 0, distance: 0}
+    const rightAxis = new Vector3()
+    const upAxis = new Vector3()
+    const backAxis = new Vector3()
+
+    /** 锁定时只纠正玩家越出死区的分量，保留其他方向的跟随缓动。 */
+    const constrainFollow = (camera: PerspectiveCamera, center: Vector3, target: Vector3,
+        yaw: number, pitch: number, distance: number): void => {
+        const m = camera.projectionMatrix.elements
+        rightAxis.set(Math.cos(yaw), 0, -Math.sin(yaw))
+        backAxis.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
+        upAxis.crossVectors(backAxis, rightAxis)
+        delta.subVectors(target, center)
+        const depth = distance - delta.dot(backAxis)
+        if (depth <= 0) {
+            center.copy(target)
+            return
+        }
+        const x = delta.dot(rightAxis)
+        const y = delta.dot(upAxis)
+        const maxX = depth / m[0]
+        const maxY = depth / m[5]
+        center.addScaledVector(rightAxis, x - MathUtils.clamp(x, (m[8] - F.width) * maxX, (m[8] + F.width) * maxX))
+        center.addScaledVector(upAxis, y - MathUtils.clamp(y, (m[9] - F.height) * maxY, (m[9] + F.height) * maxY))
+    }
 
     const zoom = (factor: number): void => {
         ratio = to = MathUtils.clamp(ratio / factor, F.min, F.max)
@@ -81,12 +127,15 @@ export const createFraming = () => {
         const right = delta.x * Math.cos(yaw) - delta.z * Math.sin(yaw)
         const up = delta.y * Math.cos(pitch) - radial * Math.sin(pitch)
         const along = radial * Math.cos(pitch) + delta.y * Math.sin(pitch)
-        const tan = Math.tan(MathUtils.degToRad(camera.getEffectiveFOV()) / 2)
-        const width = F.width * tan * camera.aspect
-        const height = F.height * tan
-        const required = along + Math.max(Math.abs(right) / width, Math.abs(up) / height)
-        if (required <= distance) return orbit
-        orbit.distance = Math.min(distance * F.maxPull, required)
+        /* 投影平移后左右、上下可用空间不相等。玩家位于下边界时，向下越界只能靠转动修正。 */
+        const m = camera.projectionMatrix.elements
+        const width = Math.max(0, F.width + Math.sign(right) * m[8]) / m[0]
+        const height = Math.max(0, F.height + Math.sign(up) * m[9]) / m[5]
+        const required = along + Math.max(
+            width > F.projectionEpsilon ? Math.abs(right) / width : 0,
+            height > F.projectionEpsilon ? Math.abs(up) / height : 0,
+        )
+        orbit.distance = MathUtils.clamp(required, distance, distance * F.maxPull)
         const depth = orbit.distance - along
         const k = 1 - Math.exp(-F.lockRate * dt)
         if (depth <= 0) {
@@ -109,5 +158,5 @@ export const createFraming = () => {
         }
         return orbit
     }
-    return {zoom, advance, manual, steer, follow, frame}
+    return {zoom, advance, manual, steer, follow, constrainFollow, frame}
 }

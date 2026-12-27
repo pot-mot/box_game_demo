@@ -77,7 +77,7 @@ describe('攻击键保持 / 连段预输入路由', () => {
         expect(player().state.animation.params.facingYaw).toBeCloseTo(Math.PI / 2, 1)
         system.beginPlayerAttackHold('light')
         system.endPlayerAttackHold('light', 0)
-        for (let i = 0; i < 28; i++) frame()
+        for (let i = 0; i < 90 && player().state.combat.phaseIndex !== 1; i++) frame()
         expect(player().state.combat.phaseIndex).toBe(1)
         const angle = player().state.animation.params.facingYaw
         steer(-Math.PI / 2)

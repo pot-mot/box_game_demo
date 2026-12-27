@@ -3,6 +3,9 @@
  * 盾牌格挡配置 `ShieldBlockConfig` 及其三档预设亦在此集中定义。
  */
 
+/** 近战攻击动作的全局速度倍率，独立于蓄力、冷却和武器类时长修正。 */
+export const MELEE_ATTACK_SPEED = 1.5
+
 /** 盾牌遮挡体几何（角色局部坐标；+Z = 朝向，Y 向上）：宽 × 高 × 厚 + 相对角色原点（脚底）的偏移 */
 export interface ShieldCoverBox {
     readonly width: number

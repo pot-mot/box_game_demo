@@ -95,6 +95,9 @@ export const WEAPON_GRIP_FLEX = 1.7
 /** 状态过渡混合时长（秒）：新状态动画从切换前关节快照收敛，消除关节角突跳 */
 export const STATE_BLEND_DURATION = 0.15
 
+/** 中盾与大盾的纯外观缩放，保留原有判定和挂点。 */
+export const MEDIUM_LARGE_SHIELD_SCALE = 0.75
+
 /** 格挡举盾循环姿态周期（秒） */
 export const BLOCKING_POSE_PERIOD = 1.6
 

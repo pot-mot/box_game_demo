@@ -15,6 +15,7 @@
   - 通用程序化几何/材质工厂位于 `src/entity/common/render/mesh_builder.ts`。
 - **渲染模型契约**（`CreatureModel`）：暴露 `group` / `jointGroups` / `jointParts` / `colliderMeshes`、`equipWeapon` / `setOffhandStowed` / `setHandedness` / `removeWeapon`、`equipArmor` / `equipLimbs`、`equipEquipmentState`、`weaponGroup` / `weaponAttackBoxes` / `weaponSupportGripOffset` / `offhandWeaponGroup` / `offhandWeaponAttackBoxes`、`updateDeform?` / `recolor` / `dispose`。`jointParts` 仅用于外观与拾取，受击块只读 `BodyForm.skeleton.hurtProfile`。
 - **武器网格**：
+  - 中盾、大盾的可见部件以原局部包围盒中心为轴心等比缩至 75%，小盾维持原尺寸。缩放在添加隐藏采样点前完成，不改变挂点、盾击判定或格挡遮挡体。
   - 每个模型为独立参数化 `gen` 函数（切面构建器）；派发表仅做 `id → gen` 映射。中盾含交叉辐条与低盾凸；塔盾由中央面与后折两翼闭合截面挤出（仅上下包边，无盾凸）；剑/重剑共用收尖刃面轮廓，剑格饰件与握点分离；长枪含套筒与握带，霰弹枪含准星与护木箍，投掷物复用手持模型。
   - `createWeaponMesh` 在构建时将主握点对齐模型原点并烘焙固有前倾/刃面，运行时无外部握持节点。
   - 命中箱由各 `gen` 显式声明 `WeaponLocalHitBox`（`reach = center.y + half.y − gripY`）；`supportGripOffset` 由各体形 `equipment/weapons.ts` 声明。

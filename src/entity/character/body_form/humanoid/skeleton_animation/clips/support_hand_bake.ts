@@ -187,14 +187,18 @@ export const bakeSupportHandToGrip = (
 
     const frames = Math.max(2, Math.round(clip.duration * DEFAULT_BAKE_FPS) + 1)
     /* 采样时间 = 30fps 均匀帧 ∪ 原副手肩肘关键帧时刻（保留姿势修订引用的精确时间点） */
+    /* 两种来源都按输出精度去重，避免变速后的关键帧与均匀采样帧写成同一时刻。 */
     const sampleTimes = new Set<number>()
+    const addTime = (time: number): void => {
+        sampleTimes.add(Number(time.toFixed(6)))
+    }
     for (let i = 0; i < frames; i++) {
-        sampleTimes.add(Number((clip.duration * i / (frames - 1)).toFixed(6)))
+        addTime(clip.duration * i / (frames - 1))
     }
     if (includeOriginalTimes) {
         for (const jointId of [SUPPORT_SHOULDER_ID, SUPPORT_ELBOW_ID]) {
             const track = clip.jointTracks.find(candidate => candidate.targetId === jointId)
-            for (const record of track?.records ?? []) sampleTimes.add(record.time)
+            for (const record of track?.records ?? []) addTime(record.time)
         }
     }
     const sortedTimes = [...sampleTimes].sort((a, b) => a - b)
@@ -204,9 +208,9 @@ export const bakeSupportHandToGrip = (
     const target = new Vector3()
     const mainShoulderId = 'rightArmShoulder'
 
-    for (const t of sortedTimes) {
+    for (const time of sortedTimes) {
         skeleton.applyPose(restPose)
-        skeleton.applyPose(sampleClip(clip, t))
+        skeleton.applyPose(sampleClip(clip, time))
         /* 生产角色根位移由物理 body 管理；烘焙时固定根局部位置，保持与运行时一致 */
         if (root !== undefined && rootRestPosition !== undefined) {
             root.position.copy(rootRestPosition)
@@ -229,7 +233,6 @@ export const bakeSupportHandToGrip = (
             skeleton.updateWorldTransforms()
         }
 
-        const time = Number(t.toFixed(6))
         shoulderRecords.push({
             time,
             position: shoulder.position.clone(),

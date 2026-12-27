@@ -13,7 +13,7 @@
   - 普通游玩与箱庭游玩由 `createSceneOrigin` 装配每个世界独立的 `worldOrigin`（平台和乘客移动后、Rapier 步进前取玩家刚体位置，无玩家时用自由相机）；渲染根按父子关系去重，角色与交互物经系统端口迁移内部状态。编辑与展示模式不启用。
 - **玩家主控与复用**：`setupPlayPlayer` 在游玩模式与展示模式（背包/交互物场景）间共用，统一接入输入、攻击模组、蓄力、锁定、交互、命中震动与状态条（展示退出经 `AbortSignal` 释放）。跨系统依赖（`EntityInfoSource[]`、`BuildingGeneratorContext`、交互物系统）由 `main.ts` 注入。
 - **相机与远程蓄力**：
-  - 有玩家时使用 `createPlayerControl` 第三人称环绕相机，跟随点取渲染插值后的玩家身体中心 `getPlayerRenderPosition()`，构图见[操作方案](../control/control.md)；无玩家时回退 `applyFreeFlightMovement`。
+  - 有玩家时使用 `createPlayerControl` 第三人称环绕相机，跟随点位于画面左下方（横向 40%、纵向 70%），取渲染插值后的玩家身体中心 `getPlayerRenderPosition()`，构图见[操作方案](../control/control.md)；无玩家时回退 `applyFreeFlightMovement`。
   - 默认左键拖拽旋转视角、松开轻击，右键松开重击（无右键平移），滚轮缩放；拖拽超过点击阈值时不触发攻击。
   - 弓 / 投掷类左键按住蓄力（HUD 显示 `CHARGE` 条）、松开出手，按住后拖拽旋转或失焦取消；连弩/霰弹枪/法杖/魔杖不支持蓄力。
   - 战斗构图只读取主控的 `combat.engagementRemaining`，不自行扫描 AI 或比较生命值。单纯锁定不触发。`occlusion.ts` 仅检查箱子、掉落物与交互物的可见网格，临时复制命中的不透明材质，淡至 50% 不透明度，解除或退出时恢复和释放。建筑体块、地形和角色不参与淡出。角色镜头沿环绕轨迹检测建筑并在墙外止转，建筑不触发镜头缩放，物理遮挡、AI 视线不变。
@@ -22,7 +22,7 @@
   - `WASD` 移动、空格跳跃（允许飞行时双击切换，`Z`/`X` 升降）、`Shift` 短按翻滚/长按跑步。地面探索跑步免费，战斗跑步与飞行按秒扣费，格挡受击按次扣费。攻击、翻滚、跳跃进入时消耗。
   - `cycle_attack_module`（默认单按 Ctrl，受最长组合遮蔽避免与 Ctrl+S / Ctrl+O 冲突）按角色全部武器槽解析结果环切，由 `world.ts` 的 `setAttackModule` 同步攻击链、冷却与副手挂点。
 - **镜头锁定**：默认鼠标中键（可改绑键盘）切换锁定；手动拖拽超 5 px 解除。
-  - 发起锁定（`lock_on.ts` 的 `selectLockOnTarget`）：以相机世界位置为顶点、相机三维朝向为轴，接受偏角 ≤ 60°、距玩家身体中心 ≤ `LOCK_ON_RADIUS`（10 m）且视线无遮挡的锁定点，取空间偏角最小者（同角取近）。
+  - 发起锁定（`lock_on.ts` 的 `selectLockOnTarget`）：以相机世界位置为顶点、画面中心反投影的三维射线为轴，接受偏角 ≤ 60°、距玩家身体中心 ≤ `LOCK_ON_RADIUS`（10 m）且视线无遮挡的锁定点，取空间偏角最小者（同角取近）。
   - 锁定点（`src/character/lock_point.ts`）：下标 0 恒为身体中心，额外点绑定关节本地偏移。
   - 保持锁定：当前点被遮挡或超 `LOCK_ON_RELEASE_RADIUS`（12 m）时自动切至同目标下一个可见点，无可见点/目标死亡/移除则解除（120° 圆锥仅用于发起）。
   - 表现：镜头独立按死区取景，角色按锁定点转身，`lock_marker.ts` 绘制白色圆点。

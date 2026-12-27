@@ -32,6 +32,21 @@ describe('第三人称构图', () => {
         expect(update().pitch).toBeLessThan(0)
     })
 
+    it('偏轴构图按屏幕死区判断，目标越过与玩家重合的下边界时不靠拉远修正', () => {
+        const shifted = new PerspectiveCamera(60, 1)
+        shifted.setViewOffset(1, 1, 0.1, -0.2, 1, 1)
+        const framing = createFraming()
+        const distance = 6
+        const half = distance * Math.tan(Math.PI / 6)
+        const update = (x: number, y: number) => framing.frame(shifted, center,
+            new Vector3(x * half, y * half, 0), 0, 0, distance, 1 / 60)
+        expect(update(0.7, 0.7)).toEqual({yaw: 0, pitch: 0, distance})
+        expect(update(-0.5, 0).distance).toBeGreaterThan(distance)
+        const below = update(0, -0.05)
+        expect(below.distance).toBe(distance)
+        expect(below.pitch).toBeGreaterThan(0)
+    })
+
     it('目标穿过镜头后方时回转，玩家仍是轨道中心', () => {
         const orbit = createFraming().frame(camera, center, new Vector3(0, 0, 10), 0, 0, 4, 1 / 60)
         expect(Math.abs(orbit.yaw)).toBeGreaterThan(0)

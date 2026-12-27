@@ -10,6 +10,7 @@ import {createFixedStepStepper} from '../../physics/fixed_step.ts'
 import {categoryCollisionGroups} from '../../physics/collision_category.ts'
 import {BUILDING_COLLISION_GROUP, BUILDING_COLLISION_MASK, FIXED_TIME_STEP} from '../../physics/constants.ts'
 import {ORBIT_SENSITIVITY} from '../constants.ts'
+import {FRAMING} from './constants.ts'
 import {createPlayerControl} from './player_control.ts'
 
 /** 构造带像素位移的 mousemove（happy-dom 的 MouseEvent 不支持 movementX/Y 初始化） */
@@ -203,6 +204,35 @@ describe('玩家主控：相机与移动', () => {
         expect(control.isFocused()).toBe(false)
         for (let i = 0; i < 300; i++) control.update(1 / 60)
         expect(camera.position.distanceTo(target)).toBeCloseTo(initialDistance, 1)
+    })
+
+    it('主控构图按画面比例偏移，缩放与宽高比改变后保持锚点，退出时恢复居中', () => {
+        const camera = new PerspectiveCamera(60, 16 / 9)
+        const element = document.createElement('div')
+        const abort = new AbortController()
+        const options = baseOptions(vi.fn<MoveFn>())
+        const target = options.getTarget()
+        const control = createPlayerControl(camera, element, {
+            ...options, signal: abort.signal, getHeight: () => 1, isEngaged: () => true,
+        })
+        const project = () => {
+            camera.updateMatrixWorld()
+            return target.clone().project(camera)
+        }
+        try {
+            for (const aspect of [16 / 9, 4 / 3, 9 / 16]) {
+                camera.aspect = aspect
+                camera.updateProjectionMatrix()
+                control.update(1)
+                const point = project()
+                expect(point.x / 2).toBeCloseTo(FRAMING.offsetX)
+                expect(-point.y / 2).toBeCloseTo(FRAMING.offsetY)
+            }
+        } finally {
+            abort.abort()
+        }
+        expect(project().x).toBeCloseTo(0)
+        expect(project().y).toBeCloseTo(0)
     })
 
     it('物理避障：退入障碍高速平滑拉近且保留最小距离 0.9m、离开遮挡防抖限速恢复且不改写逻辑缩放距离', () => {

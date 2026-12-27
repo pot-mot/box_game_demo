@@ -1,3 +1,4 @@
+import {MELEE_ATTACK_SPEED} from './constants.ts'
 import type {AttackPhase} from '../combat/attack_phases.ts'
 import type {ImpactLevel} from '../combat/impact.ts'
 import {effectiveChargeFullTime} from './attack_chain.ts'
@@ -15,21 +16,21 @@ import {chargeDamageBonusOf, type ChargeTuning} from './charge_tuning.ts'
  */
 
 /** 轻段抬手时间（秒）：持械戒备 → 满后引（动作 2:1:2.5 中的「2」） */
-export const MELEE_LIGHT_WINDUP = 0.4
+export const MELEE_LIGHT_WINDUP = 0.4 / MELEE_ATTACK_SPEED
 /** 轻段挥砍时间（秒）：满后引 → 打击完成（动作 2:1:2.5 中的「1」） */
-export const MELEE_LIGHT_ATTACK = 0.2
-/** 轻段动作时间（秒，抬手 + 挥砍，不含后摇）：0.6s（轻段总时长 1.1s） */
+export const MELEE_LIGHT_ATTACK = 0.2 / MELEE_ATTACK_SPEED
+/** 轻段动作时间（秒，抬手 + 挥砍，不含后摇） */
 export const MELEE_LIGHT_DURATION = MELEE_LIGHT_WINDUP + MELEE_LIGHT_ATTACK
-/** 轻段恢复时间（秒，打击完成后的后摇）：0.5s（动作 2:1:2.5 中的「2.5」） */
-export const MELEE_LIGHT_RECOVERY = 0.5
+/** 轻段恢复时间（秒，打击完成后的后摇） */
+export const MELEE_LIGHT_RECOVERY = 0.5 / MELEE_ATTACK_SPEED
 /** 重段抬手时间（秒）：持械戒备 → 满后引 */
-export const MELEE_HEAVY_WINDUP = 0.48
+export const MELEE_HEAVY_WINDUP = 0.48 / MELEE_ATTACK_SPEED
 /** 重段挥砍时间（秒）：满后引 → 打击完成 */
-export const MELEE_HEAVY_ATTACK = 0.24
-/** 重段动作时间（秒，抬手 + 挥砍，不含后摇）：0.72s（重段总时长 1.32s） */
+export const MELEE_HEAVY_ATTACK = 0.24 / MELEE_ATTACK_SPEED
+/** 重段动作时间（秒，抬手 + 挥砍，不含后摇） */
 export const MELEE_HEAVY_DURATION = MELEE_HEAVY_WINDUP + MELEE_HEAVY_ATTACK
-/** 重段恢复时间（秒，打击完成后的后摇）：0.6s */
-export const MELEE_HEAVY_RECOVERY = 0.6
+/** 重段恢复时间（秒，打击完成后的后摇） */
+export const MELEE_HEAVY_RECOVERY = 0.6 / MELEE_ATTACK_SPEED
 /** 重段伤害倍率（相对武器基础伤害） */
 export const MELEE_HEAVY_DAMAGE_MULTIPLIER = 1.6
 /** 轻段默认冲击力（弱硬直：不打断攻击，仅中断非承诺动作） */
@@ -62,14 +63,14 @@ export type MeleeSegmentKey = typeof MELEE_SEGMENT_KEYS[number]
 export const MELEE_AIR_SEGMENT_KEYS = ['air_1', 'air_2'] as const
 export type MeleeAirSegmentKey = typeof MELEE_AIR_SEGMENT_KEYS[number]
 
-/** 空中段抬手时间（秒）：复用地面轻段节奏（总时长 1.1s） */
-export const MELEE_AIR_WINDUP = 0.4
+/** 空中段抬手时间（秒）：复用地面轻段节奏 */
+export const MELEE_AIR_WINDUP = MELEE_LIGHT_WINDUP
 /** 空中段挥砍时间（秒）：满后引 → 打击完成 */
-export const MELEE_AIR_ATTACK = 0.2
-/** 空中段动作时间（秒，抬手 + 挥砍，不含后摇）：0.6s */
+export const MELEE_AIR_ATTACK = MELEE_LIGHT_ATTACK
+/** 空中段动作时间（秒，抬手 + 挥砍，不含后摇） */
 export const MELEE_AIR_DURATION = MELEE_AIR_WINDUP + MELEE_AIR_ATTACK
-/** 空中段恢复时间（秒，打击完成后的后摇）：0.5s */
-export const MELEE_AIR_RECOVERY = 0.5
+/** 空中段恢复时间（秒，打击完成后的后摇） */
+export const MELEE_AIR_RECOVERY = MELEE_LIGHT_RECOVERY
 /** 空中段伤害倍率（相对武器基础伤害，略高于地面轻击） */
 export const MELEE_AIR_DAMAGE_MULTIPLIER = 1.25
 /** 空中段默认冲击力（弱硬直） */

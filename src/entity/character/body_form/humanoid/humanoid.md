@@ -15,7 +15,7 @@
   - 运行时由 `skeleton_animation/progress_system.ts` 求值 `progress_graph.ts` 单一进度组合树；`previewClip` 仅服务骨骼编辑器动作库。
   - 走跑、飞行、水平游泳和直立升降由运行时传入连续周期进度，走跑支撑脚与骨骼共用该进度，切换加速时不随状态计时归零。
   - 基础状态由 `pose_fns.ts` → `clips/base_clips.ts` 烘焙为规范基础 clip；持握、盾臂、支撑手与参数化 `falling` 腿部均为组合层。`sprinting` 与 `flying` 已纳入 `HUMANOID_CLIP_STATE_META` 与 `BASE_POSE_SAMPLERS`。
-  - 攻击作者数据位于 `skeleton_animation/attack_clips/`（稀疏格式：未声明关节进入攻击时回骨架静止姿态，编译器禁止补恒等轨道），经 `clips/attack_clips.ts` 编译。
+  - 攻击作者数据位于 `skeleton_animation/attack_clips/`（稀疏格式：未声明关节进入攻击时回骨架静止姿态，编译器禁止补恒等轨道），由 `attack_clips/index.ts` 按近战攻速统一换算近战段的时长、关键帧与命中事件，远程段保持原样，再经 `clips/attack_clips.ts` 编译。调整近战倍率后须重新烘焙支撑手，均匀帧和作者帧按相同输出精度去重。
   - **支撑手离线烘焙**：左肩/左肘支撑轨由 `scripts/bake_support_hands.mjs`（`pnpm bake:support-hands`）生成到 `clips/generated/`（禁止手改）；作为独立组合层求值，运行时无 IK。
 - **支撑松脚**：人形双脚水平偏移超过 12 cm（原始比例）时渐进松开，长支撑期允许旧锚点释放后在当前位置重新踩实。
 - **武器、惯用手与装备**：

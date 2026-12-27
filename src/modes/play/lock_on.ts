@@ -1,4 +1,4 @@
-import {Vector3, type Object3D} from 'three'
+import {PerspectiveCamera, Vector3, type Object3D} from 'three'
 import type {AttackTendency, Faction} from '../../character/faction.ts'
 import type {LockPointConfig} from '../../character/lock_point.ts'
 import type {CharacterConfig} from '../../character/types.ts'
@@ -156,6 +156,10 @@ export const createPlayerLockOn = (
         if (!player) return
         const playerPos = player.body.translation()
         camera.getWorldDirection(viewDirection)
+        /* 偏轴投影的画面中心与环绕轴不同，使用屏幕中心射线为索敌基准。 */
+        if (camera instanceof PerspectiveCamera && camera.view?.enabled) {
+            viewDirection.set(0, 0, 0).applyMatrix4(camera.projectionMatrixInverse).transformDirection(camera.matrixWorld)
+        }
         const los = characterSystem.getLineOfSight?.() ?? null
         los?.collectBlockers()
         const eyeY = playerPos.y + formEyeHeight(player.state.config)

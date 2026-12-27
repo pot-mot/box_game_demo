@@ -411,7 +411,7 @@ describe('攻击/翻滚在陡坡结束', () => {
         e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('attacking')
-        /* 松开攻击键：无缓冲，当前段播完后收招（轻段总时长 1.1s → 70 帧留余量） */
+        /* 松开攻击键：无缓冲，当前段播完后收招 */
         e.stateMachine.setInput(1, 0, false, false, false, undefined, 0)
         run(e.stateMachine, e, 70)
         expect(e.stateMachine.currentState).toBe('falling')
@@ -552,15 +552,20 @@ describe('输入缓冲连段（轻/重双链）', () => {
         }
     }
 
+    /** 以实际阶段为界，避免把输入窗口绑定到某一档攻速的固定帧。 */
+    const holdUntilStrike = (e: CharacterEntity): void => {
+        for (let i = 0; i < 90 && e.state.combat.phaseIndex === 0; i++) {
+            e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
+            e.stateMachine.update(DT, e)
+        }
+        expect(e.state.combat.phaseIndex).toBe(1)
+    }
+
     it('段末才推进：段中不推进（即使缓冲存在）', () => {
         const e = makeMock()
         enterAttacking(e)
-        /* 持续按住轻击：缓冲恒有值 */
-        e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
-        run(e.stateMachine, e, 35)
-        /* 段中（轻 1 总时长 1.1s = 动作 0.6s + 恢复 0.5s，已进入挥击、未到段末） */
+        holdUntilStrike(e)
         expect(e.state.combat.activeSegment?.id).toBe('long_sword_one_handed_light_1')
-        expect(e.state.combat.phaseIndex).toBe(1)
         /* 段末推进到轻 2（链中下一段），不出 attacking 状态 */
         runUntilSegment(e, 'long_sword_one_handed_light_2')
         expect(e.state.combat.activeSegment?.id).toBe('long_sword_one_handed_light_2')
@@ -604,19 +609,11 @@ describe('输入缓冲连段（轻/重双链）', () => {
     it('预输入只在后摇窗口接受：抬手 / 挥斩阶段的按键一律忽略', () => {
         const e = makeMock()
         enterAttacking(e)
-        /* 抬手阶段（phaseIndex 0）持续按住攻击键：不写缓冲 */
-        for (let i = 0; i < 10; i++) {
-            e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
-            e.stateMachine.update(DT, e)
-        }
-        expect(e.state.combat.phaseIndex).toBe(0)
+        holdUntilStrike(e)
         expect(e.state.combat.bufferedSegment).toBeUndefined()
-        /* 挥斩阶段（phaseIndex 1）继续按住：仍不写缓冲 */
-        for (let i = 0; i < 20; i++) {
-            e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
-            e.stateMachine.update(DT, e)
-        }
-        expect(e.state.combat.phaseIndex).toBe(1)
+        /* 挥斩期间保持输入，仍不能提前写入缓冲。 */
+        e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
+        e.stateMachine.update(DT, e)
         expect(e.state.combat.bufferedSegment).toBeUndefined()
         /* 进入后摇（末阶段）后按住：才写入缓冲，段末推进到轻 2 */
         runUntilSegment(e, 'long_sword_one_handed_light_2')

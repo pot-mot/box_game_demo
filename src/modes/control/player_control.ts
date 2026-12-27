@@ -1,5 +1,5 @@
 import {createOrbitGuard} from './orbit_collision.ts'
-import {createFraming, framingDistance} from './framing.ts'
+import {createFraming, createPlayerView, framingDistance} from './framing.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
@@ -8,7 +8,6 @@ import {applyFreeFlightMovement} from './free_flight.ts'
 import {
     CAMERA_ORBIT_FOCUS_DISTANCE,
     CAMERA_ORBIT_FOCUS_LERP,
-    FRAMING,
     FREE_FLIGHT_ACCEL_DURATION,
     FREE_FLIGHT_MAX_SPEED_MULTIPLIER,
     PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED,
@@ -162,6 +161,8 @@ export const createPlayerControl = (
     let heavyButton: number | undefined
 
     const framing = createFraming()
+    const view = createPlayerView(camera)
+    signal?.addEventListener('abort', view.reset, {once: true})
     const followTarget = new Vector3()
     let hasFollowTarget = false
     const guard = options.resolveOrbitTravel && createOrbitGuard(options.resolveOrbitTravel)
@@ -452,6 +453,7 @@ export const createPlayerControl = (
         if (input.wasActionPressed('lock_target')) lock?.onToggle()
         const target = options.getTarget()
         if (target === undefined) {
+            view.reset()
             hasFollowTarget = false
             locked = false
             /* 无玩家：退化为自由飞行（与纯摄像机一致，持续移动平滑加速至 4×） */
@@ -465,6 +467,7 @@ export const createPlayerControl = (
         freeFlightHoldTime = 0
 
         const focusK = 1 - Math.exp(-CAMERA_ORBIT_FOCUS_LERP * dt)
+        view.update(focusPoint !== null, hasFollowTarget ? focusK : 1)
         const height = options.getHeight?.()
         const ratio = framing.advance(dt, options.isEngaged?.() === true)
         if (!hasFollowTarget) {
@@ -488,12 +491,7 @@ export const createPlayerControl = (
             const aimPoint = lock?.getAimPoint()
             locked = aimPoint !== undefined
             if (height && aimPoint && !returning) {
-                /* 锁定时限制跳跃和急停造成的中心偏移，优先保证玩家位于死区。 */
-                const tan = Math.tan(camera.getEffectiveFOV() * Math.PI / 360)
-                const bound = tan * Math.min(FRAMING.width * camera.aspect, FRAMING.height)
-                const limit = Math.min(distance, renderDistance) * bound / Math.hypot(1, bound)
-                const offset = target.distanceTo(followTarget)
-                if (offset > limit) followTarget.lerp(target, 1 - limit / offset)
+                framing.constrainFollow(camera, followTarget, target, yaw, pitch, Math.min(distance, renderDistance))
             }
             const orbit = framing.frame(camera, followTarget, aimPoint, yaw, pitch, distance, dt)
             yaw = limitYaw(orbit.yaw)

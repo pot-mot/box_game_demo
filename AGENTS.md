@@ -25,7 +25,7 @@
 - 存档测试默认读取受版本控制的 `src/save_load/fixtures/`，个人目录另用 `pnpm vitest run src/save_load/saved_files.test.ts --mode local-saves` 检查。
 - `pnpm check:architecture` — 依赖检查覆盖 TypeScript 与 Vue 单文件组件的普通脚本和 `script setup`。
 - `pnpm vitest run <测试文件>` — 只跑指定单元测试（开发期首选）
-- `pnpm bake:support-hands` — 重新生成人形双手共持支撑手离线烘焙数据（修改 `pose_fns` / 武器网格 / 基础状态时长后必须运行）
+- `pnpm bake:support-hands` — 重新生成人形双手共持支撑手离线烘焙数据（修改 `pose_fns` / 武器网格 / 基础状态时长 / 近战攻速后必须运行）
 - `pnpm format:attack-clips` — 压缩人形攻击作者数据的 `times` / 每关节 `joints` / `positions` 数组为单行
 
 ## 测试与验证
@@ -137,7 +137,7 @@
 - **地面接触法线** — 必须经 `physics/contact_tracking.ts` 的 `queryColliderContacts` 取，禁止直接用 `Collider.contactCollider`（同时接触地面与箱/交互物会返回被污染法线）。
 - **角色主碰撞体是胶囊（禁用平底 cuboid 触地）**；补形碰撞体可用横胶囊 / 悬空盒（平底 cuboid 跨 trimesh 棱线会被幽灵法线卡死）；地形一律 `RAPIER.ColliderDesc.trimesh`；**heightfield 与 `FIX_INTERNAL_EDGES` 禁用**。
 - **碰撞类别 fail-closed** — 新增碰撞体必须显式 `setCollisionGroups` 并用 `physics/collision_category.ts` 的 `categoryCollisionGroups(group, mask, category)` 标注类别；未声明者 membership 全 1 会被解析为 `ground` 并挡下子弹。
-- **AI 与玩家视线** — AI 发现目标与玩家索敌均使用球形距离并检查遮挡。AI 发现目标排除以角色背向为轴、开口 90° 的圆锥盲区，保持目标与全向重选跳过朝向限制；失视调查只使用 `CharacterState.ai` 中最后可见位置快照（运行期不入档）。远程弹丸在 release 阶段再次检查实际发射起点到目标中心的遮挡。玩家索敌使用以相机世界位置为顶点、沿相机三维朝向（含俯仰）、开口 120° 的圆锥，逐个过滤锁定点遮挡并复用角色系统 Rapier 查询。
+- **AI 与玩家视线** — AI 发现目标与玩家索敌均使用球形距离并检查遮挡。AI 发现目标排除以角色背向为轴、开口 90° 的圆锥盲区，保持目标与全向重选跳过朝向限制；失视调查只使用 `CharacterState.ai` 中最后可见位置快照（运行期不入档）。远程弹丸在 release 阶段再次检查实际发射起点到目标中心的遮挡。玩家索敌使用以相机世界位置为顶点、沿画面中心的三维射线（含俯仰及主控构图偏移）、开口 120° 的圆锥，逐个过滤锁定点遮挡并复用角色系统 Rapier 查询。
 - **攻击模组由武器槽决定** — Ctrl 切换的可用模组来自角色全部武器槽当前装备（含天然默认）；禁止按体形硬编码模组列表。人形 `holdMode` 只是模组的人形握持语义，不是跨体形选择器。
 - **攻击箱 / 检测箱数组** — 武器攻击箱与 AI 检测箱均为数组，每项显式绑定 `jointId` + 局部坐标 + 旋转；`AttackSegment.hitMountJointIds` 仅作关节子集过滤。天然武器攻击箱写在武器数据中，禁止写入体型基础模型或受击块。
 - **存档兼容** — 启动页向模式传递普通存档对象，避免 Vue 深层代理进入实体恢复流程。改存档结构必须同步 `save_load/types.ts` / `validation.ts` / `serialize.ts`，可选字段旧档缺失一律安全回退默认、未知 id 安全丢弃，不得抛错。见 [`src/save_load/save_load.md`](src/save_load/save_load.md)。
