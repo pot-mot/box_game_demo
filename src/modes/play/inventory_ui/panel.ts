@@ -9,6 +9,8 @@ import {mountVue} from '../../../ui/mount.ts'
 import InventoryPanelView from './InventoryPanel.vue'
 
 export interface InventoryPanelCallbacks {
+    /** 由本场景的玩家状态栏提供，独立背包可省略。 */
+    readonly consumableHost?: HTMLElement
     getInventory: () => InventoryState
     /** 当前体形声明的装备槽（由 body_form 提供） */
     getSlots: () => readonly EquipSlotDef[]

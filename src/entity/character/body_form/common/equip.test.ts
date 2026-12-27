@@ -1,7 +1,7 @@
 import {describe, it, expect} from 'vitest'
 import {filterEquipmentState, hasEquipSlot} from './equip.ts'
 import {resolveEquipmentMounts, validateEquipmentMounts} from './equipment.ts'
-import {HUMANOID_BODY_FORM, WOLF_BODY_FORM} from '../index.ts'
+import {BODY_FORMS, HUMANOID_BODY_FORM, WOLF_BODY_FORM} from '../index.ts'
 
 describe('filterEquipmentState（按体形过滤装备状态）', () => {
     it('人形保留全部已声明槽位条目', () => {
@@ -47,6 +47,15 @@ describe('filterEquipmentState（按体形过滤装备状态）', () => {
 })
 
 describe('装备逐关节挂载', () => {
+    it.each(Object.values(BODY_FORMS))('$id 的装备挂点都属于自身体形的骨架', form => {
+        const joints = new Set(form.skeleton.build().joints.map(joint => joint.id))
+        for (const slot of form.equipSlots) {
+            for (const id of slot.mountJointIds) {
+                expect(joints.has(id), `${slot.kind}:${slot.bodyPart} → ${id}`).toBe(true)
+            }
+        }
+    })
+
     const slot = HUMANOID_BODY_FORM.equipSlots.find(candidate => candidate.kind === 'armor' && candidate.bodyPart === 'arms')!
     const piece = {id: 'test_arms', mesh: {id: 'bracer' as const, color: 0xffffff}}
 

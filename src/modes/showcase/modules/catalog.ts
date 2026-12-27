@@ -1,56 +1,98 @@
-import {Box3, Group, Vector3} from 'three'
+import {Box3, Group, Mesh, Vector3} from 'three'
 import type {ShowcaseModule} from '../module.ts'
 import {setupShowcaseScene} from '../scene.ts'
-import {createHumanoidModel} from '../../../entity/character/body_form/humanoid/body_form.ts'
-import {HUMANOID_ANIMATION} from '../../../entity/character/body_form/humanoid/skeleton_animation/system.ts'
+import {bodyFormOf, HUMANOID_BODY_FORM_ID, type BodyForm} from '../../../entity/character/body_form/index.ts'
 import type {AnimationContext} from '../../../entity/character/appearance/types.ts'
-import {weaponPresetOrDefault} from '../../../character/weapon/catalog.ts'
+import {findWeaponLike} from '../../../character/weapon/catalog.ts'
 import {DEFAULT_HANDEDNESS} from '../../../character/handedness.ts'
-import {resolveArmorLoadout} from '../../../character/armor/catalog.ts'
+import {EMPTY_EQUIPMENT_STATE, equipSlotKey, withEquipmentAt} from '../../../character/equipment/types.ts'
 import type {ItemDef} from '../../../inventory/items.ts'
-import {ITEM_CATEGORY_LABELS} from '../../../inventory/items.ts'
-import {equipBodyPartLabelKey} from '../../../character/equipment/types.ts'
-import {createItemModel, type ItemModel} from '../../play/inventory_ui/silhouette.ts'
-import {ITEM_DISPLAY_SIZE} from '../../play/inventory_ui/constants.ts'
-import {ACTOR_JUMP_HEIGHT, ACTOR_SPEED, CATALOG_CAMERA_DISTANCE, CATALOG_CAMERA_TARGET_Y, CATALOG_CUBE_Y} from '../constants.ts'
-import {translate} from '../../../i18n/index.ts'
+import {createItemModel} from '../../play/inventory_ui/silhouette.ts'
+import {equipItemIdOf, slotAccepts} from '../../../inventory/inventory.ts'
+import {isShieldMeshId} from '../../../entity/character/appearance/weapon_mesh.ts'
+import {
+    ACTOR_JUMP_HEIGHT, ACTOR_SCALE, ACTOR_SPEED, CATALOG_CAMERA_DISTANCE, CATALOG_CAMERA_PITCH,
+    CATALOG_CAMERA_TARGET_Y, CATALOG_CUBE_Y, CATALOG_FRAME_MARGIN, CATALOG_GAP, CATALOG_CREATURE_YAW,
+    CATALOG_TURN_SPEED,
+} from '../constants.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import CatalogPanel from './CatalogPanel.vue'
 
-const isEquipment = (def: ItemDef): boolean => def.category === 'weapon' || def.category === 'armor'
+const compatibleSlot = (form: BodyForm, def: ItemDef) =>
+    form.equipSlots.find(slot => slotAccepts(def, equipSlotKey(slot.kind, slot.bodyPart), form.id))
 
-/** 把物品定义装备到展示人体上（武器 → 主手；护甲 → 对应槽；其余 → 空手无甲） */
-const applyItemToModel = (model: ReturnType<typeof createHumanoidModel>, def: ItemDef | undefined): void => {
-    model.removeWeapon()
-    model.removeArmor()
-    if (def === undefined) return
-    if (def.category === 'weapon' && def.weaponId !== undefined) {
-        model.equipWeapon({main: weaponPresetOrDefault(def.weaponId).mesh})
-    } else if (def.category === 'armor' && def.armorId !== undefined && def.equipSlot !== undefined) {
-        model.equipArmor(resolveArmorLoadout({[def.equipSlot]: def.armorId}))
+const createReference = (form: BodyForm) => {
+    const model = form.createModel({speed: ACTOR_SPEED, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE}, 0)
+    const system = form.animation.createSystem({})
+    const humanoid = form.id === HUMANOID_BODY_FORM_ID
+    const anchor = new Group()
+    anchor.add(model.group)
+    anchor.rotation.y = humanoid ? 0 : CATALOG_CREATURE_YAW
+    for (const mesh of model.colliderMeshes) mesh.visible = false
+
+    const shieldHands = {main: false, off: false}
+    const ctx = {
+        stateTime: 0,
+        horizontalSpeed: 0,
+        humanoid: humanoid ? {holdMode: 'one_handed', handedness: DEFAULT_HANDEDNESS, shieldHands} : undefined,
+        attackSegment: undefined,
+        attackPhase: undefined,
+        attackPhaseProgress: 0,
+        attackTotalProgress: 0,
+        attackPhaseIndex: 0,
+        attackCharge: 0,
+        attackHolding: false,
+        weaponHeld: model.weaponMesh !== null,
+    } satisfies AnimationContext
+    const update = (dt: number): void => {
+        ctx.stateTime += dt
+        ctx.weaponHeld = model.weaponMesh !== null
+        system.update(dt, model, 'idle', ctx)
+        model.updateDeform?.()
     }
+
+    const equip = (def?: ItemDef): void => {
+        const slot = def && compatibleSlot(form, def)
+        const id = def && equipItemIdOf(def)
+        const equipment = slot && id
+            ? withEquipmentAt(EMPTY_EQUIPMENT_STATE, slot.kind, slot.bodyPart, id)
+            : EMPTY_EQUIPMENT_STATE
+        model.removeWeapon()
+        model.equipEquipmentState?.(equipment)
+        const weapon = slot?.kind === 'weapon' && id ? findWeaponLike(id) : undefined
+        shieldHands.main = weapon !== undefined && isShieldMeshId(weapon.mesh.id)
+        if (weapon) {
+            model.equipWeapon({
+                main: weapon.mesh,
+                mainMountJointId: weapon.mountJointId,
+                mainMountRotation: weapon.mountRotation,
+                mainMounts: weapon.mounts,
+                mainAttackBoxes: weapon.attackBoxes,
+            })
+        }
+        update(0)
+    }
+
+    const bounds = new Box3()
+    const size = new Vector3()
+    const measure = (): void => {
+        anchor.position.set(0, 0, 0)
+        anchor.updateMatrixWorld(true)
+        bounds.makeEmpty()
+        anchor.traverseVisible(node => {
+            if (node instanceof Mesh) bounds.expandByObject(node, true)
+        })
+        bounds.getSize(size)
+    }
+    const dispose = (): void => {
+        anchor.removeFromParent()
+        model.dispose()
+    }
+    update(0)
+    return {anchor, update, equip, measure, bounds, size, dispose}
 }
 
-/** 详情副名：类别（+ 装备槽 / 方块实体类型） */
-const subLineOf = (def: ItemDef): string => {
-    const category = translate(ITEM_CATEGORY_LABELS[def.category])
-    if (def.equipSlot !== undefined) {
-        const key = equipBodyPartLabelKey(def.equipSlot)
-        return `${category} · ${key !== undefined ? translate(key) : def.equipSlot}`
-    }
-    if (def.boxPreset !== undefined) return `${category} · ${def.boxPreset}`
-    if (def.areaPreset !== undefined) return `${category} · ${def.areaPreset}`
-    if (def.blockType !== undefined) return `${category} · ${def.blockType}`
-    return category
-}
-
-/**
- * 全物品图鉴子模块。
- *
- * 内容：右侧**格子**式清单按类别分区展示 `ITEM_DEFS` 全量物品（全部武器 / 护甲 / 方块 + 消耗品 / 材料 / 钥匙），
- * 点击格子即选中；左侧 3D 场景**预览**所选物品——武器 / 护甲在展示人体上即时装配，方块与其它物品以代表方块展示。
- * 起到玩家图鉴效果（浏览全部物品数据与外观）。相机锁定聚焦预览物，可环绕观察。
- */
+// 图鉴只改变取景距离，人物和独立物品始终共用游戏世界的长度单位。
 export const catalogModule: ShowcaseModule = {
     id: 'catalog',
     title: 'showcase.module.catalog.title',
@@ -58,79 +100,72 @@ export const catalogModule: ShowcaseModule = {
     setup: host => {
         const sceneCtx = setupShowcaseScene(host.renderer)
 
-        /* —— 预览：展示人体（装备）+ 独立物品模型 —— */
-        const model = createHumanoidModel({speed: ACTOR_SPEED, jumpHeight: ACTOR_JUMP_HEIGHT, scale: 1}, 0)
-        sceneCtx.scene.add(model.group)
-        /* 图鉴预览不展示物理碰撞箱（半胶囊可视化） */
-        for (const m of model.colliderMeshes) m.visible = false
-        const system = HUMANOID_ANIMATION.createSystem()
+        let reference = createReference(bodyFormOf(HUMANOID_BODY_FORM_ID))
+        sceneCtx.scene.add(reference.anchor)
 
         const itemGroup = new Group()
-        itemGroup.position.y = CATALOG_CUBE_Y
         sceneCtx.scene.add(itemGroup)
-        let item: ItemModel | undefined
+        let item: ReturnType<typeof createItemModel> | undefined
         const clearItem = (): void => {
             item?.group.removeFromParent()
             item?.dispose()
             item = undefined
         }
 
-        /* 默认自由飞行：把注视中心对准展示人体（不进入聚焦），WASDZX 可自由环绕观察 */
-        sceneCtx.orbit.target.set(0, CATALOG_CAMERA_TARGET_Y, 0)
-        sceneCtx.orbit.setDistance(CATALOG_CAMERA_DISTANCE)
+        const {camera, orbit} = sceneCtx
+        const framePreview = (): void => {
+            const width = Math.max(1, window.innerWidth)
+            const height = Math.max(1, window.innerHeight)
+            const available = panelHandle.host.firstElementChild?.getBoundingClientRect().left || width
+            // 将投影中心移到面板左侧可用区域的中心。
+            camera.setViewOffset(width, height, (width - available) / 2, 0, width, height)
+            reference.measure()
+            const {size, bounds, anchor} = reference
+            const diameter = item ? Math.hypot(item.size.x, item.size.z) : 0
+            const itemHeight = item?.size.y ?? 0
+            const span = item ? size.x + CATALOG_GAP + diameter : size.x
+            anchor.position.x = -span / 2 - bounds.min.x
+            anchor.position.z = -(bounds.min.z + bounds.max.z) / 2
+            itemGroup.position.x = (span - diameter) / 2
+            itemGroup.position.y = Math.max(CATALOG_CUBE_Y, bounds.max.y / 2, itemHeight / 2)
+            const top = Math.max(bounds.max.y, item ? itemGroup.position.y + itemHeight / 2 : 0)
+            const viewHeight = Math.max(span * height / available, top)
+            const distance = viewHeight * CATALOG_FRAME_MARGIN / (2 * Math.tan(camera.fov * Math.PI / 360))
+            orbit.setOrientation(0, CATALOG_CAMERA_PITCH)
+            orbit.target.set(0, Math.max(CATALOG_CAMERA_TARGET_Y, top / 2), 0)
+            orbit.setDistance(Math.max(CATALOG_CAMERA_DISTANCE, distance + Math.max(size.z, diameter) / 2))
+            orbit.update(0)
+        }
 
-        /* —— 预览切换 —— */
-        let modelVisible = true
-        const showPreview = (def: ItemDef | undefined): void => {
-            if (def !== undefined && isEquipment(def)) {
-                modelVisible = true
-                model.group.visible = true
-                itemGroup.visible = false
-                clearItem()
-                applyItemToModel(model, def)
-                return
-            }
-            modelVisible = false
-            model.group.visible = false
-            itemGroup.visible = true
-            if (def === undefined) {
-                clearItem()
-                return
-            }
+        const showPreview = (def: ItemDef): void => {
             clearItem()
+            reference.equip()
             item = createItemModel(def)
-            const size = new Box3().setFromObject(item.group, true).getSize(new Vector3())
-            item.group.scale.setScalar(ITEM_DISPLAY_SIZE / Math.max(size.x, size.y, size.z))
+            itemGroup.rotation.y = 0
             itemGroup.add(item.group)
+            framePreview()
         }
 
         const panelHandle = mountVue(CatalogPanel, {
-            subLineOf,
-            onSelect: (def: ItemDef) => { showPreview(def) },
+            canEquip: (formId: string, def: ItemDef) => compatibleSlot(bodyFormOf(formId), def) !== undefined,
+            onSelect: showPreview,
+            onChangeForm: (formId: string) => {
+                reference.dispose()
+                reference = createReference(bodyFormOf(formId))
+                sceneCtx.scene.add(reference.anchor)
+                framePreview()
+            },
+            onEquip: (def: ItemDef | undefined) => {
+                reference.equip(def)
+                framePreview()
+            },
         })
+        framePreview()
+        window.addEventListener('resize', framePreview, {signal: sceneCtx.signal})
 
-        /* —— 逐帧：装备预览驱动待机动画；独立物品缓慢自转；渲染 —— */
-        let stateTime = 0
         const updater = (dt: number): void => {
-            if (modelVisible) {
-                stateTime += dt
-                const ctx: AnimationContext = {
-                    stateTime,
-                    horizontalSpeed: 0,
-                    humanoid: {holdMode: 'one_handed', handedness: DEFAULT_HANDEDNESS, shieldHands: {main: false, off: false}},
-                    attackSegment: undefined,
-                    attackPhase: undefined,
-                    attackPhaseProgress: 0,
-                    attackTotalProgress: 0,
-                    attackPhaseIndex: 0,
-                    attackCharge: 0,
-                    attackHolding: false,
-                    weaponHeld: model.weaponMesh !== null,
-                }
-                system.update(dt, model, 'idle', ctx)
-            } else {
-                itemGroup.rotation.y += dt * 0.8
-            }
+            reference.update(dt)
+            if (item) itemGroup.rotation.y += dt * CATALOG_TURN_SPEED
             sceneCtx.orbit.update(dt)
             sceneCtx.followGrid()
             host.renderer.render(sceneCtx.scene, sceneCtx.camera)
@@ -141,7 +176,7 @@ export const catalogModule: ShowcaseModule = {
             dispose: () => {
                 clearItem()
                 panelHandle.unmount()
-                model.dispose()
+                reference.dispose()
                 sceneCtx.dispose()
             },
         }

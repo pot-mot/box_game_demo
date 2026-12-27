@@ -46,8 +46,7 @@ import {setupStartupScreen} from './modes/startup_screen.ts'
 import {setupSettingsPanel} from './ui/settings_panel.ts'
 import {setupEditMode} from './modes/edit'
 import type {EditModeController} from './modes/edit'
-import {setupPlayMode} from './modes/play'
-import type {PlayModeController} from './modes/play'
+import {setupPlayMode, type PlayModeController} from './modes/play'
 import {setupDioramaPlayMode, type DioramaPlayModeController} from './modes/diorama_play'
 import {setupShowcaseMode} from './modes/showcase'
 import type {ShowcaseModeController} from './modes/showcase'
@@ -290,7 +289,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin, occluders})
                 sessionPlay.registerInteractionProvider(interactables)
                 sessionPlay.registerInteractionProvider(itemEntities)
-                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, sessionPlay.requestDrink, liveStream?.teleport)
+                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, sessionPlay, liveStream?.teleport)
                 return {
                     playMode: sessionPlay,
                     hakoniwa: sessionHakoniwa,
@@ -321,7 +320,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, playMode?.requestDrink, liveStream?.teleport) : undefined
+    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, playMode, liveStream?.teleport) : undefined
     interactables.setHooks({
         onSavePoint: () => {
             simulation?.secure()

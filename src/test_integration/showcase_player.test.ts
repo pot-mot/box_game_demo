@@ -30,6 +30,8 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
             tendency: {tendencyId: 'hostileExceptSelf'}, faction: 0, maxHealth: 100,
         }, 0, 0.6, PLAYER_SPAWN_Z)
         system.markPlayer(id)
+        // 宝箱在负 Z 方向，近身交互检查角色朝向。
+        system.setTransform(id, {x: 0, y: 0, z: PLAYER_SPAWN_Z}, {x: 0, y: 180, z: 0})
         const chest = defaultInteractableConfig('chest')
         objects.add(chest, 0, 0, PLAYER_SPAWN_Z - chest.size[2] / 2 - CLOSE_INTERACTION_REACH * 0.75, 0)
         const items = setupItemEntities(scene, shared, createItemModel)

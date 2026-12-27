@@ -10,7 +10,7 @@
 
 - **共用结构**：护甲与肢体复用泛型 `EquipPieceConfig<S, M>`（见 `types.ts`），数值汇总统一在 `catalog.ts` 的 `resolveEquipmentPieces` / `equipmentDefenseOf` / `equipmentAttackOf` / `equipmentMoveSpeedOf` / `equipmentPoiseOf` 完成。
 - **跨体形槽位**：槽位由各体形 `body_form/<form>/state/equip_slots.ts` 声明；`catalog.ts` 按 `EquipmentState`（`kind:bodyPart`）动态遍历，`allowedBodyFormIds` 缺省表示全适用。预设归属各自体形 `body_form/<form>/equipment/armor.ts` / `limb.ts`，装配时经 `registerArmorPresets` / `registerLimbPresets` 注册；装备模组由 `body_form/common/equipment.ts` 按槽位批量生成。
-- **非人形单槽位肢体**：配色元数据见 `creature_limbs.ts`（`CreatureLimbSet`），`LimbMeshConfig.race` 省略，仅用 `color` 替换该槽位挂载关节子树内原始部件的材质，不叠加额外网格。
+- **非人形单槽位肢体**：配色元数据见 `creature_limbs.ts`（`CreatureLimbSet`）。整套配色名仅用于套装展示，单件预设与物品按体形、颜色、部位共用独立文案，生成预设时统一校验动态文案键。`LimbMeshConfig.race` 省略，仅用 `color` 替换该槽位挂载关节子树内原始部件的材质，不叠加额外网格。
 - **人形外观与材质**：低多面体拼装与材质推导见 `entity/character/appearance/armor_mesh.ts`（`ArmorMeshConfig.material?` 缺省按形状推导）；厚度按材质系数缩放（`appearance/constants.ts` 的 `armorThicknessOf`）。护甲名键见 `catalog.ts` 的 `ARMOR_NAME_KEYS`（`piece.nameKey` 优先），每件预设对应 `inventory/items.ts` 物品定义与图标。
 - **顶替与隐藏**：护甲通过 `ArmorMeshConfig.hideBodyParts`（语义部位名 `ARMOR_BODY_PARTS`，映射在 `appearance/armor_mesh.ts`）声明要顶替的基础部位；肢体默认 `replace`（恒顶替对应部位，无需声明 `hideBodyParts`）。`appearance/model.ts` 共用 `refreshHiddenBodyParts` 统一计算「当前护甲 + 当前肢体」隐藏集合。
 - **逐关节挂载与物理扩展**：槽位 `mountJointIds` 为允许挂载关节白名单；单件可用 `mounts` 为各关节独立声明 `mesh` / `offset` / `rotation` / `scale`（缺省按白名单派生）。装备可用 `colliders` / `hurtBoxes` 声明扩展碰撞箱 / 受击箱（缺省视为空数组），换装 / 切体形 / `scale` 变更时重建，逐帧仅同步关节世界变换；碰撞类别规则见根 `AGENTS.md`。

@@ -53,7 +53,6 @@ export type PlayLocale = {
     'play.inventory.attack': string
     'play.inventory.speed': string
     'play.inventory.poise': string
-    'play.inventory.size': string
     'play.inventory.projectile': string
     'play.inventory.equip': string
     'play.inventory.use': string
@@ -137,7 +136,6 @@ export const playZh: PlayLocale = {
     'play.inventory.attack': '攻击加成',
     'play.inventory.speed': '移动速度',
     'play.inventory.poise': '韧性加成',
-    'play.inventory.size': '掉落尺寸',
     'play.inventory.projectile': '弹速',
     'play.inventory.equip': '装备',
     'play.inventory.use': '使用',
@@ -221,7 +219,6 @@ export const playEn: PlayLocale = {
     'play.inventory.attack': 'Attack bonus',
     'play.inventory.speed': 'Move speed',
     'play.inventory.poise': 'Poise bonus',
-    'play.inventory.size': 'Drop size',
     'play.inventory.projectile': 'Projectile speed',
     'play.inventory.equip': 'Equip',
     'play.inventory.use': 'Use',

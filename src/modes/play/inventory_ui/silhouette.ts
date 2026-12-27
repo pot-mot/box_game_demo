@@ -1,7 +1,7 @@
 import {Box3, Group, LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector3, type Object3D} from 'three'
 import {createBoxMesh} from '../../../entity/box/render/index.ts'
 import {boxPresetConfig} from '../../../entity/box/presets.ts'
-import {createMeshBuilder} from '../../../entity/common/render/mesh_builder.ts'
+import {createMeshBuilder, type MeshBuilder} from '../../../entity/common/render/mesh_builder.ts'
 import {buildProjectileVisual} from '../../../entity/character/projectile/mesh.ts'
 import {coloredGridTexture} from '../../../render/texture.ts'
 import {findArmorPreset, findLimbPreset} from '../../../character/armor/catalog.ts'
@@ -51,23 +51,38 @@ const equipmentModel = (def: ItemDef): ItemModel | undefined => {
     if (piece === undefined || def.equipKind === undefined) return undefined
     const form = bodyFormOf(piece.allowedBodyFormIds?.[0])
     const model = form.createModel({speed: 0, jumpHeight: 0, scale: 1}, 0)
-    // 只取本次装配新增的网格，染色肢体改取原有的挂载关节。
-    const base = new Set<Object3D>()
-    model.group.traverse(node => base.add(node))
+    // 染色肢体沿用原网格。按实际换材质的部件提取，避免躯干连同头、腿和尾巴一起复制。
+    const base = new Map<Mesh, Mesh['material']>()
+    model.group.traverse(node => {
+        if (node instanceof Mesh) base.set(node, node.material)
+    })
     model.equipEquipmentState?.(withEquipmentAt(EMPTY_EQUIPMENT_STATE, def.equipKind, piece.slot, piece.id))
     // 成对护具只取单侧，避免两臂间的留白挤压剪影。
     const single = form.id === 'humanoid' && (piece.slot === 'arms' || piece.slot === 'legs')
     const root = single ? model.jointGroups.get(piece.slot === 'arms' ? 'rightArmShoulder' : 'rightLegHip') : undefined
     model.group.rotation.y = ITEM_YAW
     model.group.updateMatrixWorld(true)
-    let group = extractParts(root ?? model.group, mesh => !base.has(mesh))
-    if (!group.children.length) {
-        const slot = form.equipSlots.find(s => s.kind === def.equipKind && s.bodyPart === piece.slot)
-        const joint = slot && model.jointGroups.get(slot.mountJointIds[0])
-        if (joint) group = extractParts(joint, mesh => !model.colliderMeshes.includes(mesh))
-    }
+    const group = extractParts(root ?? model.group, mesh => base.get(mesh) !== mesh.material)
     if (group.children.length) return {group, dispose: model.dispose}
     model.dispose()
+}
+
+const buildFlask = (b: MeshBuilder, size: NonNullable<ItemDef['flaskSize']>): void => {
+    const f = FLASK_SHAPE
+    const bottle = f[size]
+    const {radius, bodyHeight, shoulderHeight, sides} = bottle
+    const glass = b.material(CATEGORY_COLORS.consumable)
+    const trim = b.materialById(bottle.trim)
+    const neckBase = bodyHeight + shoulderHeight
+    const neckHeight = f.height - neckBase - f.lipHeight - f.corkHeight
+    b.add(b.cylinder(radius, radius, bodyHeight, sides), glass, 0, bodyHeight / 2, 0)
+    b.add(b.cylinder(f.neckRadius, radius, shoulderHeight, sides), glass, 0, bodyHeight + shoulderHeight / 2, 0)
+    b.add(b.cylinder(f.neckRadius, f.neckRadius, neckHeight, sides), glass, 0, neckBase + neckHeight / 2, 0)
+    b.add(b.cylinder(f.lipRadius, f.lipRadius, f.lipHeight, sides), trim, 0, neckBase + neckHeight + f.lipHeight / 2, 0)
+    b.add(b.cylinder(f.neckRadius, f.neckRadius, f.corkHeight, sides), b.materialById('wood'), 0, f.height - f.corkHeight / 2, 0)
+    const band = radius + f.bandThickness
+    b.add(b.cylinder(band, band, f.bandHeight, sides), trim, 0, bodyHeight - f.bandInset, 0)
+    if (size === 'large') b.add(b.cylinder(band, band, f.bandHeight, sides), trim, 0, f.bandInset, 0)
 }
 
 /** 实体箱子保留表面纹理，叠加特性徽章色。区域使用图鉴的独立网格材质，无需场景折射缓冲。 */
@@ -87,24 +102,23 @@ const propModel = (def: ItemDef): ItemModel => {
         })}
     }
     const b = createMeshBuilder()
-    const mat = b.material(CATEGORY_COLORS[def.category])
     if (block) {
+        const mat = b.material(CATEGORY_COLORS[def.category])
         mat.map = coloredGridTexture(block.base, block.grid)
         b.add(b.box(1, 1, 1), mat, 0, 0, 0)
         b.group.rotation.set(ITEM_BLOCK_TILT, ITEM_YAW, 0)
     } else if (def.category === 'key') {
+        const mat = b.material(CATEGORY_COLORS[def.category])
         const ring = new TorusGeometry(...KEY_SHAPE.ring)
         b.trackGeometry(ring)
         b.add(ring, mat, 0, KEY_SHAPE.ringY, 0)
         b.add(b.box(...KEY_SHAPE.shaft), mat, 0, KEY_SHAPE.shaftY, 0)
         for (const y of KEY_SHAPE.teethY) b.add(b.box(...KEY_SHAPE.tooth), mat, KEY_SHAPE.toothX, y, 0)
         b.group.rotation.z = -ITEM_YAW
-    } else if (def.category === 'consumable') {
-        b.add(b.sphere(...FLASK_SHAPE.body), mat, 0, 0, 0)
-        b.add(b.cylinder(...FLASK_SHAPE.neck), mat, 0, FLASK_SHAPE.neckY, 0)
-        b.add(b.cylinder(...FLASK_SHAPE.lid), b.materialById('wood'), 0, FLASK_SHAPE.lidY, 0)
+    } else if (def.flaskSize) {
+        buildFlask(b, def.flaskSize)
     } else {
-        b.add(b.ellipsoid(...STONE_SHAPE), mat, 0, 0, 0, ITEM_YAW)
+        b.add(b.ellipsoid(...STONE_SHAPE), b.material(CATEGORY_COLORS[def.category]), 0, 0, 0, ITEM_YAW)
     }
     return {group: b.group, dispose: b.dispose}
 }

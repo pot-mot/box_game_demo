@@ -25,6 +25,7 @@ import {bindInventoryTab, createInventoryPanel, type InventoryPanel} from './inv
 import {createContainerPanel, type ContainerPanel} from './container_ui/panel.ts'
 import {createEquipmentPreview} from './equipment_ui/preview.ts'
 import {createMapPanel, type MapMarker} from './map_ui/panel.ts'
+import type {PlayModeController} from './index.ts'
 import type {PlaySaveData} from './save.ts'
 
 export interface HakoniwaSystems {
@@ -54,7 +55,7 @@ export const setupHakoniwa = (
     building: BuildingGeneratorContext,
     saved: PlaySaveData | undefined,
     camera: Camera,
-    requestUse?: (activate: () => void) => boolean,
+    player?: Pick<PlayModeController, 'requestDrink' | 'consumableHost'>,
     requestTeleport?: (point: {x: number; y: number; z: number}) => void,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
@@ -80,7 +81,9 @@ export const setupHakoniwa = (
             seedInventoryEquipment(inventory, player.state.combat.equipment, equipContext())
         }
     }
+    const requestUse = player?.requestDrink
     const panel: InventoryPanel = createInventoryPanel({
+        consumableHost: player?.consumableHost,
         getInventory: () => inventory,
         getSlots: () => allowedSlots(),
         getCharacter: characterSystem.getPlayerCharacter,
@@ -89,7 +92,7 @@ export const setupHakoniwa = (
         onEquip: (id, slot) => equipStack(inventory, id, slot, equipContext()),
         onUnequip: (slot, quick) => tryUnequipSlot(inventory, slot, quick ? stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities) : undefined),
         onQuickEquip: (id, slot) => equipStack(inventory, id, slot, {...equipContext(), dropDisplaced: stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities)}),
-        onUse: id => useInventoryItem(inventory, id, characterSystem.getPlayerCharacter, requestUse ?? (() => false), () => panel.refresh()),
+        onUse: requestUse && (id => useInventoryItem(inventory, id, characterSystem.getPlayerCharacter, requestUse, () => panel.refresh())),
         onDrop: id => dropInventoryItem(inventory, id, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities),
         onEquipmentChanged: () => applyEquipment(),
     })

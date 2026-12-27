@@ -347,6 +347,15 @@ const LOCALE_TABLES: Record<Locale, MainLocale> = {
     en: localeEn,
 }
 
+// 数据目录保留默认语言的回退值，界面展示时仍由 translate 实时切换语言。
+export const defaultLocaleText = (key: StringLocaleKey): string => LOCALE_TABLES[DEFAULT_LOCALE][key]
+
+/** 校验由预设标识拼接的动态文案键，排除参数文案和原型属性。 */
+export const isStringLocaleKey = (key: string): key is StringLocaleKey => {
+    const table: Readonly<Record<string, unknown>> = LOCALE_TABLES[DEFAULT_LOCALE]
+    return Object.hasOwn(table, key) && typeof table[key] === 'string'
+}
+
 const loadStoredLocale = (): Locale => {
     try {
         const raw = localStorage.getItem(STORAGE_KEY)

@@ -237,8 +237,8 @@ export const SHOWCASE_FORM_SPACING: Readonly<Record<string, ShowcaseFormSpacing>
 export const showcaseFormSpacingOf = (bodyFormId: string): ShowcaseFormSpacing =>
     SHOWCASE_FORM_SPACING[bodyFormId] ?? DEFAULT_SHOWCASE_FORM_SPACING
 
-/** 展示角色模型缩放（放大便于观察关节细节） */
-export const ACTOR_SCALE = 1.3
+/** 展示角色使用与游玩一致的标准比例 */
+export const ACTOR_SCALE = 1
 
 /** 角色基础配置占位值（展示场景无物理，仅满足模型构造） */
 export const ACTOR_SPEED = 6
@@ -270,7 +270,7 @@ export const LABEL_CANVAS_H = 160
 export const LABEL_WORLD_W = 1.05
 export const LABEL_WORLD_H = 0.33
 
-/** 标签相对角色锚点的高度（m，已按 ACTOR_SCALE 放大后的模型头顶上方） */
+/** 标签相对角色锚点的高度（m，标准模型头顶上方） */
 export const LABEL_HEIGHT = 1.75
 
 // ── 场景外观 ──
@@ -336,13 +336,18 @@ export const AI_CAMERA_TARGET_Y = 2
 // ── 全物品图鉴展示 ──
 
 /** 图鉴展示人体的相机注视目标高度（m） */
-export const CATALOG_CAMERA_TARGET_Y = 0.95
+export const CATALOG_CAMERA_TARGET_Y = 0.55
 
-/** 图鉴默认自由飞行视角的观察距离（m，把展示人体置于画面中央，可用 WASDZX 自由环绕） */
-export const CATALOG_CAMERA_DISTANCE = 4.5
+/** 图鉴并排对照的默认取景与最小间距（米） */
+export const CATALOG_CAMERA_DISTANCE = 2.5
+export const CATALOG_CAMERA_PITCH = 0.15
+export const CATALOG_CREATURE_YAW = Math.PI / 3
+export const CATALOG_GAP = 0.2
+export const CATALOG_FRAME_MARGIN = 1.2
+export const CATALOG_TURN_SPEED = 0.8
 
-/** 图鉴方块预览的中心高度（m） */
-export const CATALOG_CUBE_Y = 0.7
+/** 图鉴物品预览的最低中心高度（m） */
+export const CATALOG_CUBE_Y = 0.5
 
 // ── 背包格子交互展示 ──
 

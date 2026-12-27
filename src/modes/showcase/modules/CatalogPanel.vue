@@ -1,56 +1,88 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
-import {ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, ITEM_DEFS, itemDisplayDescription, itemDisplayName, type ItemCategory, type ItemDef} from '../../../inventory/items.ts'
+import {ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, ITEM_DEFS, findItemDef, itemDisplayName, type ItemCategory, type ItemDef} from '../../../inventory/items.ts'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {useI18n} from '../../../i18n/vue.ts'
+import ItemDetail from '../../play/inventory_ui/ItemDetail.vue'
+import {BODY_FORMS, HUMANOID_BODY_FORM_ID} from '../../../entity/character/body_form/index.ts'
+import {shapeInfo} from '../../../inventory/grid.ts'
 import ItemSilhouette from '../../play/inventory_ui/ItemSilhouette.vue'
 
 const props = defineProps<{
-    readonly subLineOf: (def: ItemDef) => string
+    readonly onChangeForm: (formId: string) => void
+    readonly canEquip: (formId: string, def: ItemDef) => boolean
+    readonly onEquip: (def: ItemDef | undefined) => void
     readonly onSelect: (def: ItemDef) => void
 }>()
 
-const {locale, t} = useI18n()
+const {t} = useI18n()
 
 const filter = ref<ItemCategory | 'all'>('all')
-const activeId = ref<string | undefined>(undefined)
+const activeId = ref<string>()
 
 const tabs: ReadonlyArray<{readonly key: ItemCategory | 'all'; readonly labelKey: StringLocaleKey}> = [
     {key: 'all', labelKey: 'showcase.catalog.all'},
     ...ITEM_CATEGORIES.map(category => ({key: category, labelKey: ITEM_CATEGORY_LABELS[category]})),
 ]
 
-const visibleDefs = computed(() => {
-    void locale.value
-    return filter.value === 'all' ? ITEM_DEFS : ITEM_DEFS.filter(def => def.category === filter.value)
-})
+const grid = ref<HTMLElement>()
 
-const selectedDef = computed(() => {
-    const id = activeId.value
-    return id === undefined ? undefined : ITEM_DEFS.find(d => d.id === id)
-})
+const selectedDef = computed(() => findItemDef(activeId.value))
+const detailOpen = ref(false)
+const shape = computed(() => selectedDef.value && shapeInfo(selectedDef.value.shape, 0))
+const formId = ref(HUMANOID_BODY_FORM_ID)
+const equipped = ref(false)
+const canEquip = computed(() => selectedDef.value && props.canEquip(formId.value, selectedDef.value))
 
-const selectItem = (def: ItemDef, e: MouseEvent): void => {
+const closeDetail = (): void => {
+    detailOpen.value = false
+}
+
+const changeForm = (event: Event): void => {
+    const select = event.currentTarget
+    if (!(select instanceof HTMLSelectElement)) return
+    formId.value = select.value
+    equipped.value = false
+    props.onChangeForm(formId.value)
+    select.blur()
+}
+
+const toggleEquipment = (): void => {
+    equipped.value = !equipped.value
+    props.onEquip(equipped.value ? selectedDef.value : undefined)
+}
+
+const selectItem = (def: ItemDef): void => {
+    detailOpen.value = true
+    if (activeId.value === def.id) return
     activeId.value = def.id
+    equipped.value = false
     props.onSelect(def)
-    ;(e.currentTarget as HTMLElement | null)?.blur()
 }
 
 const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
+    closeDetail()
+    if (grid.value) grid.value.scrollTop = 0
     filter.value = key
-    ;(e.currentTarget as HTMLElement | null)?.blur()
+    if (e.currentTarget instanceof HTMLButtonElement) e.currentTarget.blur()
 }
 </script>
 
 <template>
-    <div class="dc-panel sch-cat">
+    <div class="dc-panel sch-cat" @keydown.esc.stop="closeDetail">
+        <label class="dc-panel sch-cat-form">
+            {{ t('showcase.catalog.form') }}
+            <select :value="formId" class="dc-select" @change="changeForm">
+                <option v-for="form in BODY_FORMS" :key="form.id" :value="form.id">{{ t(form.nameKey) }}</option>
+            </select>
+        </label>
         <div class="sch-cat-title">
             {{ t('showcase.catalog.title') }}
         </div>
         <div class="sch-cat-sub">
             {{ t('showcase.catalog.subtitle') }}
         </div>
-        <div class="sch-cat-tabs">
+        <div class="sch-cat-tabs dc-scroll">
             <button
                 v-for="tab in tabs"
                 :key="tab.key"
@@ -62,14 +94,18 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
                 {{ t(tab.labelKey) }}
             </button>
         </div>
-        <div class="sch-cat-grid">
+        <div ref="grid" class="sch-cat-grid dc-scroll">
             <button
-                v-for="def in visibleDefs"
+                v-for="def in ITEM_DEFS"
+                v-show="filter === 'all' || filter === def.category"
                 :key="def.id"
                 type="button"
                 class="sch-cat-cell"
                 :class="{active: activeId === def.id}"
-                @click="selectItem(def, $event)"
+                :title="itemDisplayName(def)"
+                :aria-pressed="activeId === def.id"
+                aria-haspopup="dialog"
+                @click="selectItem(def)"
             >
                 <span class="sch-cat-icon">
                     <ItemSilhouette :def="def" class="sch-cat-profile" />
@@ -77,62 +113,104 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
                 <span class="sch-cat-label">{{ itemDisplayName(def) }}</span>
             </button>
         </div>
-        <div class="sch-cat-detail">
-            <template v-if="selectedDef !== undefined">
-                <div class="sch-cat-head">
-                    <ItemSilhouette :def="selectedDef" class="sch-cat-profile" rotatable />
-                    <div class="sch-cat-name">
-                        {{ itemDisplayName(selectedDef) }}
-                    </div>
-                </div>
-                <div class="sch-cat-subline">
-                    {{ props.subLineOf(selectedDef) }}
-                </div>
-                <div class="sch-cat-desc">
-                    {{ itemDisplayDescription(selectedDef) }}
-                </div>
-            </template>
-            <div v-else class="sch-cat-desc">
-                {{ t('showcase.catalog.hint') }}
+        <ItemDetail v-if="detailOpen && selectedDef && shape" :key="selectedDef.id"
+            class="sch-cat-detail" :def-id="selectedDef.id" :count="1" @close="closeDetail">
+            <div class="sch-cat-shape" :style="{'--columns': shape.w}" :aria-label="t('play.inventory.cells')">
+                <span v-for="(filled, index) in shape.mask.flat()" :key="index" :class="{filled}" />
             </div>
-        </div>
+            <span>{{ shape.w }} × {{ shape.h }}</span>
+            <button v-if="canEquip" type="button" class="dc-btn"
+                :aria-pressed="equipped" @click="toggleEquipment">
+                {{ equipped ? t('play.inventory.unequip') : t('showcase.catalog.try_on') }}
+            </button>
+        </ItemDetail>
     </div>
 </template>
 
 <style scoped>
 .sch-cat {
-    position: fixed; top: var(--dc-space-4); right: var(--dc-space-4); bottom: var(--dc-space-4); width: 468px;
-    font-family: var(--dc-font-body); font-size: var(--dc-fs-13); line-height: 1.5;
-    padding: var(--dc-space-3) 14px; display: flex; flex-direction: column; user-select: none;
+    position: fixed;
+    inset: var(--dc-space-4) var(--dc-space-4) var(--dc-space-4) auto;
+    width: min(30rem, 43vw);
+    box-sizing: border-box;
+    padding: var(--dc-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--dc-space-2);
+    font-size: var(--dc-fs-12);
+    user-select: none;
 }
-.sch-cat-title { font-family: var(--dc-font-display); font-size: 15px; font-weight: 700; color: var(--dc-gold); }
-.sch-cat-sub { color: var(--dc-text-dim); font-size: 11px; margin: 2px 0 8px; }
-.sch-cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.sch-cat-tab {
-    background: var(--dc-bg-3); color: var(--dc-text-dim); border: 1px solid var(--dc-border);
-    border-radius: var(--dc-radius); padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px;
+.sch-cat-form {
+    position: fixed;
+    top: var(--dc-space-4);
+    left: var(--dc-space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--dc-space-2);
+    padding: var(--dc-space-2);
 }
-.sch-cat-tab:hover { background: var(--dc-bg-2); border-color: var(--dc-border-strong); }
-.sch-cat-tab.active { background: var(--dc-bg-3); border-color: var(--dc-orange); color: var(--dc-gold-bright); }
-.sch-cat-grid { flex: 1; overflow-y: auto; scrollbar-gutter: stable; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; align-content: start; }
+.sch-cat-title {
+    color: var(--dc-gold-bright);
+    font: 700 var(--dc-fs-16) var(--dc-font-display);
+}
+.sch-cat-sub { color: var(--dc-text-dim); }
+.sch-cat-tabs { display: flex; flex-wrap: wrap; gap: var(--dc-space-1); }
+.sch-cat-tab, .sch-cat-cell {
+    background: var(--dc-bg-1);
+    color: var(--dc-text-dim);
+    border: 1px solid var(--dc-border);
+    border-radius: var(--dc-radius);
+    padding: var(--dc-space-1);
+    cursor: pointer;
+    font: inherit;
+}
+.sch-cat-tab { padding-inline: var(--dc-space-2); }
+.sch-cat-tab:hover, .sch-cat-cell:hover { border-color: var(--dc-border-strong); }
+.sch-cat-tab.active, .sch-cat-cell.active, .sch-cat-detail [aria-pressed="true"] {
+    color: var(--dc-gold-bright);
+    border-color: var(--dc-gold);
+    /* 由主题金色派生选中底色。 */
+    background: color-mix(in srgb, var(--dc-gold) 12%, transparent);
+}
+.sch-cat-grid {
+    /* 行列共用固定边长，滚动视口高度不影响行轨道。 */
+    --cell-size: 4.5rem;
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, var(--cell-size));
+    grid-auto-rows: var(--cell-size);
+    gap: var(--dc-space-1);
+    align-content: start;
+    justify-content: space-evenly;
+}
 .sch-cat-cell {
-    display: flex; flex-direction: column; align-items: stretch; gap: 3px;
-    aspect-ratio: 1; padding: 4px 3px; overflow: hidden;
-    background: var(--dc-bg-1); color: var(--dc-text-dim); border: 1px solid var(--dc-border); border-radius: var(--dc-radius);
-    cursor: pointer; font: inherit; font-size: 10px; line-height: 1.15;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    font-size: var(--dc-fs-11);
 }
-.sch-cat-cell:hover { border-color: var(--dc-border-strong); }
-.sch-cat-cell.active { border-color: var(--dc-gold); background: color-mix(in srgb, var(--dc-gold) 12%, transparent); color: var(--dc-gold-bright); }
-.sch-cat-profile { width: var(--dc-icon-lg); height: var(--dc-icon-lg); }
-.sch-cat-icon .sch-cat-profile { width: 100%; height: 100%; }
-.sch-cat-icon { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 0; }
-.sch-cat-label {
-    flex: none; display: flex; align-items: center; justify-content: center; text-align: center;
-    overflow: hidden; word-break: break-all;
+.sch-cat-icon { min-height: 0; display: flex; justify-content: center; align-items: center; }
+.sch-cat-profile { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.sch-cat-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sch-cat .sch-cat-detail {
+    left: auto;
+    right: calc(100% + var(--dc-space-3));
+    transform: translateY(-50%);
+    width: min(22rem, 32vw);
+    box-sizing: border-box;
 }
-.sch-cat-detail { border-top: 1px solid var(--dc-border); margin-top: 8px; padding-top: 8px; min-height: 76px; }
-.sch-cat-head { display: flex; align-items: center; gap: 8px; }
-.sch-cat-name { font-weight: 700; color: var(--dc-gold-bright); }
-.sch-cat-subline { color: var(--dc-text-dim); font-size: 12px; }
-.sch-cat-desc { color: var(--dc-text-dim); font-size: 12px; margin-top: 3px; }
+.sch-cat-shape { display: grid; grid-template-columns: repeat(var(--columns), var(--dc-icon-sm)); }
+.sch-cat-shape span { aspect-ratio: 1; background: var(--dc-bg-0); border: 1px solid var(--dc-bg-2); }
+.sch-cat-shape .filled { background: var(--dc-gold); }
+@media (max-height: 32rem) {
+    .sch-cat-sub { display: none; }
+    .sch-cat-tabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+}
 </style>

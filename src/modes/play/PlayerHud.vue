@@ -66,6 +66,7 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
                 />
             </div>
         </div>
+        <div id="player-consumables" class="player-hud__consumables" />
     </div>
 </template>
 
@@ -74,7 +75,7 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
     position: fixed;
     top: var(--dc-space-4);
     left: var(--dc-space-4);
-    padding: 10px 14px;
+    padding: var(--dc-space-2) var(--dc-space-3);
     min-width: 240px;
     pointer-events: none;
     z-index: 100;
@@ -85,8 +86,18 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
     z-index: 40;
 }
 
+.player-hud__consumables {
+    position: absolute;
+    inset: calc(100% + var(--dc-space-2)) 0 auto;
+    pointer-events: auto;
+}
+
+.player-hud--bottom-right .player-hud__consumables {
+    inset: auto 0 calc(100% + var(--dc-space-2));
+}
+
 .player-hud__label {
-    margin-bottom: 2px;
+    margin-bottom: calc(var(--dc-space-1) / 2);
 }
 
 .player-hud__hp-bar {
@@ -97,16 +108,16 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
 .player-hud__hp-text {
     text-align: right;
     font-size: var(--dc-fs-12);
-    margin-bottom: 6px;
+    margin-bottom: calc(var(--dc-space-3) / 2);
 }
 
 .player-hud__sub-bar {
     height: 6px;
-    margin-bottom: 6px;
+    margin-bottom: calc(var(--dc-space-3) / 2);
 }
 
 .player-hud__extra-row {
-    margin-bottom: 6px;
+    margin-bottom: calc(var(--dc-space-3) / 2);
 }
 
 .player-hud__bar-compact {

@@ -41,6 +41,7 @@ export interface PlayModeController {
     renderUpdate: (dt: number) => void
     /** 注册交互目标提供者（交互物 / 掉落物等系统） */
     registerInteractionProvider: (provider: InteractionProvider) => void
+    readonly consumableHost?: HTMLElement
     requestDrink?: (activate: () => void) => boolean
     /** 释放游玩模式挂载的全部 HUD、监听、头顶状态条与锁定标点（箱庭预览 ↔ 游玩切换回收用） */
     dispose?: () => void
@@ -196,6 +197,7 @@ export const setupPlayPlayer = (
         fixedUpdate,
         renderUpdate,
         registerInteractionProvider: interaction.registerProvider,
+        consumableHost: hud.consumableHost,
         requestDrink: drink.request,
     }
 }

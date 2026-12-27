@@ -1,21 +1,23 @@
 import {describe, it, expect} from 'vitest'
-import {ITEM_CATEGORIES, ITEM_DEFS} from './items.ts'
+import {ITEM_CATEGORIES, ITEM_DEFS, itemDisplayName, itemDisplayDescription} from './items.ts'
 import {weaponsOfForm} from '../character/weapon/catalog.ts'
 import {BODY_FORM_IDS, HUMANOID_BODY_FORM_ID, bodyFormOf} from '../entity/character/body_form/index.ts'
-import {allArmorPresets, allLimbPresets} from '../character/armor/catalog.ts'
-import {ENTITY_TYPE_VALUES} from '../entity/constants.ts'
+import {getLocale, getLocales, setLocale} from '../i18n/index.ts'
+import {allArmorPresets, allLimbPresets, armorPieceDisplayName} from '../character/armor/catalog.ts'
+import {STANDARD_STACK_LIMIT} from './constants.ts'
+import {ENTITY_TYPE_VALUES, type EntityType} from '../entity/constants.ts'
 import {BOX_PRESET_IDS} from '../types/boxPreset.ts'
 import {AREA_PRESET_IDS} from '../types/areaPreset.ts'
 import {ICON_NAMES} from '../ui/icons/sprite.ts'
 
 /** 方块实体类型（物品图鉴需覆盖全部方块类实体） */
-const BLOCK_ENTITY_TYPES = ['box', 'area'] as const
+const BLOCK_ENTITY_TYPES = ['box', 'area'] as const satisfies readonly EntityType[]
 
 describe('物品目录完整性', () => {
     it('仅允许标准方块、材料和显式配置的消耗品堆叠', () => {
         for (const def of ITEM_DEFS) {
             if (def.category === 'block' || def.category === 'material') {
-                expect(def.maxStack, def.id).toBe(64)
+                expect(def.maxStack, def.id).toBe(STANDARD_STACK_LIMIT)
             } else if (def.category !== 'consumable') {
                 expect(def.maxStack, def.id).toBe(1)
             }
@@ -65,6 +67,32 @@ describe('物品目录完整性', () => {
             expect(item, `缺少肢体物品：${preset.id}`).toBeDefined()
             expect(item?.equipSlot).toBe(preset.slot)
             expect(item?.equipBodyFormId).toBe(preset.allowedBodyFormIds?.[0])
+        }
+    })
+
+    it('非人形肢体在各语言中可逐件区分，物品与装备预设同名', () => {
+        const original = getLocale()
+        const items = ITEM_DEFS.filter(def => def.category === 'limb' && def.equipBodyFormId !== HUMANOID_BODY_FORM_ID)
+        const presets = new Map(allLimbPresets().map(piece => [piece.id, piece]))
+        try {
+            for (const locale of getLocales()) {
+                setLocale(locale)
+                const names = new Set<string>()
+                const descriptions = new Set<string>()
+                for (const item of items) {
+                    const preset = item.limbId && presets.get(item.limbId)
+                    if (!preset) throw new Error(`缺少肢体预设：${item.id}`)
+                    const name = itemDisplayName(item)
+                    const description = itemDisplayDescription(item)
+                    expect(name, item.id).toBe(armorPieceDisplayName(preset))
+                    expect(names.has(name), item.id).toBe(false)
+                    expect(descriptions.has(description), item.id).toBe(false)
+                    names.add(name)
+                    descriptions.add(description)
+                }
+            }
+        } finally {
+            setLocale(original)
         }
     })
 

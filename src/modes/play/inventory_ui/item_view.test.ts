@@ -1,5 +1,5 @@
 import type {OrthographicCamera, Scene} from 'three'
-import {expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, expect, it, vi} from 'vitest'
 import {findItemDef} from '../../../inventory/items.ts'
 import {bindItemView, updateItemPreview} from './item_view.ts'
 import {ITEM_TURN_SPEED} from './constants.ts'
@@ -12,6 +12,7 @@ vi.mock('three', async importOriginal => ({
     WebGLRenderer: class {
         readonly domElement = document.createElement('canvas')
         readonly setSize = vi.fn()
+        readonly setViewport = vi.fn()
         readonly dispose = vi.fn()
         readonly forceContextLoss = vi.fn()
         readonly render = (scene: Scene, camera: OrthographicCamera): void => {
@@ -20,20 +21,50 @@ vi.mock('three', async importOriginal => ({
     },
 }))
 
-it('仅详情悬停时连续转动，视野固定，离开复位，销毁后停止绘制', () => {
-    vi.stubGlobal('WebGL2RenderingContext', class {})
+beforeEach(() => {
+    frames.length = 0
+    vi.stubGlobal('WebGL2RenderingContext', vi.fn())
+    type VisibilityEntry = Pick<IntersectionObserverEntry, 'target' | 'isIntersecting'>
     vi.stubGlobal('IntersectionObserver', class {
         readonly disconnect = vi.fn()
-        readonly observe = () => this.show([{isIntersecting: true}])
-        readonly show: (entries: {isIntersecting: boolean}[]) => void
-        constructor(show: (entries: {isIntersecting: boolean}[]) => void) {
-            this.show = show
+        readonly unobserve = vi.fn()
+        readonly observe: (target: Element) => void
+
+        constructor(show: (entries: VisibilityEntry[]) => void) {
+            this.observe = target => show([{target, isIntersecting: true}])
         }
     })
+})
+
+afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+})
+
+it('未绘制就卸载的格子撤销排队，其他格子不受影响', () => {
+    const item = findItemDef('block_common')!
+    const retained = document.createElement('canvas')
+    const cancelled = document.createElement('canvas')
+    const unbind = bindItemView(retained, item)
+    try {
+        const cancel = bindItemView(cancelled, item)
+        const access = vi.spyOn(cancelled, 'getContext')
+        cancel()
+        updateItemPreview(0)
+        updateItemPreview(0)
+        expect(access).not.toHaveBeenCalled()
+        expect(frames).toHaveLength(1)
+    } finally {
+        unbind()
+    }
+})
+
+it('仅详情悬停时连续转动，视野固定，离开复位，销毁后停止绘制', () => {
     const item = findItemDef('block_common')!
     const grid = document.createElement('canvas')
     const detail = document.createElement('canvas')
     const unbindGrid = bindItemView(grid, item)
+    updateItemPreview(0)
     const unbindDetail = bindItemView(detail, item, true)
     try {
         grid.dispatchEvent(new PointerEvent('pointerenter'))
@@ -51,7 +82,6 @@ it('仅详情悬停时连续转动，视野固定，离开复位，销毁后停�
     } finally {
         unbindGrid()
         unbindDetail()
-        vi.unstubAllGlobals()
     }
     updateItemPreview(1)
     expect(frames).toHaveLength(5)

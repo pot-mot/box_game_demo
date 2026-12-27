@@ -27,6 +27,7 @@ export interface PlayerHUDData {
 }
 
 export interface PlayerHUD {
+    readonly consumableHost: HTMLElement
     update: (data: PlayerHUDData) => void
     setVisible: (visible: boolean) => void
     destroy: () => void
@@ -75,5 +76,10 @@ export const createPlayerHUD = (bottomRight = false): PlayerHUD => {
         handle.unmount()
     }
 
-    return {update, setVisible, destroy}
+    const consumableHost = handle.host.querySelector<HTMLElement>('#player-consumables')
+    if (!consumableHost) {
+        handle.unmount()
+        throw new Error('玩家快捷栏挂载点缺失')
+    }
+    return {consumableHost, update, setVisible, destroy}
 }

@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch, type Ref} from 'vue'
-import {CONSUMABLE_SLOT_COUNT} from '../../../inventory/types.ts'
+import {CONSUMABLE_SLOT_COUNT, type EquipSlot, type Placement} from '../../../inventory/types.ts'
 import {keyComboToDisplay} from '../../../input/display.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
-import type {EquipSlot, Placement} from '../../../inventory/types.ts'
 import {layoutSlots, type SlotAnchors} from '../equipment_ui/layout.ts'
 import {PREVIEW_WIDTH, PREVIEW_HEIGHT, SLOT_WIDTH} from '../equipment_ui/constants.ts'
+import ConsumableSlot from './ConsumableSlot.vue'
 import ItemDetail from './ItemDetail.vue'
 import ItemSilhouette from './ItemSilhouette.vue'
 import {INVENTORY_DOUBLE_CLICK_MS} from './constants.ts'
 import {useGridDrag} from './drag.ts'
 import GridPiece from './GridPiece.vue'
-import {equipSlotKey} from '../../../character/equipment/types.ts'
+import {equipBodyPartLabelKey, equipSlotKey} from '../../../character/equipment/types.ts'
 import {ITEM_CATEGORY_LABELS, findItemDef, itemDisplayName} from '../../../inventory/items.ts'
 import {exceedsLoad, findStack, slotAccepts} from '../../../inventory/inventory.ts'
 import {useI18n} from '../../../i18n/vue.ts'
@@ -32,7 +32,7 @@ const props = defineProps<{
 
 const {locale, t} = useI18n()
 
-const selectedId = ref<string | undefined>(undefined)
+const selectedId = ref<string>()
 const gridWrapRef = ref<HTMLDivElement | null>(null)
 const unequipBlocked = ref(false)
 watch([props.visible, props.version, selectedId], () => { unequipBlocked.value = false })
@@ -79,8 +79,10 @@ const slotEntries = computed(() => {
         const id = inv.equipment[slot]
         const stack = id !== undefined ? findStack(inv, id) : undefined
         const def = findItemDef(stack?.defId)
-        const slotLabel = slotDef.nameKey !== undefined ? t(slotDef.nameKey) : slotDef.bodyPart
-        const label = `${t(ITEM_CATEGORY_LABELS[slotDef.kind])} · ${slotLabel}`
+        const category = t(ITEM_CATEGORY_LABELS[slotDef.kind])
+        const partKey = slotDef.nameKey ?? equipBodyPartLabelKey(slotDef.bodyPart)
+        const slotLabel = partKey ? t(partKey) : category
+        const label = partKey ? `${category} · ${slotLabel}` : category
         const item = def === undefined ? '—' : itemDisplayName(def)
         const disabled = draggingId.value !== undefined && !props.cb.canEquip(draggingId.value, slot)
         return {...entry, id, itemDef: def, label, slotLabel, item, disabled, text: `${label}: ${item}`}
@@ -179,7 +181,11 @@ const onUseItem = (id: string): boolean => {
     return true
 }
 
+const consumableHost = props.cb.consumableHost
 const activeConsumable = ref(0)
+const scrollDirection = ref<'next' | 'prev'>('next')
+const slotAt = (offset: number): number =>
+    (activeConsumable.value + offset + CONSUMABLE_SLOT_COUNT) % CONSUMABLE_SLOT_COUNT
 const consumableHint = ref('')
 const refreshConsumableHint = (): void => {
     const bindings = getInputRegistry().getBindings()
@@ -198,7 +204,12 @@ const consumableSlots = computed(() => {
         return {index, def, name, count}
     })
 })
+const visibleConsumables = computed(() => {
+    const slots = consumableSlots.value
+    return [slots[slotAt(-1)], slots[activeConsumable.value], slots[slotAt(1)]]
+})
 const selectConsumable = (index: number): void => {
+    scrollDirection.value = index === slotAt(-1) ? 'prev' : 'next'
     activeConsumable.value = index
     const def = selectedDetail.value?.def
     if (!props.visible.value || def?.category !== 'consumable') return
@@ -215,7 +226,8 @@ const clearConsumable = (index: number): void => {
     bump()
 }
 const stepConsumable = (delta: number): void => {
-    activeConsumable.value = (activeConsumable.value + delta + CONSUMABLE_SLOT_COUNT) % CONSUMABLE_SLOT_COUNT
+    scrollDirection.value = delta < 0 ? 'prev' : 'next'
+    activeConsumable.value = slotAt(delta)
 }
 const useSelectedConsumable = (): void => {
     const id = inventory.value.consumableSlots?.[activeConsumable.value]
@@ -229,7 +241,11 @@ if (props.cb.onUse) {
     const offPrev = input.onActionDown('consumable_prev', () => stepConsumable(-1))
     const offNext = input.onActionDown('consumable_next', () => stepConsumable(1))
     const offUse = input.onActionDown('use_consumable', useSelectedConsumable)
-    onBeforeUnmount(() => { offPrev(); offNext(); offUse() })
+    onBeforeUnmount(() => {
+        offPrev()
+        offNext()
+        offUse()
+    })
 }
 
 const onQuickItem = (id: string): void => {
@@ -276,7 +292,7 @@ const onDropSelected = (): void => {
 
 const onCloseClick = (e: MouseEvent): void => {
     props.onRequestClose()
-    ;(e.currentTarget as HTMLButtonElement | null)?.blur()
+    if (e.currentTarget instanceof HTMLButtonElement) e.currentTarget.blur()
 }
 
 </script>
@@ -337,6 +353,14 @@ const onCloseClick = (e: MouseEvent): void => {
                         </button>
                     </div>
                 </div>
+            </div>
+            <div v-if="props.cb.onUse" class="inv-consumables inv-consumables--assign" role="group"
+                :aria-label="t('play.inventory.consumable_slots')" @pointerdown.stop>
+                <span>{{ t('play.inventory.consumable_slots') }}</span>
+                <ConsumableSlot v-for="slot in consumableSlots" :key="slot.index"
+                    :slot="slot" :active="slot.index === activeConsumable"
+                    @click="selectConsumable(slot.index)" @contextmenu.prevent="clearConsumable(slot.index)" />
+                <span class="dc-dim">{{ t('play.inventory.assign_consumable') }}</span>
             </div>
             <InventoryStatsView v-if="props.stats.value" :stats="props.stats.value" />
             <div ref="gridWrapRef" class="inv-panel__grid-wrap">
@@ -410,43 +434,59 @@ const onCloseClick = (e: MouseEvent): void => {
         :class="{'is-valid': dragGhost.valid, 'is-invalid': dragGhost.valid === false}"
         :style="dragGhost.style"
     />
-    <div v-if="props.cb.onUse" class="dc-panel inv-consumables" :class="{'inv-consumables--assign': props.visible.value}" @pointerdown.stop>
-        <span class="dc-dim">{{ props.visible.value ? t('play.inventory.assign_consumable') : consumableHint }}</span>
-        <div class="dc-row" role="group" :aria-label="t('play.inventory.consumable_slots')">
-            <button v-for="slot in consumableSlots" :key="slot.index"
-                type="button" class="dc-btn inv-consumables__slot"
-                :class="{'dc-btn--primary': slot.index === activeConsumable}"
-                :aria-label="slot.name" :aria-pressed="slot.index === activeConsumable" :title="slot.name"
-                @click="selectConsumable(slot.index)" @contextmenu.prevent="clearConsumable(slot.index)">
-                <ItemSilhouette v-if="slot.def" :def="slot.def" />
-                <span>{{ slot.def ? slot.count : slot.index + 1 }}</span>
-            </button>
+    <Teleport v-if="props.cb.onUse && consumableHost && !props.visible.value" :to="consumableHost">
+        <div class="dc-panel inv-consumables" @pointerdown.stop>
+            <TransitionGroup name="slot" tag="div" class="inv-consumables__track"
+                :class="scrollDirection" role="group" :aria-label="t('play.inventory.consumable_slots')">
+                <ConsumableSlot v-for="slot in visibleConsumables" :key="slot.index"
+                    :slot="slot" :active="slot.index === activeConsumable"
+                    @click="selectConsumable(slot.index)" />
+            </TransitionGroup>
+            <div class="inv-consumables__name">{{ consumableSlots[activeConsumable].name }}</div>
+            <div class="dc-dim">{{ consumableHint }}</div>
         </div>
-    </div>
+    </Teleport>
 </template>
 
 <style scoped>
 .inv-consumables {
-    position: fixed;
-    bottom: var(--dc-space-2);
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-    padding: var(--dc-space-1);
+    --slot-size: 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--dc-space-1);
+    padding: var(--dc-space-2);
+    font: var(--dc-fs-12) var(--dc-font-body);
     text-align: center;
 }
 
 .inv-consumables--assign {
-    z-index: 61;
+    flex: 0 0 calc(2 * var(--slot-size));
+    margin-block: auto;
+    padding: 0;
 }
 
-.inv-consumables__slot {
-    width: 3rem;
-    height: 3rem;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    align-items: center;
-    justify-items: center;
+.inv-consumables__track {
+    --step: calc(var(--slot-size) + var(--dc-space-1));
+    position: relative;
+    display: flex;
+    gap: var(--dc-space-1);
+    overflow: hidden;
+}
+
+.inv-consumables__name { color: var(--dc-gold-bright); }
+.inv-consumables__track .slot-leave-active { position: absolute; }
+.next .slot-leave-active { left: 0; }
+.prev .slot-leave-active { right: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .inv-consumables__track .slot-move,
+    .inv-consumables__track .slot-enter-active,
+    .inv-consumables__track .slot-leave-active {
+        transition: transform var(--dc-transition);
+    }
+    .next .slot-enter-from, .prev .slot-leave-to { transform: translateX(var(--step)); }
+    .prev .slot-enter-from, .next .slot-leave-to { transform: translateX(calc(-1 * var(--step))); }
 }
 
 .inv-panel {

@@ -13,13 +13,13 @@ const props = defineProps<{
     legacyFootprint?: boolean
     equippedSlot?: string
     placement?: Placement
-    onRotate: (placement: Placement) => boolean
+    onRotate?: (placement: Placement) => boolean
 }>()
 const emit = defineEmits<{close: []}>()
 const rotationBlocked = ref(false)
 const rotate = (): void => {
     const grid = props.placement
-    if (!grid) return
+    if (!grid || !props.onRotate) return
     if (props.onRotate({...grid, rot: nextRotation(grid.rot)})) emit('close')
     else rotationBlocked.value = true
 }
@@ -40,12 +40,12 @@ const detail = computed(() => {
 <template>
     <section v-if="detail" class="dc-panel inv-panel__detail"
         role="dialog" :aria-label="detail.title" @pointerdown.stop @keydown.esc.stop="emit('close')">
-        <button type="button" class="dc-btn inv-panel__close" @click="emit('close')">
-            {{ t('play.container.close') }}
-        </button>
-        <div class="inv-panel__detail-title">
-            {{ detail.title }}
-        </div>
+        <header class="inv-panel__detail-header">
+            <div class="inv-panel__detail-title">{{ detail.title }}</div>
+            <button type="button" class="dc-btn inv-panel__close" @click="emit('close')">
+                {{ t('play.container.close') }}
+            </button>
+        </header>
         <div class="dc-scroll inv-panel__detail-content">
             <ItemSilhouette class="inv-panel__detail-model" :def="detail.def" rotatable />
             <div class="dc-dim">
@@ -63,7 +63,7 @@ const detail = computed(() => {
             </dl>
         </div>
         <div class="inv-panel__detail-actions">
-            <button v-if="placement" class="dc-btn" type="button" data-action="rotate" @click="rotate">
+            <button v-if="placement && props.onRotate" class="dc-btn" type="button" data-action="rotate" @click="rotate">
                 {{ t('play.inventory.rotate') }}
             </button>
             <slot />
@@ -102,12 +102,18 @@ const detail = computed(() => {
     border-radius: var(--dc-radius);
 }
 
+.inv-panel__detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dc-space-2);
+    margin-bottom: var(--dc-space-3);
+}
+
 .inv-panel__detail-title {
     font-size: var(--dc-fs-16);
     color: var(--dc-gold);
     font-weight: 700;
-    padding-inline-end: 5em;
-    margin-bottom: var(--dc-space-3);
 }
 
 .inv-panel__stats {
@@ -141,9 +147,7 @@ const detail = computed(() => {
 }
 
 .inv-panel__close {
-    position: absolute;
-    top: var(--dc-space-2);
-    right: var(--dc-space-3);
+    flex: none;
 }
 
 </style>

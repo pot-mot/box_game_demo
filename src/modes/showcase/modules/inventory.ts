@@ -35,7 +35,7 @@ import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {mountVue} from '../../../ui/mount.ts'
 import InventoryHud from './InventoryHud.vue'
 import {
-    SCATTER_ARC, SCATTER_COUNT, SCATTER_JITTER, SCATTER_RADIUS,
+    ACTOR_SCALE, SCATTER_ARC, SCATTER_COUNT, SCATTER_JITTER, SCATTER_RADIUS,
     INVENTORY_CAMERA_DISTANCE,
     INVENTORY_CHEST_Z,
     PLAYER_JUMP_HEIGHT,
@@ -130,7 +130,7 @@ export const resizeShowcaseChest = (source: InventoryState, width: number, heigh
 const PLAYER_CONFIG: CharacterSaveConfig = {
     speed: PLAYER_SPEED,
     jumpHeight: PLAYER_JUMP_HEIGHT,
-    scale: 1,
+    scale: ACTOR_SCALE,
     equipment: {limb: {}, weapon: {main_hand: 'short_sword'}, armor: {}},
     tendency: {tendencyId: 'hostileExceptSelf'},
     faction: 0,
@@ -182,7 +182,9 @@ export const inventoryModule: ShowcaseModule = {
         }
 
         /* —— 背包面板（初始显示，`Tab` / 装备键可开关） —— */
+        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INVENTORY_CAMERA_DISTANCE, items)
         const panel: InventoryPanel = createInventoryPanel({
+            consumableHost: player.consumableHost,
             getInventory: () => inventory,
             getCharacter: characterSystem.getPlayerCharacter,
             getSlots: () => visibleSlots(form, settings.hideLimbs),
@@ -191,7 +193,7 @@ export const inventoryModule: ShowcaseModule = {
             onEquip: (id, slot) => equipStack(inventory, id, slot, context()),
             onUnequip: (slot, quick) => tryUnequipSlot(inventory, slot, quick ? stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items) : undefined),
             onQuickEquip: (id, slot) => equipStack(inventory, id, slot, {...context(), dropDisplaced: stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items)}),
-            onUse: id => useInventoryItem(inventory, id, characterSystem.getPlayerCharacter, activate => player.requestDrink(activate), () => panel.refresh()),
+            onUse: id => useInventoryItem(inventory, id, characterSystem.getPlayerCharacter, player.requestDrink, () => panel.refresh()),
             onDrop: id => dropInventoryItem(inventory, id, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items),
             onEquipmentChanged: () => applyEquipment(),
         })
@@ -217,7 +219,6 @@ export const inventoryModule: ShowcaseModule = {
         }
 
         /* —— HUD（左上）：标题 / 操作说明 / 最近交互提示 / 状态 —— */
-        const player = setupShowcasePlayer(stage, host.renderer, shared, characterSystem, interactables, INVENTORY_CAMERA_DISTANCE, items)
         bindItemPickup(items, () => inventory, () => {
             panel.refresh()
             containerPanel.refresh()

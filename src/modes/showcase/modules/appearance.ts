@@ -3,13 +3,10 @@ import {setupActorStage, type ActorStageTab} from '../actor_stage.ts'
 import {createRaceActor} from '../race_actor.ts'
 import {createCreatureActor} from '../creature_actor.ts'
 import {createNameLabel} from '../label.ts'
-import type {LimbPieceConfig} from '../../../character/armor/types.ts'
 import type {EquipmentState} from '../../../character/equipment/types.ts'
-import type {BodyForm} from '../../../entity/character/body_form/common/types.ts'
-import {bodyFormOf} from '../../../entity/character/body_form/index.ts'
-import type {WeaponConfig} from '../../../character/weapon/catalog.ts'
-import {weaponDisplayName} from '../../../character/weapon/catalog.ts'
-import {armorPieceDisplayName} from '../../../character/armor/catalog.ts'
+import {bodyFormOf, type BodyForm} from '../../../entity/character/body_form/index.ts'
+import {weaponDisplayName, type WeaponConfig} from '../../../character/weapon/catalog.ts'
+import {creatureLimbPresetId, creatureLimbSetOf} from '../../../character/armor/creature_limbs.ts'
 import {translate} from '../../../i18n/index.ts'
 import {factionColorOf} from '../../../entity/character/appearance/constants.ts'
 import {
@@ -152,29 +149,19 @@ export const appearanceModule: ShowcaseModule = {
                         }
 
                         /* 肢体：按颜色分组，每色一个展示角色（该色全部槽位同时替换为对应肢体） */
-                        const limbPieces: readonly LimbPieceConfig[] = form.limbPieces ?? []
-                        const limbGroups = new Map<string, LimbPieceConfig[]>()
-                        for (const piece of limbPieces) {
-                            const key = piece.nameKey ?? piece.id
-                            const group = limbGroups.get(key) ?? []
-                            group.push(piece)
-                            limbGroups.set(key, group)
-                        }
-                        if (limbGroups.size > 0) {
-                            placeRow([...limbGroups.values()].map(pieces => {
-                                const first = pieces[0]
-                                if (first === undefined) throw new Error(`${tab.bodyFormId} 肢体颜色组为空`)
-                                return {
-                                    equipment: {
-                                        weapon: {},
-                                        armor: {},
-                                        limb: Object.fromEntries(pieces.map(piece => [piece.slot, piece.id])),
-                                    },
-                                    weapon: defaultWeapon,
-                                    nameOf: () => armorPieceDisplayName(first),
-                                    subOf: () => translate('showcase.creature_set.limb'),
-                                }
-                            }))
+                        const set = creatureLimbSetOf(form.id)
+                        if (set) {
+                            placeRow(set.palettes.map(palette => ({
+                                equipment: {
+                                    weapon: {},
+                                    armor: {},
+                                    limb: Object.fromEntries(set.slots.map(({slot}) =>
+                                        [slot, creatureLimbPresetId(form.id, palette.key, slot)])),
+                                },
+                                weapon: defaultWeapon,
+                                nameOf: () => translate(palette.nameKey),
+                                subOf: () => translate('showcase.creature_set.limb'),
+                            })))
                         }
 
                         /* 全部武器外观：逐把展示（天然武器同样列出，标签说明武器类型） */

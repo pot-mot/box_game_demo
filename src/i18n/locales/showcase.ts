@@ -191,9 +191,11 @@ export type ShowcaseLocale = {
     'showcase.inventory.event_chest': string
 
     /* ── 全物品图鉴 ── */
+    'showcase.catalog.form': string
     'showcase.catalog.title': string
     'showcase.catalog.subtitle': string
     'showcase.catalog.hint': string
+    'showcase.catalog.try_on': string
     'showcase.catalog.all': string
 }
 
@@ -226,7 +228,7 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.module.interactables.title': '交互物',
     'showcase.module.interactables.desc': '全套交互物：门 / 单向门 / 锁钥门与钥匙 / 常规梯与踢落梯 / 闸门 / 升降梯 / 开关 / 宝箱 / 传送 / 存档',
     'showcase.module.catalog.title': '全物品图鉴',
-    'showcase.module.catalog.desc': '全物品与装备清单预览（含模型装配）',
+    'showcase.module.catalog.desc': '浏览物品，试穿不同体形的装备',
     'showcase.module.inventory.title': '背包与格子交互',
     'showcase.module.inventory.desc': '俄罗斯方块背包交互 + 可操作玩家走近开箱',
 
@@ -381,9 +383,11 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.inventory.event_chest': '已打开箱子',
 
     /* ── 全物品图鉴 ── */
+    'showcase.catalog.form': '体形',
     'showcase.catalog.title': '全物品图鉴',
-    'showcase.catalog.subtitle': '点击格子预览物品外观（装备 / 方块）',
+    'showcase.catalog.subtitle': '切换体形，对照物品大小或试穿装备',
     'showcase.catalog.hint': '选择格子查看物品详情与外观',
+    'showcase.catalog.try_on': '装备',
     'showcase.catalog.all': '全部',
     'showcase.terrain.show_sockets': '显示 Socket 接口线框',
     'showcase.terrain.show_anchors': '显示语义锚点标记',
@@ -418,7 +422,7 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.module.interactables.title': 'Interactables',
     'showcase.module.interactables.desc': 'Full suite: doors / one-way / key-locked + key / ladders + kick-down / gate / elevator / switch / chest / teleport / save',
     'showcase.module.catalog.title': 'Item Codex',
-    'showcase.module.catalog.desc': 'All items and equipment with model preview',
+    'showcase.module.catalog.desc': 'Browse items and try on equipment for each body form',
     'showcase.module.inventory.title': 'Inventory Grid',
     'showcase.module.inventory.desc': 'Tetris inventory interactions + a controllable player to open a chest',
 
@@ -573,9 +577,11 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.inventory.event_chest': 'Chest opened',
 
     /* ── Item codex ── */
+    'showcase.catalog.form': 'Body form',
     'showcase.catalog.title': 'Item Codex',
-    'showcase.catalog.subtitle': 'Click a cell to preview the item (equipment / block)',
+    'showcase.catalog.subtitle': 'Choose a body form to compare sizes or try on gear',
     'showcase.catalog.hint': 'Select a cell to view item details and appearance',
+    'showcase.catalog.try_on': 'Equip',
     'showcase.catalog.all': 'All',
     'showcase.terrain.show_sockets': 'Show Socket Wireframes',
     'showcase.terrain.show_anchors': 'Show Semantic Anchors',

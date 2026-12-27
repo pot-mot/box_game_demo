@@ -57,6 +57,18 @@ it('丢弃整堆创建实体，背包满时可重试，成功拾取只销毁一�
         expect(bag.stacks).toHaveLength(0)
         const item = items.getAll()[0]
         expect(item.mesh.parent).toBe(scene)
+        expect(item.mesh.scale.toArray()).toEqual([1, 1, 1])
+        const bounds = new Box3().setFromObject(item.mesh, true)
+        const half = bounds.getSize(new Vector3()).multiplyScalar(0.5)
+        const sensor = item.body.collider(0)
+        expect(sensor.isSensor()).toBe(true)
+        const extents = sensor.halfExtents()
+        if (!extents) throw new Error('拾取传感器应为长方体')
+        const center = sensor.translation()
+        for (const axis of ['x', 'y', 'z'] as const satisfies readonly (keyof Vector3)[]) {
+            expect(extents[axis]).toBeCloseTo(half[axis])
+            expect(center[axis]).toBeCloseTo(item.mesh.position[axis])
+        }
         expect(item.mesh.position.z).toBeCloseTo(-DROP_DISTANCE)
         const targets: InteractionTarget[] = []
         items.collectInteractionTargets(0, 0, 0, targets)

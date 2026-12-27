@@ -6,7 +6,7 @@
 
 - 交互物展示页左上角标题下的「交互范围」按钮显示或隐藏紫色线框，物件列表单独滚动。角色面向门或梯子即可在框内交互，无需同步转动镜头。梯身前侧和顶端后侧各有对应的范围，升降梯线框随平台移动。
 
-- 背包展示共用 8 个消耗品快捷槽、Q/E 切换与 R 饮用，药水只在独立饮用动作生效时扣除。
+- 背包展示共用 8 个竖排消耗品快捷槽，关闭背包后在右下状态面板上方显示相邻三个槽位、Q/E 切换与 R 饮用，药水只在独立饮用动作生效时扣除。
 
 - 背包展示沿用普通游玩的双击装备、卸下、弃置及药水使用逻辑，药水通过同一个固定步交互控制器结算。
 
@@ -14,7 +14,7 @@
 
 - 背包展示使用当前主控的负重上限，切换体形后按对应背包的实际装备显示重量和档位，属性栏在角色逻辑更新后与游玩模式共用同一刷新入口。
 
-- 贴地、背包、交互和 AI 展示沿用普通角色默认生命和体力。可操控展示只对地面和地形启用镜头距离限制，建筑仅拦截环绕旋转，独立物体共用游玩模式的半透明处理。
+- 动作、外观、图鉴及可操控展示使用游玩标准角色比例。贴地、背包、交互和 AI 展示沿用普通角色默认生命和体力。可操控展示只对地面和地形启用镜头距离限制，建筑仅拦截环绕旋转，独立物体共用游玩模式的半透明处理。
 
 - **注册与调度**：子模块通过 `module.ts` 的 `SHOWCASE_MODULE_IDS` / `ShowcaseModule` 契约与 `modules/index.ts` 的 `SHOWCASE_MODULES` 注册表管理（顺序即菜单顺序）；`title` / `description` 为强类型 `StringLocaleKey`。`index.ts` 控制「菜单 ↔ 子模块」切换与释放，无激活模块时 `updater` 为空操作。
 - **入口与退出**：启动屏「展示模式」进入二级菜单，子模块顶部常驻「← 返回展示菜单」。右上角设置面板覆写 `onReturnHome` 优雅退出；菜单 `z-index`（150）低于设置面板（200）。展示模式不加载存档元素。
@@ -28,13 +28,13 @@
 | id | 文件 | 职责与契约 |
 |---|---|---|
 | `actions` | `modules/actions.ts` | 按 Tab 展示人 / 龙 / 马 / 狼攻击模组（清单见 `SHOWCASE_ROSTER`，数据取自 `weaponAttacksOf` / `orderedSegments` 含空中段 `air`）。连段循环演示（重击段前按 `chargeFullTime` 或 `CHARGE_HOLD_DURATION` 蓄力前置），远程 / 吐息在 `release` 生成无伤害视觉弹丸；近战与弹丸调试箱随「攻击箱」开关显隐。间距取 `showcaseFormSpacingOf`（龙 ×1.5），远程 / 盾牌 / 空手行用 `RANGED_SPACING`。 |
-| `appearance` | `modules/appearance.ts` | 按 Tab 展示人（四族 × 原貌 / 6 套装共 28 角色，`HUMANOID_FORMATIONS`）及龙 / 马 / 狼（护甲套装 / 逐槽位肢体材质替换 / 全部武器，`CREATURE_EQUIPMENT_SHOWCASE_TABS`）。面板统一切换全部非攻击基础动作，原地展示；仅竖直体形在普通和加速水平游泳时应用俯卧根姿态，升降和蹬水保持直立。 |
+| `appearance` | `modules/appearance.ts` | 按 Tab 展示人（四族 × 原貌 / 6 套装共 28 角色，`HUMANOID_FORMATIONS`）及龙 / 马 / 狼（护甲套装 / 按配色组展示整套肢体，图鉴单件按部位命名 / 全部武器，`CREATURE_EQUIPMENT_SHOWCASE_TABS`）。面板统一切换全部非攻击基础动作，原地展示；仅竖直体形在普通和加速水平游泳时应用俯卧根姿态，升降和蹬水保持直立。 |
 | `ai_terrain` | `modules/ai_terrain.ts` | 自建 `SharedWorld`（FBM 地形 + 中央低墙 + 多阵营 AI 混合近战/远程/策略），经 `createFixedStepStepper` 推进。左上复用 `EntitySidebar.vue`，支持点击聚焦与跟随、只读角色详情及阵营/人数范围重开（校验容量后替换角色与弹丸）。 |
 | `grounding` | `modules/grounding.ts` | 复用生产角色世界与固定步进器，在独立斜面上切换四体形、坡度及往返行走。青线显示肢体链，黄线显示末端法线与局部锚点偏差；`GroundingHud.vue` 预览调整支撑比例与相位（与生产采样器共用曲线），仅本次预览生效。 |
 | `terrain` | `modules/terrain.ts` | 复用 `setupTerrain` + `setupBuildingGenerator` 展示 FBM 地形、建筑配方（`BUILDING_RECIPE_IDS`）与预制体包（`PREFAB_PACKS`）。支持 `single`（立即生成附带吸附装饰 / 逐块回放 / Socket 与锚点线框）与 `gallery`（全景陈列预制模块、15 种表面材质块与装饰道具）。 |
 | `interactables` | `modules/interactables.ts` | 复用生产 `InteractableContext` + `ItemEntityContext` + `CharacterEntitySystem`，展示全套交互物（存档点 / 双传送点 / 开关闸门 / 单双开门 / 升降梯 / 单向捷径门 / 锁钥门与钥匙 / 宝箱 / 可破坏木箱 / 常规梯与可踢落捷径梯）。支持 `K` 击杀回存档点重生、点击聚焦呼吸环（不触发激活）。 |
-| `catalog` | `modules/catalog.ts` | 按 `ITEM_DEFS` 分类筛选，与背包共用彩色三维缩略图（格内静止、详情悬停旋转）；选中武器/护甲装配于展示人体，其余物品独立自转展示。区域方块使用预设颜色，不采样折射缓冲。 |
-| `inventory` | `modules/inventory.ts` | 复用 play 背包、双栏容器与装备预览面板（`createShowcaseInventory` 按体形筛选并自动寻位），装备变化即时同步预览与场景玩家。支持体形切换（各体形独立保留本次背包）、刷新散落物（保留玩家主动丢弃物）、开箱与尺寸/肢体开关配置（仅本次展示生效）。 |
+| `catalog` | `modules/catalog.ts` | 按 `ITEM_DEFS` 分类筛选，正方形格子复用背包物品图标，切换分类保留已绘制的格子。点击格子在物品列表左侧浮出背包共用的详情弹窗，显示占格形状和格数。取景只扣除列表占用的宽度，弹窗开关不改变镜头、视口中心或列表位置。左上角可切换已注册体形，保留所选物品、清除试装。角色和物品按原始尺寸并排对照，试装与背包共用槽位适配规则。区域方块使用预设颜色，不采样折射缓冲。 |
+| `inventory` | `modules/inventory.ts` | 使用本场景玩家 HUD 的快捷栏挂载点，复用 play 背包、双栏容器与装备预览面板（`createShowcaseInventory` 按体形筛选并自动寻位），装备变化即时同步预览与场景玩家。支持体形切换（各体形独立保留本次背包）、刷新散落物（保留玩家主动丢弃物）、开箱与尺寸/肢体开关配置（仅本次展示生效）。 |
 
 ## 陷阱
 

@@ -8,7 +8,7 @@
 
 - 人形与生物转向层均以 `yawDelta` 计算世界瞄准方位相对身体的最短偏角，同向时头颈不受累计圈数影响。
 
-- 装备定义显式提供重量，天然武器与肢体当前为零。切换体形后按留存装备与新武器槽重算负重。
+- 装备定义显式提供重量，天然武器与肢体当前为零。非人形肢体预设通过 `creatureLimbIdentity` 与背包共用单件名称。切换体形后按留存装备与新武器槽重算负重。
 
 - 现有四种体形的普通角色共用战斗模块的默认生命上限。
 
@@ -40,7 +40,7 @@
   - 槽位表在各体形 `state/equip_slots.ts` 声明，经 `common/equipment.ts` 的 `buildEquipmentModules` 与 `validateEquipmentModules` 在装配期校验（缺失或不一致 fail loudly）。
   - 槽位 `mountJointIds` 为允许关节白名单；单件装备或天然多肢体武器可用 `mounts` 逐关节声明模型/偏移/旋转/缩放（缺省由白名单派生）。
   - 装备可声明 `colliders` / `hurtBoxes` 扩展（绑定 `jointId` + 形状 + 局部 offset/rotation；碰撞体显式声明 `category`，缺省 `character`）。换装、切体形、scale 变更时重建，逐帧仅同步关节世界变换。
-  - 非人形基础部件装配时按法线做物体空间三向投影 UV（`CREATURE_SURFACE_TILE_SIZE`）；非人形肢体按槽位通过 `limbTint` 替换材质。
+  - 非人形基础部件装配时按法线做物体空间三向投影 UV（`CREATURE_SURFACE_TILE_SIZE`）；非人形肢体按槽位通过 `limbTint` 替换材质。各部件归属最近的肢体挂点，挂点必须存在于该体形骨架中。
   - 武器按体形分包（规则见根 `AGENTS.md` 架构规则）；切体形一律按新体形 `defaultWeaponLoadout` 回填全部武器槽。
   - 兽形外观细节：马躯干与颈共用连续网格、虹膜边缘少量暖白眼白、鬃毛侧垂、马尾分束；狼腿外展、后肢沿跗部转折、狼尾蓬松深尖；飞龙双眼贴颅面朝前、头角后弯、尾鳍自末节尾轴长出、腕爪与膝跗独立连接。
 - **碰撞布局与支撑**：

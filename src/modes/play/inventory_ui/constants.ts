@@ -48,26 +48,38 @@ export const blockPreviewOf = (def: ItemDef): {base: number; grid: number} | und
     return undefined
 }
 
-/** 缩略图按最长边统一采样，保持物品原始比例。 */
+/** 物品图标按最长边统一采样，保持物品原始比例。 */
 export const ITEM_IMAGE_SIZE = 224
+/** 每帧为静态图标构建模型的毫秒预算，单个模型不可拆分。 */
+export const ITEM_DRAW_BUDGET_MS = 6
+/** 一次显卡提交最多绘制的正方形图标阵列边长。 */
+export const ITEM_BATCH_SIDE = 3
 export const ITEM_CAMERA_Z = 12
 export const ITEM_YAW = Math.PI / 7
 /** 详情悬停时每秒转动的弧度。 */
 export const ITEM_TURN_SPEED = Math.PI / 2
 export const ITEM_BLOCK_TILT = Math.PI / 6
 export const ITEM_BLOCK_BODY = {width: 1, height: 1, depth: 1, mass: 1, friction: 0.5}
-export const ITEM_DISPLAY_SIZE = 0.6
-export const ITEM_LIGHT = {ambient: 6, key: 10, fill: 3, color: 0xffffff}
+export const ITEM_LIGHT = {
+    ambient: 6, color: 0xffffff,
+    key: {intensity: 10, position: [-3, 5, 4]},
+    fill: {intensity: 3, position: [4, 1, -2]},
+} as const
 
 /** 无装备网格的道具尺寸，单位为模型局部长度。 */
 export const KEY_SHAPE = {
-    ring: [0.22, 0.07, 8, 16], ringY: 0.35, shaft: [0.12, 0.74, 0.12], shaftY: -0.24,
-    tooth: [0.21, 0.12, 0.12], teethY: [-0.54, -0.32], toothX: 0.14,
+    ring: [0.021, 0.005, 8, 16], ringY: 0.035, shaft: [0.01, 0.08, 0.01], shaftY: -0.022,
+    tooth: [0.021, 0.01, 0.01], teethY: [-0.055, -0.037], toothX: 0.012,
 } as const
+/** 与燃烧瓶同高，瓶身自下而上由瓶底、直身、瓶肩和瓶颈组成。 */
 export const FLASK_SHAPE = {
-    body: [0.38, 12, 8], neck: [0.15, 0.15, 0.26], neckY: 0.4, lid: [0.18, 0.18, 0.12], lidY: 0.55,
+    height: 0.25, neckRadius: 0.015, lipRadius: 0.02, lipHeight: 0.014, corkHeight: 0.022,
+    bandHeight: 0.012, bandInset: 0.015, bandThickness: 0.002,
+    small: {radius: 0.028, bodyHeight: 0.142, shoulderHeight: 0.02, sides: 8, trim: 'leather'},
+    medium: {radius: 0.038, bodyHeight: 0.105, shoulderHeight: 0.052, sides: 12, trim: 'metal'},
+    large: {radius: 0.046, bodyHeight: 0.134, shoulderHeight: 0.044, sides: 6, trim: 'gold'},
 } as const
-export const STONE_SHAPE = [0.5, 0.35, 0.42, 6, 4] as const
+export const STONE_SHAPE = [0.08, 0.055, 0.067, 6, 4] as const
 
 /** 区分点击与拖动的指针移动阈值。 */
 export const ITEM_DRAG_THRESHOLD = 5

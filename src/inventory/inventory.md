@@ -4,9 +4,11 @@
 
 ## 约定
 
-- 8 个消耗品快捷槽存储物品目录 ID。绑定后直接从背包扣除一瓶，同类药水补货后可继续使用。背包选中消耗品再点击槽位完成绑定，右键清除。普通游玩和背包展示共用快捷栏。
+- 普通物品的名称映射必须覆盖描述目录中的全部 ID，名称与描述回退值来自默认语言。普通物品以目录 ID 对应 `item_descriptions.ts` 的中英文描述，非人形肢体按体形、配色和部位对应 `creature_limbs.ts`。实际效果数值由物品详情读取。
 
-- 肢体使用按部位区分的多格形状。旧物品保留原有占格与合法格位，背包和箱子容量保持原值。旧占格随实例移动、转移及存档，新拾取和新生成的物品使用当前占格。
+- 回复药由 `flaskSize` 选择瓶型与 `FLASK_HEALING` 恢复量。8 个消耗品快捷槽存储物品目录 ID。绑定后直接从背包扣除一瓶，同类药水补货后可继续使用。背包选中消耗品再点击槽位完成绑定，右键清除。普通游玩和背包展示共用快捷栏。
+
+- 狼、马和双足飞龙的肢体按完整预设 ID 读取独立名称与描述，展示外观差异。肢体使用按部位区分的多格形状。旧物品保留原有占格与合法格位，背包和箱子容量保持原值。旧占格随实例移动、转移及存档，新拾取和新生成的物品使用当前占格。
 
 - 背包双击消耗品使用，双击装备优先装入空的兼容槽，双击装备槽卸下。快捷换装和卸装优先回收旧装备，空间不足时由场景生成掉落物，生成成功后才移除原实例。容器面板双击继续用于转移。
 
@@ -21,7 +23,7 @@
   - `tryUnequipSlot`：区分无可用格位（`'full'`）与无效槽位（`'invalid'`），仅空间不足时提示并保留原装备。
   - `inventoryEquipment`：游玩与展示共用，按实际 `kind:bodyPart` 映射构建角色 `EquipmentState` 经角色系统同步，并在存在 `weapon:breath` 时调用 `setBreathModule`。
   - `transferStack(from, to, instanceId, placementOrCount?)`：跨栏移至空格保留指定位置与朝向；移至同类堆或双击/按数量移出均优先合并再自动寻位。整堆转移余量保留原实例 ID，拆堆则源实例保留、新堆获独立 ID；数量须为 `1..count` 整数，无空位时仅转移可合并部分，完全无法转入返回 `false`。
-- **掉落与拾取**：`src/entity/item/` 的 `setupItemEntities` 与详情共用真实物品模型，装备保留装备模型原始比例，其他道具按 `dropSize` 最长边等比缩放，固定步推进漂浮与自转。物理为 fixed body + cuboid sensor，`categoryCollisionGroups(ITEM_COLLISION_GROUP = 32, ITEM_COLLISION_MASK = 0, 'item')`（掩码 0，不参与物理碰撞）；拾取经 `InteractionProvider` 执行 `addItem`，失败提示「背包已满」且保留实体。游玩与背包展示共用 `world_items.ts`，丢弃时在角色沿镜头水平朝向前方生成整堆实体并移除背包项。
+- **掉落与拾取**：`src/entity/item/` 的 `setupItemEntities` 与详情共用真实物品模型，所有物品保留模型原始尺寸，传感器由可见网格包围盒生成，固定步推进漂浮与自转。物理为 fixed body + cuboid sensor，`categoryCollisionGroups(ITEM_COLLISION_GROUP = 32, ITEM_COLLISION_MASK = 0, 'item')`（掩码 0，不参与物理碰撞）；拾取经 `InteractionProvider` 执行 `addItem`，失败提示「背包已满」且保留实体。游玩与背包展示共用 `world_items.ts`，丢弃时在角色沿镜头水平朝向前方生成整堆实体并移除背包项。
 - **背包 / 容器 / 装备 UI**：
   - `open_inventory`（默认 `KeyB`）与 `bindInventoryTab`（游玩/展示共用，长按不重复触发，表单控件保留导航）切换显隐；打开时释放鼠标。
   - 左侧角色与装备槽、中间实时角色属性、右侧物品栏。单击打开共享详情窗 `ItemDetail.vue`（拖动或旋转不打开）；网格物品可在详情中顺时针旋转 90°（经 `moveStack` 校验，重叠/越界保留原位并提示，已装备物品无此按钮）。

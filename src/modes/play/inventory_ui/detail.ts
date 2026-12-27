@@ -1,6 +1,6 @@
 import {findArmorPreset, findLimbPreset} from '../../../character/armor/catalog.ts'
 import {DAMAGE_TYPES, DAMAGE_TYPE_LABELS} from '../../../character/combat/damage_type.ts'
-import {equipSlotKey} from '../../../character/equipment/types.ts'
+import {equipBodyPartLabelKey, equipSlotKey} from '../../../character/equipment/types.ts'
 import {STAMINA_DRAIN_STATES, STAMINA_ENTRY_ACTIONS} from '../../../character/stamina/types.ts'
 import {findWeaponLike} from '../../../character/weapon/catalog.ts'
 import {BODY_FORMS} from '../../../entity/character/body_form/index.ts'
@@ -26,7 +26,8 @@ export const itemDetailRows = (def: ItemDef) => {
             for (const slot of form.equipSlots) {
                 if (!slotAccepts(def, equipSlotKey(slot.kind, slot.bodyPart), form.id)) continue
                 forms.add(translate(form.nameKey))
-                parts.add(slot.nameKey ? translate(slot.nameKey) : slot.bodyPart)
+                const partKey = slot.nameKey ?? equipBodyPartLabelKey(slot.bodyPart)
+                if (partKey) parts.add(translate(partKey))
             }
         }
         if (forms.size) add('play.inventory.form', [...forms].join(' / '))
@@ -68,6 +69,5 @@ export const itemDetailRows = (def: ItemDef) => {
     }
     add('play.inventory.cells', def.shape.join('').split('#').length - 1)
     if (def.maxStack > 1) add('play.inventory.limit', def.maxStack)
-    if (!def.equipKind) add('play.inventory.size', def.dropSize.join(' × '))
     return rows
 }

@@ -54,17 +54,15 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld, createModel
         const def = findItemDef(defId)
         if (!def) return undefined
         const id = nextId++
-        const [w, h, d] = def.dropSize
         const {group: mesh, size, dispose} = createModel(def)
-        const scale = def.equipKind ? 1 : Math.max(w, h, d) / Math.max(size.x, size.y, size.z)
-        mesh.scale.setScalar(scale)
-        // 长武器也要在浮动最低点离地；传感器和存档坐标不随模型变化。
-        const lift = Math.max(0, size.y * scale / 2 + FLOAT_AMPLITUDE + FLOOR_CLEARANCE - FLOAT_HEIGHT)
+        // 传感器对齐模型静止中心，刚体保留原拾取与存档锚点。
+        const lift = Math.max(0, size.y / 2 + FLOAT_AMPLITUDE + FLOOR_CLEARANCE - FLOAT_HEIGHT)
         mesh.position.set(x, y + FLOAT_HEIGHT + lift, z)
         scene.add(mesh)
 
         const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y + FLOAT_HEIGHT, z))
-        const collider = RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
+        const collider = RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2)
+            .setTranslation(0, lift, 0)
             .setSensor(true)
             .setCollisionGroups(categoryCollisionGroups(ITEM_COLLISION_GROUP, ITEM_COLLISION_MASK, 'item'))
         createColliderForBody(world, collider, body)
