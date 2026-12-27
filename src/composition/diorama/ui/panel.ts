@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import type {PanelContext} from '../../../entity/common/ui/index.ts'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
 import DioramaPanel from './DioramaPanel.vue'
@@ -218,7 +219,7 @@ const defaultCharacterConfig = () => ({
     scale: 1,
     tendency: {tendencyId: 'hostileExceptSelf' as const},
     faction: 0,
-    maxHealth: 100,
+    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     equipment: {limb: {}, weapon: {}, armor: {}},
     isPlayer: false,
 })

@@ -1,10 +1,10 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 import type {CombatSubStrategy} from '../../../character/ai_strategy/types.ts'
 import type {OriginSubStrategy} from '../../../character/ai_strategy/origin.ts'
 import {HUMANOID_BODY_FORM} from '../../../entity/character/body_form/index.ts'
 import {
     AI_CHARACTER_JUMP_HEIGHT,
-    AI_CHARACTER_MAX_HEALTH,
     AI_CHARACTER_SPEED,
     AI_DEFAULT_FACTION_COUNT,
     AI_DEFAULT_FACTION_SIZE,
@@ -130,7 +130,7 @@ export const planAiTerrainSpawns = (
                     },
                     tendency: {tendencyId: 'hostileExceptSelf'},
                     faction,
-                    maxHealth: AI_CHARACTER_MAX_HEALTH,
+                    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
                     combatStrategy: unit.strategy,
                     peaceStrategy: 'patrol',
                     originStrategy: unit.origin,

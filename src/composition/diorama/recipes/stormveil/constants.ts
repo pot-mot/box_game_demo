@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../../character/combat/constants.ts'
 import type {CharacterAddConfig, DioramaSizeBounds} from '../../types.ts'
 
 /** 类史东薇尔城三轴尺寸限制（1 格 = 1 米） */
@@ -15,7 +16,7 @@ export const STORMVEIL_PLAYER_CONFIG: CharacterAddConfig = {
     bodyFormId: 'humanoid',
     tendency: {tendencyId: 'hostileExceptSelf'},
     faction: 1,
-    maxHealth: 160,
+    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     defense: {physical: 2, magic: 1},
     equipment: {
         limb: {},
@@ -39,7 +40,7 @@ export const stormveilGuardConfig = (strategy: 'tactical' | 'aggressive' = 'tact
     chaseLeashRadius: 16,
     tendency: {tendencyId: 'hostileExceptSelf'},
     faction: 2,
-    maxHealth: 75,
+    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     equipment: {
         limb: {},
         weapon: {main_hand: 'spear', off_hand: 'shield_small'},
@@ -62,7 +63,7 @@ export const stormveilSniperConfig = (): CharacterAddConfig => ({
     chaseLeashRadius: 12,
     tendency: {tendencyId: 'hostileExceptSelf'},
     faction: 2,
-    maxHealth: 55,
+    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     equipment: {
         limb: {},
         weapon: {main_hand: 'crossbow'},

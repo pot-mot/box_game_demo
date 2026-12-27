@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../character/combat/constants.ts'
 import {z} from 'zod'
 import {simulationSaveSchema} from './simulation.ts'
 import {BoxConfigSchema, DEFAULT_BOX_CONFIG} from '../entity/box/validation.ts'
@@ -283,7 +284,7 @@ const CharacterConfigInner = z.object({
     combatStrategy: z.enum(['tactical', 'aggressive', 'cowardly']).optional(),
     tendency: TendencyConfigSchema.default(CHARACTER_SAVE_TENDENCY_DEFAULT),
     faction: z.number().default(0),
-    maxHealth: z.number().positive().default(100),
+    maxHealth: z.number().positive().default(DEFAULT_CHARACTER_MAX_HEALTH),
     defense: DefenseProfileSchema,
     baseAttack: BaseAttackProfileSchema,
     equipment: EquipmentStateSchema,
@@ -326,7 +327,7 @@ const CHARACTER_SAVE_CONFIG_DEFAULTS = {
     scale: CHARACTER_CONFIG_DEFAULTS.scale,
     tendency: CHARACTER_SAVE_TENDENCY_DEFAULT,
     faction: 0,
-    maxHealth: 100,
+    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     equipment: {limb: {}, weapon: {}, armor: {}},
     isPlayer: false,
     navEnabled: true,
@@ -337,7 +338,7 @@ const SavableCharacter = z.object({
     spawnId: z.string().min(1).optional().catch(undefined),
     type: z.literal('character'),
     config: CharacterConfigInner.default(CHARACTER_SAVE_CONFIG_DEFAULTS),
-    health: z.number().default(15),
+    health: z.number().optional(),
     position: Vec3,
     quaternion: Quat,
     /* 朝向角（度）：旧存档无此字段时缺省为 0（+Z 前方） */
@@ -498,7 +499,9 @@ const SavableEntity = z.discriminatedUnion('type', [
     SavableCharacter,
     SavableDiorama,
     SavableSlopeBlock,
-])
+]).transform(entity => entity.type === 'character'
+    ? {...entity, health: entity.health ?? entity.config.maxHealth}
+    : entity)
 
 const CameraInfo = z.object({
     position: Vec3,

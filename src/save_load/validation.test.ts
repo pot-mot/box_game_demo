@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../character/combat/constants.ts'
 import {describe, it, expect} from 'vitest'
 import {validateSaveData, parseSaveData} from './validation.ts'
 
@@ -200,12 +201,12 @@ describe('validateSaveData', () => {
             expect(result.entities[0].config.speed).toBe(3)
             expect(result.entities[0].config.scale).toBe(1)
             expect(result.entities[0].config.faction).toBe(0)
-            expect(result.entities[0].config.maxHealth).toBe(100)
+            expect(result.entities[0].config.maxHealth).toBe(DEFAULT_CHARACTER_MAX_HEALTH)
             expect(result.entities[0].config.isPlayer).toBe(false)
             expect(result.entities[0].config.navEnabled).toBe(true)
             expect(result.entities[0].config.aiEnabled).toBe(true)
             expect(result.entities[0].config.tendency.tendencyId).toBe('hostileExceptSelf')
-                        expect(result.entities[0].health).toBe(15)
+            expect(result.entities[0].health).toBe(result.entities[0].config.maxHealth)
             expect(result.entities[0].position).toEqual([0, 0, 0])
             expect(result.entities[0].quaternion).toEqual([0, 0, 0, 1])
         }

@@ -319,8 +319,6 @@ export const AI_DEFAULT_FACTION_SIZE = 5
 export const AI_CHARACTER_SPEED = 3.2
 /** AI 角色跳跃高度（m） */
 export const AI_CHARACTER_JUMP_HEIGHT = 2
-/** AI 角色最大生命 */
-export const AI_CHARACTER_MAX_HEALTH = 60
 
 /** 中央低墙（跳跃演示）厚度（X）/ 高度（Y）/ 长度（Z） */
 export const AI_OBSTACLE_WALL_THICKNESS = 0.6

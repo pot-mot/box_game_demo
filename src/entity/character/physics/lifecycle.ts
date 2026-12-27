@@ -44,7 +44,7 @@ type SpawnOptions = Readonly<Pick<CharacterSaveConfig,
     | 'tendency' | 'faction' | 'isPlayer' | 'equipment' | 'peaceStrategy' | 'combatStrategy'
     | 'navEnabled' | 'aiEnabled' | 'originStrategy' | 'originInterval' | 'chaseLeashRadius'
     | 'aiBlockDuration' | 'aiBlockCooldown'
->>
+> & {maxHealth?: number; health?: number}>
 
 /** 角色创建、读档、场景挂载及逆向释放。 */
 export const createCharacterLifecycle = (
@@ -159,14 +159,16 @@ export const createCharacterLifecycle = (
         const id = nextId++
         const stateMachineData = createCharacterStateMachineData()
         const stateMachine = createCharacterStateMachine(stateMachineData)
-        /* 生命值档位：体形可覆写（缺省 = 沿用武器类型档位：近战 15 / 远程 8） */
-        const maxHP = typeof plan.base.baseHealth === 'function'
-            ? plan.base.baseHealth(runtime.weapon)
-            : plan.base.baseHealth
-
+        /* 体形状态统一计算最终数值（基础 + 装备），世界层只应用结果 */
+        const finalState = resolveBodyFormBase(
+            config.poiseMax !== undefined ? {...plan.base, basePoise: config.poiseMax} : plan.base,
+            runtime.weapon,
+            resolvedEquipment,
+            plan.id,
+        )
         const combat = createCombatComponent(
             runtime, faction,
-            resolveTendency(tendencyConfig), tendencyConfig, maxHP,
+            resolveTendency(tendencyConfig), tendencyConfig, options.maxHealth ?? finalState.maxHealth,
             {
                 poiseMax: config.poiseMax ?? plan.base.basePoise,
                 ...(config.poiseRegenDelay !== undefined ? {poiseRegenDelay: config.poiseRegenDelay} : {}),
@@ -175,6 +177,7 @@ export const createCharacterLifecycle = (
                 ...(config.getUpDuration !== undefined ? {getUpDuration: config.getUpDuration} : {}),
             },
         )
+        if (options.health !== undefined) combat.health = options.health
         /* 全部武器槽写入战斗组件；天然武器同样落装备表（角色存档可恢复双拳 / 嘴爪 / 蹄） */
         combat.weapons.clear()
         for (const [slot, slotRuntime] of runtimes) combat.weapons.set(slot, slotRuntime)
@@ -189,14 +192,6 @@ export const createCharacterLifecycle = (
         combat.baseAttack = plan.base.baseAttack
         combat.baseMoveSpeedMultiplier = plan.base.baseMoveSpeedMultiplier
         setCombatEquipment(combat, combat.baseDefense, resolvedEquipment, plan.id, combat.baseAttack)
-        /* 体形状态统一计算最终数值（基础 + 装备），世界层只应用结果 */
-        const finalState = resolveBodyFormBase(
-            config.poiseMax !== undefined ? {...plan.base, basePoise: config.poiseMax} : plan.base,
-            combat.weapon,
-            resolvedEquipment,
-            plan.id,
-        )
-        combat.maxHealth = finalState.maxHealth
         combat.defense = finalState.defense
         combat.attackBonus = finalState.attackBonus
         combat.moveSpeedMultiplier = finalState.moveSpeedMultiplier
@@ -406,7 +401,7 @@ export const createCharacterLifecycle = (
         const mainWeaponId = resolveWeaponIdForSlot(plan, primarySlot, equipment)
         if (mainWeaponId === undefined) throw new Error(`体形 ${plan.id} 缺少武器槽默认武器`)
         const attack: AttackConfig = {weaponId: mainWeaponId}
-        const entity = spawnEntity(cfg, attack, x, y, z, {...saveConfig, equipment})
+        const entity = spawnEntity(cfg, attack, x, y, z, {...saveConfig, equipment, health: opts?.health})
         /* 防御 / 攻击：旧档缺字段回退零防御零攻击；装备汇总已在 spawnEntity 内完成 */
         entity.state.combat.baseDefense = saveConfig.defense ?? plan.base.baseDefense
         entity.state.combat.baseAttack = saveConfig.baseAttack ?? plan.base.baseAttack
@@ -421,14 +416,10 @@ export const createCharacterLifecycle = (
         if (model) {
             applyEquipmentVisuals(model, entity)
         }
-        entity.state.combat.maxHealth = saveConfig.maxHealth
-        entity.state.combat.health = opts?.health ?? saveConfig.maxHealth
         if (quat) {
             entity.body.setRotation(quat, true)
             if (model) collision.syncCollidersFromNodes(entity, model)
         }
-        /* spawnEntity 之后 maxHealth/health 才被覆盖，需再次刷新列表行 */
-        view.refreshPlayerLabel()
         return {id: entity.state.identity.id}
     }
 

@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import {describe, it, expect, beforeAll, afterAll, beforeEach, vi} from 'vitest'
 import {Mesh, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -98,17 +99,17 @@ describe('角色 panelInfo 同步', () => {
         system.spawnAt(0, 0, 0)
         const first = system.getAll()[0]!
         expect(first.state.config.bodyFormId).toBeUndefined()
-        expect(first.state.combat.maxHealth).toBe(15)
+        expect(first.state.combat.maxHealth).toBe(DEFAULT_CHARACTER_MAX_HEALTH)
 
         /* 切龙 + 改速度：状态只写当前角色，不得改写默认模板 */
         expect(system.setBodyForm(first.state.identity.id, 'wyvern')).toBe(true)
         system.updateCharacterConfig(first.state.identity.id, {speed: 9})
-        expect(first.state.combat.maxHealth).toBe(18)
+        expect(first.state.combat.maxHealth).toBe(DEFAULT_CHARACTER_MAX_HEALTH)
 
         system.spawnAt(2, 0, 0)
         const second = system.getAll()[1]!
         expect(second.state.config.bodyFormId).toBeUndefined()
-        expect(second.state.combat.maxHealth).toBe(15)
+        expect(second.state.combat.maxHealth).toBe(DEFAULT_CHARACTER_MAX_HEALTH)
         expect(second.state.config.speed).not.toBe(9)
     })
 

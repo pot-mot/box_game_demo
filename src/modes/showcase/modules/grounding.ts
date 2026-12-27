@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {
     BoxGeometry, BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments, Mesh,
@@ -83,7 +84,7 @@ export const groundingModule: ShowcaseModule = {
             platform.setRotation(slab.quaternion, true)
             const {id} = characters.add({
                 bodyFormId: form, speed: stage.speed, jumpHeight: 0, scale: 1, faction: 0,
-                maxHealth: 10, isPlayer: true, tendency: {tendencyId: 'hostileExceptSelf'},
+                maxHealth: DEFAULT_CHARACTER_MAX_HEALTH, isPlayer: true, tendency: {tendencyId: 'hostileExceptSelf'},
             }, 0, stage.height + stage.thickness / 2 + stage.spawnClearance, 0)
             characters.markPlayer(id)
             characters.select(id)

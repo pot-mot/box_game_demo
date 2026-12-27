@@ -1,5 +1,8 @@
 import type {ImpactLevel} from './impact.ts'
 
+/** 普通角色的初始生命上限，体形与场景预设共用。 */
+export const DEFAULT_CHARACTER_MAX_HEALTH = 40
+
 /** 最后一次战斗信号后的脱战等待时间（世界秒）。 */
 export const DISENGAGE_SECONDS = 5
 export const ENGAGEMENT_TIME_EPSILON = 1e-9

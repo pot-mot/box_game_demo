@@ -1,8 +1,7 @@
 import type {BodyFormBase} from '../../common/base.ts'
 import type {BaseClipState} from '../../../../../character/state_machine/types.ts'
-import type {WeaponConfig} from '../../../../../character/weapon/catalog.ts'
 import {ZERO_PROFILE} from '../../../../../character/combat/defense.ts'
-import {DEFAULT_POISE_MAX} from '../../../../../character/combat/constants.ts'
+import {DEFAULT_CHARACTER_MAX_HEALTH, DEFAULT_POISE_MAX} from '../../../../../character/combat/constants.ts'
 import {FAST_FLIGHT_FREQUENCY_SCALE, SWIM_KICK_CLIP_DURATION, BLOCKING_POSE_PERIOD, GUARD_BROKEN_POSE_DURATION} from '../../../appearance/constants.ts'
 import {FLINCH_DURATION} from '../../../../../character/combat/attack_phases.ts'
 import {DEFAULT_GET_UP_DURATION, DEFAULT_KNOCKDOWN_DURATION} from '../../../../../character/combat/constants.ts'
@@ -15,8 +14,6 @@ import {WALK_CYCLE_FREQ, SWIM_CYCLE_FREQ, JUMP_EXTEND_END, FALL_END} from './con
 export const HUMANOID_SIZE = {width: 0.25, height: 1, depth: 0.1625} as const
 /** 人形眼高（脚底起算，scale=1） */
 export const HUMANOID_EYE_HEIGHT = 0.4
-
-const baseHealthOf = (weapon: WeaponConfig): number => weapon.type === 'melee' ? 15 : 8
 
 /** 人形基础状态时长（状态系统 / 动画系统共用） */
 export const HUMANOID_CLIP_STATE_META: Readonly<Record<BaseClipState, {duration: number; loop: boolean}>> = {
@@ -53,7 +50,7 @@ export const HUMANOID_BASE: BodyFormBase = {
     size: HUMANOID_SIZE,
     centerOffsetY: HUMANOID_SIZE.height / 2,
     eyeHeight: HUMANOID_EYE_HEIGHT,
-    baseHealth: baseHealthOf,
+    baseHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     baseDefense: ZERO_PROFILE,
     baseAttack: ZERO_PROFILE,
     baseMoveSpeedMultiplier: 1,

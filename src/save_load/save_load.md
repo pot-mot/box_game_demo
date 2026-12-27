@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 角色缺失生命上限时采用普通角色默认值，缺失当前生命时按解析后的上限回满，显式当前值（包括零）原样保留。
+
 - **单地图版本**：当前 `SAVE_FORMAT_VERSION = 24`（唯一真源见 `src/save_load/types.ts`）。核心原则：所有新增可选字段缺失时安全回退默认，未知 id 安全丢弃，绝不抛错。
 - **游玩坐标边界**：`play_coordinates.ts` 负责游玩读写边界的双向转换；导出与存档点只写世界坐标，不存偏移字段。读取时先确定玩家/相机附近原点再创建刚体，建筑根、箱庭根、实体位置与箱子碰撞点按绝对位置处理；其他模式不受影响。
 - **逐元素跳过**：`parseSaveData(input)` 先用壳 schema 校验顶层结构（非对象或 `entities` 缺失/非数组仍抛错），再逐个 `safeParse` 返回 `{data, skipped}`（`SkippedEntity` 含 `index` / `type` / `reason`）。`validateSaveData(input)` 为只取 `data` 的包装；`loadCachedSaveData()` 与 `promptLoadFile()` 返回 `ParsedSaveData`。非空 `skipped` 由调用方经 `ui/components/message_dialog.ts` 的 `showSkippedEntitiesNotice` 弹窗列出（启动屏已弹窗时 `main.ts` 不重复弹窗）。

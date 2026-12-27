@@ -1,3 +1,5 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
+import {DEFAULT_STAMINA_MAX} from '../../../character/stamina/constants.ts'
 import {expect, it, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {WebGLRenderer, type Camera, type Scene} from 'three'
@@ -121,7 +123,9 @@ it('真实展示场景的列表聚焦、退出聚焦和零角色重开共用选�
         stage.updater(1 / 60)
         await nextTick()
         expect(row.classList.contains('is-selected')).toBe(true)
-        expect(document.querySelector('.sch-character-details')?.textContent).toContain('60/60')
+        const details = document.querySelector('.sch-character-details')?.textContent
+        expect(details).toContain(`${DEFAULT_CHARACTER_MAX_HEALTH}/${DEFAULT_CHARACTER_MAX_HEALTH}`)
+        expect(details).toContain(`${DEFAULT_STAMINA_MAX}/${DEFAULT_STAMINA_MAX}`)
 
         window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))
         stage.updater(1 / 60)

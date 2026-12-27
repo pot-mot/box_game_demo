@@ -1,3 +1,4 @@
+import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import type {ShowcaseModule} from '../module.ts'
 import {Vector3, type Object3D} from 'three'
 import {ref} from 'vue'
@@ -142,7 +143,7 @@ const PLAYER_CONFIG: CharacterSaveConfig = {
     equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {}},
     tendency: {tendencyId: 'hostileExceptSelf'},
     faction: 0,
-    maxHealth: 100,
+    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
     isPlayer: true,
     flightEnabled: true,
     navEnabled: false,
