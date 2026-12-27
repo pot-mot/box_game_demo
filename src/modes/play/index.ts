@@ -2,7 +2,7 @@ import {MathUtils, Vector3, type Scene, type PerspectiveCamera, type WebGLRender
 import type {SharedWorld} from '../../physics/world.ts'
 import {cameraShakeEnabled} from '../../ui/camera_shake.ts'
 import {bodyFormOf} from '../../entity/character/body_form/index.ts'
-import {createOcclusion} from './occlusion.ts'
+import {createOcclusion, type OcclusionSources} from './occlusion.ts'
 import {createCameraCollisionResolver} from '../../physics/camera_collision.ts'
 import type {TerrainContext} from '../../entity/terrain/base/types'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
@@ -56,13 +56,16 @@ export const setupPlayPlayer = (
         readonly initialYaw?: number
         readonly hudBottomRight?: boolean
         readonly shared?: SharedWorld
+        readonly occluders?: OcclusionSources
     } = {},
 ): PlayModeController & {readonly orbit: FocusController} => {
     const interaction = setupPlayInteraction(camera, characterSystem, renderer.domElement)
     /* 相机跟随目标取身体中心（mesh 原点在脚底，直接用 mesh.position 会导致相机压低） */
     const cameraTarget = new Vector3()
-    const probe = options.shared && createCameraCollisionResolver(options.shared)
-    const fade = probe && options.initialDistance === undefined ? createOcclusion(scene, probe) : undefined
+    const probe = options.shared && options.initialDistance !== undefined
+        ? createCameraCollisionResolver(options.shared, {terrainOnly: true})
+        : undefined
+    const fade = options.occluders && createOcclusion(options.occluders)
     const lockOn = createPlayerLockOn(characterSystem, camera)
     let aim: Vector3 | undefined
     const playerControl = createPlayerControl(camera, renderer.domElement, {
@@ -112,7 +115,7 @@ export const setupPlayPlayer = (
         signal: options.signal,
         initialDistance: options.initialDistance,
         initialYaw: options.initialYaw,
-        resolveCameraDistance: fade ? undefined : probe,
+        resolveCameraDistance: probe,
     })
     const lockMarker = setupLockMarker(scene)
     const hud = createPlayerHUD(options.hudBottomRight)
@@ -155,7 +158,7 @@ export const setupPlayPlayer = (
         lockMarker.update(aim)
         applyHitShake(dt)
         const player = characterSystem.getPlayerCharacter()
-        fade?.update(camera.position, player && !playerControl.isFocused() ? cameraTarget : undefined, dt, characterSystem.getAll())
+        fade?.update(camera.position, player && !playerControl.isFocused() ? cameraTarget : undefined, dt)
         hud.setVisible(player !== undefined)
         if (player) {
             hud.update({
@@ -198,7 +201,7 @@ export const setupPlayMode = (
     _terrainSources: TerrainContext[],
     characterSystem: CharacterEntitySystem,
     boxSpawner: SpawnBoxCallback,
-    options: {readonly signal?: AbortSignal; readonly worldOrigin?: PlayWorldOrigin} = {},
+    options: {readonly signal?: AbortSignal; readonly worldOrigin?: PlayWorldOrigin; readonly occluders?: OcclusionSources} = {},
 ): PlayModeController => {
     characterSystem.setAIEnabled(true)
     characterSystem.activateAI()
@@ -208,7 +211,7 @@ export const setupPlayMode = (
     const onOuterAbort = (): void => { playAbort.abort() }
     options.signal?.addEventListener('abort', onOuterAbort, {once: true})
 
-    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal, shared})
+    const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal, shared, occluders: options.occluders})
     const cameraDir = new Vector3()
     const healthBars = setupHealthBars(
         scene,

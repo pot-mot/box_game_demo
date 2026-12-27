@@ -118,6 +118,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     const itemEntities = setupItemEntities(scene, shared, createItemModel)
     const characterSystem: CharacterEntitySystem = setupCharacterEntities(scene, shared)
     const boxes = setupBoxes(scene, shared, {fragmentCtx: fragments, velocitySnapshots, physicsEnv})
+    const occluders = {boxes: boxes.getAll, items: itemEntities.getAll, interactables: interactables.getAll}
     const areas = setupAreas(scene, physicsEnv)
     const slopeBlocks = setupSlopeBlocks(scene, shared)
     /** 箱庭 → 子实体 / 建筑世界归属索引（随世界清空与存档往返重建） */
@@ -274,7 +275,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             dioramaIdToEntityId: (dioramaId) => dioramas.getAll().find(entity => entity.dioramaId === dioramaId)?.id,
         })
     } else if (mode === 'play') {
-        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin})
+        playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin, occluders})
     } else if (mode === 'diorama_play') {
         /* 箱庭游玩默认使用戏剧光照凸显哥特城堡氛围与室内点光源对比 */
         selectLighting(renderer, 'dramatic')
@@ -285,7 +286,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             dioramas,
             characterSystem,
             createPlaySession: () => {
-                const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin})
+                const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin, occluders})
                 sessionPlay.registerInteractionProvider(interactables)
                 sessionPlay.registerInteractionProvider(itemEntities)
                 const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, liveStream?.teleport)

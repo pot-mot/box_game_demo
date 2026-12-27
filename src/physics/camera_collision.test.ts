@@ -43,6 +43,9 @@ describe('第三人称镜头球扫防穿模（createCameraCollisionResolver）',
         const expected = 2.5 - CAMERA_COLLISION_PROBE_RADIUS
         expect(resolve(0, 2, 0, 0, 0, 1, 6)).toBeCloseTo(expected, 2)
 
+        const terrainOnly = createCameraCollisionResolver(shared, {terrainOnly: true})
+        expect(terrainOnly(0, 2, 0, 0, 0, 1, 6)).toBe(6)
+
         /* 移除墙体改为禁用态交互物门：禁用碰撞体不阻挡镜头 */
         shared.world.removeCollider(wallCollider, false)
         const doorBody = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 2, 3))

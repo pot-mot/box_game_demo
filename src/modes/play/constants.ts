@@ -17,4 +17,4 @@ export const HIT_SHAKE_AMPLITUDE = 0.022
 export const DROP_DISTANCE = 1.2
 
 /** 遮挡淡出、恢复速率和最低不透明度。 */
-export const OCCLUSION = {enter: 10, leave: 4, opacity: 0.24} as const
+export const OCCLUSION = {enter: 10, leave: 4, opacity: 0.5} as const
