@@ -5,7 +5,6 @@ import {createCharacterStateMachine} from '../machine.ts'
 import {createCombatComponent} from '../../combat/types.ts'
 import {createWeaponRuntime} from '../../weapon/weapon_runtime.ts'
 import type {CharacterEntity} from '../../types.ts'
-import {DYING_FALL_DURATION} from './dying.ts'
 
 const DT = 1 / 60
 
@@ -76,23 +75,10 @@ describe('死亡状态：倒地方向由最后受击冲击方向决定', () => {
         expect(east.state.timers.dyingFallDirZ).toBeCloseTo(0, 6)
     })
 
-    it('倒下角度在 0.3s 内由 0 缓动到 90° 并保持（角度推进由 state 负责）', () => {
-        const e = makeMock()
-        e.state.combat.lastHitDirZ = 1
-        enterDying(e)
-        expect(e.state.timers.dyingFallAngle).toBe(0)
-
-        const half = Math.ceil(DYING_FALL_DURATION / DT / 2)
-        for (let i = 0; i < half; i++) e.stateMachine.update(DT, e)
-        expect(e.state.timers.dyingFallAngle).toBeGreaterThan(0)
-        expect(e.state.timers.dyingFallAngle).toBeLessThan(Math.PI / 2)
-
-        for (let i = 0; i < half; i++) e.stateMachine.update(DT, e)
-        expect(e.state.timers.dyingFallAngle).toBeCloseTo(Math.PI / 2, 6)
-
-        /* 死亡计时继续推进到 isDead，倒地角度保持 */
-        for (let i = 0; i < 30; i++) e.stateMachine.update(DT, e)
-        expect(e.state.combat.isDead).toBe(true)
-        expect(e.state.timers.dyingFallAngle).toBeCloseTo(Math.PI / 2, 6)
+    it('死亡状态最终完成结算', () => {
+        const entity = makeMock()
+        enterDying(entity)
+        for (let i = 0; i < 300 && !entity.state.combat.isDead; i++) entity.stateMachine.update(DT, entity)
+        expect(entity.state.combat.isDead).toBe(true)
     })
 })

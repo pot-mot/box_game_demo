@@ -11,7 +11,7 @@ describe('展示模式：点击聚焦拾取器', () => {
         createInputRegistry()
     })
 
-    it('点击命中对象后相机平滑聚焦到目标点、标记环显示并呼吸（距离随目标）', () => {
+    it('点击命中对象后相机平滑聚焦到目标点', () => {
         const scene = new Scene()
         const camera = new PerspectiveCamera(55, 1, 0.1, 100)
         camera.position.set(0, 0, 6)
@@ -47,12 +47,6 @@ describe('展示模式：点击聚焦拾取器', () => {
 
         expect(focused).toEqual([7])
         expect(resolvedPoint).toBeDefined()
-        /* 标记环显示在目标脚下并放大 */
-        const ring = scene.children.find(obj => obj.type === 'Mesh') as Mesh | undefined
-        expect(ring?.visible).toBe(true)
-        expect(ring?.position.toArray()).toEqual([0, 0.02, 0])
-        expect(ring?.scale.x).toBe(2)
-
         /* 多次 update 后 target 应逼近命中点（聚焦生效） */
         for (let i = 0; i < 60; i++) orbit.update(1 / 60)
         expect(orbit.target.distanceTo(resolvedPoint ?? new Vector3())).toBeLessThan(0.1)
@@ -61,7 +55,7 @@ describe('展示模式：点击聚焦拾取器', () => {
         events.abort()
     })
 
-    it('点击空处取消聚焦并隐藏标记环', () => {
+    it('点击空处取消聚焦', () => {
         const scene = new Scene()
         const camera = new PerspectiveCamera(55, 1, 0.1, 100)
         camera.position.set(0, 0, 6)

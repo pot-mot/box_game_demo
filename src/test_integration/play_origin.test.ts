@@ -104,7 +104,7 @@ it.each(['edit', 'play'] as const satisfies readonly GameMode[])('启动页从�
             const input = screen.host.querySelector<HTMLInputElement>('.startup-file-input')!
             Object.defineProperty(input, 'files', {value: [new File([raw], 'castle.json')]})
             input.dispatchEvent(new Event('change'))
-            await vi.waitFor(() => expect(screen.host.querySelector('.dc-text-success')).toBeTruthy())
+            await vi.waitFor(() => expect(loadCachedSaveData()).toBeTruthy())
         }
         screen.host.querySelectorAll<HTMLButtonElement>('.startup-modes button')[mode === 'edit' ? 0 : 1].click()
         const [selected, data] = start.mock.calls[0]

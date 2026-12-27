@@ -75,20 +75,6 @@ describe('resolveCreatureFrame', () => {
         expect(fast.progress).toBeGreaterThan(slow.progress)
     })
 
-    it('falling 垂直速度通过 additive 层收腿', () => {
-        const slowFall = resolveCreatureFrame('falling', ctx({stateTime: 0.2, verticalSpeed: 0}), CONFIG)
-        const fastFall = resolveCreatureFrame('falling', ctx({stateTime: 0.2, verticalSpeed: -10}), CONFIG)
-        const slowPose = evaluateProgressComposition(slowFall.graph, slowFall.progress, {
-            restPose: slowFall.restPose,
-            params: slowFall.params,
-        })
-        const fastPose = evaluateProgressComposition(fastFall.graph, fastFall.progress, {
-            restPose: fastFall.restPose,
-            params: fastFall.params,
-        })
-        expect(rotationOf(fastPose.flHip)[0] - rotationOf(slowPose.flHip)[0]).toBeGreaterThan(0.1)
-    })
-
     it('组合求值与直接采样 base clip 一致', () => {
         const frame = resolveCreatureFrame('walking', ctx({stateTime: 0.2, horizontalSpeed: WALK_BASE_SPEED}), CONFIG)
         const graphPose = evaluateProgressComposition(frame.graph, frame.progress, {

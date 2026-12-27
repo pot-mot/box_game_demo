@@ -82,22 +82,6 @@ describe('人形动画运行时', () => {
         model.dispose()
     })
 
-    it('facingYaw 与 aimDirection 一致时头部不产生常驻偏转', () => {
-        const model = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
-        const sys = HUMANOID_ANIMATION.createSystem()
-        const facing = 1.13
-        for (let i = 0; i < 12; i++) {
-            sys.update(1 / 60, model, 'idle', makeCtx({
-                stateTime: i / 60,
-                facingYaw: facing,
-                aimDirection: {x: Math.sin(facing), y: 0, z: Math.cos(facing)},
-                turnRate: 0,
-            }))
-        }
-        expect(Math.abs(model.headNeck.rotation.y)).toBeLessThan(1e-4)
-        model.dispose()
-    })
-
     it('蓄力松开时从当前前摇进度接续', () => {
         const preset = weaponPresetOrDefault('long_sword')
         const segment = weaponAttacksOf(preset, 'one_handed').segments.long_sword_one_handed_heavy_1!

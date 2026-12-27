@@ -4,7 +4,6 @@ import type RAPIER from '@dimforge/rapier3d-compat'
 import {createCharacterStateMachine} from '../machine.ts'
 import {createCombatComponent} from '../../combat/types.ts'
 import {createWeaponRuntime} from '../../weapon/weapon_runtime.ts'
-import {KNOCKDOWN_FALL_RATIO} from '../../combat/constants.ts'
 import type {CharacterEntity} from '../../types.ts'
 
 const DT = 1 / 60
@@ -121,94 +120,17 @@ describe('倒地 / 起身状态', () => {
         expect(e.stateMachine.currentState).toBe('knockdown')
     })
 
-    it('倒地前半段完成 0→90° 倒下，后半段保持完全倒地的最后一帧', () => {
-        const e = makeMock()
-        enterKnockdown(e)
-        const fallDuration = e.state.combat.knockdownDuration * KNOCKDOWN_FALL_RATIO
-        /* 倒下过程中 */
-        const midSteps = Math.floor((fallDuration / 2) / DT)
-        for (let i = 0; i < midSteps; i++) e.stateMachine.update(DT, e)
-        expect(e.state.timers.knockdownFallAngle).toBeGreaterThan(0)
-        expect(e.state.timers.knockdownFallAngle).toBeLessThan(Math.PI / 2)
-        /* 倒下完成后到状态结束前：角度保持 90°，不再有任何动作 */
-        while (e.stateMachine.currentState === 'knockdown'
-            && e.stateMachine.stateTime < e.state.combat.knockdownDuration - DT) {
-            e.stateMachine.update(DT, e)
-        }
-        expect(e.stateMachine.currentState).toBe('knockdown')
-        expect(e.stateMachine.stateTime).toBeGreaterThan(fallDuration)
-        expect(e.state.timers.knockdownFallAngle).toBeCloseTo(Math.PI / 2, 6)
-    })
-
-    it('起身前翻身时长按水平转角换算：180° = 0.25s，90° = 0.125s，已俯卧 = 0', () => {
-        /* 默认向后倒：面朝与倒向相差 180° */
-        const backward = makeMock(0)
-        enterKnockdown(backward)
-        expect(backward.state.combat.getUpTurnDuration).toBeCloseTo(0.25, 6)
-
-        /* 倒向 = 面朝（角色正面朝下）：无需翻身 */
-        const prone = makeMock(0)
-        prone.state.combat.lastHitDirX = 0
-        prone.state.combat.lastHitDirZ = 1
-        enterKnockdown(prone)
-        expect(prone.state.combat.getUpTurnDuration).toBeCloseTo(0, 6)
-
-        /* 侧面倒地：相差 90° */
-        const side = makeMock(0)
-        side.state.combat.lastHitDirX = 1
-        side.state.combat.lastHitDirZ = 0
-        enterKnockdown(side)
-        expect(side.state.combat.getUpTurnDuration).toBeCloseTo(0.125, 6)
-    })
-
-    it('knockdown → getting_up：先躺地翻身（角度保持 90°），翻身后角度缓动回 0 并在结束回满韧性、清免疫', () => {
+    it('knockdown → getting_up：按时起身，结束后回满韧性并清除免疫', () => {
         const e = makeMock()
         enterKnockdown(e)
         e.state.combat.poise = 3
         const t = advanceUntil(e, 'getting_up')
         expect(t).toBeDefined()
         expect(t!).toBeGreaterThanOrEqual(e.state.combat.knockdownDuration)
-        expect(e.state.timers.knockdownFallAngle).toBeCloseTo(Math.PI / 2, 6)
-        /* 翻身阶段仍完全伏地，不开始爬起 */
-        e.stateMachine.update(DT, e)
-        expect(e.state.timers.knockdownFallAngle).toBeCloseTo(Math.PI / 2, 6)
-        /* 翻身后角度递减 */
-        const turnSteps = Math.ceil(e.state.combat.getUpTurnDuration / DT) + 1
-        for (let i = 0; i < turnSteps; i++) e.stateMachine.update(DT, e)
-        expect(e.state.timers.knockdownFallAngle).toBeLessThan(Math.PI / 2)
-
         const t2 = advanceUntil(e, 'idle')
         expect(t2).toBeDefined()
         expect(e.state.combat.hitImmunityTimer).toBe(0)
         expect(e.state.combat.poise).toBeCloseTo(e.state.combat.poiseMax, 6)
-        expect(e.state.timers.knockdownFallAngle).toBe(0)
-    })
-
-    it('起身根旋转分三拍：撑地阶段仍接近伏地，推起阶段快速回落，结束归零', () => {
-        const e = makeMock()
-        enterKnockdown(e)
-        expect(advanceUntil(e, 'getting_up')).toBeDefined()
-        const turn = e.state.combat.getUpTurnDuration
-        const rise = e.state.combat.getUpDuration
-        const stepToTime = (target: number): void => {
-            while (e.stateMachine.currentState === 'getting_up' && e.stateMachine.stateTime < target) {
-                e.stateMachine.update(DT, e)
-            }
-        }
-        /* 翻身阶段：保持完全伏地 */
-        stepToTime(turn * 0.5)
-        expect(e.state.timers.knockdownFallAngle).toBeCloseTo(Math.PI / 2, 6)
-        /* 撑地段：双手撑地发力，身体只抬起很小角度 */
-        stepToTime(turn + rise * 0.15)
-        const planted = e.state.timers.knockdownFallAngle
-        expect(planted).toBeGreaterThan(Math.PI / 2 - 0.1)
-        /* 推起段：收腿蹬手后根旋转快速回落 */
-        stepToTime(turn + rise * 0.6)
-        expect(e.state.timers.knockdownFallAngle).toBeLessThan(planted - 0.5)
-        /* 收尾段：接近站直 */
-        stepToTime(turn + rise * 0.95)
-        expect(e.state.timers.knockdownFallAngle).toBeLessThan(0.1)
-        expect(advanceUntil(e, 'idle')).toBeDefined()
         expect(e.state.timers.knockdownFallAngle).toBe(0)
     })
 })

@@ -1,7 +1,6 @@
 import {describe, it, expect} from 'vitest'
 import {Group} from 'three'
-import {applyShowcaseRootPosture, showcaseHorizontalSpeed} from './root_posture.ts'
-import {bodyFormOf} from '../../entity/character/body_form/index.ts'
+import {applyShowcaseRootPosture} from './root_posture.ts'
 
 describe('展示台根姿态', () => {
     it('竖直体形游泳时叠加俯卧前倾与身体中心补偿', () => {
@@ -20,9 +19,8 @@ describe('展示台根姿态', () => {
         expect(group.position.lengthSq()).toBe(0)
     })
 
-    it('加速俯泳按倍率提速，切到直立升降后不残留倾角', () => {
+    it('加速俯泳切到直立升降后不残留倾角', () => {
         const group = new Group()
-        expect(showcaseHorizontalSpeed('fast_swimming')).toBeCloseTo(1.5 * showcaseHorizontalSpeed('swimming'))
         applyShowcaseRootPosture(group, 'fast_swimming', 0.5)
         expect(group.quaternion.w).toBeLessThan(1)
         applyShowcaseRootPosture(group, 'fast_descending', 0.5)
@@ -38,12 +36,5 @@ describe('展示台根姿态', () => {
         expect(group.quaternion.y).toBe(0)
         expect(group.quaternion.z).toBe(0)
         expect(group.position.lengthSq()).toBe(0)
-    })
-
-    it('非人形体形声明俯卧根姿态，人形保持竖直', () => {
-        expect(bodyFormOf('humanoid').uprightRoot).not.toBe(false)
-        for (const id of ['wolf', 'horse', 'wyvern']) {
-            expect(bodyFormOf(id).uprightRoot, id).toBe(false)
-        }
     })
 })

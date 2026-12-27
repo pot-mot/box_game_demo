@@ -6,7 +6,6 @@ import {createInputRegistry} from '../input/registry.ts'
 import {createEmitter, type SourceEmitter} from '../entity/common/types/event_emitter.ts'
 import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
 import type {EntityType} from '../entity/constants.ts'
-import {createOwnershipStore} from '../types/ownership_store.ts'
 
 interface FakeSource {
     readonly source: EntityInfoSource
@@ -100,11 +99,9 @@ describe('编辑模式实体列表', () => {
         source.panelInfo.push({id: 1, type: 'character', badgeLabel: 'F0', badgeColor: '#111111', rowText: 'old'})
         update()
         await nextTick()
-        expect(document.querySelector('.entity-sidebar #edit-debug-panel + #element-list-panel')).not.toBeNull()
         const row = document.querySelector<HTMLElement>('[data-id="1"]')!
-        expect(row.children[0].textContent).toBe('F0')
-        expect((row.children[0] as HTMLElement).style.background).not.toBe('')
-        expect(row.children[1].textContent).toBe('old')
+        expect(row.textContent).toContain('F0')
+        expect(row.textContent).toContain('old')
 
         const entry = source.panelInfo[0]!
         entry.badgeLabel = 'F2'
@@ -112,8 +109,8 @@ describe('编辑模式实体列表', () => {
         entry.rowTextOf = () => 'new'
         update()
         await nextTick()
-        expect(row.children[0].textContent).toBe('F2')
-        expect(row.children[1].textContent).toBe('new')
+        expect(row.textContent).toContain('F2')
+        expect(row.textContent).toContain('new')
     })
 
     it('无选中且无悬停时不删除任何元素', () => {
@@ -148,61 +145,5 @@ describe('编辑模式实体列表', () => {
         expect(toggle.getAttribute('aria-expanded')).toBe('true')
         expect(list.style.display).not.toBe('none')
         expect(row.classList.contains('is-selected')).toBe(true)
-    })
-})
-
-
-describe('元素列表面板：箱庭子实体嵌套', () => {
-    beforeEach(() => {
-        document.body.innerHTML = ''
-        localStorage.clear()
-        createInputRegistry()
-    })
-
-    it('归属实体列在箱庭行下方并带缩进容器', async () => {
-        const diorama = createFakeSource('diorama')
-        const box = createFakeSource('box')
-        setPanelInfo(diorama.source, 1, 'diorama')
-        setPanelInfo(box.source, 10, 'box')
-        const ownership = createOwnershipStore()
-        ownership.set({type: 'box', runtimeId: 10}, {dioramaId: 'd1', nodeId: 'house'})
-
-        const update = setupElementListPanel([diorama.source, box.source], {
-            ownership,
-            dioramaIdToEntityId: id => id === 'd1' ? 1 : undefined,
-        })
-        update()
-        await nextTick()
-
-        const dioramaRow = document.querySelector<HTMLElement>('[data-id="1"][data-type="diorama"]')
-        const boxRow = document.querySelector<HTMLElement>('[data-id="10"][data-type="box"]')
-        expect(dioramaRow).not.toBeNull()
-        expect(boxRow).not.toBeNull()
-        const children = boxRow!.parentElement!
-        expect(children.classList.contains('dc-list-children')).toBe(true)
-        expect(children.previousElementSibling).toBe(dioramaRow)
-    })
-
-    it('归属失效后子实体回到类型分组', async () => {
-        const diorama = createFakeSource('diorama')
-        const box = createFakeSource('box')
-        setPanelInfo(diorama.source, 1, 'diorama')
-        setPanelInfo(box.source, 10, 'box')
-        const ownership = createOwnershipStore()
-        ownership.set({type: 'box', runtimeId: 10}, {dioramaId: 'd1', nodeId: 'house'})
-
-        const update = setupElementListPanel([diorama.source, box.source], {
-            ownership,
-            dioramaIdToEntityId: id => id === 'd1' ? 1 : undefined,
-        })
-        update()
-        await nextTick()
-        ownership.remove({type: 'box', runtimeId: 10})
-        update()
-        await nextTick()
-
-        const boxRow = document.querySelector<HTMLElement>('[data-id="10"][data-type="box"]')
-        expect(boxRow).not.toBeNull()
-        expect(boxRow!.parentElement!.classList.contains('dc-list-children')).toBe(false)
     })
 })

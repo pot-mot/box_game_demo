@@ -30,6 +30,6 @@ it('轨道区再次显示时恢复横向弹性布局并保留原画布', () => {
     view.setVisible(false)
     expect(view.element.style.display).toBe('none')
     view.setVisible(true)
-    expect(view.element.style.display).toBe('flex')
+    expect(view.element.style.display).not.toBe('none')
     expect(view.element.querySelector('canvas')).toBe(canvas)
 })

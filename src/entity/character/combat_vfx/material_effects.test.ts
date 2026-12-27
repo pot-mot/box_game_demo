@@ -97,10 +97,6 @@ describe('受击闪红颜色恢复', () => {
         for (let i = 0; i < 30; i++) system.update(1 / 60)
         expect(collectColors(entity)).toEqual(recolored)
     })
-
-    it('闪红时长常量覆盖 tick 累加（防回归）', () => {
-        expect(DAMAGE_FLASH_DURATION).toBeGreaterThan(0)
-    })
 })
 
 describe('翻滚无敌帧材质表现与伤害免疫', () => {

@@ -87,7 +87,6 @@ describe('骨架实体聚焦隔离', () => {
         const entity = world.addPreset('a')
         world.select({kind: 'joint', id: 'child'})
         expect(document.querySelector('#skeleton-parent')).toBeNull()
-        expect(document.querySelector('#skeleton-panel .dc-btn--danger')).toBeNull()
         expect(entity.skeleton.findJoint('child')!.parent?.id).toBe('root')
     })
 })

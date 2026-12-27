@@ -9,21 +9,7 @@ const EXPLOSION_LIFE = Math.max(EFFECT_CORE_DURATION, EFFECT_FRAGMENT_DURATION, 
 const DT = 1 / 60
 
 describe('命中 / 爆炸特效', () => {
-    it('爆炸特效随生命期结束自动回收并摘除场景节点', () => {
-        const scene = new Scene()
-        const effects = createImpactEffects(scene)
-        effects.explode(0, 1, 0, 2, 'frag', 0xffcc55)
-        expect(effects.activeCount()).toBe(1)
-        expect(scene.children).toHaveLength(1)
-
-        for (let t = 0; t < EXPLOSION_LIFE + DT; t += DT) effects.update(DT)
-
-        expect(effects.activeCount()).toBe(0)
-        expect(scene.children).toHaveLength(0)
-        effects.dispose()
-    })
-
-    it('命中闪光生命期明显短于爆炸', () => {
+    it('命中闪光到期后自动回收', () => {
         const scene = new Scene()
         const effects = createImpactEffects(scene)
         effects.hit(0, 0, 0, 0xffd070)

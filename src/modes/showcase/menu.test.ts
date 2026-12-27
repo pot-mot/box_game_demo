@@ -17,7 +17,7 @@ it('展示卡片逐一对应注册模块，销毁后移除菜单', () => {
     expect(document.querySelector('.sch-menu')).toBeNull()
 })
 
-it('进入模块再返回时复用同一个菜单并恢复布局', async () => {
+it('进入模块再返回时复用同一个菜单并重新显示', async () => {
     const menu = createShowcaseMenu(SHOWCASE_MODULES, vi.fn())
     try {
         const overlay = document.querySelector<HTMLElement>('.sch-menu')!
@@ -27,7 +27,7 @@ it('进入模块再返回时复用同一个菜单并恢复布局', async () => {
         menu.show()
         await nextTick()
         expect(document.querySelector('.sch-menu')).toBe(overlay)
-        expect(overlay.style.display).toBe('flex')
+        expect(overlay.style.display).not.toBe('none')
     } finally {
         menu.dispose()
     }

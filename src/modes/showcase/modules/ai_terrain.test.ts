@@ -67,8 +67,6 @@ it('展示面板可折叠和选择实体，详情只读，重开时提交有效�
         rows, details, onReset, onSelect, debug: {setDebugVisible: vi.fn(), setDebugFocusedOnly: vi.fn()},
     })
     try {
-        expect(host.querySelector('.entity-sidebar #edit-debug-panel + #element-list-panel')).not.toBeNull()
-        expect(host.querySelector('#edit-debug-panel [aria-controls="edit-debug-content"]')?.classList.contains('dc-panel-disclosure')).toBe(true)
         const toggle = host.querySelector<HTMLButtonElement>('[aria-controls="element-list-content"]')!
         const list = host.querySelector<HTMLElement>('#element-list-content')!
         toggle.click()
@@ -87,8 +85,6 @@ it('展示面板可折叠和选择实体，详情只读，重开时提交有效�
         expect(host.querySelector('.sch-character-details input')).toBeNull()
 
         const generationToggle = host.querySelector<HTMLButtonElement>('[aria-controls="ai-generation-form"]')!
-        expect(generationToggle.classList.contains('dc-panel-disclosure')).toBe(true)
-        expect(toggle.classList.contains('dc-panel-disclosure')).toBe(true)
         const form = host.querySelector<HTMLFormElement>('#ai-generation-form')!
         expect(form.style.display).toBe('none')
         generationToggle.click()

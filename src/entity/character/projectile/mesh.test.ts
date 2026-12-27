@@ -9,7 +9,7 @@ const RANGED_WEAPON_PRESETS: Record<string, RangedWeaponConfig> = Object.fromEnt
     allWeaponPresets().filter((w): w is RangedWeaponConfig => w.type === 'ranged').map(w => [w.id, w]),
 )
 import {
-    buildProjectileVisual, createProjectileVisualPool, projectileColorOf, projectileVisualSignature,
+    buildProjectileVisual, createProjectileVisualPool, projectileVisualSignature,
 } from './mesh.ts'
 
 const arrowSpec = RANGED_WEAPON_PRESETS.longbow.projectile
@@ -25,23 +25,7 @@ describe('弹丸视觉构建器（独立 build 模块）', () => {
         expect(buildProjectileVisual(bulletSpec, RANGED_WEAPON_PRESETS.shotgun.mesh).orientation).toBe('none')
     })
 
-    it('魔法球带轨迹网格与脉冲动画，颜色取自武器模型', () => {
-        const staff = buildProjectileVisual(staffSpec, RANGED_WEAPON_PRESETS.staff.mesh)
-        expect(staff.trailMesh).toBeDefined()
-        expect(staff.trail).toBeDefined()
-        expect(staff.animate).toBeDefined()
-        /* 法杖 orbColor = 0x44aaff */
-        expect(projectileColorOf(staffSpec, RANGED_WEAPON_PRESETS.staff.mesh)).toBe(0x44aaff)
-    })
-
-    it('非魔法弹体没有轨迹', () => {
-        expect(buildProjectileVisual(arrowSpec, RANGED_WEAPON_PRESETS.longbow.mesh).trailMesh).toBeUndefined()
-    })
-
-    it('视觉签名：魔法球按颜色、物理弹体按 kind、投掷物按完整 mesh 参数', () => {
-        expect(projectileVisualSignature(arrowSpec, RANGED_WEAPON_PRESETS.longbow.mesh)).toBe('arrow')
-        expect(projectileVisualSignature(staffSpec, RANGED_WEAPON_PRESETS.staff.mesh)).toBe(`orb:${0x44aaff}`)
-
+    it('投掷物缓存按网格参数区分', () => {
         const axeMesh = RANGED_WEAPON_PRESETS.throwing_axe.mesh
         if (axeMesh.id !== 'throwing_axe') throw new Error('throwing_axe 预设应为投掷斧模型')
         /* 同 id、同参数 → 同签名（共享池） */

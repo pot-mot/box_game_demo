@@ -14,7 +14,6 @@ it('显示控制面板挂载时默认关闭全部调试视图', () => {
     const setDebugVisible = vi.fn()
     const panel = mountDebugPanel({setDebugVisible, setDebugFocusedOnly: vi.fn()})
     expect(panel.isConnected).toBe(true)
-    expect(panel.classList.contains('edit-debug-panel')).toBe(true)
     expect(panel.querySelectorAll('input:checked')).toHaveLength(0)
     expect(setDebugVisible.mock.calls).toEqual(CHARACTER_DEBUG_VIEWS.map(view => [view, false]))
 })

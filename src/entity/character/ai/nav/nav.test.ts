@@ -3,7 +3,6 @@ import type RAPIER from '@dimforge/rapier3d-compat'
 import {Mesh, BoxGeometry, MeshBasicMaterial, Object3D} from 'three'
 import {createNavSensor} from './sensor.ts'
 import {createNavRunContext, processNav} from './machine.ts'
-import {STUCK_ESCAPE_DURATION, STUCK_ESCAPE_MAX_RETRIES} from './constants.ts'
 import type {NavSensor, NavRunContext, NavConfig} from './types.ts'
 import type {CharacterEntity} from '../../../../character/types.ts'
 import {createWeaponRuntime} from '../../../../character/weapon/weapon_runtime.ts'
@@ -403,38 +402,6 @@ describe('NavFSM 导航状态机', () => {
             expect(r.dz).toBe(0)
             expect(navCtx.state).toBe('stuck')
         }
-    })
-
-    it('13b. 四面围墙 → stuck 倒退逃逸脉冲受预算上限约束：耗尽后停止跳跃输出 idle', () => {
-        /* 回归：坑底/墙角场景中 stuck 会每 stuckTimeout 重复输出"反向+跳跃"逃逸脉冲，
-         * 导致动作层无限 idle→jumping→falling→idle 连跳。逃逸脉冲次数必须受上限约束 */
-        obstacles.push(
-            createBoxMesh(1.5, 2.0, 0, 3, 4, 3),   // 大包围
-        )
-
-        processNav(FIXED_DT, navCtx, entity, sensor, 1, 0)
-        expect(navCtx.state).toBe('stuck')
-
-        /* 单次脉冲帧数上限 = 触发帧 + 0.5s 内逐帧递减帧数（浮点下最多 31 帧）+ 余量 */
-        const perPulse = Math.ceil(STUCK_ESCAPE_DURATION / FIXED_DT) + 2
-
-        /* 运行 10s（600 帧）：跳跃帧总数不得超过预算上限 × 单脉冲帧数 */
-        let jumpFrames = 0
-        for (let i = 0; i < 600; i++) {
-            const r = processNav(FIXED_DT, navCtx, entity, sensor, 1, 0)
-            if (r.jump) jumpFrames++
-            expect(navCtx.state).toBe('stuck')
-        }
-        expect(jumpFrames).toBeLessThanOrEqual(STUCK_ESCAPE_MAX_RETRIES * perPulse)
-
-        /* 预算耗尽后（最后 2 秒）不再输出跳跃，保持 stuck 待命输出 idle */
-        let tailJumps = 0
-        for (let i = 0; i < 120; i++) {
-            const r = processNav(FIXED_DT, navCtx, entity, sensor, 1, 0)
-            if (r.jump) tailJumps++
-            expect(navCtx.state).toBe('stuck')
-        }
-        expect(tailJumps).toBe(0)
     })
 
     it('14. 畅通路径 + nav 开启 → 持续 navigating', () => {

@@ -14,7 +14,7 @@
 - `pnpm preview` — 预览构建产物
 - `pnpm type-check` — `tsc --noEmit` 仅类型检查
 - `pnpm test` — `vitest run` 默认单元测试（`logic` Node 纯逻辑组 + `scene` happy-dom 场景组，不含压力与性能套件）
-- `pnpm test:stress` — 独立运行 `*.stress.test.ts` 长时间物理稳定性与多种子生成压力测试
+- `pnpm test:stress` — 独立运行 `*.stress.test.ts` 长时间模拟、大规模参数遍历与多种子生成压力测试
 - `pnpm test:perf` — 独立运行 `*.perf.test.ts` 与姿态处理性能测试
 - `pnpm verify` — 默认全量测试 + 构建 + 架构检查（共享底层与大范围收尾验收入口）
 - `pnpm benchmark:diorama` — 测量箱庭蓝图、体素、全量网格与编码压缩，见[基线](docs/design/diorama_performance_baseline.md)
@@ -31,11 +31,13 @@
 
 ### 测试取舍
 
-1. 自动化测试保护稳定的行为契约、算法和跨模块不变量。改动前先查已有覆盖，仅为未覆盖的长期行为或可复现且值得防止复发的缺陷补测试。已有用例足够时无需新增。
-2. **迭代过程中禁止新增低价值测试**：美术造型、具体姿势与运动轨迹、动作幅度和频率、UI 视觉效果通过展示模式、动作预览或实际游玩验收。除用户明确要求外，禁止为这些细节、内容数量、平衡参数或一次性调参结果编写固定断言；临时调试检查不纳入常规测试；长时间稳定性与多种子生成压力测试必须放入 `*.stress.test.ts`，性能预算必须放入 `*.perf.test.ts` 或基准脚本，禁止混入默认 `pnpm test`。
-3. 保留动画进度连续性、采样与插值、根关节隔离、命中事件、碰撞、装备挂载与资源释放等约束。用输入输出关系、配置推导或合成数据验证机制，避免复制当前资产和配置作为预期值。
-4. 共享机制在所属模块集中验证。多体形、武器和装备优先遍历注册数据验证通用契约。相同流程用参数化用例或共享场景，保留有独立行为差异的边界条件。性能预算使用专门的基准测试。
-5. 测试失败时先核对行为契约。契约仍有效则修复回归，契约已变更则改写或删除失效断言。禁止仅为通过验收更新预期值或放宽阈值。
+1. **每个新增测试都必须能够说明其保护的长期行为契约。** 若正常调整游戏设计、美术表现、内容配置或平衡参数就会导致测试失败，则原则上禁止编写该测试。
+2. **修复 Bug 不自动要求新增测试。** 先检查已有覆盖。已有测试足以覆盖，或问题本身属于视觉表现、参数调整时，可以不新增测试。仅为尚未覆盖的长期行为或值得防止复发的机制缺陷补测试。
+3. **迭代过程中禁止新增低价值测试。** 禁止固定断言具体姿势、运动轨迹、动作幅度与频率、造型、颜色、展示布局、UI 标签层级与样式类名、内容数量和一次性调参结果。视觉效果通过展示模式、动作预览或实际游玩验收。临时调试检查不纳入常规测试。
+4. **压力与性能测试独立。** 长时间模拟、大规模参数遍历及多种子压力测试放入 `*.stress.test.ts`，性能预算放入 `*.perf.test.ts` 或基准脚本，禁止混入默认测试。默认套件保留代表性场景和独立的边界条件。
+5. 保留动画进度连续性、采样与插值、根关节隔离、命中事件、碰撞、装备挂载与资源释放等约束。用输入输出关系、配置推导或合成数据验证机制，避免复制当前资产和配置作为预期值。
+6. 共享机制在所属模块集中验证。多体形、武器和装备优先遍历注册数据验证通用契约。相同流程用参数化用例或共享场景，保留有独立行为差异的边界条件。
+7. 测试失败时先核对行为契约。契约仍有效则修复回归，契约已变更则改写或删除失效断言。禁止仅为通过验收更新预期值或放宽阈值。
 
 ### 验证范围
 
@@ -43,7 +45,7 @@
 
 1. **日常开发迭代期** — 只跑 `pnpm type-check` 加与本次改动直接相关的用例（`pnpm vitest run src/xxx/yyy.test.ts`），不跑全量；纯动作、造型与 UI 视觉调整走展示模式 / 实际游玩人工验收，无需新增自动化测试。
 2. **默认全量与构建** — 改动落在共享底层（`physics/`、`render/`、`input/`、`save_load/`、`main.ts` 的单 RAF 链路）、跨分包重构、或删除/重命名被广泛引用的导出时运行 `pnpm test`；涉及构建配置、依赖或入口链路时追加 `pnpm build`（汇总验收用 `pnpm verify`）。
-3. **压力与性能独立执行** — `pnpm test:stress` 与 `pnpm test:perf` 仅在改动相应物理稳定性、程序化生成或性能路径时单独执行，不随日常改动反复运行。
+3. **压力与性能独立执行** — `pnpm test:stress` 与 `pnpm test:perf` 仅在改动对应的模拟、生成、批量校验或性能路径时单独执行，不随日常改动反复运行。
 4. **禁止重复验证** — 同一份改动已经通过对应验证后，不得为「再确认一次」重跑同一套全量测试；后续改动只做受影响的增量验证。
 
 ## 工程标准
@@ -53,7 +55,7 @@
 3. **兼容性** — 存档格式（`save_load/`）与本地存储（如键位绑定 `localStorage`）变更必须考虑旧数据：校验层需安全回退到默认值，不得抛错崩溃。**无法解析的单个实体元素按元素粒度跳过**（`parseSaveData` 返回 `skipped: {index, type, reason}[]`，仅结构性失败才抛错），并经 `ui/components/message_dialog.ts` 的 `showSkippedEntitiesNotice` 弹出对话框列出全部被跳过的 `index + type`；禁止因单元素非法而整档失败。见 [`src/save_load/save_load.md`](src/save_load/save_load.md)。
 4. **性能** — 帧内逻辑避免无谓分配（复用向量与临时对象），更新路径中禁止创建 DOM；纹理、材质、几何体按需单例复用。
 5. **玩家可读性** — 面向玩家的 UI 文案、代码注释与文档一律中文；标识符沿用既有英文命名习惯。**UI 文案禁止硬编码**：Vue 组件经 `src/i18n/vue.ts` 的 `useI18n()` 取用，非 Vue 逻辑经 `src/i18n/` 的 `translate`（详见 [`docs/i18n.md`](docs/i18n.md)）；数据名称经 `weaponDisplayName` / `armorPieceDisplayName` / `itemDisplayName` 等映射，序列化字段（如骨架关节名）不改数据、仅显示层翻译。
-6. **UI 风格统一** — 全部模式 / 面板 / HUD 遵循 [`docs/ui/ui_style_guide.md`](docs/ui/ui_style_guide.md)；样式按 `src/assets/theme.css`（`--dc-*` 令牌与工具类）、`src/assets/components.css`（通用 `.dc-*` 组件类）与各 `.vue` 的 `<style scoped>`（组件私有样式）三层组织（**禁止硬编码颜色/字体/圆角/间距**），功能滚动容器统一 `scrollbar-gutter:stable`（`.dc-scroll`），装饰用 SVG 图标（`src/ui/icons/Icon.vue`，**禁止 Unicode/emoji 图标**）；编码规则见 [`docs/ui/css_style_guide.md`](docs/ui/css_style_guide.md)。修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。详见 [`src/ui/ui.md`](src/ui/ui.md)。
+6. **UI 风格统一** — 全部模式 / 面板 / HUD 遵循 [`docs/ui/ui_style_guide.md`](docs/ui/ui_style_guide.md)；样式按 `src/assets/theme.css`（`--dc-*` 令牌与工具类）、`src/assets/components.css`（通用 `.dc-*` 组件类）与各 `.vue` 的 `<style scoped>`（组件私有样式）三层组织（**禁止硬编码颜色/字体/圆角/间距**），功能滚动容器统一 `scrollbar-gutter:stable`（`.dc-scroll`），装饰用 SVG 图标（`src/ui/icons/Icon.vue`，**禁止 Unicode/emoji 图标**）；编码规则见 [`docs/ui/css_style_guide.md`](docs/ui/css_style_guide.md)。修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（兼容已有交互与样式）。详见 [`src/ui/ui.md`](src/ui/ui.md)。
 
 ## 规范
 

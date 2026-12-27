@@ -465,6 +465,7 @@ describe('AI 顶层调度器', () => {
             if (block) blockFrames++
             /* 攻击意图成立且未举盾 = 底层的出手窗口（blocking 不会抢走该帧） */
             if (attack && !block) attackWindows++
+            if (blockFrames && attackWindows) break
         }
         expect(blockFrames).toBeGreaterThan(0)
         expect(attackWindows).toBeGreaterThan(0)

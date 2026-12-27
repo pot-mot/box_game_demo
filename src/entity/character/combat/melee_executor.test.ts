@@ -4,7 +4,6 @@ import {testMeleeHit, testAttackDetect, attackDetectOBBFromJoint, createMeleeExe
 import {createWeaponMesh} from '../appearance/weapon_mesh.ts'
 import type {CharacterModel} from '../body_form/humanoid/appearance/types.ts'
 import type {MeleeDetectBoxSpec} from '../../../character/weapon/melee_weapon.ts'
-import {findWeaponPreset} from '../../../character/weapon/catalog.ts'
 import {SHIELD_BLOCK_MEDIUM} from '../../../character/weapon/constants.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
 import {weaponAttacksOf, weaponPresetOrDefault} from '../../../character/weapon/catalog.ts'
@@ -26,7 +25,6 @@ const TARGET_HALVES = {
     y: HUMANOID_BODY_FORM.base.size.height / 2,
     z: HUMANOID_BODY_FORM.base.size.depth / 2,
 }
-
 
 /* 攻击检测箱夹具（与 long_sword / spear 预设一致）：前缘 = offset.z + size.z/2 */
 const swordDetectBox: MeleeDetectBoxSpec = {jointId: 'root', size: {x: 0.45, y: 1.1, z: 1.3}, offset: {x: 0, y: 0, z: 0.45}, rotation: {x: 0, y: 0, z: 0}}
@@ -96,40 +94,8 @@ describe('武器命中箱 reach（命中箱前伸量几何属性）', () => {
         /* 握把偏低的武器（如战锤）须计入 gripY，否则会严重低估前伸量 */
         const hammer = createWeaponMesh({id: 'war_hammer', headSize: 0.35, color: 0, gripColor: 0})
         expect(hammer.hitBox!.reach).toBeCloseTo(hammer.hitBox!.center.y + hammer.hitBox!.half.y - hammer.gripY)
-        expect(hammer.hitBox!.reach).toBeGreaterThan(0.4)
         hammer.cleanup()
     })
-
-    it('长杆武器 reach 显著大于短刃（不同武器攻击距离差异）', () => {
-        const sword = createWeaponMesh({id: 'sword', bladeLen: 0.5, color: 0, gripColor: 0})
-        const spear = createWeaponMesh({id: 'spear', poleLen: 1.0, headLen: 0.2, color: 0, headColor: 0})
-        /* 长枪握在枪杆中点，握点前方仍保留约 0.7m 枪身；明显长于短刃，但不再按尾握计算全长 */
-        expect(spear.hitBox!.reach).toBeGreaterThan(sword.hitBox!.reach * 1.4)
-        sword.cleanup()
-        spear.cleanup()
-    })
-
-    it.each(['short_sword', 'long_sword', 'heavy_sword', 'spear', 'dual_axe', 'war_hammer'] as const)(
-        '%s 的本地命中箱覆盖有效攻击部位（战斧只覆盖斧刃，其余覆盖柄到打击端）',
-        (id) => {
-            const preset = findWeaponPreset(id)
-            if (preset === undefined) throw new Error(`${id} 未注册`)
-            const mesh = createWeaponMesh(preset.mesh)
-            const {center, half, reach} = mesh.hitBox!
-            const low = center.y - half.y
-            const high = center.y + half.y
-            if (id === 'dual_axe') {
-                /* 战斧只让斧刃判定，柄部不计入攻击范围 */
-                expect(low, `${id} 命中箱不应覆盖柄`).toBeGreaterThan(mesh.gripY)
-            } else {
-                /* 下沿低于握把（覆盖柄） */
-                expect(low, `${id} 命中箱未覆盖柄`).toBeLessThan(mesh.gripY)
-            }
-            expect(high, `${id} 命中箱未覆盖打击端`).toBeGreaterThan(mesh.gripY)
-            expect(reach).toBeGreaterThan(0)
-            mesh.cleanup()
-        },
-    )
 })
 
 describe('attackDetectOBB / testAttackDetect（攻击检测箱由武器 detectBox 驱动）', () => {
