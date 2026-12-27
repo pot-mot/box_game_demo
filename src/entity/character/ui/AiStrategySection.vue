@@ -24,6 +24,8 @@ export interface AiFormModel {
     chaseRadius: string
     aiBlockDuration: string
     aiBlockCooldown: string
+    aiMeleePause: string
+    aiResumePercent: string
     navEnabled: boolean
     aiDisabled: boolean
     buildInterval: string
@@ -149,6 +151,11 @@ const boxSummary = (bt: BoxTypeEditRow): string => {
         <div class="dc-row">
             <NumberField v-model="props.model.aiBlockDuration" label-key="character.ai_block_duration_label" min="0.1" step="0.1" />
             <NumberField v-model="props.model.aiBlockCooldown" label-key="character.ai_block_cooldown_label" min="0.1" step="0.1" />
+        </div>
+
+        <div class="dc-row">
+            <NumberField v-model="props.model.aiMeleePause" label-key="character.ai_melee_pause" min="0" step="0.1" />
+            <NumberField v-model="props.model.aiResumePercent" label-key="character.ai_resume_percent" min="0" max="100" step="1" />
         </div>
 
         <div class="dc-row ai-section__toggle-row">

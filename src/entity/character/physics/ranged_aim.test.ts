@@ -3,6 +3,7 @@ import {Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld, type SharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
+import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
 import {FIXED_TIME_STEP} from '../../../physics/constants.ts'
 import {findWeaponPreset} from '../../../character/weapon/catalog.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
@@ -153,6 +154,24 @@ describe('远程瞄准与弹道朝向', () => {
         const player = system.getAll().find(c => c.state.identity.id === id)!
         expect(player.state.combat.attackActive).toBe(false)
         expect(player.stateMachine.currentState).not.toBe('attacking')
+    })
+
+    it('弩手朝向与目标方位相差整圈时，近距离后撤仍可对准并发射', () => {
+        const ai = system.add({
+            ...rangedSaveConfig('crossbow'), isPlayer: false, faction: 1, combatStrategy: 'tactical',
+        }, 0, 0, 0)
+        const player = system.add(rangedSaveConfig('long_sword'), -2, 0, 0)
+        system.markPlayer(player.id)
+        system.setFacing(ai.id, 270)
+        system.setAIEnabled(true)
+        system.activateAI()
+        const step = createFixedStepStepper(shared, [system])
+        let bullet: RAPIER.RigidBody | undefined
+        for (let i = 0; i < 180 && bullet === undefined; i++) {
+            step(FIXED_TIME_STEP, i * FIXED_TIME_STEP)
+            bullet = findBulletBody(shared)
+        }
+        expect(bullet?.linvel().x).toBeLessThan(0)
     })
 
     it('AI 弹道按目标横向移动给出提前量：弹道角明显大于直指目标当前位置', () => {

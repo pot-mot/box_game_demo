@@ -479,7 +479,7 @@ describe('validateSaveData', () => {
         })
 
         for (const strategy of ['resident', 'fighter', 'hunter', 'roamer'] as const) {
-            const valid = validateSaveData(characterConfig({originStrategy: strategy, originInterval: 12, chaseLeashRadius: 30, aiBlockDuration: 0.6, aiBlockCooldown: 2, aiEnabled: false}))
+            const valid = validateSaveData(characterConfig({originStrategy: strategy, originInterval: 12, chaseLeashRadius: 30, aiBlockDuration: 0.6, aiBlockCooldown: 2, aiMeleePause: 0, aiResumeRatio: 0.8, aiEnabled: false}))
             const e = valid.entities[0]
             if (e.type === 'character') {
                 expect(e.config.originStrategy).toBe(strategy)
@@ -487,12 +487,14 @@ describe('validateSaveData', () => {
                 expect(e.config.chaseLeashRadius).toBe(30)
                 expect(e.config.aiBlockDuration).toBe(0.6)
                 expect(e.config.aiBlockCooldown).toBe(2)
+                expect(e.config.aiMeleePause).toBe(0)
+                expect(e.config.aiResumeRatio).toBe(0.8)
                 expect(e.config.aiEnabled).toBe(false)
             }
         }
 
         /* 非法值（未知策略 / 非正数 / 冷却为 0 或负）：单项回退 undefined，不抛错 */
-        const invalid = validateSaveData(characterConfig({originStrategy: 'nope', originInterval: 0, chaseLeashRadius: -5, aiBlockDuration: 0, aiBlockCooldown: 0}))
+        const invalid = validateSaveData(characterConfig({originStrategy: 'nope', originInterval: 0, chaseLeashRadius: -5, aiBlockDuration: 0, aiBlockCooldown: 0, aiMeleePause: -1, aiResumeRatio: 2}))
         const e1 = invalid.entities[0]
         if (e1.type === 'character') {
             expect(e1.config.originStrategy).toBeUndefined()
@@ -500,6 +502,8 @@ describe('validateSaveData', () => {
             expect(e1.config.chaseLeashRadius).toBeUndefined()
             expect(e1.config.aiBlockDuration).toBeUndefined()
             expect(e1.config.aiBlockCooldown).toBeUndefined()
+            expect(e1.config.aiMeleePause).toBeUndefined()
+            expect(e1.config.aiResumeRatio).toBeUndefined()
         }
 
         /* 旧档缺字段：全部 undefined（运行时回退默认） */

@@ -79,7 +79,7 @@ export const PLAYER_CAMERA_RETURN_MAX_TIME = 1.5
 export const FRAMING = {
     /** 身体中心相对画面中心的偏移，向右、向下为正。 */
     offsetX: -0.1, offsetY: 0.2, projectionEpsilon: 1e-6,
-    exploration: 0.3, combat: 0.4, min: 0.2, max: 0.5,
+    exploration: 0.2, combat: 0.3, min: 0.1, max: 0.5,
     transition: 2,
     followRate: 22, verticalRate: 9, jumpBand: 0.72, snapHeights: 3,
     manualGrace: 0.2, assistSpeed: Math.PI / 3, assistCos: 0.5,

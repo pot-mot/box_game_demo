@@ -121,6 +121,12 @@ export interface CharacterAiState {
     chaseLeashRadius: number
     aiBlockDuration: number
     aiBlockCooldown: number
+    aiMeleePause: number
+    aiResumeRatio: number
+    /** 以下近战决策状态不入档。 */
+    meleePauseRemaining: number
+    meleeFollowUpSent: boolean
+    meleeExhausted: boolean
     lastSeenTarget: {x: number; y: number; z: number}
     lostSightTimer: number
 }

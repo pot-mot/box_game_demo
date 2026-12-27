@@ -1,3 +1,5 @@
+import {inRecoveryWindow} from '../../../character/combat/attack_runtime.ts'
+import {canAffordStaminaEntry} from '../../../character/stamina/runtime.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import type {CombatSubStrategy} from '../../../character/ai_strategy/combat.ts'
 import {DEFAULT_COMBAT_CONFIGS} from '../../../character/ai_strategy/combat.ts'
@@ -310,6 +312,19 @@ export const updateAI = (
 
     /* 每帧重置「站定瞄准」标记：战斗状态在瞄准/开火时重新置位，其余时刻朝向跟随移动方向 */
     ctx.combatAimActive = false
+    /* 近战节奏跟随实际动作，切换目标或追击状态不会重置停顿。 */
+    const {ai, combat, stamina} = character.state
+    const melee = combat.weapon.type === 'melee'
+    if (melee && combat.attackActive) {
+        ai.meleePauseRemaining = ai.aiMeleePause
+    } else {
+        ai.meleePauseRemaining = Math.max(0, ai.meleePauseRemaining - dt)
+        ai.meleeFollowUpSent = false
+    }
+    if (!melee || stamina.entryCost.attack === 0) ai.meleeExhausted = false
+    else if (stamina.current <= 0) ai.meleeExhausted = true
+    else if (stamina.current >= stamina.max * ai.aiResumeRatio) ai.meleeExhausted = false
+
     /* 远程开火节流计时递减（与武器冷却共同节流） */
     ctx.combatShotTimer = Math.max(0, ctx.combatShotTimer - dt)
 
@@ -495,7 +510,16 @@ export const updateAI = (
 
     /* 统一转发本帧输入：战斗态叠加反应式格挡（目标在威胁范围内起手/开火且朝向我方 → 举盾） */
     if (pendingValid) {
-        const block = ctx.activeFsm === 'combat' && shouldReactiveBlock(ctx, character, allCharacters)
+        if (melee && pendingAttack) {
+            /* 每轮只在后摇窗口请求一次续招，避免循环连段无限预输入。 */
+            pendingAttack = !ai.meleeExhausted && canAffordStaminaEntry(stamina, 'attack')
+                && (combat.attackActive
+                    ? !ai.meleeFollowUpSent && inRecoveryWindow(combat)
+                    : ai.meleePauseRemaining <= 0)
+            if (pendingAttack && combat.attackActive) ai.meleeFollowUpSent = true
+        }
+        if (ai.meleeExhausted) pendingSprint = false
+        const block = !ai.meleeExhausted && ctx.activeFsm === 'combat' && shouldReactiveBlock(ctx, character, allCharacters)
         setInput(pendingDX, pendingDZ, pendingAttack, pendingAttackDX, pendingAttackDZ, block, pendingSprint)
     }
 

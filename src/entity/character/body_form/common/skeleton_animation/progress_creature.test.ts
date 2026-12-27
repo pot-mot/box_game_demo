@@ -75,6 +75,22 @@ describe('resolveCreatureFrame', () => {
         expect(fast.progress).toBeGreaterThan(slow.progress)
     })
 
+    it('身体朝向累积整圈后，头颈瞄准与等价朝向一致', () => {
+        const sample = (facingYaw: number) => {
+            const frame = resolveCreatureFrame('walking', ctx({facingYaw}), CONFIG)
+            return evaluateProgressComposition(frame.graph, frame.progress, {
+                restPose: frame.restPose, params: frame.params,
+            })
+        }
+        const reference = sample(-Math.PI / 2)
+        const rotated = sample(3 * Math.PI / 2)
+        for (const joint of ['neck', 'head']) {
+            expect(reference[joint]).toBeDefined()
+            expect(rotated[joint]).toBeDefined()
+            expect(rotationOf(rotated[joint])[1]).toBeCloseTo(rotationOf(reference[joint])[1])
+        }
+    })
+
     it('组合求值与直接采样 base clip 一致', () => {
         const frame = resolveCreatureFrame('walking', ctx({stateTime: 0.2, horizontalSpeed: WALK_BASE_SPEED}), CONFIG)
         const graphPose = evaluateProgressComposition(frame.graph, frame.progress, {

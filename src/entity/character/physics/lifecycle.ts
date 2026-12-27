@@ -1,3 +1,4 @@
+import {DEFAULT_AI_MELEE_PAUSE, DEFAULT_AI_RESUME_RATIO} from '../../../character/ai_strategy/constants.ts'
 import {loadOf} from '../../../character/equipment/load.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createColliderForBody, setBodyMass} from '../../../physics/rapier_utils.ts'
@@ -44,7 +45,7 @@ import type {createCombatStep} from './combat_step.ts'
 type SpawnOptions = Readonly<Pick<CharacterSaveConfig,
     | 'tendency' | 'faction' | 'isPlayer' | 'equipment' | 'peaceStrategy' | 'combatStrategy'
     | 'navEnabled' | 'aiEnabled' | 'originStrategy' | 'originInterval' | 'chaseLeashRadius'
-    | 'aiBlockDuration' | 'aiBlockCooldown'
+    | 'aiBlockDuration' | 'aiBlockCooldown' | 'aiMeleePause' | 'aiResumeRatio'
 > & {maxHealth?: number; health?: number; loadCapacity?: number}>
 
 /** 角色创建、读档、场景挂载及逆向释放。 */
@@ -219,6 +220,11 @@ export const createCharacterLifecycle = (
                 chaseLeashRadius,
                 aiBlockDuration,
                 aiBlockCooldown,
+                aiMeleePause: options.aiMeleePause ?? DEFAULT_AI_MELEE_PAUSE,
+                aiResumeRatio: options.aiResumeRatio ?? DEFAULT_AI_RESUME_RATIO,
+                meleePauseRemaining: 0,
+                meleeFollowUpSent: false,
+                meleeExhausted: false,
                 lastSeenTarget: {x, y, z},
                 lostSightTimer: 0,
             },

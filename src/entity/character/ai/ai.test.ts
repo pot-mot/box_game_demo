@@ -506,6 +506,36 @@ describe('AI 攻击检测箱（attackDetectChecker）', () => {
         expect(captured).toEqual({dx: 0, dz: 0, attack: false})
     })
 
+    it('近战从实际收招开始停顿，耗尽后等到角色配置的恢复比例才再出招', () => {
+        const char = makeChar(1, 0, 0, 0, 'melee')
+        const enemy = makeChar(2, 0, 1, 1, 'melee')
+        const ctx = makeCtx('tactical', 2)
+        ctx.combatState = 'attack'
+        ctx.attackDetectChecker = () => true
+        const {ai, stamina, combat} = char.state
+        ai.aiMeleePause = 0.25
+        ai.aiResumeRatio = 0.65
+        const attackIntent = (dt: number): boolean | undefined => {
+            let result: boolean | undefined
+            updateAI(dt, ctx, char, [char, enemy], (_x, _z, attack) => { result = attack })
+            return result
+        }
+        expect(attackIntent(0.01)).toBe(true)
+        combat.attackActive = true
+        attackIntent(0.5)
+        combat.attackActive = false
+        expect(attackIntent(0.125)).toBe(false)
+        expect(attackIntent(0.125)).toBe(true)
+        stamina.current = 1
+        expect(attackIntent(0.01)).toBe(true)
+        stamina.current = 0
+        expect(attackIntent(0.01)).toBe(false)
+        stamina.current = stamina.max * 0.5
+        expect(attackIntent(0.01)).toBe(false)
+        stamina.current = stamina.max * ai.aiResumeRatio
+        expect(attackIntent(0.01)).toBe(true)
+    })
+
     it('attack update：近战原地出招，只把目标方向作为攻击意图', () => {
         const char = makeChar(1, 0, 0, 0, 'melee', {attackActive: true})
         const ctx = makeCtx('tactical', 2)

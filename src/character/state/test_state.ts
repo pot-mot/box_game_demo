@@ -1,3 +1,4 @@
+import {DEFAULT_AI_MELEE_PAUSE, DEFAULT_AI_RESUME_RATIO} from '../ai_strategy/constants.ts'
 import {createBodyEnvironment} from '../../physics/environment.ts'
 import type {CombatComponent} from '../combat/types.ts'
 import type {CharacterConfig, CharacterState} from './types.ts'
@@ -42,6 +43,11 @@ export const createTestCharacterState = (options: TestCharacterStateOptions): Ch
         chaseLeashRadius: 20,
         aiBlockDuration: 0.4,
         aiBlockCooldown: 1.2,
+        aiMeleePause: DEFAULT_AI_MELEE_PAUSE,
+        aiResumeRatio: DEFAULT_AI_RESUME_RATIO,
+        meleePauseRemaining: 0,
+        meleeFollowUpSent: false,
+        meleeExhausted: false,
         lastSeenTarget: {x: 0, y: 0, z: 0},
         lostSightTimer: 0,
     },

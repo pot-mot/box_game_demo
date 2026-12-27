@@ -230,6 +230,9 @@ export interface CharacterSaveConfig {
     aiBlockDuration?: number
     /** AI 反应式举盾冷却（秒）：缺省 = 1.2；旧存档无此字段时安全回退 */
     aiBlockCooldown?: number
+    /** 近战 AI 收招后停顿秒数与耗尽后恢复比例（0～1）。 */
+    aiMeleePause?: number
+    aiResumeRatio?: number
     /** 是否允许飞行：缺省 false；旧存档无此字段时安全回退 */
     flightEnabled?: boolean
     /** 体力基础配置（上限 / 消耗 / 恢复；旧存档缺失回退默认） */

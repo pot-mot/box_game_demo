@@ -109,6 +109,7 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     setAIBlockDuration: (id: number, seconds: number) => void
     /** 设置单个角色的 AI 反应式举盾冷却（秒） */
     setAIBlockCooldown: (id: number, seconds: number) => void
+    setAIMeleePacing: (id: number, seconds: number, resumeRatio: number) => void
     /** 读取角色行为原点世界坐标（AI 未激活时返回 undefined；返回副本避免外部改写运行时状态） */
     getOrigin: (id: number) => {x: number; y: number; z: number} | undefined
     /** 设置角色当前韧性（自动夹取到 0..poiseMax，用于面板调节） */
@@ -351,6 +352,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         setChaseLeashRadius: ai.setChaseLeashRadius,
         setAIBlockDuration: ai.setAIBlockDuration,
         setAIBlockCooldown: ai.setAIBlockCooldown,
+        setAIMeleePacing: ai.setAIMeleePacing,
         getOrigin: ai.getOrigin,
         setPoise: config.setPoise,
         setStamina: config.setStamina,

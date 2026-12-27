@@ -310,6 +310,8 @@ const CharacterConfigInner = z.object({
     aiBlockDuration: z.number().positive().optional().catch(undefined),
     /* 冷却必须为正：0 会让举盾窗口在同一帧内无限续期，退化为持续举盾（即本属性要解决的「持盾不攻击」） */
     aiBlockCooldown: z.number().positive().optional().catch(undefined),
+    aiMeleePause: z.number().nonnegative().optional().catch(undefined),
+    aiResumeRatio: z.number().min(0).max(1).optional().catch(undefined),
     /* 飞行开关 / 体力配置 / 击败掉落：非法值安全回退 undefined（运行时用默认），不抛错 */
     flightEnabled: z.boolean().optional().catch(undefined),
     stamina: StaminaConfigSchema,

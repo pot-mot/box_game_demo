@@ -14,7 +14,7 @@
   - `support`：支撑意图、锁定、锚点与坡度平滑量（运行期，不入档；展示预览覆盖仅限当前实例）
   - `stateMachine`：状态机（仅存数据，不含逻辑对象），水中加速由当前动作状态判定。`swimKickSpeed` 记录单次蹬水的剩余上升速度，允许跨越水面切换至下落时延续
   - `physics`：物理步
-  - `ai`：AI / 面板（含运行期不入档的 `lastSeenTarget` / `lostSightTimer`）
+  - `ai`：AI / 面板（近战停顿秒数与恢复比例入档，剩余停顿、续招标记、耗尽状态及失视记忆不入档）
   - `timers`：拥有该计时器的状态 / 战斗
   - `interaction`：交互系统（含运行期不入档的 `ladder`）
   - `environment`：区域 / 环境系统

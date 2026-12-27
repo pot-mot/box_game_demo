@@ -1,3 +1,4 @@
+import {yawDelta} from '../../../../../character/yaw.ts'
 import {Euler} from 'three'
 import type {AnimationContext} from '../../../appearance/types.ts'
 import {isAttackState, type BaseClipState, type CharacterStateName} from '../../../../../character/state_machine/types.ts'
@@ -247,8 +248,7 @@ const TURN_AIM_LEAF: ProgressAnimationLeaf = {
         const turn = Math.max(-8, Math.min(8, numberParam(params, 'turnRate', 0)))
         const facing = numberParam(params, 'facingYaw', 0)
         const aim = vectorParam(params, 'aimDirection', [0, 0, 1])
-        let delta = Math.atan2(aim[0], aim[2]) - facing
-        delta = ((delta + Math.PI) % (Math.PI * 2)) - Math.PI
+        const delta = yawDelta(Math.atan2(aim[0], aim[2]), facing)
         const spine = restRotation('spine')
         const head = restRotation('headNeck')
         return {

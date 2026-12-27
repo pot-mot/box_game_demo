@@ -208,6 +208,13 @@ export const createAIBridge = (
         entity.state.ai.aiBlockCooldown = seconds
     }
 
+    const setAIMeleePacing = (id: number, seconds: number, resumeRatio: number): void => {
+        const ai = charById.get(id)?.state.ai
+        if (!ai) return
+        if (Number.isFinite(seconds) && seconds >= 0) ai.aiMeleePause = seconds
+        if (Number.isFinite(resumeRatio) && resumeRatio >= 0 && resumeRatio <= 1) ai.aiResumeRatio = resumeRatio
+    }
+
     /** 读取角色行为原点（返回副本）：面板据此展示当前原点坐标，AI 未激活时为 undefined */
     const getOrigin = (id: number): {x: number; y: number; z: number} | undefined => {
         const ctx = aiMap.get(id)
@@ -302,6 +309,6 @@ export const createAIBridge = (
     return {
         setAIEnabled, activateAI, setupAI, setNavEnabled, setCharacterAIEnabled, setPeaceStrategy, setPeaceConfig,
         setCombatStrategy, setOriginStrategy, setOriginInterval, setChaseLeashRadius, setAIBlockDuration,
-        setAIBlockCooldown, getOrigin, registerBoxSpawner, applyInput, getLineOfSight,
+        setAIBlockCooldown, setAIMeleePacing, getOrigin, registerBoxSpawner, applyInput, getLineOfSight,
     }
 }

@@ -1,3 +1,4 @@
+import {yawDelta} from '../../../../character/yaw.ts'
 import {inTargetVolume} from '../../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../../character/types.ts'
 import type {AIContext, AISetInput} from '../types.ts'
@@ -38,8 +39,7 @@ export const facingAngleTo = (
     const dx = tp.x - pos.x
     const dz = tp.z - pos.z
     if (Math.hypot(dx, dz) < 0.001) return 0
-    let diff = Math.atan2(dx, dz) - facing
-    diff = ((diff + Math.PI) % (2 * Math.PI)) - Math.PI
+    const diff = yawDelta(Math.atan2(dx, dz), facing)
     return Math.abs(diff)
 }
 

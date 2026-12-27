@@ -4,6 +4,8 @@
 
 ## 约定
 
+- `progress_graph.ts` 中脊柱和头颈的瞄准叠加使用最短相对转角，身体连续转过整圈不改变瞄准姿态。
+
 - 人形武器与防具逐件指定重量。布甲、皮甲、鳞甲、铁板甲全套分别重 4、10、18、26。
 
 - **入口与工厂**：`body_form.ts` 装配 `BodyForm`；`createCharacterModel(config, faction, plan)` 显式接收 `BodyForm`，`createHumanoidModel(config, faction)` 为人形便捷入口。

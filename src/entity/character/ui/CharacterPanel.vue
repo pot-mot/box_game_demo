@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {DEFAULT_AI_MELEE_PAUSE, DEFAULT_AI_RESUME_RATIO} from '../../../character/ai_strategy/constants.ts'
 import {computed, onMounted, ref, watch, type Ref} from 'vue'
 import type {CharacterEntitySystem} from '../physics/world.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
@@ -173,6 +174,8 @@ const aiModel = ref<AiFormModel>({
     chaseRadius: '20',
     aiBlockDuration: '0.4',
     aiBlockCooldown: '1.2',
+    aiMeleePause: String(DEFAULT_AI_MELEE_PAUSE),
+    aiResumePercent: String(DEFAULT_AI_RESUME_RATIO * 100),
     navEnabled: true,
     aiDisabled: false,
     buildInterval: '3',
@@ -534,6 +537,8 @@ const refreshFullConfig = (): void => {
     aiModel.value.chaseRadius = formatNumber(sel.state.ai.chaseLeashRadius)
     aiModel.value.aiBlockDuration = formatNumber(sel.state.ai.aiBlockDuration)
     aiModel.value.aiBlockCooldown = formatNumber(sel.state.ai.aiBlockCooldown)
+    aiModel.value.aiMeleePause = formatNumber(sel.state.ai.aiMeleePause)
+    aiModel.value.aiResumePercent = formatNumber(sel.state.ai.aiResumeRatio * 100)
 
     refreshOriginAndSegment(sel)
 }
@@ -586,6 +591,7 @@ const handleApply = (): void => {
     if (!isNaN(blockDurVal) && blockDurVal > 0) props.ctx.setAIBlockDuration?.(id, blockDurVal)
     const blockCdVal = parseFloat(aiModel.value.aiBlockCooldown)
     if (!isNaN(blockCdVal) && blockCdVal > 0) props.ctx.setAIBlockCooldown?.(id, blockCdVal)
+    props.ctx.setAIMeleePacing?.(id, parseFloat(aiModel.value.aiMeleePause), parseFloat(aiModel.value.aiResumePercent) / 100)
 
     if (aiModel.value.peaceStrategy === 'build') {
         const boxTypes: BoxSpawnEntry[] = []

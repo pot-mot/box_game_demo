@@ -1,20 +1,21 @@
 import {describe, expect, it} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
+import {FRAMING} from './constants.ts'
 import {createFraming, framingDistance} from './framing.ts'
 
 describe('第三人称构图', () => {
     const camera = new PerspectiveCamera(60, 1)
     const center = new Vector3()
 
-    it('默认俯角下头脚透视投影覆盖画高的 30%', () => {
+    it('默认俯角下头脚透视投影符合探索占比', () => {
         const pitch = Math.PI / 6
-        const distance = framingDistance(2, 60, 0.3, pitch)
+        const distance = framingDistance(2, 60, FRAMING.exploration, pitch)
         camera.position.set(0, distance * Math.sin(pitch), distance * Math.cos(pitch))
         camera.lookAt(center)
         camera.updateMatrixWorld()
         const top = new Vector3(0, 1, 0).project(camera)
         const bottom = new Vector3(0, -1, 0).project(camera)
-        expect((top.y - bottom.y) / 2).toBeCloseTo(0.3)
+        expect((top.y - bottom.y) / 2).toBeCloseTo(FRAMING.exploration)
     })
 
     it('死区边缘不转，越界有限拉远，极端距离才转动', () => {
@@ -68,16 +69,16 @@ describe('第三人称构图', () => {
         expect(framing.steer(-1, 1, yaw, 5)).toBeUndefined()
     })
 
-    it('战斗构图两秒过渡，滚轮优先，离战后恢复探索占比', () => {
+    it('战斗构图平滑过渡，滚轮优先，离战后恢复探索占比', () => {
         const framing = createFraming()
-        expect(framingDistance(2, 90, framing.advance(0, false))).toBeCloseTo(1 / 0.3)
-        expect(framing.advance(1, true)).toBeCloseTo(0.35)
-        expect(framing.advance(1, true)).toBeCloseTo(0.4)
+        expect(framingDistance(2, 90, framing.advance(0, false))).toBeCloseTo(1 / FRAMING.exploration)
+        expect(framing.advance(FRAMING.transition / 2, true)).toBeCloseTo((FRAMING.exploration + FRAMING.combat) / 2)
+        expect(framing.advance(FRAMING.transition / 2, true)).toBeCloseTo(FRAMING.combat)
         framing.zoom(0.01)
-        expect(framing.advance(5, true)).toBe(0.5)
-        expect(framing.advance(2, false)).toBeCloseTo(0.3)
+        expect(framing.advance(5, true)).toBe(FRAMING.max)
+        expect(framing.advance(FRAMING.transition, false)).toBeCloseTo(FRAMING.exploration)
         framing.zoom(100)
-        expect(framing.advance(0, false)).toBe(0.2)
+        expect(framing.advance(0, false)).toBe(FRAMING.min)
     })
 
     it('普通跳跃保持高度，长距离坠落与传送会追随', () => {

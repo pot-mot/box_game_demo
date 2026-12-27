@@ -1,3 +1,4 @@
+import {yawDelta} from '../../yaw.ts'
 import type {StateHandler} from '../types.ts'
 import {GET_UP_TURN_SPEED, KNOCKDOWN_FALL_RATIO} from '../../combat/constants.ts'
 
@@ -38,8 +39,7 @@ export const knockdownHandler: StateHandler = {
         entity.state.timers.knockdownFallAngle = 0
         /* 起身前翻身：躺姿从当前面朝水平转到倒向（正面朝下）所需角度；180° = GET_UP_TURN_180_DURATION */
         const targetYaw = Math.atan2(entity.state.timers.knockdownFallDirX, entity.state.timers.knockdownFallDirZ)
-        let turnDiff = targetYaw - yaw
-        turnDiff = ((turnDiff + Math.PI) % (2 * Math.PI)) - Math.PI
+        const turnDiff = yawDelta(targetYaw, yaw)
         c.getUpTurnDuration = Math.abs(turnDiff) / GET_UP_TURN_SPEED
         /* 完全免疫覆盖倒地 + 翻身 + 起身全程，避免起身动画期间被再次击倒 / 打断 */
         c.hitImmunityTimer = c.knockdownDuration + c.getUpTurnDuration + c.getUpDuration

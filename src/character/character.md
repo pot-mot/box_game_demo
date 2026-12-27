@@ -4,12 +4,14 @@
 
 ## 约定
 
+- `yawDelta(target, current)` 统一计算最短有符号转角，允许任一方向跨过 ±π 或累积多圈。
+
 - `equipment/load.ts` 统一按装备目录和实际槽位计算负重。基础速度与跳高不回写，`jumpHeightOf` 提供负重修正后的跳高。
 
 - **基础领域文件**：阵营见 `faction.ts`（涂色唯一入口在 `entity/character/appearance/constants.ts` 的 `factionColorOf`）；原型见 `archetypes.ts`；锁定点见 `lock_point.ts`；惯用手见 `handedness.ts`（`HANDEDNESS`、`mainHandSide` / `offHandSide`，右撇子 canonical 约定见根 `AGENTS.md`）。
 - **韧性 / 倒地配置**：`CharacterConfig`（见 `state/types.ts`）提供 5 个可选字段（`poiseMax`、`poiseRegenDelay`、`poiseRegenPerSec`、`knockdownDuration`、`getUpDuration`），缺省回退 `combat/constants.ts`，经 `spawnEntity` 汇总进 `CombatComponent`。倒地方向与缓动角度存 `state.timers.knockdownFallDirX/Z` 与 `knockdownFallAngle`，由 `world.ts` 合成根旋转。
 - **体力与飞行**：体力基础配置在 `CharacterConfig.stamina`（可选，回退 `stamina/constants.ts`），运行时值在 `state.stamina`。`CharacterConfig.flightEnabled`（默认 `false`）控制双击跳跃键能否飞行，任意体形均可开启，存档持久化。
-- **行为原点策略 / 追击半径**：定义见 `ai_strategy/types.ts`（`ORIGIN_SUB_STRATEGIES`）与 `ai_strategy/origin.ts`（`DEFAULT_ORIGIN_CONFIGS`）。运行时字段在 `state.ai`（`originStrategy`、`originInterval`、`chaseLeashRadius`、`aiBlockDuration`、`aiBlockCooldown`）。
+- **行为原点策略 / 追击半径**：定义见 `ai_strategy/types.ts`（`ORIGIN_SUB_STRATEGIES`）与 `ai_strategy/origin.ts`（`DEFAULT_ORIGIN_CONFIGS`）。运行时字段在 `state.ai`（`originStrategy`、`originInterval`、`chaseLeashRadius`、`aiBlockDuration`、`aiBlockCooldown`、`aiMeleePause`、`aiResumeRatio`）。
 
 ## 陷阱
 

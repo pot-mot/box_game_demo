@@ -46,6 +46,8 @@ describe('角色行为原点策略存档', () => {
             chaseLeashRadius: 30,
             aiBlockDuration: 0.7,
             aiBlockCooldown: 2.5,
+            aiMeleePause: 0,
+            aiResumeRatio: 0.45,
         }, 0, 0, 0)
         const e = system.getAll().find(c => c.state.identity.id === custom.id)!
         expect(e.state.ai.originStrategy).toBe('roamer')
@@ -53,6 +55,8 @@ describe('角色行为原点策略存档', () => {
         expect(e.state.ai.chaseLeashRadius).toBe(30)
         expect(e.state.ai.aiBlockDuration).toBe(0.7)
         expect(e.state.ai.aiBlockCooldown).toBe(2.5)
+        expect(e.state.ai.aiMeleePause).toBe(0)
+        expect(e.state.ai.aiResumeRatio).toBe(0.45)
 
         const legacy = system.add(meleeSaveConfig(), 1, 0, 0)
         const l = system.getAll().find(c => c.state.identity.id === legacy.id)!
@@ -79,7 +83,7 @@ describe('角色行为原点策略存档', () => {
     })
 
     it('序列化写出原点策略 / 间隔 / 追击半径 / AI 举盾参数（往返保留）', () => {
-        system.add({
+        const {id} = system.add({
             ...meleeSaveConfig(),
             originStrategy: 'fighter',
             originInterval: 7,
@@ -87,6 +91,7 @@ describe('角色行为原点策略存档', () => {
             aiBlockDuration: 0.6,
             aiBlockCooldown: 1.8,
         }, 0, 0, 0)
+        system.setAIMeleePacing(id, 1.4, 0.65)
         const systems = new Map<string, EntityInfoSource>([['character', system]])
         const state = collectWorldState(systems, [], 'edit')
         const saved = state.entities.find(e => e.type === 'character')
@@ -97,6 +102,8 @@ describe('角色行为原点策略存档', () => {
             expect(saved.config.chaseLeashRadius).toBe(25)
             expect(saved.config.aiBlockDuration).toBe(0.6)
             expect(saved.config.aiBlockCooldown).toBe(1.8)
+            expect(saved.config.aiMeleePause).toBe(1.4)
+            expect(saved.config.aiResumeRatio).toBe(0.65)
         }
     })
 })

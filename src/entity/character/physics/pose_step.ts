@@ -1,3 +1,4 @@
+import {yawDelta} from '../../../character/yaw.ts'
 import {Quaternion, Vector3} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import {jumpHeightOf, type CharacterEntity} from '../../../character/types.ts'
@@ -206,8 +207,7 @@ export const createPoseStep = (
         const facingYaw = facingAngles.get(entity.state.identity.id) ?? 0
         if (animState === 'getting_up' && entity.stateMachine.stateTime === 0) {
             const targetYaw = Math.atan2(entity.state.timers.knockdownFallDirX, entity.state.timers.knockdownFallDirZ)
-            let turnDiff = targetYaw - facingYaw
-            turnDiff = ((turnDiff + Math.PI) % (2 * Math.PI)) - Math.PI
+            const turnDiff = yawDelta(targetYaw, facingYaw)
             entity.state.combat.getUpTurnDuration = Math.abs(turnDiff) / GET_UP_TURN_SPEED
         }
         /* 起身前翻身阶段不算爬起进度：动画停在伏地首帧，翻身结束后再推进 */
@@ -217,8 +217,7 @@ export const createPoseStep = (
         const isHumanoid = bodyFormOf(entity.state.config.bodyFormId).id === HUMANOID_BODY_FORM.id
         const facingYawForAnim = facingAngles.get(entity.state.identity.id) ?? 0
         const previousFacing = previousFacingAngles.get(entity.state.identity.id) ?? facingYawForAnim
-        let turnDelta = facingYawForAnim - previousFacing
-        turnDelta = ((turnDelta + Math.PI) % (Math.PI * 2)) - Math.PI
+        const turnDelta = yawDelta(facingYawForAnim, previousFacing)
         const targetTurnRate = dt > 0 ? Math.max(-8, Math.min(8, turnDelta / dt)) : 0
         const previousTurnRate = smoothedTurnRates.get(entity.state.identity.id) ?? 0
         const turnRate = previousTurnRate + (targetTurnRate - previousTurnRate) * Math.min(1, dt * 12)
@@ -392,13 +391,11 @@ export const createPoseStep = (
             newAngle = targetAngle
         } else if (turningOver) {
             const targetYaw = Math.atan2(entity.state.timers.knockdownFallDirX, entity.state.timers.knockdownFallDirZ)
-            let turnDiff = targetYaw - currentAngle
-            turnDiff = ((turnDiff + Math.PI) % (2 * Math.PI)) - Math.PI
+            const turnDiff = yawDelta(targetYaw, currentAngle)
             const step = GET_UP_TURN_SPEED * dt
             newAngle = currentAngle + Math.max(-step, Math.min(step, turnDiff))
         } else {
-            let diff = targetAngle - currentAngle
-            diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+            const diff = yawDelta(targetAngle, currentAngle)
             newAngle = currentAngle + diff * Math.min(ROTATION_SPEED * dt, 1)
         }
         facingAngles.set(entity.state.identity.id, newAngle)

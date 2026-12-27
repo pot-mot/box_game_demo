@@ -1,3 +1,4 @@
+import {yawDelta} from '../../../../../character/yaw.ts'
 import {Euler} from 'three'
 import type {AppearanceSystem, AppearanceSystemOptions, AnimationContext, CreatureModel} from '../../../appearance/types.ts'
 import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge.ts'
@@ -191,8 +192,7 @@ const turnAimLeaf = (config: CreatureProgressConfig, rest: JointEulers): Progres
             const turn = Math.max(-8, Math.min(8, numberParam(params, 'turnRate', 0)))
             const facing = numberParam(params, 'facingYaw', 0)
             const aim = vectorParam(params, 'aimDirection', [0, 0, 1])
-            let delta = Math.atan2(aim[0], aim[2]) - facing
-            delta = ((delta + Math.PI) % (Math.PI * 2)) - Math.PI
+            const delta = yawDelta(Math.atan2(aim[0], aim[2]), facing)
             const body = restRotation(rest, joints.body)
             const neck = restRotation(rest, joints.neck)
             const head = restRotation(rest, joints.head)

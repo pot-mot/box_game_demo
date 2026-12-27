@@ -300,6 +300,8 @@ export type CharacterLocale = {
     'character.chase_radius_label': string
     'character.ai_block_duration_label': string
     'character.ai_block_cooldown_label': string
+    'character.ai_melee_pause': string
+    'character.ai_resume_percent': string
     'character.field.preset': string
     'character.field.probability': string
     'character.field.min_w': string
@@ -613,6 +615,8 @@ export const characterZh: CharacterLocale = {
     'character.chase_radius_label': '追击半径',
     'character.ai_block_duration_label': '举盾窗口(秒)',
     'character.ai_block_cooldown_label': '举盾冷却(秒)',
+    'character.ai_melee_pause': '近战收招停顿(秒)',
+    'character.ai_resume_percent': '耗尽后恢复至(%)',
     'character.field.preset': '特性预设',
     'character.field.probability': '概率',
     'character.field.min_w': '最小宽',
@@ -923,6 +927,8 @@ export const characterEn: CharacterLocale = {
     'character.chase_radius_label': 'Chase radius',
     'character.ai_block_duration_label': 'Block window (s)',
     'character.ai_block_cooldown_label': 'Block cooldown (s)',
+    'character.ai_melee_pause': 'Melee pause (s)',
+    'character.ai_resume_percent': 'Resume at (%)',
     'character.field.preset': 'Preset',
     'character.field.probability': 'Probability',
     'character.field.min_w': 'Min W',
