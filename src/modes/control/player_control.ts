@@ -182,6 +182,7 @@ export const createPlayerControl = (
     let rollHeldSince: number | undefined
     /** 本次按住翻滚键是否已转为跑步（转跑步后松开不再触发翻滚） */
     let sprintLatched = false
+    let rollPressedInAir = false
     /** 取消聚焦后是否正在回归快照距离 */
     let returning = false
     let returnDistance = distance
@@ -406,12 +407,14 @@ export const createPlayerControl = (
                 lastJumpTapAt = now
             }
         }
-        /* 翻滚键：短按松开 = 翻滚；按住超过阈值 = 跑步，且本次按住不再翻滚 */
+        /* 空中按下立即登记落地卸力，松开不重复翻滚。地面短按松开 = 翻滚；按住超过阈值 = 跑步，且本次按住不再翻滚 */
         const rollHeld = input.isActionActive('roll')
         let roll = false
         let sprint = false
         if (rollHeld) {
             if (rollHeldSince === undefined) {
+                rollPressedInAir = options.isAirborne?.() === true && input.wasActionPressed('roll')
+                roll = rollPressedInAir
                 rollHeldSince = now
                 sprintLatched = false
             }
@@ -420,7 +423,7 @@ export const createPlayerControl = (
             }
             sprint = sprintLatched
         } else if (rollHeldSince !== undefined) {
-            roll = !sprintLatched
+            roll = !sprintLatched && !rollPressedInAir
             rollHeldSince = undefined
             sprintLatched = false
         } else if (input.wasActionPressed('roll')) {

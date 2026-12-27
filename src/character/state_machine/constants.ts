@@ -1,3 +1,23 @@
+/** 第三阶段基础移动参数，时间以秒为单位。 */
+export const DEFAULT_JUMP_HEIGHT = 1.25
+export const AIR_GRAVITY_SCALE = 1.3 ** 2
+export const COYOTE_TIME = 0.1
+export const JUMP_BUFFER_TIME = 0.15
+export const LANDING_ROLL_WINDOW = 0.5
+export const LANDING_ROLL_DAMAGE = 0.5
+export const SAFE_FALL_HEIGHT = 3
+export const FALL_DAMAGE_PER_UNIT = 8
+export const FALL_SPEED_LIMIT = 36
+export const AIR_STEER_RATE = 1.15
+export const AIR_BRAKE_RATE = 0.12
+export const STEEP_SLOPE_Y = 0.8
+export const STEEP_SPEED_FACTOR = 0.8
+export const SHALLOW_WATER_FACTOR = 0.8
+export const ICE_FRICTION_MAX = 0.15
+export const MUD_FRICTION_MIN = 0.7
+export const MUD_SPEED_FACTOR = 0.8
+export const ICE_RESPONSE_RATE = 4
+
 export const GROUND_DAMPING = 0.85
 export const AIR_DAMPING = 0.95
 /** 空中转向速度（每帧向目标方向靠拢的比例，0~1，越小越迟缓） */
@@ -21,8 +41,6 @@ export const JUMP_LAND_MIN_TIME = 0.15
 export const SLOPE_SINK_SPEED = 3
 /** falling 状态沿支撑面滑动的法线 Y 下限（0.3 → 约 72°；低于此的贴墙接触不投影，保留重力下落） */
 export const FALL_SLIDE_MIN_NY = 0.3
-/** 下落时总速度上限倍率（限制陡坡下滑/坠落无限加速） */
-export const FALL_MAX_SPEED_MULTIPLIER = 2
 /** 状态翻转防抖：walking/idle/falling 之间切换的最低驻留时间（秒），防止接触法线噪声/下坡弹跳导致抖动 */
 export const STATE_FLIP_MIN_TIME = 0.15
 
@@ -46,7 +64,7 @@ export const SWIM_LIFT_SPEED = 1.75
 
 /* ── 跑步 / 飞行 ── */
 /** 跑步移速倍率（相对角色基础移速） */
-export const SPRINT_SPEED_MULTIPLIER = 1.7
+export const SPRINT_SPEED_MULTIPLIER = 1.36
 /** 飞行水平移速倍率 */
 export const FLY_SPEED_MULTIPLIER = 1.2
 /** 主动加速飞行的水平与升降倍率。 */

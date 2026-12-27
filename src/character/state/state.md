@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 连续腾空峰值、离台和输入缓冲、已用额外跳跃次数保存在 `stateMachine.air`。传送重置该数据，Y 峰值不受仅平移 XZ 的浮动原点影响。
+
 - **单一真源**：全部字段定义见 `types.ts`（`CharacterState`、`CharacterConfig`、`BodyState`、`CharacterStateMachineData`）。`CharacterRuntime`（`entity/character/runtime.ts`）同时持有 `state` 与引擎句柄；`CharacterEntity` 只保留 `state`、引擎句柄与状态机逻辑对象，全部游戏数据读写统一走 `entity.state.*`。
 - **子域与写入所有权**：
   - `identity`：生成 / 体形切换

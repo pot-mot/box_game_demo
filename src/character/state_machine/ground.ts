@@ -1,15 +1,18 @@
 import {GRAVITY} from '../../physics/constants.ts'
 import {
     SLOPE_WALK_THRESHOLD,
+    ICE_FRICTION_MAX, ICE_RESPONSE_RATE, MUD_FRICTION_MIN, MUD_SPEED_FACTOR,
+    STEEP_SLOPE_Y, STEEP_SPEED_FACTOR, SHALLOW_WATER_FACTOR,
     SLOPE_RECOVER_THRESHOLD,
     GROUND_KEEP_TIME,
-    SLOPE_SINK_SPEED,
+    SLOPE_SINK_SPEED, SLOPE_TRANSIENT_MIN_NY,
 } from './constants.ts'
 import type {CharacterEntity} from '../types.ts'
 
 /** 支撑面法线 Y 分量是否达到阈值（isOnGround 且足够平坦） */
 export const isSupportedOn = (entity: CharacterEntity, minNy: number): boolean =>
     entity.state.physics.isOnGround && entity.state.physics.groundNormal.y > minNy
+    && (!entity.state.stateMachine.air.airborne || entity.state.physics.groundNormal.y < STEEP_SLOPE_Y)
 
 /** 无支撑或坡度过陡（≤ SLOPE_WALK_THRESHOLD），应进入 falling */
 export const shouldFall = (entity: CharacterEntity): boolean =>
@@ -82,4 +85,33 @@ export const applySlopeAntiGravity = (entity: CharacterEntity): void => {
     if (!isSupportedOn(entity, SLOPE_WALK_THRESHOLD)) return
     entity.body.resetForces(true)
     entity.body.addForce({x: 0, y: -entity.body.mass() * GRAVITY, z: 0}, true)
+}
+
+/** 冰面减缓加速、停止和反向，泥地及浅水影响移动速度。 */
+export const iceResponse = (entity: CharacterEntity, dt: number): number =>
+    (entity.state.physics.groundFriction ?? Infinity) <= ICE_FRICTION_MAX
+        ? 1 - Math.exp(-ICE_RESPONSE_RATE * dt) : 1
+
+export const moveOnGround = (entity: CharacterEntity, inputX: number, inputZ: number, baseSpeed: number, dt: number): void => {
+    const len = Math.hypot(inputX, inputZ)
+    if (len === 0) return
+    const friction = entity.state.physics.groundFriction
+    const mud = friction !== undefined && friction >= MUD_FRICTION_MIN ? MUD_SPEED_FACTOR : 1
+    const fluid = entity.state.environment.fluidFraction
+    const water = 1 - fluid * (1 - SHALLOW_WATER_FACTOR)
+    const normal = entity.state.physics.groundNormal
+    const slope = normal.y < STEEP_SLOPE_Y ? STEEP_SPEED_FACTOR : 1
+    const speed = baseSpeed * mud * water * slope
+    const vx = inputX * speed / len
+    const vz = inputZ * speed / len
+    const current = entity.body.linvel()
+    const response = iceResponse(entity, dt)
+    const x = current.x + (vx - current.x) * response
+    const z = current.z + (vz - current.z) * response
+    const horizontal = Math.hypot(x, z)
+    if (horizontal > 0 && projectToSlopeAtSpeed(entity, x / horizontal, z / horizontal, horizontal, SLOPE_TRANSIENT_MIN_NY)) {
+        applySlopeSink(entity)
+    } else {
+        entity.body.setLinvel({x, y: current.y, z}, true)
+    }
 }

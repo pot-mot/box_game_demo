@@ -107,6 +107,10 @@ export interface EquipmentStats {
     readonly attack: DamageTypeProfile
     /** 移速乘数（1 = 无修正；多件装备相乘） */
     readonly moveSpeedMultiplier: number
+    /** 仅特殊装备声明；额外跳跃次数相加，跳高和坠落伤害倍率分别相乘。 */
+    readonly extraJumps?: number
+    readonly jumpMultiplier?: number
+    readonly fallDamageMultiplier?: number
     /** 韧性加成（缺省 0） */
     readonly poise?: number
     /** 体力消耗 / 恢复修正（缺省 = 无修正；多件装备逐项相乘） */

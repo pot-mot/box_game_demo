@@ -1,6 +1,6 @@
 import type {StateHandler} from '../types.ts'
-import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
-import {shouldFall, isSupportedOn, projectToSlopeAtSpeed, applySlopeSink} from '../ground.ts'
+import {SLOPE_WALK_THRESHOLD, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
+import {shouldFall, isSupportedOn, moveOnGround} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
 import {canStartAttack} from '../../combat/attack_runtime.ts'
 import {walkSpeedOf} from '../../types.ts'
@@ -11,24 +11,7 @@ export const walkingHandler: StateHandler = {
     enter: (entity) => {
         entity.body.wakeUp()
     },
-    update: (_dt, input, entity) => {
-        const len = Math.hypot(input.dx, input.dz)
-        if (len < 0.001) return
-        const speed = walkSpeedOf(entity)
-        const dx = input.dx / len
-        const dz = input.dz / len
-        if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_WALK_THRESHOLD)) {
-            /* 行走阈值以下接触：可能是瞬态棱法线伪影（胶囊跨过 trimesh 网格棱线），
-             * 仍按支撑面限速投影，防止纯水平速度把角色沿近平垂直墙面甩离表面 */
-            if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_TRANSIENT_MIN_NY)) {
-                const linvel = entity.body.linvel()
-                entity.body.setLinvel({x: dx * speed, y: linvel.y, z: dz * speed}, true)
-            }
-        } else {
-            /* 弹跳悬空（宽限期）时向坡面吸附，快速落回 */
-            applySlopeSink(entity)
-        }
-    },
+    update: (dt, input, entity) => moveOnGround(entity, input.dx, input.dz, walkSpeedOf(entity), dt),
     exit: () => {},
     transitions: [
         {

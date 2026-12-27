@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 特殊装备可声明跳高倍率、额外跳跃次数和坠落减伤。疾风靴当前提供一次空中再跳和 50% 坠落减伤。
+
 - 每件护甲和肢体显式声明 `weight`，替换身体部件当前为零。装备固有移速乘数先独立汇总，负重分档在实际移动时另行应用。
 
 - **共用结构**：护甲与肢体复用泛型 `EquipPieceConfig<S, M>`（见 `types.ts`），数值汇总统一在 `catalog.ts` 的 `resolveEquipmentPieces` / `equipmentDefenseOf` / `equipmentAttackOf` / `equipmentMoveSpeedOf` / `equipmentPoiseOf` 完成。

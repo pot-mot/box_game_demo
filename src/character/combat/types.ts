@@ -227,6 +227,9 @@ export interface CombatComponent {
     attackBonus: DamageTypeProfile
     /** 装备提供的移速乘数（多件相乘，1 = 无修正；`moveSpeedOf` 与基础移速相乘） */
     moveSpeedMultiplier: number
+    extraJumps: number
+    jumpMultiplier: number
+    fallDamageMultiplier: number
     /** 体形基础移速乘数（状态层提供；装备乘数在其上相乘） */
     baseMoveSpeedMultiplier: number
 
@@ -406,6 +409,14 @@ export const setCombatEquipment = (
     c.defense = equipmentDefenseOf(baseDefense, pieces)
     c.attackBonus = addDamageProfiles(c.baseAttack, equipmentAttackOf(pieces))
     c.moveSpeedMultiplier = c.baseMoveSpeedMultiplier * equipmentMoveSpeedOf(pieces)
+    c.extraJumps = 0
+    c.jumpMultiplier = 1
+    c.fallDamageMultiplier = 1
+    for (const piece of pieces) {
+        c.extraJumps += piece.extraJumps ?? 0
+        c.jumpMultiplier *= piece.jumpMultiplier ?? 1
+        c.fallDamageMultiplier *= piece.fallDamageMultiplier ?? 1
+    }
     c.poiseMax = c.basePoiseMax + equipmentPoiseOf(pieces)
     if (c.poise > c.poiseMax) c.poise = c.poiseMax
 }
@@ -484,6 +495,9 @@ export const createCombatComponent = (
         defense: ZERO_PROFILE,
         attackBonus: ZERO_PROFILE,
         moveSpeedMultiplier: 1,
+        extraJumps: 0,
+        jumpMultiplier: 1,
+        fallDamageMultiplier: 1,
         baseMoveSpeedMultiplier: 1,
         block: undefined,
         guard: 0,

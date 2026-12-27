@@ -1,6 +1,8 @@
 import {describe, it, expect, beforeAll, afterAll, beforeEach, vi} from 'vitest'
 import {Mesh, MeshStandardMaterial, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
+import {FIXED_TIME_STEP} from '../../../physics/constants.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from '../physics/world.ts'
 import {applyDamage} from '../../../character/combat/damage.ts'
@@ -112,8 +114,11 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
         warnSpy.mockRestore()
     })
 
+    let step: ReturnType<typeof createFixedStepStepper>
     beforeEach(() => {
-        system = setupCharacterEntities(new Scene(), createSharedWorld())
+        const shared = createSharedWorld()
+        system = setupCharacterEntities(new Scene(), shared)
+        step = createFixedStepStepper(shared, [system])
     })
 
     /** 直接驱动实体状态机进入翻滚（世界未标记玩家，输入持久保留） */
@@ -122,7 +127,7 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
     }
 
     /** 单帧推进：帧序与 main.ts 一致（syncPositions 写绝对原点 → update 叠加状态/表现） */
-    const step = (): void => {
+    const updatePose = (): void => {
         system.syncPositions()
         system.update(1 / 60)
     }
@@ -133,15 +138,16 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
         const baseColors = collectColors(entity)
         const baseOpacities = collectMaterials(entity).map(mat => mat.opacity)
 
+        for (let i = 0; i < 12; i++) step(FIXED_TIME_STEP, 0)
         startRoll(entity)
-        step()
+        updatePose()
         expect(entity.stateMachine.currentState).toBe('rolling')
 
         /* 起手（窗口前）可被命中 */
         expect(entity.state.combat.invincibleTimer).toBe(0)
 
         /* 推进到中段窗口（无敌帧 0.15s ~ 0.45s；第 12 帧 stateTime≈0.183s） */
-        for (let i = 0; i < 11; i++) step()
+        for (let i = 0; i < 11; i++) updatePose()
         expect(entity.state.combat.invincibleTimer).toBeGreaterThan(0)
         for (const mat of collectMaterials(entity)) {
             expect(mat.color.getHex()).toBe(INVINCIBLE_FLASH_COLOR)
@@ -156,7 +162,7 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
         expect(collectColors(entity)).not.toContain(DAMAGE_FLASH_COLOR)
 
         /* 翻滚结束（0.6s）后外观还原、无敌解除 */
-        for (let i = 0; i < 40; i++) step()
+        for (let i = 0; i < 40; i++) updatePose()
         expect(entity.stateMachine.currentState).not.toBe('rolling')
         for (const mat of collectMaterials(entity)) {
             expect(mat.transparent).toBe(false)

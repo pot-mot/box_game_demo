@@ -1,3 +1,4 @@
+import {resolveAirAction} from './air.ts'
 import type {CharacterEntity} from '../types.ts'
 import {resolvePhases} from '../combat/attack_phases.ts'
 import {resolveEntrySegment} from '../weapon/attack_chain.ts'
@@ -10,7 +11,7 @@ import type {
     StateHandler,
     Transition,
 } from './types.ts'
-import {createCharacterStateMachineData, type CharacterStateMachineData} from '../state/types.ts'
+import {createAirState, createCharacterStateMachineData, type CharacterStateMachineData} from '../state/types.ts'
 import {idleHandler} from './states/idle.ts'
 import {walkingHandler} from './states/walking.ts'
 import {sprintingHandler} from './states/sprinting.ts'
@@ -128,6 +129,7 @@ export const createCharacterStateMachine = (
             updateStamina(entity.state.stamina, freeSprint ? 'walking' : flight ?? data.currentState, dt)
         }
 
+        const airAction = resolveAirAction(dt, entity, data.currentState, input, data.air)
         /* 全局倒地：任意非死亡 / 非倒地状态在韧性归零或受 knockdown 冲击时强制进入 knockdown（dying 优先级最高） */
         if (
             entity.state.combat.pendingKnockdown
@@ -186,10 +188,13 @@ export const createCharacterStateMachine = (
         }
 
         let destination: Transition['to'] | undefined = isWaterMovement(data.currentState) ? 'water_movement' : undefined
-        for (const t of handler.transitions) {
-            if (t.guard(input, entity, ctx)) {
-                destination = t.to
-                break
+        if (airAction !== undefined) destination = airAction
+        else {
+            for (const t of handler.transitions) {
+                if (t.guard(input, entity, ctx)) {
+                    destination = t.to
+                    break
+                }
             }
         }
         /* 飞行换速不重新起飞，保留重力设置和起飞计时。退出、受击与耗尽优先。 */
@@ -245,6 +250,7 @@ export const createCharacterStateMachine = (
         /* 复位前先执行当前状态的退出逻辑（如飞行恢复重力），不留引擎侧副作用 */
         if (entity !== undefined) STATE_HANDLERS[data.currentState].exit(entity, makeContext(entity))
         data.currentState = 'idle'
+        data.air = createAirState()
         data.previousState = null
         data.stateTime = 0
         input.dx = 0

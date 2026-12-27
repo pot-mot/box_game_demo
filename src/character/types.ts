@@ -30,7 +30,7 @@ export interface CharacterEntity {
 }
 
 export const jumpHeightOf = (entity: CharacterEntity): number =>
-    entity.state.config.jumpHeight * entity.state.combat.load.tier.jump
+    entity.state.config.jumpHeight * entity.state.combat.jumpMultiplier * entity.state.combat.load.tier.jump
 
 /** 当前有效移速 = 基础移速（config.speed）× 装备移速乘数；状态机全部移动速度统一由此推导 */
 export const moveSpeedOf = (entity: CharacterEntity): number =>

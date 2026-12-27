@@ -165,6 +165,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
     },
     wind_boots: {
         id: 'wind_boots', weight: 1, name: '疾风靴', slot: 'legs',
+        extraJumps: 1, fallDamageMultiplier: 0.5,
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1.25,

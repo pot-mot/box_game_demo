@@ -28,6 +28,7 @@ const minH = ref('0')
 const maxH = ref('0')
 const gridSize = ref('16')
 const cellSize = ref('1')
+const friction = ref('')
 
 const refreshValues = (): void => {
     if (rootRef.value?.contains(document.activeElement) === true) return
@@ -44,6 +45,7 @@ const refreshValues = (): void => {
     maxH.value = String(sel.config.maxHeight)
     gridSize.value = String(sel.config.gridSize)
     cellSize.value = String(sel.config.cellSize)
+    friction.value = String(sel.config.friction)
 }
 
 onMounted(refreshValues)
@@ -70,6 +72,7 @@ const handleApply = (): void => {
         maxHeight: newMax,
         gridSize: Number(gridSize.value),
         cellSize: Number(cellSize.value),
+        friction: Number(friction.value),
     })
 }
 
@@ -106,6 +109,8 @@ const handleDelete = (): void => {
             <Section title-key="panel.size" />
             <NumberField v-model="gridSize" label-key="panel.grid" min="4" max="64" step="1" />
             <NumberField v-model="cellSize" label-key="panel.cell" min="0.1" step="0.1" />
+
+            <NumberField v-model="friction" label-key="panel.friction" min="0" step="0.05" />
 
             <ActionRow :on-apply="handleApply" :on-delete="handleDelete" />
         </EntityPanelShell>

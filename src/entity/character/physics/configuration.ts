@@ -1,3 +1,4 @@
+import {createAirState} from '../../../character/state/types.ts'
 import {Euler, Quaternion, Vector3} from 'three'
 import {canChangeLoad, equipmentWeight, loadOf} from '../../../character/equipment/load.ts'
 import {zeroWorldHurtBlock} from '../../../character/hurt_blocks.ts'
@@ -71,6 +72,11 @@ export const createCharacterConfiguration = (
         /* pos 为脚底原点：物理刚体（胶囊）中心上移半高 */
         const halfH = originToCenterY(entity.state.config)
         entity.body.setTranslation({ x: pos.x, y: pos.y + halfH, z: pos.z }, true)
+        entity.state.stateMachine.air = createAirState(pos.y)
+        entity.state.physics.groundKeepTimer = 0
+        entity.state.physics.groundBodyHandle = null
+        entity.state.physics.isOnGround = false
+        entity.state.physics.groundFriction = undefined
         entity.mesh.position.set(pos.x, pos.y, pos.z)
         /* 外观动画体一同瞬移（暂停态 syncPositions 不运行，否则模型滞留旧位置） */
         entity.appearanceGroup.position.set(pos.x, pos.y, pos.z)

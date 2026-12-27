@@ -128,7 +128,7 @@ export const createTerrainContextImpl = (
         const body = world.createRigidBody(bodyDesc)
 
         const colliderDesc = RAPIER.ColliderDesc.trimesh(vertices, indices)
-            .setFriction(0.5)
+            .setFriction(config.friction)
             .setCollisionGroups(categoryCollisionGroups(TERRAIN_COLLISION_GROUP, TERRAIN_COLLISION_MASK, 'terrain'))
             .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
         const mainCollider = createColliderForBody(world, colliderDesc, body)
@@ -176,7 +176,14 @@ export const createTerrainContextImpl = (
         if (!t) return
         const cfg: BaseTerrainConfig = {...t.config, ...partial}
         if (cfg.minHeight > cfg.maxHeight) [cfg.minHeight, cfg.maxHeight] = [cfg.maxHeight, cfg.minHeight]
+        const previous = t.config
         t.config = cfg
+        const shapeChanged = cfg.generatorId !== previous.generatorId || cfg.gridSize !== previous.gridSize
+            || cfg.cellSize !== previous.cellSize || cfg.minHeight !== previous.minHeight || cfg.maxHeight !== previous.maxHeight
+        if (!shapeChanged) {
+            t.mainCollider.setFriction(cfg.friction)
+            return
+        }
         const gen = generatorFor(cfg.generatorId)
         t.heights = gen.generate(cfg.gridSize, cfg.cellSize, cfg.minHeight, cfg.maxHeight)
         rebuildShape(t)
@@ -289,7 +296,7 @@ export const createTerrainContextImpl = (
 
         const {vertices, indices} = buildTrimesh(t.heights, gs, cs)
         const colliderDesc = RAPIER.ColliderDesc.trimesh(vertices, indices)
-            .setFriction(0.5)
+            .setFriction(t.config.friction)
             .setCollisionGroups(categoryCollisionGroups(TERRAIN_COLLISION_GROUP, TERRAIN_COLLISION_MASK, 'terrain'))
             .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
         t.mainCollider = createColliderForBody(world, colliderDesc, t.body)

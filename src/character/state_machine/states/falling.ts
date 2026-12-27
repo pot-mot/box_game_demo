@@ -1,17 +1,13 @@
+import {steerInAir} from '../air.ts'
 import type {StateHandler} from '../types.ts'
 import {
-    AIR_DAMPING,
-    AIR_CONTROL_FACTOR,
     SLOPE_RECOVER_THRESHOLD,
-    FALL_MAX_SPEED_MULTIPLIER,
     FALL_SLIDE_MIN_NY,
     STATE_FLIP_MIN_TIME,
     SWIM_ENTER_FLUID,
 } from '../constants.ts'
 import {isSupportedOn, projectToSlope} from '../ground.ts'
 import {fluidFractionOf, swimVelocityY} from '../fluid.ts'
-import {v3Length} from '../../../physics/rapier_utils.ts'
-import {walkSpeedOf} from '../../types.ts'
 import {canStartAirAttack} from './air_attacking.ts'
 import {canAffordStaminaEntry} from '../../stamina/runtime.ts'
 import {canEnterFlight} from './flying.ts'
@@ -19,40 +15,17 @@ import {canEnterFlight} from './flying.ts'
 export const fallingHandler: StateHandler = {
     enter: () => {},
     update: (dt, input, entity) => {
-        const len = Math.hypot(input.dx, input.dz)
         const linvel = entity.body.linvel()
-        const vx = linvel.x
-        const vz = linvel.z
-        let newVx: number
-        let newVz: number
-        if (len < 0.001) {
-            newVx = vx * AIR_DAMPING
-            newVz = vz * AIR_DAMPING
-        } else {
-            const speed = walkSpeedOf(entity)
-            const tx = (input.dx / len) * speed
-            const tz = (input.dz / len) * speed
-            newVx = vx + (tx - vx) * AIR_CONTROL_FACTOR
-            newVz = vz + (tz - vz) * AIR_CONTROL_FACTOR
-        }
         /* 身体尚未完全出水时延续蹬水曲线，避免水面阻尼吃掉离水速度。 */
         const machine = entity.state.stateMachine
         let vy = linvel.y
         if (machine.swimKickSpeed > 0) {
             if (fluidFractionOf(entity) > 0) vy = swimVelocityY(entity, input, vy, dt)
-            else machine.swimKickSpeed = 0
+            else if (vy <= 0) machine.swimKickSpeed = 0
         }
-        entity.body.setLinvel({x: newVx, y: vy, z: newVz}, true)
-        /* 有支撑面（陡坡）时沿表面滑动（v·n = 0），防止铲地导致接触法线抖动 */
-        projectToSlope(entity, newVx, newVz, FALL_SLIDE_MIN_NY)
-        /* 钳制总速度（含 vy），防止陡坡下滑/坠落无限加速 */
-        const maxSpeed = walkSpeedOf(entity) * FALL_MAX_SPEED_MULTIPLIER
-        const finalLinvel = entity.body.linvel()
-        const speed = v3Length(finalLinvel)
-        if (speed > maxSpeed) {
-            const k = maxSpeed / speed
-            entity.body.setLinvel({x: finalLinvel.x * k, y: finalLinvel.y * k, z: finalLinvel.z * k}, true)
-        }
+        steerInAir(dt, input, entity, vy)
+        const v = entity.body.linvel()
+        projectToSlope(entity, v.x, v.z, FALL_SLIDE_MIN_NY)
     },
     exit: () => {},
     transitions: [
@@ -76,12 +49,6 @@ export const fallingHandler: StateHandler = {
             guard: (_input, entity) =>
                 isSupportedOn(entity, SLOPE_RECOVER_THRESHOLD)
                 && entity.state.physics.groundedTime >= STATE_FLIP_MIN_TIME,
-        },
-        {
-            to: 'rolling',
-            guard: (input, entity) => input.roll
-                && canAffordStaminaEntry(entity.state.stamina, 'roll')
-                && entity.state.combat.rollSkill.cooldownTimer <= 0,
         },
         {
             to: 'dying',

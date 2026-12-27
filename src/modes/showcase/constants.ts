@@ -1,3 +1,4 @@
+import {DEFAULT_JUMP_HEIGHT} from '../../character/state_machine/constants.ts'
 import type {HoldMode} from '../../character/weapon/hold_mode.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 
@@ -241,7 +242,7 @@ export const ACTOR_SCALE = 1.3
 
 /** 角色基础配置占位值（展示场景无物理，仅满足模型构造） */
 export const ACTOR_SPEED = 6
-export const ACTOR_JUMP_HEIGHT = 2
+export const ACTOR_JUMP_HEIGHT = DEFAULT_JUMP_HEIGHT
 
 // ── 相机 ──
 
@@ -318,7 +319,7 @@ export const AI_DEFAULT_FACTION_SIZE = 5
 /** AI 角色基础移速（m/s） */
 export const AI_CHARACTER_SPEED = 3.2
 /** AI 角色跳跃高度（m） */
-export const AI_CHARACTER_JUMP_HEIGHT = 2
+export const AI_CHARACTER_JUMP_HEIGHT = DEFAULT_JUMP_HEIGHT
 
 /** 中央低墙（跳跃演示）厚度（X）/ 高度（Y）/ 长度（Z） */
 export const AI_OBSTACLE_WALL_THICKNESS = 0.6
@@ -375,7 +376,7 @@ export const INTERACTABLE_CAMERA_DISTANCE = 12
 
 /** 展示玩家：基础移速 / 跳跃高度 / 出生 Z 坐标 / 死亡重生延时（秒） */
 export const PLAYER_SPEED = 3.5
-export const PLAYER_JUMP_HEIGHT = 2
+export const PLAYER_JUMP_HEIGHT = DEFAULT_JUMP_HEIGHT
 export const PLAYER_SPAWN_Z = 3.5
 export const INTERACTABLE_RESPAWN_DELAY = 2.5
 

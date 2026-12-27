@@ -1,6 +1,6 @@
 import type {StateHandler} from '../types.ts'
-import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
-import {shouldFall, isSupportedOn, projectToSlopeAtSpeed, applySlopeSink} from '../ground.ts'
+import {SLOPE_WALK_THRESHOLD, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
+import {shouldFall, isSupportedOn, moveOnGround} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
 import {canStartAttack} from '../../combat/attack_runtime.ts'
 import {sprintSpeedOf} from '../../types.ts'
@@ -15,21 +15,7 @@ export const sprintingHandler: StateHandler = {
     enter: (entity) => {
         entity.body.wakeUp()
     },
-    update: (_dt, input, entity) => {
-        const len = Math.hypot(input.dx, input.dz)
-        if (len < 0.001) return
-        const speed = sprintSpeedOf(entity)
-        const dx = input.dx / len
-        const dz = input.dz / len
-        if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_WALK_THRESHOLD)) {
-            if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_TRANSIENT_MIN_NY)) {
-                const linvel = entity.body.linvel()
-                entity.body.setLinvel({x: dx * speed, y: linvel.y, z: dz * speed}, true)
-            }
-        } else {
-            applySlopeSink(entity)
-        }
-    },
+    update: (dt, input, entity) => moveOnGround(entity, input.dx, input.dz, sprintSpeedOf(entity), dt),
     exit: () => {},
     transitions: [
         {

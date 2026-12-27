@@ -1,3 +1,4 @@
+import {DEFAULT_JUMP_HEIGHT} from '../../../character/state_machine/constants.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import type {PanelContext} from '../../../entity/common/ui/index.ts'
 import {mountVue, type VueMountHandle} from '../../../ui/mount.ts'
@@ -215,7 +216,7 @@ const defaultId = (prefix: string, existing: ReadonlySet<string>): string => {
 
 const defaultCharacterConfig = () => ({
     speed: 3,
-    jumpHeight: 2,
+    jumpHeight: DEFAULT_JUMP_HEIGHT,
     scale: 1,
     tendency: {tendencyId: 'hostileExceptSelf' as const},
     faction: 0,

@@ -1,6 +1,7 @@
 import {createTestCharacterState} from '../state/test_state.ts'
 import {describe, it, expect} from 'vitest'
 import type RAPIER from '@dimforge/rapier3d-compat'
+import {FALL_SPEED_LIMIT} from './constants.ts'
 import {createCharacterStateMachine} from './machine.ts'
 import {isAirborneAttackState} from './states/air_attacking.ts'
 import {CHARACTER_STATES, type CharacterStateMachine} from './types.ts'
@@ -352,15 +353,16 @@ describe('falling 行为', () => {
         expect(Math.abs(dot)).toBeLessThan(0.001)
     })
 
-    it('总速度（含 vy）钳制在 2×speed 内', () => {
+    it('下落限速独立于步行速度且保留水平惯性', () => {
         const e = makeMock()
         enterFalling(e)
         e.state.physics.isOnGround = false
         const b = getMockBody(e)
-        b.setLinvel({x: 15, y: -20, z: 0})
+        b.setLinvel({x: 15, y: -2 * FALL_SPEED_LIMIT, z: 0})
         e.stateMachine.update(DT, e)
         const v = b.linvel()
-        expect(Math.hypot(v.x, v.y, v.z)).toBeLessThanOrEqual(12 + 0.001)
+        expect(v.y).toBe(-FALL_SPEED_LIMIT)
+        expect(v.x).toBeGreaterThan(e.state.config.speed)
     })
 
     it('贴墙接触（ny ≤ FALL_SLIDE_MIN_NY）不投影，保留下落速度', () => {

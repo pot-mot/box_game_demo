@@ -1,6 +1,8 @@
 import {describe, it, expect, beforeAll, afterAll, beforeEach, vi} from 'vitest'
 import {Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
+import {FIXED_TIME_STEP} from '../../../physics/constants.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 import {HUMANOID_BODY_FORM} from '../body_form/index.ts'
@@ -40,8 +42,11 @@ describe('翻滚根旋转与绕身体中心补偿', () => {
         warnSpy.mockRestore()
     })
 
+    let step: ReturnType<typeof createFixedStepStepper>
     beforeEach(() => {
-        system = setupCharacterEntities(new Scene(), createSharedWorld())
+        const shared = createSharedWorld()
+        system = setupCharacterEntities(new Scene(), shared)
+        step = createFixedStepStepper(shared, [system])
     })
 
     it('中段绕身体中心自转：模型中心与胶囊中心重合；结束后脚底原点与纯 yaw 归位', () => {
@@ -52,17 +57,18 @@ describe('翻滚根旋转与绕身体中心补偿', () => {
         /* 模型原点在脚底、总高 MODEL_BASE_HEIGHT，视觉中心在本地 Y = 半高（× scale 得世界偏移基数） */
         const modelCenterOffset = (MODEL_BASE_HEIGHT * entity.state.config.scale) / 2
 
-        const step = (): void => {
+        const updatePose = (): void => {
             system.syncPositions()
             system.update(DT)
         }
 
+        for (let i = 0; i < 12; i++) step(FIXED_TIME_STEP, 0)
         entity.stateMachine.setInput(0, 0, false, false, true)
-        step()
+        updatePose()
         expect(entity.stateMachine.currentState).toBe('rolling')
 
         /* 推进到中段（约 0.23s）：已转过明显角度，且模型中心仍贴合胶囊中心 */
-        for (let i = 0; i < 14; i++) step()
+        for (let i = 0; i < 14; i++) updatePose()
         expect(entity.stateMachine.currentState).toBe('rolling')
         const mid = entity.body.translation()
         const center = new Vector3(0, modelCenterOffset, 0).applyQuaternion(group.quaternion).add(group.position)
@@ -72,7 +78,7 @@ describe('翻滚根旋转与绕身体中心补偿', () => {
         expect(center.z).toBeCloseTo(mid.z, 5)
 
         /* 翻滚结束：位置回脚底原点、旋转只剩朝向 yaw */
-        for (let i = 0; i < 40; i++) step()
+        for (let i = 0; i < 40; i++) updatePose()
         expect(entity.stateMachine.currentState).not.toBe('rolling')
         const after = entity.body.translation()
         expect(group.position.x).toBeCloseTo(after.x, 5)

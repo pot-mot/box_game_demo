@@ -1,6 +1,6 @@
 import type {StateHandler} from '../types.ts'
 import {GROUND_DAMPING, SLOPE_WALK_THRESHOLD, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
-import {shouldFall, isSupportedOn, projectToSlope, applySlopeAntiGravity} from '../ground.ts'
+import {shouldFall, isSupportedOn, projectToSlope, applySlopeAntiGravity, iceResponse} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
 import {canStartAttack} from '../../combat/attack_runtime.ts'
 import {canAffordStaminaEntry, canEnterSustainedStamina} from '../../stamina/runtime.ts'
@@ -8,12 +8,14 @@ import {canEnterFlight} from './flying.ts'
 
 export const idleHandler: StateHandler = {
     enter: () => {},
-    update: (_dt, _input, entity) => {
+    update: (dt, _input, entity) => {
         const linvel = entity.body.linvel()
-        const vx = linvel.x * GROUND_DAMPING
-        const vz = linvel.z * GROUND_DAMPING
+        const ice = iceResponse(entity, dt)
+        const damping = ice < 1 ? 1 - ice : GROUND_DAMPING
+        const vx = linvel.x * damping
+        const vz = linvel.z * damping
         /* 斜坡防滑：可站立坡面上速度清零并沿坡投影 + 反力抵消重力沿坡分量，防止自然下滑 */
-        if (!projectToSlope(entity, 0, 0, SLOPE_WALK_THRESHOLD)) {
+        if (!projectToSlope(entity, ice < 1 ? vx : 0, ice < 1 ? vz : 0, SLOPE_WALK_THRESHOLD)) {
             entity.body.setLinvel({x: vx, y: linvel.y, z: vz}, true)
         } else {
             applySlopeAntiGravity(entity)

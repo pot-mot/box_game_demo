@@ -78,10 +78,23 @@ export interface CharacterConfig {
     drops?: readonly CharacterDropEntry[]
 }
 
+export const createAirState = (peak?: number) => ({
+    peak,
+    airborne: false,
+    coyote: 0,
+    jumpBuffer: 0,
+    rollBuffer: 0,
+    extraUsed: 0,
+    landingDrop: 0,
+})
+export type AirState = ReturnType<typeof createAirState>
+
 /** 状态机数据：只存数据，不存状态机逻辑对象 */
 export interface CharacterStateMachineData {
     /** 水中蹬腿的剩余上升速度，随物理步衰减。 */
     swimKickSpeed: number
+    /** 连续腾空从真实支撑面算起，空中再跳不重置峰值。 */
+    air: AirState
     currentState: CharacterStateName
     previousState: CharacterStateName | null
     stateTime: number
@@ -89,6 +102,7 @@ export interface CharacterStateMachineData {
 
 export const createCharacterStateMachineData = (): CharacterStateMachineData => ({
     swimKickSpeed: 0,
+    air: createAirState(),
     currentState: 'idle',
     previousState: null,
     stateTime: 0,
@@ -101,6 +115,8 @@ export interface CharacterPhysicsState {
     groundNormal: {readonly x: number; readonly y: number; readonly z: number}
     /** 郊狼时间计时（秒）：最近一次真实接触至今，宽限期内仍判定为着地 */
     groundKeepTimer: number
+    /** 当前地形支撑的摩擦配置。 */
+    groundFriction?: number
     /** 本帧真实接触中被判定为「支撑」的刚体 handle（无真实接触 = null/undefined） */
     groundBodyHandle?: number | null
     /** 连续悬空计时（秒）：shouldFall 持续时长，达到阈值才允许进入 falling */

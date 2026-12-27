@@ -115,6 +115,15 @@ export const createGroundContact = (
         entity.state.physics.groundNormal = next.groundNormal
         entity.state.physics.groundKeepTimer = next.groundKeepTimer
         entity.state.physics.groundBodyHandle = next.groundBodyHandle
+        const support = next.groundBodyHandle === null || next.groundBodyHandle === undefined
+            || next.groundBodyHandle === shared.groundBody.handle
+            ? undefined : world.getRigidBody(next.groundBodyHandle)
+        const collider = support && support.numColliders() > 0 ? support.collider(0) : undefined
+        if (collider && collisionCategoryOf(collider.collisionGroups()) === 'terrain') {
+            entity.state.physics.groundFriction = collider.friction()
+        } else if (!next.isOnGround || next.groundBodyHandle !== null && next.groundBodyHandle !== undefined) {
+            entity.state.physics.groundFriction = undefined
+        }
     }
 
     const separated = new Set<string>()

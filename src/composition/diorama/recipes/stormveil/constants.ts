@@ -1,3 +1,4 @@
+import {DEFAULT_JUMP_HEIGHT} from '../../../../character/state_machine/constants.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../../character/combat/constants.ts'
 import type {CharacterAddConfig, DioramaSizeBounds} from '../../types.ts'
 
@@ -11,7 +12,7 @@ export const STORMVEIL_SIZE_BOUNDS: DioramaSizeBounds = {
 /** 玩家开箱即玩初始角色配置 */
 export const STORMVEIL_PLAYER_CONFIG: CharacterAddConfig = {
     speed: 4.5,
-    jumpHeight: 2.3,
+    jumpHeight: DEFAULT_JUMP_HEIGHT,
     scale: 1,
     bodyFormId: 'humanoid',
     tendency: {tendencyId: 'hostileExceptSelf'},
@@ -31,7 +32,7 @@ export const STORMVEIL_PLAYER_CONFIG: CharacterAddConfig = {
 /** 守城士兵（巡逻 / 伏击） */
 export const stormveilGuardConfig = (strategy: 'tactical' | 'aggressive' = 'tactical'): CharacterAddConfig => ({
     speed: 3.4,
-    jumpHeight: 1.8,
+    jumpHeight: DEFAULT_JUMP_HEIGHT,
     scale: 1,
     bodyFormId: 'humanoid',
     peaceStrategy: 'patrol',
@@ -54,7 +55,7 @@ export const stormveilGuardConfig = (strategy: 'tactical' | 'aggressive' = 'tact
 /** 城墙 / 屋顶远程弩手 */
 export const stormveilSniperConfig = (): CharacterAddConfig => ({
     speed: 3.0,
-    jumpHeight: 1.6,
+    jumpHeight: DEFAULT_JUMP_HEIGHT,
     scale: 1,
     bodyFormId: 'humanoid',
     peaceStrategy: 'patrol',

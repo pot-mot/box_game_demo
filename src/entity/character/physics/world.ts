@@ -1,3 +1,5 @@
+import {createStepUp} from './step_up.ts'
+import {sampleAir, syncAirPhysics} from './air.ts'
 import type {Mesh, Scene} from 'three'
 import type {ProjectileSystem} from '../projectile/types.ts'
 import type RAPIER from '@dimforge/rapier3d-compat'
@@ -231,6 +233,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const getHostileTo = (faction: number): CharacterEntity[] =>
         characters.filter(c => c.state.combat.attackTendency(c.state.combat.faction, faction) && !c.state.combat.isDead)
 
+    const stepUp = createStepUp(world)
     const simulated: CharacterEntity[] = []
     const update = (rawDt: number): void => {
         const dt = attacks.advanceTime(rawDt)
@@ -252,6 +255,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             attacks.tickTimers(entity, dt)
             materialEffects.get(entity.state.identity.id)?.tick(dt)
             ground.checkGround(entity, dt)
+            sampleAir(entity, dt)
 
             const aiCtx = aiMap.get(entity.state.identity.id)
             if (entity.state.identity.isPlayer) player.applyInput(entity, dt, config.drawWeapon)
@@ -262,6 +266,8 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             }
 
             entity.stateMachine.update(dt, entity)
+            stepUp(entity, dt)
+            syncAirPhysics(entity)
             /* 梯子状态直接改写刚体坐标：同步回 mesh 避免 captureRenderState 滞后一拍 */
             const curSt = entity.stateMachine.currentState
             if (curSt === 'ladder_mount' || curSt === 'ladder_climb' || curSt === 'ladder_dismount') {

@@ -84,7 +84,7 @@ export const setupPlayPlayer = (
             const config = characterSystem.getPlayerCharacter()?.state.config
             return config ? bodyFormOf(config.bodyFormId).base.size.height * config.scale : 0
         },
-        isAirborne: () => characterSystem.getPlayerCharacter()?.state.physics.isOnGround === false,
+        isAirborne: () => characterSystem.getPlayerCharacter()?.state.stateMachine.air.airborne === true,
         isEngaged: () => (characterSystem.getPlayerCharacter()?.state.combat.engagementRemaining ?? 0) > 0,
         move: (dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift) => {
             const pos = aim && characterSystem.getPlayerRenderPosition()

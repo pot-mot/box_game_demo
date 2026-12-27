@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 空中按下翻滚键立即登记落地卸力，松开不重复触发。地面短按松开翻滚与长按加速沿用共享输入路由。
+
 - **适用范围**：
   - 玩家主控（`player_control.ts`）：`play`、`diorama_play`（游玩态）、`showcase/interactables`、`showcase/inventory`。
   - 纯摄像机（`camera_control.ts`）：`edit`、`bone_edit`、`diorama_play`（全局预览态）、`showcase` 其余子模块、`play` 无玩家兜底。

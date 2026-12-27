@@ -160,6 +160,7 @@ export const createCharacterLifecycle = (
 
         const id = nextId++
         const stateMachineData = createCharacterStateMachineData()
+        stateMachineData.air.peak = y
         const stateMachine = createCharacterStateMachine(stateMachineData)
         /* 体形状态统一计算最终数值（基础 + 装备），世界层只应用结果 */
         const finalState = resolveBodyFormBase(

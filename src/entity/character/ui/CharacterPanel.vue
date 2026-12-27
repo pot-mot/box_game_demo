@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {DEFAULT_JUMP_HEIGHT} from '../../../character/state_machine/constants.ts'
 import {DEFAULT_AI_MELEE_PAUSE, DEFAULT_AI_RESUME_RATIO} from '../../../character/ai_strategy/constants.ts'
 import {computed, onMounted, ref, watch, type Ref} from 'vue'
 import type {CharacterEntitySystem} from '../physics/world.ts'
@@ -126,7 +127,7 @@ const baseAtkMagic = ref('0')
 const baseDefPhys = ref('0')
 const baseDefMagic = ref('0')
 const speed = ref('6')
-const jumpH = ref('2')
+const jumpH = ref(String(DEFAULT_JUMP_HEIGHT))
 const scale = ref('1')
 
 const curPoise = ref('20')
@@ -910,7 +911,7 @@ const handleDelete = (): void => {
             <StatFormulaRow v-model:base-value="baseDefPhys" base-label-key="character.base_def_phys" base-min="0" base-step="1" :addends="defPhysAddends" />
             <StatFormulaRow v-model:base-value="baseDefMagic" base-label-key="character.base_def_magic" base-min="0" base-step="1" :addends="defMagicAddends" />
             <StatFormulaRow v-model:base-value="speed" base-label-key="character.base_move_speed" base-min="0.1" base-step="0.1" :multipliers="moveSpeedMultipliers" />
-            <StatFormulaRow v-model:base-value="jumpH" base-label-key="character.base_jump_height" base-min="0.1" base-step="0.1" />
+            <StatFormulaRow v-model:base-value="jumpH" base-label-key="character.base_jump_height" base-min="0.1" base-step="0.05" />
             <StatFormulaRow v-model:base-value="scale" base-label-key="character.base_scale" base-min="0.1" base-step="0.1" />
 
             <Section title-key="character.section.poise" />

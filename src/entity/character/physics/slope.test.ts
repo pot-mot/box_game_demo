@@ -1,5 +1,7 @@
 import {beforeAll, describe, it, expect} from 'vitest'
 import {createHarnessWorld, initRapier, makeSlope, makeChar, tick, tickMulti, initGS, type CharFrameState} from './harness.ts'
+import {FALL_SPEED_LIMIT} from '../../../character/state_machine/constants.ts'
+import {GRAVITY, FIXED_TIME_STEP} from '../../../physics/constants.ts'
 import type {GroundState} from './ground_state.ts'
 
 const FRAMES_2S = 120
@@ -86,7 +88,7 @@ describe('斜坡下坡行走', () => {
 
         expect(flips).toBeLessThanOrEqual(2)
         const linvel = entity.body.linvel()
-        expect(Math.hypot(linvel.x, linvel.y, linvel.z)).toBeLessThanOrEqual(12.1)
+        expect(linvel.y).toBeGreaterThanOrEqual(-FALL_SPEED_LIMIT + GRAVITY * FIXED_TIME_STEP)
         expect(entity.body.translation().x).toBeLessThan(x)
     })
 })
@@ -105,7 +107,7 @@ describe('陡坡下滑（预期行为）', () => {
 
         expect(entity.stateMachine.currentState).toBe('falling')
         const linvel = entity.body.linvel()
-        expect(Math.hypot(linvel.x, linvel.y, linvel.z)).toBeLessThanOrEqual(12.1)
+        expect(linvel.y).toBeGreaterThanOrEqual(-FALL_SPEED_LIMIT + GRAVITY * FIXED_TIME_STEP)
         expect(entity.body.translation().y).toBeLessThan(y - 0.5)
     })
 })

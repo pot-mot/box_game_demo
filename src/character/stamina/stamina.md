@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 额外空中跳跃每次使用普通跳跃费用。落地卸力按普通翻滚费用和冷却判定。
+
 - **唯一权威**：当前体力、上限、有效消耗/恢复与恢复延迟计时仅存于 `entity.state.stamina`（类型见 `types.ts`）；禁止在实体、状态机或面板另存副本。
 - **基础配置**：`CharacterConfig.stamina` 保存面板可编辑基础值（缺省逐项回退 `constants.ts`：`DEFAULT_STAMINA_MAX`、`DEFAULT_STAMINA_REGEN_DELAY`、`DEFAULT_STAMINA_REGEN_PER_SEC`、`DEFAULT_STAMINA_ENTRY_COST`、`DEFAULT_STAMINA_DRAIN_PER_SEC`）。
 - **装备与武器修正**：`EquipmentStats.stamina` 与武器类 `stamina` 均为 `StaminaModifierSet` 乘区（1 = 无修正），逐项相乘。装备变更后由世界层调用 `runtime.ts` 的 `refreshStaminaProfile` 重算，保留当前体力与延迟计时。

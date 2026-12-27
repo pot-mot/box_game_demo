@@ -1,3 +1,7 @@
+/** 体形高度约四分之一为自动跨越上限。 */
+export const STEP_HEIGHT_RATIO = 0.25
+export const STEP_CLEARANCE = 0.008
+export const STEP_LOOKAHEAD_MARGIN = 0.02
 export const CHARACTER_LINEAR_DAMPING = 0.2
 export const GROUND_VELOCITY_THRESHOLD = 0.05
 /** 角色重叠分离的附加速度踢（每边一半，仅辅助防回穿；位置修正才是主要分离手段，过大易把对方弹飞） */
