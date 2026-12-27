@@ -169,7 +169,8 @@ export const inventoryModule: ShowcaseModule = {
         let form = HUMANOID_BODY_FORM
         let inventory = createShowcaseInventory(form)
         const bags = new Map([[form.id, inventory]])
-        const context = () => ({bodyFormId: form.id, allowedSlots: slotsOf(form, settings.hideLimbs)})
+        const getLoadCapacity = () => characterSystem.getPlayerCharacter()?.state.combat.load.capacity
+        const context = () => ({bodyFormId: form.id, loadCapacity: getLoadCapacity(), allowedSlots: slotsOf(form, settings.hideLimbs)})
         const applyEquipment = (): void => {
             const player = characterSystem.getPlayerCharacter()
             if (!player) return
@@ -182,6 +183,7 @@ export const inventoryModule: ShowcaseModule = {
         /* —— 背包面板（初始显示，`Tab` / 装备键可开关） —— */
         const panel: InventoryPanel = createInventoryPanel({
             getInventory: () => inventory,
+            getCharacter: characterSystem.getPlayerCharacter,
             getSlots: () => visibleSlots(form, settings.hideLimbs),
             onMove: (instanceId, placement) => moveStack(inventory, instanceId, placement),
             canEquip: (id, slot) => canEquipStack(inventory, id, slot, context()),
@@ -296,6 +298,7 @@ export const inventoryModule: ShowcaseModule = {
                 toggleInventory()
             }
             player.update(dt)
+            panel.refreshStats()
             stage.followGrid()
             host.renderer.render(stage.scene, stage.camera)
         }

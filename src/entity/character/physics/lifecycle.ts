@@ -1,3 +1,4 @@
+import {loadOf} from '../../../character/equipment/load.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createColliderForBody, setBodyMass} from '../../../physics/rapier_utils.ts'
 import {createBodyEnvironment} from '../../../physics/environment.ts'
@@ -44,7 +45,7 @@ type SpawnOptions = Readonly<Pick<CharacterSaveConfig,
     | 'tendency' | 'faction' | 'isPlayer' | 'equipment' | 'peaceStrategy' | 'combatStrategy'
     | 'navEnabled' | 'aiEnabled' | 'originStrategy' | 'originInterval' | 'chaseLeashRadius'
     | 'aiBlockDuration' | 'aiBlockCooldown'
-> & {maxHealth?: number; health?: number}>
+> & {maxHealth?: number; health?: number; loadCapacity?: number}>
 
 /** 角色创建、读档、场景挂载及逆向释放。 */
 export const createCharacterLifecycle = (
@@ -177,6 +178,7 @@ export const createCharacterLifecycle = (
                 ...(config.getUpDuration !== undefined ? {getUpDuration: config.getUpDuration} : {}),
             },
         )
+        if (options.loadCapacity !== undefined) combat.load = loadOf(0, options.loadCapacity)
         if (options.health !== undefined) combat.health = options.health
         /* 全部武器槽写入战斗组件；天然武器同样落装备表（角色存档可恢复双拳 / 嘴爪 / 蹄） */
         combat.weapons.clear()

@@ -196,6 +196,7 @@ export interface CharacterSaveConfig {
     }
     faction: number
     maxHealth: number
+    loadCapacity?: number
     /** 基础防御（逐攻击类别固定减伤；缺省 = 0/0，旧存档无此字段时安全回退） */
     defense?: DefenseProfile
     /** 基础攻击加成（逐攻击类别，角色固有；缺省 = 0/0，旧存档无此字段时安全回退） */

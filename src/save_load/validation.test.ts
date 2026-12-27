@@ -376,10 +376,11 @@ describe('validateSaveData', () => {
         })
 
         const valid = validateSaveData(characterConfig({
-            poiseMax: 24, poiseRegenDelay: 1.2, poiseRegenPerSec: 9, knockdownDuration: 0.8, getUpDuration: 0.7,
+            loadCapacity: 53, poiseMax: 24, poiseRegenDelay: 1.2, poiseRegenPerSec: 9, knockdownDuration: 0.8, getUpDuration: 0.7,
         }))
         const e0 = valid.entities[0]
         if (e0.type === 'character') {
+            expect(e0.config.loadCapacity).toBe(53)
             expect(e0.config.poiseMax).toBe(24)
             expect(e0.config.poiseRegenDelay).toBe(1.2)
             expect(e0.config.poiseRegenPerSec).toBe(9)
@@ -389,10 +390,11 @@ describe('validateSaveData', () => {
 
         /* 非法值（非正上界 / 负时长 / 非数字）：单项回退 undefined，不抛错 */
         const invalid = validateSaveData(characterConfig({
-            poiseMax: 0, poiseRegenDelay: -1, poiseRegenPerSec: 'x', knockdownDuration: -0.5, getUpDuration: null,
+            loadCapacity: -1, poiseMax: 0, poiseRegenDelay: -1, poiseRegenPerSec: 'x', knockdownDuration: -0.5, getUpDuration: null,
         }))
         const e1 = invalid.entities[0]
         if (e1.type === 'character') {
+            expect(e1.config.loadCapacity).toBeUndefined()
             expect(e1.config.poiseMax).toBeUndefined()
             expect(e1.config.poiseRegenDelay).toBeUndefined()
             expect(e1.config.poiseRegenPerSec).toBeUndefined()

@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 背包展示使用当前主控的负重上限，切换体形后按对应背包的实际装备显示重量和档位，属性栏在角色逻辑更新后与游玩模式共用同一刷新入口。
+
 - 贴地、背包、交互和 AI 展示沿用普通角色默认生命和体力。可操控展示只对地面和地形启用镜头距离限制，建筑仅拦截环绕旋转，独立物体共用游玩模式的半透明处理。
 
 - **注册与调度**：子模块通过 `module.ts` 的 `SHOWCASE_MODULE_IDS` / `ShowcaseModule` 契约与 `modules/index.ts` 的 `SHOWCASE_MODULES` 注册表管理（顺序即菜单顺序）；`title` / `description` 为强类型 `StringLocaleKey`。`index.ts` 控制「菜单 ↔ 子模块」切换与释放，无激活模块时 `updater` 为空操作。

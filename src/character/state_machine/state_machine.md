@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 行走、持盾步行和空中操向使用负重行走倍率，奔跑、游泳与飞行分别使用各自倍率。跳跃和玩家蹬水使用有效跳高。翻滚与攻击段的独立移动不套用负重修正。
+
 - **单状态单文件**：每个状态位于 `states/`，导出 `StateHandler`（`enter` / `update` / `exit` / `transitions`）；`machine.ts` 统一检查转换守卫并派发 `onStateChange`。状态名唯一真源见 `state_names.ts` 的 `CHARACTER_STATES`。
 - **依赖方向**：`entity/character/` → `character/state_machine/` → `character/types.ts`；状态通过 `CharacterEntity` 直接操作 `body` / `mesh`。
 - **攻击连段与阶段**：`attacking` / `air_attacking` / `swim_attacking`（`ATTACK_STATES`）共用 `states/attacking/segment.ts` 的段调度；段定义与 `next` 转换归武器模组拥有（见 [`weapon.md`](../weapon/weapon.md)），禁止在角色侧重建槽位或连段索引。阶段子状态经 `states/attacking/index.ts` 的 `registerPhaseHandler` 注册，未注册走默认行为。

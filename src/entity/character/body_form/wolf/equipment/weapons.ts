@@ -148,7 +148,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
 
 const MODELS: Record<string, WeaponModelConfig> = {
     wolf_bite: {
-        id: 'wolf_bite', classId: 'wolf_bite', formId: FORM_ID, name: '狼吻', nameKey: 'weapon.wolf_bite',
+        id: 'wolf_bite', weight: 0, classId: 'wolf_bite', formId: FORM_ID, name: '狼吻', nameKey: 'weapon.wolf_bite',
         equipBodyParts: ['head'],
         mesh: {id: 'none'},
         attackBoxes: [MOUTH_BOX],
@@ -156,7 +156,7 @@ const MODELS: Record<string, WeaponModelConfig> = {
         hurtBoxes: [],
     },
     wolf_claw: {
-        id: 'wolf_claw', classId: 'wolf_claw', formId: FORM_ID, name: '狼爪', nameKey: 'weapon.wolf_claw',
+        id: 'wolf_claw', weight: 0, classId: 'wolf_claw', formId: FORM_ID, name: '狼爪', nameKey: 'weapon.wolf_claw',
         equipBodyParts: ['claw'],
         mesh: {id: 'none'},
         mounts: [
@@ -170,7 +170,7 @@ const MODELS: Record<string, WeaponModelConfig> = {
         hurtBoxes: [],
     },
     wolf_short_sword: {
-        id: 'wolf_short_sword', classId: 'wolf_short_sword', formId: FORM_ID, name: '短剑', nameKey: 'weapon.wolf_short_sword',
+        id: 'wolf_short_sword', weight: 2, classId: 'wolf_short_sword', formId: FORM_ID, name: '短剑', nameKey: 'weapon.wolf_short_sword',
         equipBodyParts: ['head'],
         mesh: {id: 'sword', bladeLen: 0.34, color: 0xcc5555, gripColor: 0x664422},
         attackBoxes: [MOUTH_BOX],
@@ -178,7 +178,7 @@ const MODELS: Record<string, WeaponModelConfig> = {
         hurtBoxes: [],
     },
     wolf_claw_blade: {
-        id: 'wolf_claw_blade', classId: 'wolf_claw_blade', formId: FORM_ID, name: '爪刃', nameKey: 'weapon.wolf_claw_blade',
+        id: 'wolf_claw_blade', weight: 3, classId: 'wolf_claw_blade', formId: FORM_ID, name: '爪刃', nameKey: 'weapon.wolf_claw_blade',
         equipBodyParts: ['claw'],
         mesh: {id: 'sword', bladeLen: 0.3, color: 0x8a8f98, gripColor: 0x332211},
         attackBoxes: CLAW_BOXES,
@@ -186,7 +186,7 @@ const MODELS: Record<string, WeaponModelConfig> = {
         hurtBoxes: [],
     },
     wolf_long_sword: {
-        id: 'wolf_long_sword', classId: 'wolf_long_sword', formId: FORM_ID, name: '长剑', nameKey: 'weapon.wolf_long_sword',
+        id: 'wolf_long_sword', weight: 3, classId: 'wolf_long_sword', formId: FORM_ID, name: '长剑', nameKey: 'weapon.wolf_long_sword',
         equipBodyParts: ['head'],
         mesh: {id: 'sword', bladeLen: 0.56, color: 0xcc6666, gripColor: 0x553322},
         attackBoxes: [MOUTH_BOX],

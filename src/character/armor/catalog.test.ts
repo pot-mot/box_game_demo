@@ -22,7 +22,7 @@ import {ZERO_PROFILE, addDamageProfiles} from '../combat/defense.ts'
 import type {ArmorPieceConfig, LimbPieceConfig} from './types.ts'
 
 const ARMOR_A: ArmorPieceConfig = {
-    id: 'test_armor_a', name: '测试甲', slot: 'head',
+    weight: 0, id: 'test_armor_a', name: '测试甲', slot: 'head',
     defense: {physical: 2, magic: 0},
     attack: {physical: 1, magic: 0},
     moveSpeedMultiplier: 0.9,
@@ -32,7 +32,7 @@ const ARMOR_A: ArmorPieceConfig = {
 }
 
 const ARMOR_B: ArmorPieceConfig = {
-    id: 'test_armor_b', name: '测试乙', slot: 'head',
+    weight: 0, id: 'test_armor_b', name: '测试乙', slot: 'head',
     defense: {physical: 0, magic: 1},
     attack: {physical: 0, magic: 2},
     moveSpeedMultiplier: 1.1,
@@ -41,7 +41,7 @@ const ARMOR_B: ArmorPieceConfig = {
 }
 
 const LIMB_A: LimbPieceConfig = {
-    id: 'test_limb_a', name: '测试肢体', slot: 'head',
+    weight: 0, id: 'test_limb_a', name: '测试肢体', slot: 'head',
     defense: {physical: 1, magic: 1},
     attack: {physical: 0, magic: 1},
     moveSpeedMultiplier: 1.2,

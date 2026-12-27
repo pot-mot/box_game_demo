@@ -1,6 +1,41 @@
 import {describe, it, expect} from 'vitest'
-import {addItem, createInventory, equipStack, unequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
+import {pieceWeight} from '../character/equipment/load.ts'
+import {addItem, canEquipStack, inventoryLoad, createInventory, equipStack, unequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
 import type {EquipSlotDef} from '../character/equipment/types.ts'
+
+describe('装备负重预检与提交', () => {
+    it('只统计已装备物品，替换时扣除原槽，满载换手不重复计重，拒绝后背包不变', () => {
+        const inv = createInventory()
+        const sword = addItem(inv, 'weapon_long_sword', 1).instanceId!
+        const spare = addItem(inv, 'weapon_long_sword', 1).instanceId!
+        const helm = addItem(inv, 'armor_iron_helmet', 1).instanceId!
+        const capacity = pieceWeight('weapon', 'long_sword')
+        const context = {loadCapacity: capacity}
+        expect(inventoryLoad(inv).weight).toBe(0)
+        expect(equipStack(inv, sword, 'weapon:main_hand', context)).toBe(true)
+        expect(canEquipStack(inv, spare, 'weapon:main_hand', context)).toBe(true)
+        expect(equipStack(inv, spare, 'weapon:main_hand', context)).toBe(true)
+        expect(equipStack(inv, spare, 'weapon:off_hand', context)).toBe(true)
+        expect(inventoryLoad(inv).weight).toBe(capacity)
+        const before = structuredClone(inv)
+        expect(canEquipStack(inv, helm, 'armor:head', context)).toBe(false)
+        expect(equipStack(inv, helm, 'armor:head', context)).toBe(false)
+        expect(inv).toEqual(before)
+    })
+
+    it('旧档超重时保留装备，允许逐步减重', () => {
+        const inv = createInventory()
+        const sword = addItem(inv, 'weapon_long_sword', 1).instanceId!
+        const helm = addItem(inv, 'armor_iron_helmet', 1).instanceId!
+        equipStack(inv, sword, 'weapon:main_hand')
+        equipStack(inv, helm, 'armor:head')
+        const context = {loadCapacity: pieceWeight('weapon', 'long_sword') / 2}
+        const restored = inventoryFromSave(inventoryToSave(inv), context)
+        expect(restored.equipment).toEqual(inv.equipment)
+        expect(unequipSlot(restored, 'armor:head')).toBe(true)
+        expect(equipStack(restored, helm, 'armor:head', context)).toBe(false)
+    })
+})
 
 describe('背包增删与堆叠', () => {
     it('可堆叠材料合并到未满堆叠', () => {

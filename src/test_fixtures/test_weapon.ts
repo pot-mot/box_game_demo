@@ -103,7 +103,7 @@ const buildTestWeaponAttacks = (): WeaponAttacks => {
 }
 
 export const TEST_WEAPON: MeleeWeaponConfig = {
-    id: TEST_WEAPON_ID, classId: TEST_WEAPON_ID, formId: 'humanoid', name: '测试武器', nameKey: 'weapon.test_weapon', type: 'melee',
+    weight: 0, id: TEST_WEAPON_ID, classId: TEST_WEAPON_ID, formId: 'humanoid', name: '测试武器', nameKey: 'weapon.test_weapon', type: 'melee',
     damageType: 'physical',
     attackModules: [{id: 'one_handed', nameKey: 'hold_mode.one_handed', holdMode: 'one_handed'}],
     damage: 3,

@@ -10,7 +10,7 @@ import type {ArmorPieceConfig} from '../../../../../character/armor/types.ts'
 const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
     /* ── 头盔 ── */
     cloth_cap: {
-        id: 'cloth_cap', name: '布帽', slot: 'head',
+        id: 'cloth_cap', weight: 1, name: '布帽', slot: 'head',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -19,7 +19,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     iron_helmet: {
-        id: 'iron_helmet', name: '铁盔', slot: 'head',
+        id: 'iron_helmet', weight: 4, name: '铁盔', slot: 'head',
         defense: {physical: 2, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.98, poise: 2,
@@ -29,7 +29,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
     },
     /* 法师系头盔：除魔法防御外提供法术攻击力 */
     mage_hood: {
-        id: 'mage_hood', name: '法师兜帽', slot: 'head',
+        id: 'mage_hood', weight: 1, name: '法师兜帽', slot: 'head',
         defense: {physical: 0, magic: 2},
         attack: {physical: 0, magic: 1},
         moveSpeedMultiplier: 1,
@@ -40,7 +40,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
 
     /* ── 胸甲 ── */
     cloth_vest: {
-        id: 'cloth_vest', name: '布衣', slot: 'chest',
+        id: 'cloth_vest', weight: 1, name: '布衣', slot: 'chest',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -49,7 +49,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     leather_armor: {
-        id: 'leather_armor', name: '皮甲', slot: 'chest',
+        id: 'leather_armor', weight: 4, name: '皮甲', slot: 'chest',
         defense: {physical: 2, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -58,7 +58,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     iron_plate: {
-        id: 'iron_plate', name: '铁胸甲', slot: 'chest',
+        id: 'iron_plate', weight: 11, name: '铁胸甲', slot: 'chest',
         defense: {physical: 3, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.9, poise: 4,
@@ -68,7 +68,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     mage_robe: {
-        id: 'mage_robe', name: '法袍', slot: 'chest',
+        id: 'mage_robe', weight: 2, name: '法袍', slot: 'chest',
         defense: {physical: 0, magic: 3},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -77,7 +77,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     scale_mail: {
-        id: 'scale_mail', name: '鳞甲', slot: 'chest',
+        id: 'scale_mail', weight: 8, name: '鳞甲', slot: 'chest',
         defense: {physical: 3, magic: 2},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.92, poise: 5,
@@ -88,7 +88,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
 
     /* ── 臂甲 ── */
     cloth_bracers: {
-        id: 'cloth_bracers', name: '布护腕', slot: 'arms',
+        id: 'cloth_bracers', weight: 1, name: '布护腕', slot: 'arms',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -97,7 +97,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     iron_bracers: {
-        id: 'iron_bracers', name: '铁臂甲', slot: 'arms',
+        id: 'iron_bracers', weight: 4, name: '铁臂甲', slot: 'arms',
         defense: {physical: 2, magic: 0},
         attack: {physical: 1, magic: 0},
         moveSpeedMultiplier: 1,
@@ -106,7 +106,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     battle_bracers: {
-        id: 'battle_bracers', name: '战臂甲', slot: 'arms',
+        id: 'battle_bracers', weight: 3, name: '战臂甲', slot: 'arms',
         defense: {physical: 1, magic: 1},
         attack: {physical: 2, magic: 0},
         moveSpeedMultiplier: 0.97, poise: 1,
@@ -115,7 +115,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     mage_wraps: {
-        id: 'mage_wraps', name: '法印护腕', slot: 'arms',
+        id: 'mage_wraps', weight: 1, name: '法印护腕', slot: 'arms',
         defense: {physical: 0, magic: 2},
         attack: {physical: 0, magic: 1},
         moveSpeedMultiplier: 1,
@@ -126,7 +126,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
 
     /* ── 护腿 ── */
     cloth_pants: {
-        id: 'cloth_pants', name: '布裤', slot: 'legs',
+        id: 'cloth_pants', weight: 1, name: '布裤', slot: 'legs',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -135,7 +135,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     iron_greaves: {
-        id: 'iron_greaves', name: '铁胫甲', slot: 'legs',
+        id: 'iron_greaves', weight: 7, name: '铁胫甲', slot: 'legs',
         defense: {physical: 2, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.95, poise: 2,
@@ -144,7 +144,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     mage_leggings: {
-        id: 'mage_leggings', name: '法师护腿', slot: 'legs',
+        id: 'mage_leggings', weight: 1, name: '法师护腿', slot: 'legs',
         defense: {physical: 0, magic: 2},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -154,7 +154,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
     },
     /* 加速鞋类：占护腿槽位换取移速（无防御收益） */
     swift_boots: {
-        id: 'swift_boots', name: '疾行靴', slot: 'legs',
+        id: 'swift_boots', weight: 1, name: '疾行靴', slot: 'legs',
         defense: {physical: 0, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1.15,
@@ -164,7 +164,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     wind_boots: {
-        id: 'wind_boots', name: '疾风靴', slot: 'legs',
+        id: 'wind_boots', weight: 1, name: '疾风靴', slot: 'legs',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1.25,
@@ -176,7 +176,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
 
     /* ── 皮甲套（补全头 / 臂 / 腿；胸甲为 leather_armor） ── */
     leather_cap: {
-        id: 'leather_cap', name: '皮帽', slot: 'head',
+        id: 'leather_cap', weight: 2, name: '皮帽', slot: 'head',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -185,7 +185,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     leather_bracers: {
-        id: 'leather_bracers', name: '皮护腕', slot: 'arms',
+        id: 'leather_bracers', weight: 1, name: '皮护腕', slot: 'arms',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -194,7 +194,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     leather_legs: {
-        id: 'leather_legs', name: '皮护腿', slot: 'legs',
+        id: 'leather_legs', weight: 3, name: '皮护腿', slot: 'legs',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -205,7 +205,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
 
     /* ── 鳞甲套（补全头 / 臂 / 腿；胸甲为 scale_mail） ── */
     scale_helm: {
-        id: 'scale_helm', name: '鳞盔', slot: 'head',
+        id: 'scale_helm', weight: 3, name: '鳞盔', slot: 'head',
         defense: {physical: 2, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.98, poise: 1,
@@ -214,7 +214,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     scale_bracers: {
-        id: 'scale_bracers', name: '鳞护腕', slot: 'arms',
+        id: 'scale_bracers', weight: 2, name: '鳞护腕', slot: 'arms',
         defense: {physical: 1, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.97,
@@ -223,7 +223,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     scale_legs: {
-        id: 'scale_legs', name: '鳞护腿', slot: 'legs',
+        id: 'scale_legs', weight: 5, name: '鳞护腿', slot: 'legs',
         defense: {physical: 2, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.96, poise: 2,
@@ -234,7 +234,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
 
     /* ── 石甲套（全新四件套，最厚最重） ── */
     stone_helm: {
-        id: 'stone_helm', name: '石盔', slot: 'head',
+        id: 'stone_helm', weight: 5, name: '石盔', slot: 'head',
         defense: {physical: 2, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.95, poise: 2,
@@ -243,7 +243,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     stone_plate: {
-        id: 'stone_plate', name: '石胸甲', slot: 'chest',
+        id: 'stone_plate', weight: 14, name: '石胸甲', slot: 'chest',
         defense: {physical: 3, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.9, poise: 4,
@@ -253,7 +253,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     stone_bracers: {
-        id: 'stone_bracers', name: '石护腕', slot: 'arms',
+        id: 'stone_bracers', weight: 5, name: '石护腕', slot: 'arms',
         defense: {physical: 1, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.95, poise: 1,
@@ -262,7 +262,7 @@ const ARMOR_PIECES: Record<string, ArmorPieceConfig> = {
         hurtBoxes: [],
     },
     stone_legs: {
-        id: 'stone_legs', name: '石护腿', slot: 'legs',
+        id: 'stone_legs', weight: 8, name: '石护腿', slot: 'legs',
         defense: {physical: 2, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.94, poise: 2,

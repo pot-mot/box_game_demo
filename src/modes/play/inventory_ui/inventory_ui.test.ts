@@ -1,3 +1,7 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import {Scene} from 'three'
+import {setupCharacterEntities} from '../../../entity/character/physics/world.ts'
+import {createSharedWorld} from '../../../physics/world.ts'
 import {nextTick} from 'vue'
 import {itemDetailRows} from './detail.ts'
 import {bindInventoryTab, createInventoryPanel} from './panel.ts'
@@ -83,6 +87,55 @@ it('属性列表按类别读取武器、护甲、吐息和方块数据', () => {
     expect(rows('armor_iron_plate').some(row => row.label.includes(translate('play.inventory.defense')))).toBe(true)
     expect(rows('item_breath_fireball').some(row => row.label === translate('character.range'))).toBe(true)
     expect(rows('block_common')).toContainEqual({label: translate('play.inventory.limit'), value: findItemDef('block_common')!.maxStack})
+})
+
+it('背包开启期间实时反映角色消耗和换装，关闭时不轮询，重开立即同步', async () => {
+    await RAPIER.init()
+    const shared = createSharedWorld()
+    const system = setupCharacterEntities(new Scene(), shared)
+    system.spawnAt(0, 0, 0)
+    const actor = system.getAll()[0]!
+    const inv = createInventory()
+    let reads = 0
+    const panel = createInventoryPanel({
+        getInventory: () => inv,
+        getCharacter: () => {
+            reads++
+            return actor
+        },
+        getSlots: () => HUMANOID_BODY_FORM.equipSlots,
+        canEquip: (id, slot) => canEquipStack(inv, id, slot),
+        onMove: (id, placement) => moveStack(inv, id, placement),
+        onEquip: (id, slot) => equipStack(inv, id, slot),
+        onUnequip: slot => tryUnequipSlot(inv, slot),
+        onEquipmentChanged: () => panel.refresh(),
+        onDrop: () => { throw new Error('不应触发丢弃') },
+    })
+    try {
+        panel.setVisible(true)
+        await nextTick()
+        const {combat, stamina} = actor.state
+        combat.health -= 1
+        stamina.current -= 2
+        system.updateCharacterConfig(actor.state.identity.id, {}, {weaponId: 'long_sword'})
+        panel.refreshStats()
+        await nextTick()
+        const text = () => document.querySelector('.inv-panel')?.textContent
+        expect(text()).toContain(`${combat.health} / ${combat.maxHealth}`)
+        expect(text()).toContain(`${stamina.current} / ${stamina.max}`)
+        expect(text()).toContain(`${combat.load.weight} / ${combat.load.capacity}`)
+        panel.setVisible(false)
+        const before = reads
+        stamina.current = stamina.max
+        panel.refreshStats()
+        expect(reads).toBe(before)
+        panel.setVisible(true)
+        await nextTick()
+        expect(text()).toContain(`${stamina.max} / ${stamina.max}`)
+    } finally {
+        panel.destroy()
+        shared.world.free()
+    }
 })
 
 it('拖动时禁用不匹配的槽，不改变装备，单击才打开详情', async () => {

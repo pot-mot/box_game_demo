@@ -9,15 +9,18 @@ import {useGridDrag} from './drag.ts'
 import GridPiece from './GridPiece.vue'
 import {equipSlotKey} from '../../../character/equipment/types.ts'
 import {ITEM_CATEGORY_LABELS, findItemDef, itemDisplayName} from '../../../inventory/items.ts'
-import {findStack, slotAccepts} from '../../../inventory/inventory.ts'
+import {exceedsLoad, findStack, slotAccepts} from '../../../inventory/inventory.ts'
 import {useI18n} from '../../../i18n/vue.ts'
 import type {InventoryPanelCallbacks} from './panel.ts'
 import InventoryGrid from './InventoryGrid.vue'
+import InventoryStatsView from './InventoryStats.vue'
+import type {InventoryStats} from './stats.ts'
 
 const props = defineProps<{
     readonly cb: InventoryPanelCallbacks
     readonly visible: Ref<boolean>
     readonly version: Ref<number>
+    readonly stats: Ref<InventoryStats | undefined>
     readonly onRequestClose: () => void
     readonly anchors: Ref<SlotAnchors>
     readonly layoutAnchors: Ref<SlotAnchors>
@@ -90,6 +93,9 @@ const selectedDetail = computed(() => {
         stack,
         instanceId: stack.instanceId,
         equipped,
+        overloaded: !equipped && !possible.length && hands.every(hand => hand.disabled)
+            && slotEntries.value.some(entry => slotAccepts(def, entry.slot, undefined)
+                && exceedsLoad(inv, stack, entry.slot, props.stats.value?.capacity)),
         hands,
         equipSlot: possible.find(entry => entry.slot === preferred)?.slot ?? possible[0]?.slot,
     }
@@ -217,6 +223,7 @@ const onCloseClick = (e: MouseEvent): void => {
                     </div>
                 </div>
             </div>
+            <InventoryStatsView v-if="props.stats.value" :stats="props.stats.value" />
             <div ref="gridWrapRef" class="inv-panel__grid-wrap">
                 <InventoryGrid
                     :inventory="inventory"
@@ -228,6 +235,9 @@ const onCloseClick = (e: MouseEvent): void => {
                     :key="selectedDetail.instanceId" :placement="selectedDetail.stack.grid" :on-rotate="rotateSelected"
                     :count="selectedDetail.stack.count" :equipped-slot="selectedDetail.equipped?.slotLabel"
                     @close="selectedId = undefined">
+                    <span v-if="selectedDetail.overloaded" class="dc-text-warning" role="status">
+                        {{ t('play.inventory.overload') }}
+                    </span>
                     <button v-if="selectedDetail.equipped" type="button" class="dc-btn dc-btn--primary"
                         data-action="unequip" @click="onUnequipSelected">
                         {{ t('play.inventory.unequip') }}

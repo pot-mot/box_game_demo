@@ -313,6 +313,7 @@ const CharacterConfigInner = z.object({
     /* 飞行开关 / 体力配置 / 击败掉落：非法值安全回退 undefined（运行时用默认），不抛错 */
     flightEnabled: z.boolean().optional().catch(undefined),
     stamina: StaminaConfigSchema,
+    loadCapacity: z.number().finite().positive().optional().catch(undefined),
     drops: z.array(z.object({
         defId: z.string().min(1),
         count: z.number().int().positive().default(1),

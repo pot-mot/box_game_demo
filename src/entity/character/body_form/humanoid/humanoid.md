@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 人形武器与防具逐件指定重量。布甲、皮甲、鳞甲、铁板甲全套分别重 4、10、18、26。
+
 - **入口与工厂**：`body_form.ts` 装配 `BodyForm`；`createCharacterModel(config, faction, plan)` 显式接收 `BodyForm`，`createHumanoidModel(config, faction)` 为人形便捷入口。
 - **单一真源**：
   - 骨架与碰撞布局：`skeleton/skeleton.ts`（`buildCharacterSkeletonDefinition()`、`HUMANOID_COLLIDER_LAYOUT`）；骨架与静止姿势共用 `SHOULDER_HEIGHT`（躯干高度 84%）。

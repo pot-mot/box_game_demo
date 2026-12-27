@@ -2,7 +2,7 @@ import type {StateHandler} from '../types.ts'
 import {GROUND_DAMPING, SLOPE_WALK_THRESHOLD, STATE_FLIP_MIN_TIME} from '../constants.ts'
 import {shouldFall, isSupportedOn, projectToSlope, projectToSlopeAtSpeed, applySlopeAntiGravity, applySlopeSink} from '../ground.ts'
 import {canStartAttack} from '../../combat/attack_runtime.ts'
-import {moveSpeedOf} from '../../types.ts'
+import {walkSpeedOf} from '../../types.ts'
 import {canAffordStaminaEntry, isStaminaExhausted} from '../../stamina/runtime.ts'
 
 /**
@@ -27,7 +27,7 @@ export const blockingHandler: StateHandler = {
             }
             return
         }
-        const speed = moveSpeedOf(entity) * mult
+        const speed = walkSpeedOf(entity) * mult
         const dx = input.dx / len
         const dz = input.dz / len
         if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_WALK_THRESHOLD)) {

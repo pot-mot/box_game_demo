@@ -1,3 +1,4 @@
+import {canChangeLoad, loadOf, pieceWeight} from '../character/equipment/load.ts'
 import type {EquipSlot, InventorySaveData, InventoryState, ItemStack, Placement, PlacementRot} from './types.ts'
 import {INVENTORY_DEFAULT_HEIGHT, INVENTORY_DEFAULT_WIDTH} from './types.ts'
 import {
@@ -245,11 +246,37 @@ export const inventoryEquipment = (inv: InventoryState, slots: readonly EquipSlo
 
 /** 装备上下文：当前体形 id 与体形声明的槽位键（由 body_form 提供） */
 export interface EquipContext {
+    readonly loadCapacity?: number
     readonly bodyFormId?: string
     readonly allowedSlots?: readonly EquipSlot[]
 }
 
-/** 预检只计算回收位置，拖动提示与实际提交共用。 */
+const itemWeight = (def: ItemDef): number => {
+    const id = equipItemIdOf(def)
+    return def.equipKind && id ? pieceWeight(def.equipKind, id) : 0
+}
+
+/** 只计算装备槽，换手时先扣除来源槽，替换时同时扣除目标槽。 */
+export const inventoryLoad = (inv: InventoryState, capacity?: number) => {
+    let weight = 0
+    for (const {stack} of equippedStacks(inv)) {
+        const def = findItemDef(stack.defId)
+        if (def) weight += itemWeight(def)
+    }
+    return loadOf(weight, capacity)
+}
+
+export const exceedsLoad = (inv: InventoryState, stack: ItemStack, slot: EquipSlot, capacity?: number): boolean => {
+    const def = findItemDef(stack.defId)
+    if (!def) return false
+    const current = inventoryLoad(inv, capacity)
+    const previous = findItemDef(findStack(inv, inv.equipment[slot] ?? '')?.defId)
+    const added = Object.values(inv.equipment).includes(stack.instanceId) ? 0 : itemWeight(def)
+    const removed = previous && inv.equipment[slot] !== stack.instanceId ? itemWeight(previous) : 0
+    return !canChangeLoad(current, current.weight + added - removed)
+}
+
+/** 预检负重与回收位置，拖动提示与实际提交共用。 */
 const planEquip = (
     inv: InventoryState,
     instanceId: string,
@@ -261,6 +288,7 @@ const planEquip = (
     const def = findItemDef(stack.defId)
     if (def === undefined || !slotAccepts(def, slot, context.bodyFormId, context.allowedSlots)) return undefined
 
+    if (exceedsLoad(inv, stack, slot, context.loadCapacity)) return undefined
     const prevId = inv.equipment[slot]
     if (prevId !== undefined && prevId !== instanceId) {
         const prev = findStack(inv, prevId)

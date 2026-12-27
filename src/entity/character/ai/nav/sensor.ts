@@ -1,5 +1,5 @@
 import type {Object3D} from 'three'
-import type {CharacterEntity} from '../../../../character/types.ts'
+import {jumpHeightOf, type CharacterEntity} from '../../../../character/types.ts'
 import type {NavSenseOutput, NavSensor} from './types.ts'
 import type {NavConfig} from './types.ts'
 import type {NavRayCaster} from './raycast.ts'
@@ -103,7 +103,7 @@ export const buildNavSensor = (caster: NavRayCaster): NavSensor => {
         config: NavConfig,
         ignoredMesh?: Object3D | null,
     ): {fan: ForwardScan; groundAhead: boolean; foot: {x: number; y: number; z: number}; jumpHeight: number} => {
-        const jumpHeight = entity.state.config.jumpHeight
+        const jumpHeight = jumpHeightOf(entity)
         const foot = footOf(entity)
         caster.setExcludes(entity.mesh as Object3D, ignoredMesh ?? null)
 

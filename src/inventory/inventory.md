@@ -4,6 +4,8 @@
 
 ## 约定
 
+- `inventoryLoad` 只读取已装备实例。`planEquip` 扣除目标旧件，已装备实例换手不增加重量。与角色装配共用 `canChangeLoad`，超重时不改变槽位和格位，旧档可逐步减重。
+
 - **物品目录与形状**：`items.ts` 定义 `ITEM_CATEGORIES`、`ItemDef`、`ITEM_DEFS`、`findItemDef`、`savedStackCount`、`itemStackLabel` 与显示名/描述映射；`items.test.ts` 对照武器/护甲目录、`ENTITY_TYPE_VALUES` 与 `src/ui/icons/sprite.ts` 的 `ICON_NAMES` 校验完整性与图标登记（同类物品允许复用图标）。
 - **堆叠规则**：物品默认单件不可堆叠（上限 1）；仅普通材料与标准方块显式指定 64，消耗品按各自 `maxStack` 声明（恢复药 20）。单件省略数量后缀，不可堆叠物品不显示堆叠上限。
 - **网格占格**：`grid.ts` 提供纯函数 `shapeInfo` / `buildOccupancy` / `canPlace` / `findPlacement`（`rot` = 0..3 顺时针 90°）。UI 裁剪与外沿描边按 `shapeInfo` 旋转后的占格生成，空角不绘制也不拦截指针。
@@ -16,7 +18,7 @@
 - **掉落与拾取**：`src/entity/item/` 的 `setupItemEntities` 与详情共用真实物品模型，按 `dropSize` 最长边等比缩放，固定步推进漂浮与自转。物理为 fixed body + cuboid sensor，`categoryCollisionGroups(ITEM_COLLISION_GROUP = 32, ITEM_COLLISION_MASK = 0, 'item')`（掩码 0，不参与物理碰撞）；拾取经 `InteractionProvider` 执行 `addItem`，失败提示「背包已满」且保留实体。游玩与背包展示共用 `world_items.ts`，丢弃时在角色沿镜头水平朝向前方生成整堆实体并移除背包项。
 - **背包 / 容器 / 装备 UI**：
   - `open_inventory`（默认 `KeyB`）与 `bindInventoryTab`（游玩/展示共用，长按不重复触发，表单控件保留导航）切换显隐；打开时释放鼠标。
-  - 左侧角色与装备槽、右侧物品栏。单击打开共享详情窗 `ItemDetail.vue`（拖动或旋转不打开）；网格物品可在详情中顺时针旋转 90°（经 `moveStack` 校验，重叠/越界保留原位并提示，已装备物品无此按钮）。
+  - 左侧角色与装备槽、中间实时角色属性、右侧物品栏。单击打开共享详情窗 `ItemDetail.vue`（拖动或旋转不打开）；网格物品可在详情中顺时针旋转 90°（经 `moveStack` 校验，重叠/越界保留原位并提示，已装备物品无此按钮）。
   - 人形武器按可用槽位提供主/副手操作与换手（目标槽预检失败时禁用）；其他装备按适用槽位快捷装备。
   - `chest` 交互物持有独立 6×4 `container`。开箱收起普通背包，打开双栏容器面板（`container_ui/panel.ts`，左栏玩家背包、右栏箱子，独立滚动，换箱取消拖拽），详情覆盖来源栏；内容随 `InteractableSaveEntry.container` 持久化。
   - 容器面板通过 `getChest` 读取当前背包原引用，沿用 `version` 通知网格刷新，关闭即释放引用。拖拽按背包身份区分移动与转移，预览复用开始拖拽时查到的只读物品定义。

@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 每件护甲和肢体显式声明 `weight`，替换身体部件当前为零。装备固有移速乘数先独立汇总，负重分档在实际移动时另行应用。
+
 - **共用结构**：护甲与肢体复用泛型 `EquipPieceConfig<S, M>`（见 `types.ts`），数值汇总统一在 `catalog.ts` 的 `resolveEquipmentPieces` / `equipmentDefenseOf` / `equipmentAttackOf` / `equipmentMoveSpeedOf` / `equipmentPoiseOf` 完成。
 - **跨体形槽位**：槽位由各体形 `body_form/<form>/state/equip_slots.ts` 声明；`catalog.ts` 按 `EquipmentState`（`kind:bodyPart`）动态遍历，`allowedBodyFormIds` 缺省表示全适用。预设归属各自体形 `body_form/<form>/equipment/armor.ts` / `limb.ts`，装配时经 `registerArmorPresets` / `registerLimbPresets` 注册；装备模组由 `body_form/common/equipment.ts` 按槽位批量生成。
 - **非人形单槽位肢体**：配色元数据见 `creature_limbs.ts`（`CreatureLimbSet`），`LimbMeshConfig.race` 省略，仅用 `color` 替换该槽位挂载关节子树内原始部件的材质，不叠加额外网格。

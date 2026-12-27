@@ -20,7 +20,7 @@
 | [性能基线](performance.md) | 第零阶段四组采样与镜头现状核查 |
 | [开发工具与体验验收](validation.md) | 编辑器边界、回归场景与性能观察 |
 
-第零阶段的实测与限制见[性能基线](performance.md)。第一阶段的当前规则见[战斗状态](engagement.md)与[体力](stamina.md)中的实施说明。后续阶段的设计仍需结合对应模块的实现核对。
+第零阶段的实测与限制见[性能基线](performance.md)。第一阶段的当前规则见[战斗状态](engagement.md)与[体力](stamina.md)中的实施说明。第二阶段的负重规则、试调倍率与旧档处理见[装备负重](encumbrance.md)。
 
 ## 如何使用这组记录
 

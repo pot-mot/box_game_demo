@@ -24,6 +24,22 @@ export type PlayLocale = {
     'play.death.restart': string
     'play.death.menu': string
     'play.inventory.title': string
+    'play.inventory.load': string
+    'play.inventory.stats': string
+    'play.inventory.physical_attack': string
+    'play.inventory.magic_attack': string
+    'play.inventory.physical_defense': string
+    'play.inventory.magic_defense': string
+    'play.inventory.jump': string
+    'play.inventory.sprint': string
+    'play.inventory.distance_unit': string
+    'play.inventory.speed_unit': string
+    'play.inventory.weight': string
+    'play.inventory.light': string
+    'play.inventory.normal': string
+    'play.inventory.heavy': string
+    'play.inventory.burdened': string
+    'play.inventory.overload': string
     'play.inventory.unequip_full': string
     'play.inventory.detail_hint': string
     'play.inventory.category': string
@@ -84,6 +100,22 @@ export const playZh: PlayLocale = {
     'play.death.restart': '重新开始',
     'play.death.menu': '返回菜单',
     'play.inventory.title': '背包 / 装备',
+    'play.inventory.load': '负重',
+    'play.inventory.stats': '角色属性',
+    'play.inventory.physical_attack': '物攻',
+    'play.inventory.magic_attack': '魔攻',
+    'play.inventory.physical_defense': '物防',
+    'play.inventory.magic_defense': '魔防',
+    'play.inventory.jump': '跳跃力',
+    'play.inventory.sprint': '奔跑速度',
+    'play.inventory.distance_unit': '格',
+    'play.inventory.speed_unit': '格/秒',
+    'play.inventory.weight': '重量',
+    'play.inventory.light': '轻盈',
+    'play.inventory.normal': '普通',
+    'play.inventory.heavy': '较重',
+    'play.inventory.burdened': '沉重',
+    'play.inventory.overload': '超出负重上限',
     'play.inventory.unequip_full': '背包空间不足，无法卸下装备。请先腾出足够的连续空格。',
     'play.inventory.detail_hint': '点击物品查看详情',
     'play.inventory.category': '类别',
@@ -144,6 +176,22 @@ export const playEn: PlayLocale = {
     'play.death.restart': 'Restart',
     'play.death.menu': 'Back to Menu',
     'play.inventory.title': 'Inventory / Equipment',
+    'play.inventory.load': 'Load',
+    'play.inventory.stats': 'Attributes',
+    'play.inventory.physical_attack': 'Physical ATK',
+    'play.inventory.magic_attack': 'Magic ATK',
+    'play.inventory.physical_defense': 'Physical DEF',
+    'play.inventory.magic_defense': 'Magic DEF',
+    'play.inventory.jump': 'Jump height',
+    'play.inventory.sprint': 'Sprint speed',
+    'play.inventory.distance_unit': 'm',
+    'play.inventory.speed_unit': 'm/s',
+    'play.inventory.weight': 'Weight',
+    'play.inventory.light': 'Light',
+    'play.inventory.normal': 'Normal',
+    'play.inventory.heavy': 'Heavy',
+    'play.inventory.burdened': 'Burdened',
+    'play.inventory.overload': 'Over capacity',
     'play.inventory.unequip_full': 'Not enough inventory space to unequip. Clear a large enough area first.',
     'play.inventory.detail_hint': 'Click an item for details',
     'play.inventory.category': 'Category',

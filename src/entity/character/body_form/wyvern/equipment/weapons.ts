@@ -125,7 +125,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
 
 const MODELS: Record<string, WeaponModelConfig> = {
     wyvern_wing_blade: {
-        id: 'wyvern_wing_blade', classId: 'wyvern_wing_blade', formId: FORM_ID, name: '翼刃', nameKey: 'weapon.wyvern_wing_blade',
+        id: 'wyvern_wing_blade', weight: 5, classId: 'wyvern_wing_blade', formId: FORM_ID, name: '翼刃', nameKey: 'weapon.wyvern_wing_blade',
         equipBodyParts: ['wing_claw'],
         mesh: {id: 'sword', bladeLen: 0.55, color: 0x9a7a5a, gripColor: 0x3a2a18},
         attackBoxes: [clawBox('wingRWrist'), clawBox('wingRClaw'), clawBox('wingLWrist'), clawBox('wingLClaw')],
@@ -133,7 +133,7 @@ const MODELS: Record<string, WeaponModelConfig> = {
         hurtBoxes: [],
     },
     wyvern_claw: {
-        id: 'wyvern_claw', classId: 'wyvern_claw', formId: FORM_ID, name: '龙爪', nameKey: 'weapon.wyvern_claw',
+        id: 'wyvern_claw', weight: 0, classId: 'wyvern_claw', formId: FORM_ID, name: '龙爪', nameKey: 'weapon.wyvern_claw',
         equipBodyParts: ['wing_claw'],
         mesh: {id: 'none'},
         mounts: [

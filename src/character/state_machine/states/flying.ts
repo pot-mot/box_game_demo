@@ -34,11 +34,11 @@ export const createFlightHandler = (state: 'flying' | 'fast_flying'): StateHandl
          * 若仍受重力，速度会被 step 后的重新赋值抹平，但位置已下沉（约 0.16m/s） */
         entity.body.setGravityScale(0, true)
         const linvel = entity.body.linvel()
-        entity.body.setLinvel({x: linvel.x, y: FLY_TAKEOFF_SPEED, z: linvel.z}, true)
+        entity.body.setLinvel({x: linvel.x, y: FLY_TAKEOFF_SPEED * entity.state.combat.load.tier.fly, z: linvel.z}, true)
         entity.body.wakeUp()
     },
     update: (_dt, input, entity, ctx) => {
-        const boost = state === 'fast_flying' ? FLY_BOOST_MULTIPLIER : 1
+        const boost = (state === 'fast_flying' ? FLY_BOOST_MULTIPLIER : 1) * entity.state.combat.load.tier.fly
         const len = Math.hypot(input.dx, input.dz)
         const linvel = entity.body.linvel()
         let vx = linvel.x * AIR_DAMPING
@@ -53,7 +53,7 @@ export const createFlightHandler = (state: 'flying' | 'fast_flying'): StateHandl
         /* 起飞阶段仅在未主动下降时补足上升速度；按住 X 可立即下沉 */
         const takeoff = ctx.stateTime < FLY_TAKEOFF_TIME && input.flyLift >= 0
         const vy = takeoff
-            ? Math.max(FLY_TAKEOFF_SPEED, input.flyLift * FLY_VERTICAL_SPEED * boost)
+            ? Math.max(FLY_TAKEOFF_SPEED * entity.state.combat.load.tier.fly, input.flyLift * FLY_VERTICAL_SPEED * boost)
             : input.flyLift * FLY_VERTICAL_SPEED * boost
         entity.body.setLinvel({x: vx, y: vy, z: vz}, true)
     },

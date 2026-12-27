@@ -240,6 +240,7 @@ export const collectWorldState = (
                     tendency: e.state.combat.tendencyConfig,
                     faction: e.state.combat.faction,
                     maxHealth: e.state.combat.maxHealth,
+                    loadCapacity: e.state.combat.load.capacity,
                     /* 基础防御 + 基础攻击 + 装备状态（limb / weapon / armor 分层） */
                     defense: e.state.combat.baseDefense,
                     baseAttack: e.state.combat.baseAttack,

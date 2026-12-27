@@ -1,6 +1,6 @@
 import {Quaternion, Vector3} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
-import type {CharacterEntity} from '../../../character/types.ts'
+import {jumpHeightOf, type CharacterEntity} from '../../../character/types.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
 import {isHorizontalSwim} from '../../../character/state_machine/state_names.ts'
@@ -184,7 +184,7 @@ export const createPoseStep = (
         const effectiveWeaponHeld = !isSheathedVisual && mainSlotWeapon.mesh.id !== 'none'
 
         /* 倒地 / 起身时长可配置：动画层按同一状态时长定位 clip，与根旋转曲线同拍 */
-        const stateDuration = animState === 'swim_jumping' ? swimKickDuration(entity.state.config.jumpHeight)
+        const stateDuration = animState === 'swim_jumping' ? swimKickDuration(jumpHeightOf(entity))
             : animState === 'knockdown'
                 ? entity.state.combat.knockdownDuration
                 : animState === 'getting_up'

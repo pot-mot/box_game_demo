@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 导航探针用 `jumpHeightOf` 获取当前负重下的有效跳高，障碍判断与实际起跳共用。
+
 ### 双层状态机
 
 - **AI 决策层**（`machine.ts`）：和平子 FSM（`peace/`：`patrol`、`build`）与战斗子 FSM（`combat/`：`chase`、`approach`、`volley`、`kite`、`attack`、`flee`、`inactive`），输出意图到角色动作层（[`character/state_machine/`](../../../character/state_machine/state_machine.md)）。

@@ -44,7 +44,7 @@ export interface HakoniwaSystems {
 
 /**
  * 箱庭背包 / 装备子系统：管理玩家背包、装备应用（与角色战斗数值互通）与背包面板。
- * UI 由输入事件驱动（`onActionDown`），不需要每帧 updater。
+ * 面板开关响应输入事件，打开期间由渲染帧刷新角色属性和地图。
  */
 export const setupHakoniwa = (
     characterSystem: CharacterEntitySystem,
@@ -64,9 +64,10 @@ export const setupHakoniwa = (
     }
     const allowedSlots = (): readonly EquipSlotDef[] => playerForm()?.equipSlots ?? []
     const slotKeys = (): readonly EquipSlot[] => allowedSlots().map(slot => equipSlotKey(slot.kind, slot.bodyPart))
+    const getLoadCapacity = () => characterSystem.getPlayerCharacter()?.state.combat.load.capacity
     const equipContext = () => {
         const form = playerForm()
-        return {bodyFormId: form?.id, allowedSlots: slotKeys()}
+        return {bodyFormId: form?.id, allowedSlots: slotKeys(), loadCapacity: getLoadCapacity()}
     }
 
     const inventory: InventoryState = inventoryFromSave(saved?.inventory, playerForm() ? equipContext() : {})
@@ -80,6 +81,7 @@ export const setupHakoniwa = (
     const panel: InventoryPanel = createInventoryPanel({
         getInventory: () => inventory,
         getSlots: () => allowedSlots(),
+        getCharacter: characterSystem.getPlayerCharacter,
         onMove: (instanceId, placement) => moveStack(inventory, instanceId, placement),
         canEquip: (id, slot) => canEquipStack(inventory, id, slot, equipContext()),
         onEquip: (id, slot) => equipStack(inventory, id, slot, equipContext()),
@@ -206,6 +208,7 @@ export const setupHakoniwa = (
     const offMap = input.onActionDown('open_map', () => map.toggle())
 
     const updater = (_dt: number): void => {
+        panel.refreshStats()
         if (!map.isVisible()) return
         const player = characterSystem.getPlayerCharacter()
         if (player === undefined) return

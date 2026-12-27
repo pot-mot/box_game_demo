@@ -51,7 +51,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
 
 const MODELS: Record<string, WeaponModelConfig> = {
     horse_iron_hoof: {
-        id: 'horse_iron_hoof', classId: 'horse_iron_hoof', formId: FORM_ID, name: '铁蹄', nameKey: 'weapon.horse_iron_hoof',
+        id: 'horse_iron_hoof', weight: 0, classId: 'horse_iron_hoof', formId: FORM_ID, name: '铁蹄', nameKey: 'weapon.horse_iron_hoof',
         equipBodyParts: ['hooves'],
         mesh: {id: 'none'},
         mounts: [

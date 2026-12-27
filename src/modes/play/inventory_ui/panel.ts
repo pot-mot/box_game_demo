@@ -1,3 +1,5 @@
+import type {CharacterEntity} from '../../../character/types.ts'
+import {readInventoryStats, type InventoryStats} from './stats.ts'
 import type {UnequipResult} from '../../../inventory/inventory.ts'
 import type {SlotAnchors} from '../equipment_ui/layout.ts'
 import {ref} from 'vue'
@@ -10,6 +12,7 @@ export interface InventoryPanelCallbacks {
     getInventory: () => InventoryState
     /** 当前体形声明的装备槽（由 body_form 提供） */
     getSlots: () => readonly EquipSlotDef[]
+    getCharacter?: () => CharacterEntity | undefined
     /** 拖动到新格位（返回是否成功，失败由调用方负责刷新） */
     onMove: (instanceId: string, placement: Placement) => boolean
     canEquip: (instanceId: string, slot: EquipSlot) => boolean
@@ -25,6 +28,7 @@ export interface InventoryPanel {
     setVisible: (visible: boolean) => void
     isVisible: () => boolean
     refresh: () => void
+    refreshStats: () => void
     setAnchors: (anchors: SlotAnchors, initial: SlotAnchors) => void
     attachPreview: (canvas: HTMLCanvasElement) => void
     destroy: () => void
@@ -33,19 +37,29 @@ export interface InventoryPanel {
 export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPanel => {
     const visible = ref(false)
     const version = ref(0)
+    const stats = ref<InventoryStats>()
+    const refreshStats = (): void => {
+        if (!visible.value) return
+        const player = cb.getCharacter?.()
+        stats.value = player && readInventoryStats(player, stats.value)
+    }
 
     const anchors = ref<SlotAnchors>(new Map())
     const layoutAnchors = ref<SlotAnchors>(new Map())
 
     const setVisible = (v: boolean): void => {
         visible.value = v
-        if (v) version.value += 1
+        if (v) {
+            refreshStats()
+            version.value += 1
+        }
     }
 
     const handle = mountVue(InventoryPanelView, {
         cb,
         visible,
         version,
+        stats,
         onRequestClose: () => setVisible(false),
         anchors,
         layoutAnchors,
@@ -57,7 +71,11 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
         toggle: () => setVisible(!visible.value),
         setVisible,
         isVisible: () => visible.value,
-        refresh: () => { version.value += 1 },
+        refresh: () => {
+            refreshStats()
+            version.value += 1
+        },
+        refreshStats,
         setAnchors: (value, initial) => {
             layoutAnchors.value = initial
             anchors.value = value

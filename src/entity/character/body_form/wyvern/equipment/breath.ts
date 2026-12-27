@@ -84,7 +84,7 @@ const build = (spec: BreathSpec): BreathModuleConfig => {
         },
     }, 'heavy')
     const model: WeaponModelConfig = {
-        id: spec.id, classId: spec.id, formId: FORM_ID, name: spec.name, nameKey: spec.nameKey,
+        id: spec.id, weight: 0, classId: spec.id, formId: FORM_ID, name: spec.name, nameKey: spec.nameKey,
         equipBodyParts: ['breath'],
         mesh: {id: 'none'},
         colliders: [],

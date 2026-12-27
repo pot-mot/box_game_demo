@@ -1,3 +1,4 @@
+import {equipmentWeight, loadOf, type EquipmentLoad} from '../equipment/load.ts'
 import type { Faction, AttackTendency, TendencyConfig } from '../faction.ts'
 import type { AttackSegment, WeaponAttacks } from '../weapon/attack_chain.ts'
 import type { WeaponConfig } from '../weapon/catalog.ts'
@@ -73,6 +74,7 @@ export type AttackResult = typeof ATTACK_RESULT_CODES[number]
 export interface CombatComponent {
     /** 装备状态（limb / weapon / armor 分层；槽位键 = kind:bodyPart） */
     equipment: EquipmentState
+    load: EquipmentLoad
     /** 槽位 bodyPart → 武器运行时（全部武器槽；天然武器也在装备槽中） */
     readonly weapons: Map<string, WeaponRuntime>
     /** 剩余战斗时间与本步攻击、受击或索敌信号。仅运行期。 */
@@ -398,6 +400,7 @@ export const setCombatEquipment = (
 ): void => {
     c.baseDefense = baseDefense
     c.equipment = equipment
+    c.load = loadOf(equipmentWeight(equipment), c.load.capacity)
     if (baseAttack !== undefined) c.baseAttack = baseAttack
     const pieces = resolveEquipmentPieces(equipment, bodyFormId)
     c.defense = equipmentDefenseOf(baseDefense, pieces)
@@ -419,6 +422,7 @@ export const createCombatComponent = (
     const basePoiseMax = attrs.poiseMax ?? DEFAULT_POISE_MAX
     const combat: CombatComponent = {
         equipment: EMPTY_EQUIPMENT_STATE,
+        load: loadOf(0),
         weapons: new Map(),
         engagementRemaining: 0,
         engagementPending: false,

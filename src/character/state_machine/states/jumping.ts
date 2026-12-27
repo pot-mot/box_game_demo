@@ -2,7 +2,7 @@ import type {StateHandler} from '../types.ts'
 import {AIR_DAMPING, AIR_CONTROL_FACTOR, SLOPE_WALK_THRESHOLD, JUMP_LAND_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
-import {moveSpeedOf} from '../../types.ts'
+import {jumpHeightOf, walkSpeedOf} from '../../types.ts'
 import {canStartAirAttack} from './air_attacking.ts'
 import {canAffordStaminaEntry, spendStaminaEntry} from '../../stamina/runtime.ts'
 import {canEnterFlight} from './flying.ts'
@@ -11,7 +11,7 @@ export const jumpingHandler: StateHandler = {
     enter: (entity) => {
         spendStaminaEntry(entity.state.stamina, 'jump')
         const linvel = entity.body.linvel()
-        entity.body.setLinvel({x: linvel.x, y: Math.sqrt(2 * 9.82 * entity.state.config.jumpHeight), z: linvel.z}, true)
+        entity.body.setLinvel({x: linvel.x, y: Math.sqrt(2 * 9.82 * jumpHeightOf(entity)), z: linvel.z}, true)
     },
     update: (_dt, input, entity) => {
         const len = Math.hypot(input.dx, input.dz)
@@ -21,7 +21,7 @@ export const jumpingHandler: StateHandler = {
         if (len < 0.001) {
             entity.body.setLinvel({x: vx * AIR_DAMPING, y: linvel.y, z: vz * AIR_DAMPING}, true)
         } else {
-            const speed = moveSpeedOf(entity)
+            const speed = walkSpeedOf(entity)
             const tx = (input.dx / len) * speed
             const tz = (input.dz / len) * speed
             entity.body.setLinvel({x: vx + (tx - vx) * AIR_CONTROL_FACTOR, y: linvel.y, z: vz + (tz - vz) * AIR_CONTROL_FACTOR}, true)

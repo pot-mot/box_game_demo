@@ -245,52 +245,52 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
 /** 近战武器模型目录（键 = 模型 id） */
 const MELEE_MODELS: Record<string, WeaponModelConfig> = {
     short_sword: {
-        id: 'short_sword', classId: 'short_sword', formId: FORM_ID, name: '短剑', nameKey: 'weapon.short_sword',
+        id: 'short_sword', weight: 2, classId: 'short_sword', formId: FORM_ID, name: '短剑', nameKey: 'weapon.short_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'sword', bladeLen: 0.3, color: 0xcc5555, gripColor: 0x664422, supportGripOffset: 0 },
     },
     long_sword: {
-        id: 'long_sword', classId: 'long_sword', formId: FORM_ID, name: '长剑', nameKey: 'weapon.long_sword',
+        id: 'long_sword', weight: 3, classId: 'long_sword', formId: FORM_ID, name: '长剑', nameKey: 'weapon.long_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'sword', bladeLen: 0.5, color: 0xcc6666, gripColor: 0x553322, supportGripOffset: 0.08 },
     },
     heavy_sword: {
-        id: 'heavy_sword', classId: 'heavy_sword', formId: FORM_ID, name: '巨剑', nameKey: 'weapon.heavy_sword',
+        id: 'heavy_sword', weight: 8, classId: 'heavy_sword', formId: FORM_ID, name: '巨剑', nameKey: 'weapon.heavy_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'heavy_sword', bladeLen: 0.65, color: 0x555566, gripColor: 0x332211, supportGripOffset: 0.065 },
     },
     spear: {
-        id: 'spear', classId: 'spear', formId: FORM_ID, name: '长枪', nameKey: 'weapon.spear',
+        id: 'spear', weight: 5, classId: 'spear', formId: FORM_ID, name: '长枪', nameKey: 'weapon.spear',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'spear', poleLen: 1.0, headLen: 0.2, color: 0x886644, headColor: 0xaaaaaa, supportGripOffset: 0.14 },
     },
     dual_axe: {
-        id: 'dual_axe', classId: 'dual_axe', formId: FORM_ID, name: '战斧', nameKey: 'weapon.dual_axe',
+        id: 'dual_axe', weight: 5, classId: 'dual_axe', formId: FORM_ID, name: '战斧', nameKey: 'weapon.dual_axe',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'dual_axe', bladeSize: 0.3, color: 0x888888, gripColor: 0x553322, supportGripOffset: -0.18 },
     },
     war_hammer: {
-        id: 'war_hammer', classId: 'war_hammer', formId: FORM_ID, name: '战锤', nameKey: 'weapon.war_hammer',
+        id: 'war_hammer', weight: 8, classId: 'war_hammer', formId: FORM_ID, name: '战锤', nameKey: 'weapon.war_hammer',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'war_hammer', headSize: 0.35, color: 0x777777, gripColor: 0x443311, supportGripOffset: -0.0805 },
     },
     shield_small: {
-        id: 'shield_small', classId: 'shield_small', formId: FORM_ID, name: '小盾', nameKey: 'weapon.shield_small',
+        id: 'shield_small', weight: 3, classId: 'shield_small', formId: FORM_ID, name: '小盾', nameKey: 'weapon.shield_small',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'shield_small', width: 0.44, height: 0.44, thickness: 0.06, round: true, color: 0x8a6a3a, gripColor: 0x4a3520, bossColor: 0x9a9a9a },
     },
     shield_medium: {
-        id: 'shield_medium', classId: 'shield_medium', formId: FORM_ID, name: '中盾', nameKey: 'weapon.shield_medium',
+        id: 'shield_medium', weight: 5, classId: 'shield_medium', formId: FORM_ID, name: '中盾', nameKey: 'weapon.shield_medium',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'shield_medium', width: 0.6, height: 0.9, thickness: 0.12, round: false, color: 0x6a5a44, gripColor: 0x4a3520, bossColor: 0x8a8a8a },
     },
     shield_large: {
-        id: 'shield_large', classId: 'shield_large', formId: FORM_ID, name: '大盾', nameKey: 'weapon.shield_large',
+        id: 'shield_large', weight: 7, classId: 'shield_large', formId: FORM_ID, name: '大盾', nameKey: 'weapon.shield_large',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'shield_large', width: 0.9, height: 1.4, thickness: 0.15, round: false, color: 0x556070, gripColor: 0x3a2a18, bossColor: 0x9a9a9a },
     },
     unarmed: {
-        id: 'unarmed', classId: 'unarmed', formId: FORM_ID, name: '空手', nameKey: 'weapon.unarmed',
+        id: 'unarmed', weight: 0, classId: 'unarmed', formId: FORM_ID, name: '空手', nameKey: 'weapon.unarmed',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'none' },
         /* 拳头攻击箱：缩小并拆到前臂 / 手两段关节；`forearm` / `hand` 在装备时按主副手侧解析 */
@@ -404,47 +404,47 @@ const RANGED_CLASSES: Record<string, RangedWeaponClassConfig> = {
 /** 远程武器模型目录（键 = 模型 id） */
 const RANGED_MODELS: Record<string, WeaponModelConfig> = {
     longbow: {
-        id: 'longbow', classId: 'longbow', formId: FORM_ID, name: '长弓', nameKey: 'weapon.longbow',
+        id: 'longbow', weight: 3, classId: 'longbow', formId: FORM_ID, name: '长弓', nameKey: 'weapon.longbow',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'bow', size: 0.7, color: 0x886633, stringColor: 0xddddcc, supportGripOffset: 0.084 },
     },
     crossbow: {
-        id: 'crossbow', classId: 'crossbow', formId: FORM_ID, name: '弩', nameKey: 'weapon.crossbow',
+        id: 'crossbow', weight: 5, classId: 'crossbow', formId: FORM_ID, name: '弩', nameKey: 'weapon.crossbow',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'crossbow', size: 0.5, color: 0x553322, metalColor: 0x888888, supportGripOffset: 0.16 },
     },
     shotgun: {
-        id: 'shotgun', classId: 'shotgun', formId: FORM_ID, name: '霰弹枪', nameKey: 'weapon.shotgun',
+        id: 'shotgun', weight: 6, classId: 'shotgun', formId: FORM_ID, name: '霰弹枪', nameKey: 'weapon.shotgun',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'shotgun', size: 0.6, color: 0x443322, metalColor: 0x666666, supportGripOffset: 0.156 },
     },
     staff: {
-        id: 'staff', classId: 'staff', formId: FORM_ID, name: '法杖', nameKey: 'weapon.staff',
+        id: 'staff', weight: 3, classId: 'staff', formId: FORM_ID, name: '法杖', nameKey: 'weapon.staff',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'staff', poleLen: 0.8, orbRadius: 0.12, color: 0x664422, orbColor: 0x44aaff, supportGripOffset: 0.24 },
     },
     magic_wand: {
-        id: 'magic_wand', classId: 'magic_wand', formId: FORM_ID, name: '魔杖', nameKey: 'weapon.magic_wand',
+        id: 'magic_wand', weight: 1, classId: 'magic_wand', formId: FORM_ID, name: '魔杖', nameKey: 'weapon.magic_wand',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'magic_wand', len: 0.5, color: 0x886633, gemColor: 0xff44ff },
     },
     throwing_axe: {
-        id: 'throwing_axe', classId: 'throwing_axe', formId: FORM_ID, name: '飞斧', nameKey: 'weapon.throwing_axe',
+        id: 'throwing_axe', weight: 2, classId: 'throwing_axe', formId: FORM_ID, name: '飞斧', nameKey: 'weapon.throwing_axe',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'throwing_axe', bladeSize: 0.25, color: 0x888888, gripColor: 0x553322 },
     },
     grenade: {
-        id: 'grenade', classId: 'grenade', formId: FORM_ID, name: '手雷', nameKey: 'weapon.grenade',
+        id: 'grenade', weight: 1, classId: 'grenade', formId: FORM_ID, name: '手雷', nameKey: 'weapon.grenade',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'grenade', radius: 0.1, color: 0x445522, bandColor: 0x333311 },
     },
     molotov: {
-        id: 'molotov', classId: 'molotov', formId: FORM_ID, name: '燃烧瓶', nameKey: 'weapon.molotov',
+        id: 'molotov', weight: 1, classId: 'molotov', formId: FORM_ID, name: '燃烧瓶', nameKey: 'weapon.molotov',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'molotov', size: 0.25, color: 0x446622, fireColor: 0xff8800 },
     },
     throwing_dart: {
-        id: 'throwing_dart', classId: 'throwing_dart', formId: FORM_ID, name: '飞镖', nameKey: 'weapon.throwing_dart',
+        id: 'throwing_dart', weight: 1, classId: 'throwing_dart', formId: FORM_ID, name: '飞镖', nameKey: 'weapon.throwing_dart',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
         mesh: { id: 'throwing_dart', len: 0.5, color: 0x888888, tailColor: 0xcc3333 },
     },

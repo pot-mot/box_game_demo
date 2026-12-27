@@ -91,6 +91,7 @@ export interface MeleeWeaponClassConfig {
 
 /** 解析后的近战武器 = 武器类固有属性 + 所属模型（模型 id / 体形 / 名称 / 网格） */
 export interface MeleeWeaponConfig extends MeleeWeaponClassConfig {
+    readonly weight: number
     /** 所属武器类 id（双持同类判定用；见 catalog.ts 的 sameWeaponClass） */
     readonly classId: string
     /** 所属体形 id（`BodyForm.id`）；武器只对应一种体形 */
@@ -158,6 +159,7 @@ export const resolveMeleeWeapon = (weaponClass: MeleeWeaponClassConfig, model: W
         attacks: slotKey !== undefined ? withAttackSlotKeyMap(attacks, `weapon:${slotKey}`) : attacks,
         classId: model.classId,
         id: model.id,
+        weight: model.weight,
         formId: model.formId,
         name: model.name,
         nameKey: model.nameKey,

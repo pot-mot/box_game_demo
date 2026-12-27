@@ -1,4 +1,5 @@
 import {Euler, Quaternion, Vector3} from 'three'
+import {canChangeLoad, equipmentWeight, loadOf} from '../../../character/equipment/load.ts'
 import {zeroWorldHurtBlock} from '../../../character/hurt_blocks.ts'
 import {advanceEngagement} from '../../../character/combat/engagement.ts'
 import {refreshStaminaProfile} from '../../../character/stamina/runtime.ts'
@@ -267,6 +268,25 @@ export const createCharacterConfiguration = (
     const updateCharacterConfig = (id: number, charCfg: Partial<CharacterConfig>, newAttackSlot?: AttackConfig, newFaction?: number, newMaxHealth?: number, newTendencyConfig?: TendencyConfig, newHealth?: number, newEquipment?: {baseDefense?: DefenseProfile; baseAttack?: DamageTypeProfile; equipment?: EquipmentState}, newOffhand?: AttackConfig | null): void => {
         const entity = charById.get(id)
         if (!entity) return
+        /* 先按当前体形解析最终组合，超重时不得留下半套武器、属性或外观变更。 */
+        const plan = bodyFormOf(entity.state.config.bodyFormId)
+        const combat = entity.state.combat
+        const primary = primaryWeaponSlotOf(plan)
+        const loadout = newEquipment?.equipment && resolveWeaponLoadout(
+            plan, filterEquipmentState(plan.equipSlots, newEquipment.equipment, plan.id), [
+                ...(newAttackSlot && primary ? [{slot: primary, attack: newAttackSlot}] : []),
+                ...(newOffhand ? [{slot: 'off_hand', attack: newOffhand}] : []),
+            ],
+        )
+        const main = !loadout && newAttackSlot ? weaponRuntimeOf(newAttackSlot) : undefined
+        const off = !loadout && newOffhand ? weaponRuntimeOf(newOffhand) : undefined
+        const changeMain = main !== undefined && primary !== undefined && weaponSelectableFor(plan, main.weapon)
+        const changeOff = !loadout && newOffhand !== undefined && weaponSlotsOfPlan(plan).some(slot => slot.bodyPart === 'off_hand')
+            && (!off || weaponSelectableFor(plan, off.weapon))
+        let next = loadout?.equipment ?? combat.equipment
+        if (changeMain) next = withEquipmentAt(next, 'weapon', primary, main.weapon.id)
+        if (changeOff) next = withEquipmentAt(next, 'weapon', 'off_hand', off?.weapon.id)
+        if (next !== combat.equipment && !canChangeLoad(combat.load, equipmentWeight(next))) return
         if (charCfg.speed !== undefined) entity.state.config.speed = charCfg.speed
         if (charCfg.jumpHeight !== undefined) entity.state.config.jumpHeight = charCfg.jumpHeight
         if (charCfg.scale !== undefined) {
@@ -295,44 +315,18 @@ export const createCharacterConfiguration = (
             entity.state.bodyState = {...entity.state.bodyState, handedness: nextHandedness}
             appearanceModels.get(entity.state.identity.id)?.setHandedness?.(nextHandedness)
         }
-        if (newAttackSlot || newOffhand !== undefined) {
-            const plan = bodyFormOf(entity.state.config.bodyFormId)
-            /* 体形武器白名单过滤：面板 Apply 会在切体形后提交「旧体形的选择」，
-             * 须按**新体形**的允许集剔除，否则狼 / 龙会被装上白名单外的武器（绕过 setBodyForm 的回退）。 */
-            let changed = false
-            if (newAttackSlot !== undefined) {
-                const mainWeapon = weaponRuntimeOf(newAttackSlot)
-                if (weaponSelectableFor(plan, mainWeapon.weapon)) {
-                    const slot = primaryWeaponSlotOf(plan)
-                    if (slot !== undefined) {
-                        setCombatWeaponSlot(entity.state.combat, slot, mainWeapon)
-                        entity.state.combat.equipment = withEquipmentAt(entity.state.combat.equipment, 'weapon', slot, mainWeapon.weapon.id)
-                        changed = true
-                    }
-                }
-            }
-            if (newOffhand !== undefined && weaponSlotsOfPlan(plan).some(slot => slot.bodyPart === 'off_hand')) {
-                const offWeapon = newOffhand === null ? undefined : weaponRuntimeOf(newOffhand)
-                if (offWeapon === undefined || weaponSelectableFor(plan, offWeapon.weapon)) {
-                    setCombatWeaponSlot(entity.state.combat, 'off_hand', offWeapon)
-                    entity.state.combat.equipment = withEquipmentAt(
-                        entity.state.combat.equipment,
-                        'weapon',
-                        'off_hand',
-                        offWeapon?.weapon.id,
-                    )
-                    changed = true
-                }
-            }
-            if (changed) {
-                refreshCombatAttackModules(entity.state.combat, undefined, sheathedFallbackForPlan(plan))
-                entity.state.bodyState = withAttackModuleBodyState(entity.state.bodyState, entity.state.combat.attackModule)
-                updateShieldBlock(entity.state.combat, holdModeOf(entity))
-                entity.state.combat.activeSegment = undefined
-                entity.state.combat.bufferedSegment = undefined
-                entity.state.combat.segmentCooldowns.clear()
-                syncWeaponAppearance(entity)
-            }
+        if (changeMain || changeOff) {
+            if (changeMain) setCombatWeaponSlot(combat, primary, main)
+            if (changeOff) setCombatWeaponSlot(combat, 'off_hand', off)
+            combat.equipment = next
+            combat.load = loadOf(equipmentWeight(next), combat.load.capacity)
+            refreshCombatAttackModules(combat, undefined, sheathedFallbackForPlan(plan))
+            entity.state.bodyState = withAttackModuleBodyState(entity.state.bodyState, combat.attackModule)
+            updateShieldBlock(combat, holdModeOf(entity))
+            combat.activeSegment = undefined
+            combat.bufferedSegment = undefined
+            combat.segmentCooldowns.clear()
+            syncWeaponAppearance(entity)
         }
         if (newFaction !== undefined) {
             entity.state.combat.faction = newFaction
@@ -375,19 +369,12 @@ export const createCharacterConfiguration = (
             entity.state.combat.tendencyConfig = newTendencyConfig
         }
         if (newEquipment) {
-            /* 基础防御 / 基础攻击 / 装备变更：重算防御、攻击加成与移速并同步外观（未传项保持原值）。
-             * 按**当前体形**装备槽与 allowedBodyFormIds 过滤（切体形后提交的旧槽位 / 跨体形装备须剔除）。 */
-            const plan = bodyFormOf(entity.state.config.bodyFormId)
-            let filtered = newEquipment.equipment !== undefined
-                ? filterEquipmentState(plan.equipSlots, newEquipment.equipment, plan.id)
-                : entity.state.combat.equipment
-            if (newEquipment.equipment !== undefined) {
-                /* 全部武器槽按装备表重建（缺失 / 非法槽位回填天然默认），并保留本次提交的逐手数值覆写 */
-                const loadout = resolveWeaponLoadout(plan, filtered, [
-                    ...(newAttackSlot !== undefined ? [{slot: primaryWeaponSlotOf(plan) ?? 'main_hand', attack: newAttackSlot}] : []),
-                    ...(newOffhand !== undefined && newOffhand !== null ? [{slot: 'off_hand', attack: newOffhand}] : []),
-                ])
-                filtered = loadout.equipment
+            if (loadout) {
+                if (newAttackSlot || newOffhand !== undefined) {
+                    combat.activeSegment = undefined
+                    combat.bufferedSegment = undefined
+                    combat.segmentCooldowns.clear()
+                }
                 entity.state.combat.weapons.clear()
                 for (const [slot, runtime] of loadout.runtimes) entity.state.combat.weapons.set(slot, runtime)
                 entity.state.combat.offhand = loadout.runtimes.get('off_hand')
@@ -400,7 +387,7 @@ export const createCharacterConfiguration = (
             setCombatEquipment(
                 entity.state.combat,
                 newEquipment.baseDefense ?? entity.state.combat.baseDefense,
-                filtered,
+                next,
                 plan.id,
                 newEquipment.baseAttack,
             )

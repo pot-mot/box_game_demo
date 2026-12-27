@@ -16,6 +16,7 @@ import type {ChargeTuning} from './charge_tuning.ts'
  * **双持**要求主/副手属于同一武器类（`catalog.ts` 的 `sameWeaponClass` / `isDualWieldPair`）。
  */
 export interface WeaponModelConfig {
+    readonly weight: number
     /** 模型 id（存档记录、下拉显示、运行时查询键；全局唯一） */
     readonly id: string
     /** 所属武器类 id（玩法数据与攻击链的键） */

@@ -33,6 +33,8 @@ export const itemDetailRows = (def: ItemDef) => {
     }
     const weapon = findWeaponLike(def.weaponId ?? def.breathModuleId ?? '')
     const piece = findArmorPreset(def.armorId) ?? findLimbPreset(def.limbId)
+    const equipment = piece ?? weapon
+    if (equipment) add('play.inventory.weight', equipment.weight)
     if (weapon) {
         add('play.inventory.type', translate(DAMAGE_TYPE_LABELS[weapon.damageType]))
         add('character.damage', weapon.damage)

@@ -11,7 +11,7 @@ import {
 import {isSupportedOn, projectToSlope} from '../ground.ts'
 import {fluidFractionOf, swimVelocityY} from '../fluid.ts'
 import {v3Length} from '../../../physics/rapier_utils.ts'
-import {moveSpeedOf} from '../../types.ts'
+import {walkSpeedOf} from '../../types.ts'
 import {canStartAirAttack} from './air_attacking.ts'
 import {canAffordStaminaEntry} from '../../stamina/runtime.ts'
 import {canEnterFlight} from './flying.ts'
@@ -29,7 +29,7 @@ export const fallingHandler: StateHandler = {
             newVx = vx * AIR_DAMPING
             newVz = vz * AIR_DAMPING
         } else {
-            const speed = moveSpeedOf(entity)
+            const speed = walkSpeedOf(entity)
             const tx = (input.dx / len) * speed
             const tz = (input.dz / len) * speed
             newVx = vx + (tx - vx) * AIR_CONTROL_FACTOR
@@ -46,7 +46,7 @@ export const fallingHandler: StateHandler = {
         /* 有支撑面（陡坡）时沿表面滑动（v·n = 0），防止铲地导致接触法线抖动 */
         projectToSlope(entity, newVx, newVz, FALL_SLIDE_MIN_NY)
         /* 钳制总速度（含 vy），防止陡坡下滑/坠落无限加速 */
-        const maxSpeed = moveSpeedOf(entity) * FALL_MAX_SPEED_MULTIPLIER
+        const maxSpeed = walkSpeedOf(entity) * FALL_MAX_SPEED_MULTIPLIER
         const finalLinvel = entity.body.linvel()
         const speed = v3Length(finalLinvel)
         if (speed > maxSpeed) {

@@ -7,6 +7,7 @@ import {HORSE_LIMB_SET, creatureLimbPieceName, creatureLimbPresetId} from '../..
  */
 export const HORSE_LIMB_PIECES: readonly LimbPieceConfig[] = HORSE_LIMB_SET.palettes.flatMap(palette =>
     HORSE_LIMB_SET.slots.map(slot => ({
+        weight: 0,
         id: creatureLimbPresetId(HORSE_LIMB_SET.formId, palette.key, slot.slot),
         name: creatureLimbPieceName(palette, slot),
         nameKey: palette.nameKey,

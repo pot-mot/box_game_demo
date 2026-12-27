@@ -1,3 +1,7 @@
+import {pieceWeight} from '../../../character/equipment/load.ts'
+import {jumpHeightOf, type CharacterEntity} from '../../../character/types.ts'
+import {collectWorldState} from '../../../save_load/serialize.ts'
+import {validateSaveData} from '../../../save_load/validation.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import {describe, it, expect, beforeAll, afterAll, beforeEach, vi} from 'vitest'
 import {Mesh, Scene} from 'three'
@@ -6,7 +10,6 @@ import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
-import type {CharacterEntity} from '../../../character/types.ts'
 import {translate} from '../../../i18n/index.ts'
 
 const meleeSaveConfig = (overrides?: Partial<CharacterSaveConfig>): CharacterSaveConfig => ({
@@ -63,6 +66,30 @@ describe('角色 panelInfo 同步', () => {
         const scene = new Scene()
         const shared = createSharedWorld()
         system = setupCharacterEntities(scene, shared)
+    })
+
+    it('角色换装按最终组合拦截超重，存档保留上限并从装备重算负重', () => {
+        const capacity = pieceWeight('weapon', 'long_sword')
+        const {id} = system.add(meleeSaveConfig({loadCapacity: capacity}), 0, 0, 0)
+        const entity = system.getAll()[0]!
+        const {combat, config} = entity.state
+        expect(combat.load.weight).toBe(capacity)
+        expect(jumpHeightOf(entity)).toBe(config.jumpHeight * combat.load.tier.jump)
+        const before = combat.equipment
+        system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, undefined, {weaponId: 'long_sword'})
+        expect(combat.equipment).toBe(before)
+        expect(combat.load.weight).toBe(capacity)
+        system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
+            equipment: {...before, armor: {head: 'iron_helmet'}},
+        })
+        expect(combat.equipment).toBe(before)
+        const saved = collectWorldState(new Map([['character', system]]), [], 'edit')
+        const restored = validateSaveData(saved).entities[0]
+        if (restored.type !== 'character') throw new Error('角色未保存')
+        system.add(restored.config, 3, 0, 0)
+        expect(system.getAll()[1]!.state.combat.load).toEqual(combat.load)
+        system.updateCharacterConfig(id, {}, {weaponId: 'unarmed'})
+        expect(combat.load.weight).toBe(pieceWeight('weapon', 'unarmed'))
     })
 
     it('add() 加载角色后（未执行物理同步）panelInfo 即含该行与阵营徽标', () => {

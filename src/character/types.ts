@@ -1,5 +1,6 @@
 import type {Mesh, Group, LineSegments} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
+import {SPRINT_SPEED_MULTIPLIER} from './state_machine/constants.ts'
 import type {CharacterStateMachine} from './state_machine/types.ts'
 import type {PeaceSubStrategy, CombatSubStrategy, OriginSubStrategy} from './ai_strategy/types.ts'
 
@@ -28,9 +29,18 @@ export interface CharacterEntity {
     stateMachine: CharacterStateMachine
 }
 
+export const jumpHeightOf = (entity: CharacterEntity): number =>
+    entity.state.config.jumpHeight * entity.state.combat.load.tier.jump
+
 /** 当前有效移速 = 基础移速（config.speed）× 装备移速乘数；状态机全部移动速度统一由此推导 */
 export const moveSpeedOf = (entity: CharacterEntity): number =>
     entity.state.config.speed * entity.state.combat.moveSpeedMultiplier
+
+export const walkSpeedOf = (entity: CharacterEntity): number =>
+    moveSpeedOf(entity) * entity.state.combat.load.tier.walk
+
+export const sprintSpeedOf = (entity: CharacterEntity): number =>
+    moveSpeedOf(entity) * entity.state.combat.load.tier.sprint * SPRINT_SPEED_MULTIPLIER
 
 export type { Faction, AttackTendency, TendencyConfig } from './faction.ts'
 export type { AttackConfig } from './archetypes.ts'

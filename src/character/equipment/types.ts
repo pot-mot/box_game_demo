@@ -100,6 +100,7 @@ export const parseEquipSlotKey = (key: string): ParsedEquipSlotKey | undefined =
 
 /** 装备数值契约（护甲 / 肢体 / 武器共用汇总口径） */
 export interface EquipmentStats {
+    readonly weight: number
     /** 逐攻击类别固定减伤 */
     readonly defense: DamageTypeProfile
     /** 逐攻击类别攻击加成（仅在与武器攻击类别匹配时计入伤害） */

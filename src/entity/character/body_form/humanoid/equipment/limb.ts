@@ -11,7 +11,7 @@ import type {LimbPieceConfig} from '../../../../../character/armor/types.ts'
 const LIMB_PIECES: Record<string, LimbPieceConfig> = {
     /* ── 骷髅（骨白主色 / 法抗 · 敏捷） ── */
     skeleton_head: {
-        id: 'skeleton_head', name: '骷髅头颅', slot: 'head',
+        id: 'skeleton_head', weight: 0, name: '骷髅头颅', slot: 'head',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 1},
         moveSpeedMultiplier: 1,
@@ -20,7 +20,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     skeleton_arms: {
-        id: 'skeleton_arms', name: '骷髅臂骨', slot: 'arms',
+        id: 'skeleton_arms', weight: 0, name: '骷髅臂骨', slot: 'arms',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 1},
         moveSpeedMultiplier: 1.02,
@@ -29,7 +29,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     skeleton_body: {
-        id: 'skeleton_body', name: '骷髅躯干', slot: 'body',
+        id: 'skeleton_body', weight: 0, name: '骷髅躯干', slot: 'body',
         defense: {physical: 1, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -38,7 +38,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     skeleton_legs: {
-        id: 'skeleton_legs', name: '骷髅腿骨', slot: 'legs',
+        id: 'skeleton_legs', weight: 0, name: '骷髅腿骨', slot: 'legs',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1.05,
@@ -49,7 +49,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
 
     /* ── 兽人（绿皮主色 / 物防 · 物攻厚重） ── */
     orc_head: {
-        id: 'orc_head', name: '兽人头颅', slot: 'head',
+        id: 'orc_head', weight: 0, name: '兽人头颅', slot: 'head',
         defense: {physical: 2, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.98,
@@ -58,7 +58,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     orc_arms: {
-        id: 'orc_arms', name: '兽人臂膀', slot: 'arms',
+        id: 'orc_arms', weight: 0, name: '兽人臂膀', slot: 'arms',
         defense: {physical: 1, magic: 0},
         attack: {physical: 1, magic: 0},
         moveSpeedMultiplier: 0.97,
@@ -67,7 +67,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     orc_body: {
-        id: 'orc_body', name: '兽人躯干', slot: 'body',
+        id: 'orc_body', weight: 0, name: '兽人躯干', slot: 'body',
         defense: {physical: 2, magic: 0},
         attack: {physical: 1, magic: 0},
         moveSpeedMultiplier: 0.95,
@@ -76,7 +76,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     orc_legs: {
-        id: 'orc_legs', name: '兽人腿脚', slot: 'legs',
+        id: 'orc_legs', weight: 0, name: '兽人腿脚', slot: 'legs',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 0.96,
@@ -87,7 +87,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
 
     /* ── 精灵（苍白皮主色 / 均衡魔攻 · 灵动） ── */
     elf_head: {
-        id: 'elf_head', name: '精灵头颅', slot: 'head',
+        id: 'elf_head', weight: 0, name: '精灵头颅', slot: 'head',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 1},
         moveSpeedMultiplier: 1.02,
@@ -96,7 +96,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     elf_arms: {
-        id: 'elf_arms', name: '精灵手臂', slot: 'arms',
+        id: 'elf_arms', weight: 0, name: '精灵手臂', slot: 'arms',
         defense: {physical: 1, magic: 0},
         attack: {physical: 0, magic: 1},
         moveSpeedMultiplier: 1,
@@ -105,7 +105,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     elf_body: {
-        id: 'elf_body', name: '精灵身躯', slot: 'body',
+        id: 'elf_body', weight: 0, name: '精灵身躯', slot: 'body',
         defense: {physical: 1, magic: 2},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1,
@@ -114,7 +114,7 @@ const LIMB_PIECES: Record<string, LimbPieceConfig> = {
         hurtBoxes: [],
     },
     elf_legs: {
-        id: 'elf_legs', name: '精灵腿脚', slot: 'legs',
+        id: 'elf_legs', weight: 0, name: '精灵腿脚', slot: 'legs',
         defense: {physical: 0, magic: 1},
         attack: {physical: 0, magic: 0},
         moveSpeedMultiplier: 1.08,

@@ -32,7 +32,7 @@ export const createWaterHandler = (state: WaterMovementState): StateHandler => (
     enter: () => {},
     update: (dt, input, entity) => {
         const len = Math.hypot(input.dx, input.dz)
-        const multiplier = isFastWaterMovement(state) ? SWIM_BOOST_MULTIPLIER : 1
+        const multiplier = (isFastWaterMovement(state) ? SWIM_BOOST_MULTIPLIER : 1) * entity.state.combat.load.tier.swim
         const v = entity.body.linvel()
         let vx = v.x * SWIM_H_DAMPING
         let vz = v.z * SWIM_H_DAMPING

@@ -1,9 +1,9 @@
 import type {StateHandler} from '../types.ts'
-import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SPRINT_SPEED_MULTIPLIER, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
+import {SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, STATE_FLIP_MIN_TIME, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn, projectToSlopeAtSpeed, applySlopeSink} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
 import {canStartAttack} from '../../combat/attack_runtime.ts'
-import {moveSpeedOf} from '../../types.ts'
+import {sprintSpeedOf} from '../../types.ts'
 import {canAffordStaminaEntry, isStaminaExhausted} from '../../stamina/runtime.ts'
 import {canEnterFlight} from './flying.ts'
 
@@ -18,7 +18,7 @@ export const sprintingHandler: StateHandler = {
     update: (_dt, input, entity) => {
         const len = Math.hypot(input.dx, input.dz)
         if (len < 0.001) return
-        const speed = moveSpeedOf(entity) * SPRINT_SPEED_MULTIPLIER
+        const speed = sprintSpeedOf(entity)
         const dx = input.dx / len
         const dz = input.dz / len
         if (!projectToSlopeAtSpeed(entity, dx, dz, speed, SLOPE_WALK_THRESHOLD)) {
