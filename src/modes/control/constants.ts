@@ -60,6 +60,8 @@ export const PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED = 8
 export const PLAYER_CAMERA_COLLISION_RECOVER_DELAY = 0.12
 /** 旋转防穿墙判定的距离容差（米） */
 export const PLAYER_CAMERA_ROTATE_BLOCK_EPS = 0.02
+/** 环绕球扫分段时，圆弧到弦的最大偏差（米）。 */
+export const CAMERA_ORBIT_CHORD_ERROR = 0.01
 /** 贴墙旋转二分贴边迭代次数 */
 export const PLAYER_CAMERA_ROTATE_SEARCH_STEPS = 5
 /** 撞墙后继续用力拖拽触发自动缩近的累计像素阈值 */

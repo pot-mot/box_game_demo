@@ -1,3 +1,4 @@
+import {createOrbitGuard} from './orbit_collision.ts'
 import {createFraming, framingDistance} from './framing.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
@@ -83,6 +84,8 @@ export interface PlayerControlOptions {
     readonly signal?: AbortSignal
     /** 可选的第三人称镜头障碍距离解析器（缺省不做物理避障） */
     readonly resolveCameraDistance?: CameraDistanceResolver
+    /** 沿环绕轨迹可移动的距离，不参与镜头拉近和恢复。 */
+    readonly resolveOrbitTravel?: CameraDistanceResolver
 }
 
 /**
@@ -161,6 +164,11 @@ export const createPlayerControl = (
     const framing = createFraming()
     const followTarget = new Vector3()
     let hasFollowTarget = false
+    const guard = options.resolveOrbitTravel && createOrbitGuard(options.resolveOrbitTravel)
+    const limitYaw = (next: number): number => guard && hasFollowTarget && focusPoint === null
+        ? guard(followTarget, collisionDistance, yaw, pitch, 'yaw', next) : next
+    const limitPitch = (nextYaw: number, next: number): number => guard && hasFollowTarget && focusPoint === null
+        ? guard(followTarget, collisionDistance, nextYaw, pitch, 'pitch', next) : next
     let locked = false
     /** 聚焦目标（展示模式点击聚焦交互物 / 建筑等）；null = 未聚焦 */
     let focusPoint: Vector3 | null = null
@@ -285,8 +293,8 @@ export const createPlayerControl = (
         /* 达到点击阈值才算真实拖拽才解除锁定（与 click/drag 判定一致），避免攻击点击时的指针抖动误解除 */
         if (dragDist >= PLAYER_CLICK_DRAG_THRESHOLD) lock?.onOrbit()
         if (mx !== 0 || my !== 0) framing.manual(performance.now() / 1000)
-        const desiredYaw = yaw - mx * ORBIT_SENSITIVITY
-        const desiredPitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch - my * ORBIT_SENSITIVITY))
+        const desiredYaw = limitYaw(yaw - mx * ORBIT_SENSITIVITY)
+        const requestedPitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch - my * ORBIT_SENSITIVITY))
         if (focusPoint === null && hasFollowTarget && options.resolveCameraDistance !== undefined) {
             let checkDist = Math.min(renderDistance, collisionDistance)
             if (desiredYaw !== yaw) {
@@ -322,6 +330,7 @@ export const createPlayerControl = (
                     }
                 }
             }
+            const desiredPitch = limitPitch(yaw, requestedPitch)
             if (desiredPitch !== pitch) {
                 if (isOrientationClear(yaw, desiredPitch, checkDist)) {
                     pitch = desiredPitch
@@ -331,7 +340,7 @@ export const createPlayerControl = (
             }
         } else {
             yaw = desiredYaw
-            pitch = desiredPitch
+            pitch = limitPitch(yaw, requestedPitch)
             wallPushAccum = 0
             wallPushSign = 0
         }
@@ -487,8 +496,8 @@ export const createPlayerControl = (
                 if (offset > limit) followTarget.lerp(target, 1 - limit / offset)
             }
             const orbit = framing.frame(camera, followTarget, aimPoint, yaw, pitch, distance, dt)
-            yaw = orbit.yaw
-            pitch = orbit.pitch
+            yaw = limitYaw(orbit.yaw)
+            pitch = limitPitch(yaw, orbit.pitch)
             if (height) distance = orbit.distance
             /* 取消聚焦后观察距离平滑回归进入聚焦前的距离 */
             if (returning) {

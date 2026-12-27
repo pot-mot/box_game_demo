@@ -43,7 +43,7 @@ describe('第三人称镜头球扫防穿模（createCameraCollisionResolver）',
         const expected = 2.5 - CAMERA_COLLISION_PROBE_RADIUS
         expect(resolve(0, 2, 0, 0, 0, 1, 6)).toBeCloseTo(expected, 2)
 
-        const terrainOnly = createCameraCollisionResolver(shared, {terrainOnly: true})
+        const terrainOnly = createCameraCollisionResolver(shared, {obstacles: 'terrain'})
         expect(terrainOnly(0, 2, 0, 0, 0, 1, 6)).toBe(6)
 
         /* 移除墙体改为禁用态交互物门：禁用碰撞体不阻挡镜头 */
@@ -57,6 +57,8 @@ describe('第三人称镜头球扫防穿模（createCameraCollisionResolver）',
         shared.world.step()
         expect(resolve(0, 2, 0, 0, 0, 1, 6)).toBeCloseTo(2.8 - CAMERA_COLLISION_PROBE_RADIUS, 2)
 
+        const buildings = createCameraCollisionResolver(shared, {obstacles: 'building'})
+        expect(buildings(0, 2, 0, 0, 0, 1, 6)).toBe(6)
         doorCollider.setEnabled(false)
         shared.world.step()
         expect(resolve(0, 2, 0, 0, 0, 1, 6)).toBeCloseTo(6, 5)

@@ -3,6 +3,13 @@ import {PerspectiveCamera, Vector3} from 'three'
 import {createInputRegistry, getInputRegistry} from '../../input/registry.ts'
 import {DEFAULT_BINDINGS} from '../../input/constants.ts'
 import {INPUT_ACTIONS, MOUSE_ACTIONS_BY_MODE, type BindingsMap} from '../../input/types.ts'
+import RAPIER from '@dimforge/rapier3d-compat'
+import {createCameraCollisionResolver} from '../../physics/camera_collision.ts'
+import {createSharedWorld} from '../../physics/world.ts'
+import {createFixedStepStepper} from '../../physics/fixed_step.ts'
+import {categoryCollisionGroups} from '../../physics/collision_category.ts'
+import {BUILDING_COLLISION_GROUP, BUILDING_COLLISION_MASK, FIXED_TIME_STEP} from '../../physics/constants.ts'
+import {ORBIT_SENSITIVITY} from '../constants.ts'
 import {createPlayerControl} from './player_control.ts'
 
 /** 构造带像素位移的 mousemove（happy-dom 的 MouseEvent 不支持 movementX/Y 初始化） */
@@ -246,6 +253,45 @@ describe('玩家主控：相机与移动', () => {
         control.focusTo(new Vector3(10, 1, 10), 4)
         for (let i = 0; i < 120; i++) control.update(1 / 60)
         expect(camera.position.distanceTo(new Vector3(10, 1, 10))).toBeCloseTo(4, 1)
+    })
+
+    it('快速环绕不能穿越建筑薄墙，持续拖动不缩距，反向可立即离墙', async () => {
+        await RAPIER.init()
+        const shared = createSharedWorld()
+        const abort = new AbortController()
+        try {
+            const camera = new PerspectiveCamera()
+            const element = document.createElement('div')
+            const target = new Vector3(0, 0.5, 0)
+            const radius = 4
+            const wallX = 2
+            shared.world.createCollider(RAPIER.ColliderDesc.cuboid(0.05, 2, 1)
+                .setTranslation(wallX, target.y, 3.5)
+                .setCollisionGroups(categoryCollisionGroups(BUILDING_COLLISION_GROUP, BUILDING_COLLISION_MASK, 'building')))
+            createFixedStepStepper(shared, [])(FIXED_TIME_STEP, 0)
+            const control = createPlayerControl(camera, element, {
+                ...baseOptions(vi.fn<MoveFn>()),
+                signal: abort.signal,
+                initialYaw: 0, initialPitch: 0, initialDistance: radius,
+                resolveOrbitTravel: createCameraCollisionResolver(shared, {obstacles: 'building'}),
+            })
+            control.update(FIXED_TIME_STEP)
+            element.dispatchEvent(new MouseEvent('mousedown', {button: 0, bubbles: true, cancelable: true}))
+            for (let i = 0; i < 3; i++) {
+                window.dispatchEvent(moveEvent(-Math.PI / 2 / ORBIT_SENSITIVITY, 0))
+                control.update(FIXED_TIME_STEP)
+                expect(camera.position.x).toBeGreaterThan(0)
+                expect(camera.position.x).toBeLessThan(wallX)
+                expect(camera.position.distanceTo(target)).toBeCloseTo(radius)
+            }
+            const blocked = camera.position.x
+            window.dispatchEvent(moveEvent(50, 0))
+            control.update(FIXED_TIME_STEP)
+            expect(camera.position.x).toBeLessThan(blocked)
+        } finally {
+            abort.abort()
+            shared.world.free()
+        }
     })
 
     it('贴墙旋转：近墙（<0.9m）拦截不缩放且保持俯仰自由，中距窄廊继续用力拖拽缓慢缩近转身', () => {

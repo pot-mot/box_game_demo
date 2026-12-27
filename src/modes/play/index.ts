@@ -63,7 +63,7 @@ export const setupPlayPlayer = (
     /* 相机跟随目标取身体中心（mesh 原点在脚底，直接用 mesh.position 会导致相机压低） */
     const cameraTarget = new Vector3()
     const probe = options.shared && options.initialDistance !== undefined
-        ? createCameraCollisionResolver(options.shared, {terrainOnly: true})
+        ? createCameraCollisionResolver(options.shared, {obstacles: 'terrain'})
         : undefined
     const fade = options.occluders && createOcclusion(options.occluders)
     const lockOn = createPlayerLockOn(characterSystem, camera)
@@ -116,6 +116,7 @@ export const setupPlayPlayer = (
         initialDistance: options.initialDistance,
         initialYaw: options.initialYaw,
         resolveCameraDistance: probe,
+        resolveOrbitTravel: options.shared && createCameraCollisionResolver(options.shared, {obstacles: 'building'}),
     })
     const lockMarker = setupLockMarker(scene)
     const hud = createPlayerHUD(options.hudBottomRight)

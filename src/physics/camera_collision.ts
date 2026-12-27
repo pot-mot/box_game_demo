@@ -17,11 +17,12 @@ export type CameraDistanceResolver = (
 export interface CameraCollisionOptions {
     /** 探测球半径（米），默认 CAMERA_COLLISION_PROBE_RADIUS */
     readonly probeRadius?: number
-    /** 角色镜头只对地面和地形防穿模，忽略建筑和独立物体。 */
-    readonly terrainOnly?: boolean
+    /** 距离约束只检查地形，旋转轨迹只检查建筑。缺省保留通用探测。 */
+    readonly obstacles?: 'terrain' | 'building'
 }
 
 /** 阻挡第三人称镜头的物理类别（排除角色、碎片、水域、掉落物与各类传感器） */
+const BUILDING_MASK = collisionCategoryMask(['building'])
 const TERRAIN_MASK = collisionCategoryMask(['ground', 'terrain'])
 const CAMERA_OBSTACLE_MASK = collisionCategoryMask(['ground', 'terrain', 'building', 'box', 'interactable'])
 
@@ -41,7 +42,8 @@ export const createCameraCollisionResolver = (
     shared: SharedWorld,
     options: CameraCollisionOptions = {},
 ): CameraDistanceResolver => {
-    const mask = options.terrainOnly ? TERRAIN_MASK : CAMERA_OBSTACLE_MASK
+    const mask = options.obstacles === 'building' ? BUILDING_MASK
+        : options.obstacles === 'terrain' ? TERRAIN_MASK : CAMERA_OBSTACLE_MASK
     const isCameraObstacle = (collider: RAPIER.Collider): boolean => {
         const groups = collider.collisionGroups()
         return collisionCategoryOf(groups) !== undefined && matchesCategoryMask(groups, mask)
@@ -75,7 +77,8 @@ export const createCameraCollisionResolver = (
             isCameraObstacle,
         )
         if (hit === null) return maxDistance
-        if (hit.time_of_impact > probeRadius) {
+        /* 环绕从镜头本身起扫，近距离命中就是墙面，不能用中心射线放行。 */
+        if (options.obstacles === 'building' || hit.time_of_impact > probeRadius) {
             return Math.max(0, Math.min(maxDistance, hit.time_of_impact))
         }
         fallbackRay.origin.x = pivotX
