@@ -1,5 +1,6 @@
 import type {Camera} from 'three'
-import {bindItemPickup, dropInventoryItem} from './world_items.ts'
+import {bindItemPickup, dropInventoryItem, spawnInventoryDrop} from './world_items.ts'
+import {useInventoryItem} from './inventory_ui/use_item.ts'
 import type {CharacterEntitySystem} from '../../entity/character/physics/world.ts'
 import type {ItemEntityContext} from '../../entity/item/types.ts'
 import type {InteractableContext, InteractableEntity} from '../../entity/interactable/types.ts'
@@ -53,6 +54,7 @@ export const setupHakoniwa = (
     building: BuildingGeneratorContext,
     saved: PlaySaveData | undefined,
     camera: Camera,
+    requestUse?: (activate: () => void) => boolean,
     requestTeleport?: (point: {x: number; y: number; z: number}) => void,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
@@ -85,7 +87,9 @@ export const setupHakoniwa = (
         onMove: (instanceId, placement) => moveStack(inventory, instanceId, placement),
         canEquip: (id, slot) => canEquipStack(inventory, id, slot, equipContext()),
         onEquip: (id, slot) => equipStack(inventory, id, slot, equipContext()),
-        onUnequip: (slot) => tryUnequipSlot(inventory, slot),
+        onUnequip: (slot, quick) => tryUnequipSlot(inventory, slot, quick ? stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities) : undefined),
+        onQuickEquip: (id, slot) => equipStack(inventory, id, slot, {...equipContext(), dropDisplaced: stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities)}),
+        onUse: id => useInventoryItem(inventory, id, characterSystem.getPlayerCharacter, requestUse ?? (() => false), () => panel.refresh()),
         onDrop: id => dropInventoryItem(inventory, id, characterSystem.getPlayerCharacter()?.mesh.position, camera, itemEntities),
         onEquipmentChanged: () => applyEquipment(),
     })

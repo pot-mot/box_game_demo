@@ -2,12 +2,14 @@ import {Vector3, type PerspectiveCamera} from 'three'
 import type {InteractionProvider, InteractionTarget} from '../../../character/interaction/types.ts'
 import {INTERACTION_ACTIVATE_TIME} from '../../../character/interaction/types.ts'
 import type {CharacterStateName} from '../../../character/state_machine/types.ts'
+import {translate} from '../../../i18n/index.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
-import {collectInteractions} from './resolve.ts'
+import {collectInteractions, facesInteraction} from './resolve.ts'
 import {createInteractionPrompt} from './prompt.ts'
 
 /** 交互控制器所需的最小角色视图（便于单测注入，不依赖完整实体系统） */
 export interface InteractionActorView {
+    readonly state: {readonly animation: {readonly params: {readonly facingYaw: number}}}
     readonly body: {readonly translation: () => {readonly x: number; readonly y: number; readonly z: number}}
     readonly stateMachine: {readonly currentState: CharacterStateName}
 }
@@ -15,6 +17,7 @@ export interface InteractionActorView {
 export interface PlayInteractionCharacterSource {
     getPlayerCharacter: () => InteractionActorView | undefined
     setPlayerInteract: (pending: boolean, targetX: number, targetZ: number) => void
+    stopPlayerLadderClimb?: () => void
 }
 
 export interface PlayInteractionController {
@@ -60,12 +63,25 @@ export const setupPlayInteraction = (
     }
     canvas?.addEventListener('wheel', onWheel, {capture: true, passive: false})
 
-    let pending: {key: string; provider: InteractionProvider} | undefined
+    let pending: {key: string; provider: InteractionProvider; requiresFacing?: boolean} | undefined
+    const activationTargets: InteractionTarget[] = []
     let awaitingEntry = false
     let activationTimer = 0
     let fired = false
     /** 交互按下边沿锁存：渲染帧采样、首个物理步消费 */
     let interactLatched: InteractionTarget | undefined
+    let leaveLadderLatched = false
+    const activate = (action: NonNullable<typeof pending>, actor: InteractionActorView): void => {
+        if (action.requiresFacing) {
+            const pos = actor.body.translation()
+            const yaw = actor.state.animation.params.facingYaw
+            activationTargets.length = 0
+            action.provider.collectInteractionTargets(pos.x, pos.y, pos.z, activationTargets)
+            const target = activationTargets.find(t => t.key === action.key)
+            if (!target || !facesInteraction(target.x - pos.x, target.z - pos.z, Math.sin(yaw), Math.cos(yaw))) return
+        }
+        action.provider.activateInteraction?.(action.key)
+    }
 
     /** 每渲染帧：捕获边沿 + 解析目标 + 更新提示（不推进计时） */
     const sampleInput = (): void => {
@@ -82,6 +98,21 @@ export const setupPlayInteraction = (
         }
 
         const pos = player.body.translation()
+        const interactPressed = input.wasActionPressed('interact') && input.isActionActive('interact')
+        if (characterSystem.stopPlayerLadderClimb && player.stateMachine.currentState === 'ladder_climb') {
+            eligible.length = 0
+            owners.clear()
+            selectedKey = undefined
+            interactLatched = undefined
+            if (interactPressed) leaveLadderLatched = true
+            currentTarget = {
+                ...pos, key: 'player:leave_ladder', kind: 'ladder',
+                prompt: translate('interact.prompt.ladder_release'), score: 0,
+            }
+            eligible.push(currentTarget)
+            prompt.update(eligible, currentTarget)
+            return
+        }
         camera.getWorldDirection(forward)
         forward.y = 0
 
@@ -92,14 +123,15 @@ export const setupPlayInteraction = (
             provider.collectInteractionTargets(pos.x, pos.y, pos.z, candidates)
             for (let i = start; i < candidates.length; i++) owners.set(candidates[i].key, provider)
         }
-        const preferred = collectInteractions(eligible, candidates, pos.x, pos.y, pos.z, forward.x, forward.z)
+        const preferred = collectInteractions(eligible, candidates, pos.x, pos.y, pos.z, forward.x, forward.z,
+            player.state.animation.params.facingYaw)
         const selected = selectedKey === undefined ? undefined : eligible.find(t => t.key === selectedKey)
         if (!selected) selectedKey = undefined
         currentTarget = selected ?? preferred
         if (input.wasActionPressed('interaction_prev') && input.isActionActive('interaction_prev')) cycle(-1)
         if (input.wasActionPressed('interaction_next') && input.isActionActive('interaction_next')) cycle(1)
 
-        if (input.wasActionPressed('interact') && input.isActionActive('interact') &&
+        if (interactPressed &&
             !awaitingEntry && player.stateMachine.currentState !== 'interacting') {
             interactLatched = currentTarget
         }
@@ -111,7 +143,18 @@ export const setupPlayInteraction = (
         const player = characterSystem.getPlayerCharacter()
         if (player === undefined) {
             interactLatched = undefined
+            pending = undefined
+            awaitingEntry = false
+            leaveLadderLatched = false
             return
+        }
+
+        if (leaveLadderLatched) {
+            leaveLadderLatched = false
+            if (player.stateMachine.currentState === 'ladder_climb') {
+                characterSystem.stopPlayerLadderClimb?.()
+                return
+            }
         }
 
         const justPressed = interactLatched
@@ -126,11 +169,11 @@ export const setupPlayInteraction = (
             activationTimer += dt
             if (!fired && activationTimer >= INTERACTION_ACTIVATE_TIME) {
                 fired = true
-                // 按键时选中的目标只交给它自己的提供者，不能由其他系统代为消费。
-                pending?.provider.activateInteraction?.(pending.key)
+                const action = pending
                 pending = undefined
+                if (action) activate(action, player)
             }
-        } else if (awaitingEntry && !justPressed) {
+        } else if (pending) {
             /* 状态机未接受交互（翻滚 / 攻击 / 空中等）：丢弃挂起的激活 */
             awaitingEntry = false
             pending = undefined
@@ -139,7 +182,12 @@ export const setupPlayInteraction = (
         if (justPressed && eligible.some(t => t.key === justPressed.key)) {
             const provider = owners.get(justPressed.key)
             if (!provider) return
-            pending = {key: justPressed.key, provider}
+            const action = {key: justPressed.key, provider, requiresFacing: justPressed.requiresFacing}
+            if (justPressed.immediate) {
+                activate(action, player)
+                return
+            }
+            pending = action
             awaitingEntry = true
             characterSystem.setPlayerInteract(true, justPressed.x, justPressed.z)
         }

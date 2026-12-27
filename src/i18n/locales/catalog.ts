@@ -80,6 +80,8 @@ export type CatalogLocale = {
     'item.block_water.name': string
     'item.block_water.desc': string
     'item.consumable_flask.name': string
+    'item.consumable_flask_small.name': string
+    'item.consumable_flask_large.name': string
     'item.consumable_flask.desc': string
     'item.material_stone.name': string
     'item.material_stone.desc': string
@@ -170,7 +172,9 @@ export const catalogZh: CatalogLocale = {
     'item.block_elasticity.desc': '受力产生形变的弹性材质',
     'item.block_water.name': '水方块',
     'item.block_water.desc': '带波浪与折射效果的液面区域',
-    'item.consumable_flask.name': '恢复药',
+    'item.consumable_flask.name': '中回复药',
+    'item.consumable_flask_small.name': '小回复药',
+    'item.consumable_flask_large.name': '大回复药',
     'item.consumable_flask.desc': '饮用后恢复生命',
     'item.material_stone.name': '石块',
     'item.material_stone.desc': '常见建材',
@@ -261,7 +265,9 @@ export const catalogEn: CatalogLocale = {
     'item.block_elasticity.desc': 'Deforms elastically under force',
     'item.block_water.name': 'Water Block',
     'item.block_water.desc': 'Liquid surface with waves and refraction',
-    'item.consumable_flask.name': 'Healing Flask',
+    'item.consumable_flask.name': 'Medium Healing Flask',
+    'item.consumable_flask_small.name': 'Small Healing Flask',
+    'item.consumable_flask_large.name': 'Large Healing Flask',
     'item.consumable_flask.desc': 'Restores health when drunk',
     'item.material_stone.name': 'Stone',
     'item.material_stone.desc': 'Common building material',

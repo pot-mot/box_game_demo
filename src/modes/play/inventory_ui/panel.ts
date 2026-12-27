@@ -17,7 +17,9 @@ export interface InventoryPanelCallbacks {
     onMove: (instanceId: string, placement: Placement) => boolean
     canEquip: (instanceId: string, slot: EquipSlot) => boolean
     onEquip: (instanceId: string, slot: EquipSlot) => boolean
-    onUnequip: (slot: EquipSlot) => UnequipResult
+    onUnequip: (slot: EquipSlot, quick?: boolean) => UnequipResult
+    onQuickEquip?: (id: string, slot: EquipSlot) => boolean
+    onUse?: (id: string) => boolean
     onDrop: (instanceId: string) => void
     /** 装备变化后回调（同步角色外观与数值） */
     onEquipmentChanged: () => void

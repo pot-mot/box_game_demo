@@ -3,13 +3,14 @@ import {computed, ref} from 'vue'
 import type {Placement} from '../../../inventory/types.ts'
 import {nextRotation} from './drag.ts'
 import {useI18n} from '../../../i18n/vue.ts'
-import {findItemDef, itemDisplayDescription, itemDisplayName, itemStackLabel} from '../../../inventory/items.ts'
+import {findItemDef, itemDisplayDescription, itemDisplayName, itemStackLabel, itemWithFootprint} from '../../../inventory/items.ts'
 import {itemDetailRows} from './detail.ts'
 import ItemSilhouette from './ItemSilhouette.vue'
 
 const props = defineProps<{
     defId: string
     count: number
+    legacyFootprint?: boolean
     equippedSlot?: string
     placement?: Placement
     onRotate: (placement: Placement) => boolean
@@ -31,7 +32,7 @@ const detail = computed(() => {
         def,
         title: itemStackLabel(itemDisplayName(def), props.count),
         desc: itemDisplayDescription(def),
-        rows: itemDetailRows(def),
+        rows: itemDetailRows(itemWithFootprint(def, props.legacyFootprint)),
     }
 })
 </script>

@@ -21,3 +21,7 @@ export const DROP_DISTANCE = 1.2
 
 /** 遮挡淡出、恢复速率和最低不透明度。 */
 export const OCCLUSION = {enter: 10, leave: 4, opacity: 0.5} as const
+
+/** 未配置药水战利品的敌人，按最大生命划分默认掉落。 */
+export const MEDIUM_FLASK_ENEMY_HEALTH = 100
+export const LARGE_FLASK_ENEMY_HEALTH = 250

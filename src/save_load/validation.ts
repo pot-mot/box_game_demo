@@ -177,10 +177,12 @@ const InteractableConfigSchema = z.discriminatedUnion('kind', [
 const InventorySaveSchema = z.object({
     width: z.number().default(8),
     height: z.number().default(6),
+    consumableSlots: z.array(z.string()).optional().catch(undefined),
     items: z.array(z.object({
         instanceId: z.string().default(''),
         defId: z.string().default(''),
         count: z.number().default(1),
+        legacyFootprint: z.boolean().optional().catch(undefined),
         grid: z.object({
             x: z.number().default(0),
             y: z.number().default(0),

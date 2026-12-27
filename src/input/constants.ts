@@ -20,12 +20,15 @@ export const DEFAULT_BINDINGS: BindingsMap = {
     cycle_spawn_down: [['ArrowDown']],
     delete_entity: [['Delete']],
     close_panel: [['Escape']],
-    /* 箱庭：F 交互 / B 背包 / E 装备 / M 地图 */
+    /* 箱庭：F 交互 / B 背包 / I 装备 / M 地图 */
     interact: [['KeyF']],
     interaction_prev: [['ArrowUp']],
     interaction_next: [['ArrowDown']],
+    consumable_prev: [['KeyQ']],
+    consumable_next: [['KeyE']],
+    use_consumable: [['KeyR']],
     open_inventory: [['KeyB']],
-    open_equipment: [['KeyE']],
+    open_equipment: [['KeyI']],
     open_map: [['KeyM']],
     save_world: [['ControlLeft', 'KeyS'], ['MetaLeft', 'KeyS']],
     load_world: [['ControlLeft', 'KeyO'], ['MetaLeft', 'KeyO']],

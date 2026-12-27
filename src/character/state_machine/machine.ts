@@ -30,6 +30,7 @@ import {swimAttackingHandler} from './states/swim_attacking.ts'
 import {dyingHandler} from './states/dying.ts'
 import {rollingHandler} from './states/rolling.ts'
 import {flinchingHandler} from './states/flinching.ts'
+import {canStartDrinking, drinkingHandler} from './states/drinking.ts'
 import {interactingHandler} from './states/interacting.ts'
 import {knockdownHandler} from './states/knockdown.ts'
 import {gettingUpHandler} from './states/getting_up.ts'
@@ -65,6 +66,7 @@ const STATE_HANDLERS: Record<CharacterStateName, StateHandler> = {
     rolling: rollingHandler,
     flinching: flinchingHandler,
     interacting: interactingHandler,
+    drinking: drinkingHandler,
     knockdown: knockdownHandler,
     getting_up: gettingUpHandler,
     blocking: blockingHandler,
@@ -129,6 +131,8 @@ export const createCharacterStateMachine = (
             updateStamina(entity.state.stamina, freeSprint ? 'walking' : flight ?? data.currentState, dt)
         }
 
+        const drinkRequested = entity.state.interaction.drink === 'requested'
+        if (drinkRequested) entity.state.interaction.drink = undefined
         const airAction = resolveAirAction(dt, entity, data.currentState, input, data.air)
         /* 全局倒地：任意非死亡 / 非倒地状态在韧性归零或受 knockdown 冲击时强制进入 knockdown（dying 优先级最高） */
         if (
@@ -189,6 +193,7 @@ export const createCharacterStateMachine = (
 
         let destination: Transition['to'] | undefined = isWaterMovement(data.currentState) ? 'water_movement' : undefined
         if (airAction !== undefined) destination = airAction
+        else if (drinkRequested && canStartDrinking(entity)) destination = 'drinking'
         else {
             for (const t of handler.transitions) {
                 if (t.guard(input, entity, ctx)) {

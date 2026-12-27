@@ -18,6 +18,7 @@ export const itemDetailRows = (def: ItemDef) => {
         if (value !== undefined && value !== 1) add(key, `×${value}`)
     }
     add('play.inventory.category', translate(ITEM_CATEGORY_LABELS[def.category]))
+    if (def.restoreHealth !== undefined) add('play.inventory.restore_health', def.restoreHealth)
     if (def.equipKind) {
         const forms = new Set<string>()
         const parts = new Set<string>()
@@ -51,7 +52,13 @@ export const itemDetailRows = (def: ItemDef) => {
             if (piece.attack[type]) add('play.inventory.attack', piece.attack[type], prefix)
         }
         if (piece.poise) add('play.inventory.poise', piece.poise)
-        multiplier('play.inventory.speed', piece.moveSpeedMultiplier)
+        if (piece.moveSpeedMultiplier !== 1) {
+            const delta = Math.round((piece.moveSpeedMultiplier - 1) * 1000) / 10
+            add('play.inventory.speed', `${delta > 0 ? '+' : ''}${delta}%`)
+        }
+        if (piece.extraJumps) add('play.inventory.extra_jumps', piece.extraJumps)
+        multiplier('play.inventory.jump_height', piece.jumpMultiplier)
+        multiplier('play.inventory.fall_damage', piece.fallDamageMultiplier)
     }
     const stamina = (piece ?? weapon)?.stamina
     if (stamina) {

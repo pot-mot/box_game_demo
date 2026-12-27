@@ -4,6 +4,8 @@
 
 ## 约定
 
+- 默认 Q/E 循环切换道具槽，R 使用，I 打开装备。旧配置中原默认 E 装备绑定在新增道具动作时迁至 I。拖拽物品期间 R 由网格旋转优先消费。
+
 - 默认键位与按模式生效的鼠标动作定义于 `constants.ts`（`DEFAULT_BINDINGS`、`MOUSE_ACTIONS_BY_MODE`：编辑为旋转 / 生成物体；游玩为旋转 / 轻击 / 重击 / 锁定；展示为旋转 / 平移 / 聚焦）。
 - 玩家交互目标切换动作 `interaction_prev` / `interaction_next` 默认绑定 `ArrowUp` / `ArrowDown`，可独立改键，与编辑模式生成类型切换分属不同模式。
 - 新增输入动作必须同步 `INPUT_ACTIONS` / `ACTION_LABELS` / `ACTION_GROUPS` / `DEFAULT_BINDINGS`（类型穷尽编译校验）。

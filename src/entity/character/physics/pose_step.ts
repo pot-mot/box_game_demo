@@ -14,6 +14,7 @@ import {ROTATION_SPEED, SWIM_PITCH_SMOOTH_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_
 import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
 import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
+import {DRINK_DURATION} from '../../../character/state_machine/constants.ts'
 import {INTERACTION_DURATION} from '../../../character/interaction/types.ts'
 import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../character/state_machine/constants.ts'
 import {holdModeOf} from './equipment_runtime.ts'
@@ -169,6 +170,7 @@ export const createPoseStep = (
         const mainSlotWeapon = entity.state.combat.weapons.get('main_hand')?.weapon ?? entity.state.combat.weapon
         const offWeapon = entity.state.combat.weapons.get('off_hand') ?? entity.state.combat.offhand
         const animState = entity.stateMachine.currentState
+        model.showDrinkProp?.(animState === 'drinking')
         const isClimbingState = animState === 'ladder_mount' || animState === 'ladder_climb' || animState === 'ladder_dismount'
         const isSheathedVisual = visualHoldMode === 'sheathed' || isClimbingState
         const shieldHands = isSheathedVisual
@@ -194,6 +196,7 @@ export const createPoseStep = (
                         ? entity.state.combat.flinchDuration
                         : animState === 'rolling'
                             ? entity.state.combat.rollSkill.config.duration
+                            : animState === 'drinking' ? DRINK_DURATION
                             : animState === 'interacting'
                                 ? INTERACTION_DURATION
                                 : animState === 'ladder_mount'

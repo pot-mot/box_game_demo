@@ -100,3 +100,6 @@ export const SHIELD_FACE_NET_X = Math.PI / 2
 
 /** 副手盾挂背时的额外倾角（rad，绕武器本地 X） */
 export const SHIELD_STOW_TILT_X = -Math.PI / 2
+
+/** 人形饮用时挂到副手腕的药瓶。 */
+export const DRINK_FLASK = {glass: 0x438568, radius: 0.055, neckRadius: 0.022, neckHeight: 0.035, gripOffset: 0.035} as const

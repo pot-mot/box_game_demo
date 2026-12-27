@@ -56,7 +56,7 @@ export const setupItemEntities = (scene: Scene, shared: SharedWorld, createModel
         const id = nextId++
         const [w, h, d] = def.dropSize
         const {group: mesh, size, dispose} = createModel(def)
-        const scale = Math.max(w, h, d) / Math.max(size.x, size.y, size.z)
+        const scale = def.equipKind ? 1 : Math.max(w, h, d) / Math.max(size.x, size.y, size.z)
         mesh.scale.setScalar(scale)
         // 长武器也要在浮动最低点离地；传感器和存档坐标不随模型变化。
         const lift = Math.max(0, size.y * scale / 2 + FLOAT_AMPLITUDE + FLOOR_CLEARANCE - FLOAT_HEIGHT)

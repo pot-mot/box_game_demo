@@ -3,7 +3,7 @@ import {nextTick} from 'vue'
 import {translate} from '../i18n/index.ts'
 import {setupItemEntities} from '../entity/item'
 import {createItemModel} from '../modes/play/inventory_ui/silhouette.ts'
-import {INVENTORY_CHEST_Z, PLAYER_SPAWN_Z, SCATTER_RADIUS} from '../modes/showcase/constants.ts'
+import {PLAYER_SPAWN_Z} from '../modes/showcase/constants.ts'
 import {PerspectiveCamera, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createInputRegistry} from '../input/registry.ts'
@@ -11,6 +11,7 @@ import {setupShowcasePlayer} from '../modes/showcase/player.ts'
 import {createSharedWorld} from '../physics/world.ts'
 import {FIXED_TIME_STEP} from '../physics/constants.ts'
 import {setupCharacterEntities} from '../entity/character/physics/world.ts'
+import {CLOSE_INTERACTION_REACH} from '../entity/interactable/constants.ts'
 import {defaultInteractableConfig, INTERACTABLE_KINDS, setupInteractables} from '../entity/interactable'
 
 it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退出时释放输入与状态条', async () => {
@@ -29,9 +30,10 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
             tendency: {tendencyId: 'hostileExceptSelf'}, faction: 0, maxHealth: 100,
         }, 0, 0.6, PLAYER_SPAWN_Z)
         system.markPlayer(id)
-        objects.add(defaultInteractableConfig('chest'), 0, 0, INVENTORY_CHEST_Z, 0)
+        const chest = defaultInteractableConfig('chest')
+        objects.add(chest, 0, 0, PLAYER_SPAWN_Z - chest.size[2] / 2 - CLOSE_INTERACTION_REACH * 0.75, 0)
         const items = setupItemEntities(scene, shared, createItemModel)
-        items.drop('material_stone', 3, 0, 0, PLAYER_SPAWN_Z - SCATTER_RADIUS)
+        items.drop('material_stone', 3, 0, 0, PLAYER_SPAWN_Z - CLOSE_INTERACTION_REACH / 2)
         const pickup = vi.fn(() => true)
         items.setPickupHandler(pickup)
         const activateObject = vi.spyOn(objects, 'activateInteraction')
@@ -92,14 +94,14 @@ it('展示玩家使用游玩控制器切换攻击模组、攻击和开箱，退�
         }
         expect(attack.mock.calls).toEqual([['light'], ['heavy']])
         expect(document.querySelector('#player-hud')).not.toBeNull()
-        // 镜头侧后方也应纳入范围；可破坏物仅通过攻击触发。
+        // 后方对象无法加入近身交互列表。
         for (const kind of INTERACTABLE_KINDS) {
             /* 梯子底端仅接受梯前开放侧交互，放在玩家后方时需朝向玩家（yawQuarter=2） */
             if (kind !== 'chest') objects.add(defaultInteractableConfig(kind), 0, 0, PLAYER_SPAWN_Z + 2, kind === 'ladder' ? 2 : 0)
         }
         tick()
         await nextTick()
-        expect(options()).toHaveLength(INTERACTABLE_KINDS.length - 1)
+        expect(options()).toHaveLength(1)
         events.abort()
         expect(document.querySelector('#player-hud')).toBeNull()
         canvas.dispatchEvent(new MouseEvent('mousedown', {button: 0}))

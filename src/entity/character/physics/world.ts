@@ -150,7 +150,7 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     /** 返回当前玩家角色按体形与缩放计算的贴梯净空偏移（米）；无玩家时返回 undefined */
     getPlayerLadderClearance: () => number | undefined
     /** 让玩家开始攀爬梯子（垂直引导移动；返回是否成功进入） */
-    startPlayerLadderClimb: (climb: LadderClimbState, startAt: 'bottom' | 'top') => boolean
+    startPlayerLadderClimb: (climb: LadderClimbState, startAt: LadderClimbState['entryEnd']) => boolean
     /** 结束玩家攀爬梯子状态 */
     stopPlayerLadderClimb: () => void
     /** 清除执行期产生的全部子弹（子弹是战斗期临时对象、不进存档，世界还原/载入时必须显式清理） */
@@ -186,16 +186,21 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         return Math.max(LADDER_MIN_CLEARANCE, form.base.size.width * 0.5 + LADDER_CLEARANCE_PADDING) * entity.state.config.scale
     }
 
-    const startPlayerLadderClimb = (climb: LadderClimbState, startAt: 'bottom' | 'top'): boolean => {
+    const startPlayerLadderClimb = (climb: LadderClimbState, startAt: LadderClimbState['entryEnd']): boolean => {
         const entity = player.getPlayerCharacter()
         if (entity === undefined || entity.state.combat.isDead) return false
         const st = entity.stateMachine.currentState
         if (st === 'ladder_mount' || st === 'ladder_climb' || st === 'ladder_dismount') return false
         const halfH = originToCenterY(entity.state.config)
         const curPos = entity.body.translation()
-        const startY = startAt === 'top'
-            ? Math.max(climb.bottomY + 0.2, climb.topY - LADDER_TOP_START_OFFSET)
-            : climb.bottomY + LADDER_BOTTOM_START_OFFSET
+        const footY = curPos.y - halfH
+        const grabAtCurrentHeight = startAt === 'middle'
+            || (startAt === 'bottom' && entity.state.stateMachine.air.airborne)
+        const startY = grabAtCurrentHeight
+            ? Math.max(climb.bottomY, Math.min(climb.topY, footY))
+            : startAt === 'top'
+                ? Math.max(climb.bottomY + 0.2, climb.topY - LADDER_TOP_START_OFFSET)
+                : climb.bottomY + LADDER_BOTTOM_START_OFFSET
         const nextClimb: LadderClimbState = {
             ...climb,
             phase: 'mounting',

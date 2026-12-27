@@ -25,6 +25,9 @@ export const INPUT_ACTIONS = [
     'interact',
     'interaction_prev',
     'interaction_next',
+    'consumable_prev',
+    'consumable_next',
+    'use_consumable',
     /* 箱庭子系统开关 */
     'open_inventory',
     'open_equipment',
@@ -71,6 +74,9 @@ export const ACTION_LABELS: Record<InputAction, StringLocaleKey> = {
     interact: 'input.action.interact',
     interaction_prev: 'input.action.interaction_prev',
     interaction_next: 'input.action.interaction_next',
+    consumable_prev: 'input.action.consumable_prev',
+    consumable_next: 'input.action.consumable_next',
+    use_consumable: 'input.action.use_consumable',
     open_inventory: 'input.action.open_inventory',
     open_equipment: 'input.action.open_equipment',
     open_map: 'input.action.open_map',
@@ -89,7 +95,7 @@ export const ACTION_LABELS: Record<InputAction, StringLocaleKey> = {
 /** 动作分组 */
 export const ACTION_GROUPS: readonly { readonly name: StringLocaleKey; readonly actions: readonly InputAction[] }[] = [
     {name: 'input.group.move', actions: ['move_forward', 'move_backward', 'move_left', 'move_right', 'move_up', 'move_down', 'boost']},
-    {name: 'input.group.character', actions: ['jump', 'roll', 'cycle_attack_module', 'interact', 'interaction_prev', 'interaction_next']},
+    {name: 'input.group.character', actions: ['jump', 'roll', 'cycle_attack_module', 'interact', 'interaction_prev', 'interaction_next', 'consumable_prev', 'consumable_next', 'use_consumable']},
     {name: 'input.group.edit_tools', actions: ['cycle_spawn_up', 'cycle_spawn_down']},
     {name: 'input.group.ui', actions: ['delete_entity', 'close_panel', 'open_inventory', 'open_equipment', 'open_map']},
     {name: 'input.group.system', actions: ['save_world', 'load_world', 'toggle_debug_hud']},

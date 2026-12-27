@@ -29,6 +29,7 @@ import {setupSlopeBlocks} from './entity/slope_block/physics/world.ts'
 import {buildLadderClimbState, setupInteractables} from './entity/interactable/index.ts'
 import {createItemModel} from './modes/play/inventory_ui/silhouette.ts'
 import {setupItemEntities} from './entity/item/index.ts'
+import {dropDefeatLoot} from './modes/play/defeat_loot.ts'
 import {setupHakoniwa} from './modes/play/hakoniwa.ts'
 import {createSceneOrigin, preparePlaySave} from './modes/play/scene_origin.ts'
 import {convertPlaySave} from './save_load/play_coordinates.ts'
@@ -289,7 +290,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin, occluders})
                 sessionPlay.registerInteractionProvider(interactables)
                 sessionPlay.registerInteractionProvider(itemEntities)
-                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, liveStream?.teleport)
+                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, sessionPlay.requestDrink, liveStream?.teleport)
                 return {
                     playMode: sessionPlay,
                     hakoniwa: sessionHakoniwa,
@@ -320,7 +321,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, liveStream?.teleport) : undefined
+    const hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, playMode?.requestDrink, liveStream?.teleport) : undefined
     interactables.setHooks({
         onSavePoint: () => {
             simulation?.secure()
@@ -336,25 +337,16 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             const currentHakoniwa = activeHakoniwa()
             return currentHakoniwa === undefined ? true : currentHakoniwa.consumeKey(keyDefId)
         },
-        onUseLadder: (e, direction) => {
+        onUseLadder: (e, _direction, entry) => {
             const climb = buildLadderClimbState(e, characterSystem.getPlayerLadderClearance())
             if (climb !== undefined) {
-                characterSystem.startPlayerLadderClimb(climb, direction === 'up' ? 'bottom' : 'top')
+                characterSystem.startPlayerLadderClimb(climb, entry)
             }
         },
     })
     characterSystem.setOnCharacterDeath((entity) => {
         if (simulation && !simulation.death(entity)) return
-        const drops = entity.state.config.drops
-        if (drops === undefined || drops.length === 0) return
-        const pos = entity.body.translation()
-        for (let i = 0; i < drops.length; i++) {
-            const drop = drops[i]
-            const chance = drop.chance ?? 1
-            if (chance < 1 && Math.random() > chance) continue
-            const offset = i * 0.35
-            itemEntities.drop(drop.defId, drop.count, pos.x + offset, pos.y + 0.35, pos.z)
-        }
+        dropDefeatLoot(entity, characterSystem.getPlayerCharacter(), interactables, itemEntities)
     })
     characterSystem.registerWorldDamageTargets(interactables.collectBreakableTargets)
 

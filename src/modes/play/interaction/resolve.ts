@@ -1,23 +1,34 @@
 import {
+    CLOSE_INTERACTION_ANGLE_COS,
     INTERACTION_MAX_DISTANCE,
     INTERACTION_MAX_ANGLE_COS,
     type InteractionTarget,
 } from '../../../character/interaction/types.ts'
 
-/** 范围决定列表成员，镜头朝向仅用于推荐默认目标。 */
+export const facesInteraction = (
+    dx: number, dz: number, dirX: number, dirZ: number, minCos = CLOSE_INTERACTION_ANGLE_COS,
+): boolean => {
+    const distance = Math.hypot(dx, dz)
+    const direction = Math.hypot(dirX, dirZ)
+    return distance === 0 || (direction > 0 && dx * dirX + dz * dirZ >= minCos * distance * direction)
+}
+
+/** 近身交互同时限制朝向，掉落物的朝向仅参与默认推荐。 */
 export const collectInteractions = (
     eligible: InteractionTarget[],
     targets: readonly InteractionTarget[],
     actorX: number,
     actorY: number,
     actorZ: number,
-    dirX: number,
-    dirZ: number,
+    cameraX: number,
+    cameraZ: number,
+    actorYaw: number,
     maxDistance = INTERACTION_MAX_DISTANCE,
     minCos = INTERACTION_MAX_ANGLE_COS,
 ): InteractionTarget | undefined => {
     eligible.length = 0
-    const dirLen = Math.hypot(dirX, dirZ)
+    const actorXDir = Math.sin(actorYaw)
+    const actorZDir = Math.cos(actorYaw)
     let preferred: InteractionTarget | undefined
     let closest = Infinity
     for (const t of targets) {
@@ -25,10 +36,13 @@ export const collectInteractions = (
         const dy = t.y - actorY
         const dz = t.z - actorZ
         const dist = Math.hypot(dx, dz)
-        if (dist > maxDistance) continue
-        if (Math.abs(dy) > maxDistance) continue
+        if (!t.requiresFacing && (dist > maxDistance || Math.abs(dy) > maxDistance)) continue
+        const facing = t.requiresFacing
+            ? facesInteraction(dx, dz, actorXDir, actorZDir)
+            : facesInteraction(dx, dz, cameraX, cameraZ, minCos)
+        if (t.requiresFacing && !facing) continue
         eligible.push(t)
-        if (dist < closest && dx * dirX + dz * dirZ >= minCos * dist * dirLen) {
+        if (dist < closest && facing) {
             preferred = t
             closest = dist
         }

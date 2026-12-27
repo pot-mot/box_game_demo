@@ -276,7 +276,8 @@ const baseGraph = (
     const holdMode: HoldMode = variant.holdMode ?? 'one_handed'
     const handedness: Handedness = variant.handedness ?? DEFAULT_HANDEDNESS
     const shieldArms = shieldArmsOf(variant.shieldHands ?? {main: false, off: false})
-    const overlayClip = getHumanoidOverlayClip(state, weaponHeld, holdMode, shieldArms, handedness, variant.weaponClassId)
+    const overlayClip = state === 'drinking' ? undefined
+        : getHumanoidOverlayClip(state, weaponHeld, holdMode, shieldArms, handedness, variant.weaponClassId)
     const overlayJoints = overlayClip?.jointTracks.map(track => track.targetId) ?? []
     const fallingJoints = state === 'falling' ? WALK_LEG_JOINTS : []
     const blockedJoints = new Set([...overlayJoints, ...fallingJoints])
@@ -289,7 +290,8 @@ const baseGraph = (
         for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - moveWeight(params)
     }
     /* 武器切换过渡期间，将切换层涉及关节的常规权重乘以 (1 - w)，确保中点 p=0.5 时切换层达 100% */
-    const switchKeepWeight: ProgressWeight = params => 1 - weaponSwitchWeight(params)
+    const baseSwitchWeight: ProgressWeight = state === 'drinking' ? 0 : weaponSwitchWeight
+    const switchKeepWeight: ProgressWeight = params => 1 - (typeof baseSwitchWeight === 'number' ? baseSwitchWeight : baseSwitchWeight(params))
     for (const jointId of WEAPON_SWITCH_JOINTS) {
         if (blockedJoints.has(jointId)) continue
         bodyJointWeights[jointId] = switchKeepWeight
@@ -342,7 +344,7 @@ const baseGraph = (
         source: getWeaponSwitchLeaf(handedness),
         from: 0,
         to: 1,
-        weight: weaponSwitchWeight,
+        weight: baseSwitchWeight,
         progress: params => clamp01(numberParam(params, 'weaponSwitchProgress', 0)),
         mode: 'normal',
     })

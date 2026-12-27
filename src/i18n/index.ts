@@ -247,6 +247,9 @@ type CoreLocale = {
     'input.action.close_panel': string
     'input.action.interaction_prev': string,
     'input.action.interaction_next': string,
+    'input.action.consumable_prev': string,
+    'input.action.consumable_next': string,
+    'input.action.use_consumable': string,
     'input.action.interact': string
     'input.action.open_inventory': string
     'input.action.open_equipment': string

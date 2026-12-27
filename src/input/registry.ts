@@ -250,6 +250,11 @@ class InputRegistryImpl implements InputRegistry {
             if (parsed === null || typeof parsed !== 'object') return undefined
             /* 基础校验；旧版本记录缺少后新增的动作时用默认绑定补齐，避免整体回退丢失用户配置 */
             const obj = parsed as Record<string, unknown>
+            const equipment = obj.open_equipment
+            if (obj.consumable_next === undefined && Array.isArray(equipment) && equipment.length === 1
+                && Array.isArray(equipment[0]) && equipment[0].length === 1 && equipment[0][0] === 'KeyE') {
+                obj.open_equipment = DEFAULT_BINDINGS.open_equipment.map(combo => [...combo])
+            }
             for (const action of INPUT_ACTIONS) {
                 const value = obj[action]
                 if (value === undefined) {

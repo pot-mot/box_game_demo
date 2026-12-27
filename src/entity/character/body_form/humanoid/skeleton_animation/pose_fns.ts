@@ -28,6 +28,7 @@ import {
     GET_UP_PUSH_END,
 } from '../../../../../character/combat/constants.ts'
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
+import {drinkGesture} from '../../common/creature_runtime/drinking.ts'
 import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
 import type {HoldMode} from '../../../../../character/weapon/hold_mode.ts'
 import {WATER_MOVEMENT_STATES} from '../../../../../character/state_machine/state_names.ts'
@@ -853,6 +854,17 @@ export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
     rolling: (t, ctx) => rollingPose(t, ctx),
     flinching: (t, ctx) => flinchingPose(t, ctx),
     interacting: (t, ctx) => interactingPose(t, ctx),
+    drinking: (t, ctx) => {
+        const pose = idlePose(0, ctx)
+        const raise = drinkGesture(t)
+        return {
+            ...pose,
+            leftArmShoulder: {rx: -0.85 * raise, ry: 0, rz: -0.35 * raise},
+            leftArmElbow: {rx: -1.85 * raise, ry: 0, rz: 0},
+            leftWristPivot: {rx: 0.55 * raise, ry: 0, rz: 0},
+            headNeck: {rx: -0.28 * raise, ry: 0, rz: 0},
+        }
+    },
     knockdown: (t, ctx) => knockdownPose(t, ctx),
     getting_up: (t, ctx) => gettingUpPose(t, ctx),
     blocking: (t, ctx) => blockingPose(t, ctx),

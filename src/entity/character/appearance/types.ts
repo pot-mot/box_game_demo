@@ -70,6 +70,7 @@ export interface CreatureModel {
 
     /** 装配武器（主手 + 可选副手，会先移除旧武器；offhandStowed = 副手挂背） */
     equipWeapon: (config: WeaponEquipConfig) => void
+    showDrinkProp?: (visible: boolean) => void
 
     /** 主手武器挂背 / 回手（仅换父节点，不重建几何；无此能力的体形可省略） */
     setMainStowed?: (stowed: boolean) => void

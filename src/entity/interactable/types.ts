@@ -133,6 +133,8 @@ export interface InteractableEntity {
 }
 
 /** 跨领域动作钩子 */
+export type LadderEntry = 'bottom' | 'middle' | 'top'
+
 export interface InteractableHooks {
     onSavePoint?: (e: InteractableEntity) => void
     onTeleport?: (e: InteractableEntity) => void
@@ -147,7 +149,7 @@ export interface InteractableHooks {
     /** 门使用钥匙成功解锁时回调 */
     onUnlock?: (e: InteractableEntity, keyDefId: string) => void
     /** 玩家交互已放下的梯子：direction = 'up' 从底部向上，'down' 从顶部向下 */
-    onUseLadder?: (e: InteractableEntity, direction: 'up' | 'down') => void
+    onUseLadder?: (e: InteractableEntity, direction: 'up' | 'down', entry: LadderEntry) => void
 }
 
 /** 行为运行期上下文 */
@@ -158,7 +160,7 @@ export interface InteractableRuntimeContext {
     /** 发起交互者相对门体局部坐标 Z 轴的一侧（缺省表示编辑面板主动触发，绕过方向检查） */
     actorSide?: '+z' | '-z'
     /** 梯子交互端点（top / bottom） */
-    ladderEnd?: 'top' | 'bottom'
+    ladderEnd?: LadderEntry
 }
 
 /** 交互物存档条目（显式字段，避免序列化本地引用） */

@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import {computed, ref, watch, type Ref} from 'vue'
+import {computed, onBeforeUnmount, ref, watch, type Ref} from 'vue'
+import {CONSUMABLE_SLOT_COUNT} from '../../../inventory/types.ts'
+import {keyComboToDisplay} from '../../../input/display.ts'
+import {getInputRegistry} from '../../../input/registry.ts'
 import type {EquipSlot, Placement} from '../../../inventory/types.ts'
 import {layoutSlots, type SlotAnchors} from '../equipment_ui/layout.ts'
 import {PREVIEW_WIDTH, PREVIEW_HEIGHT, SLOT_WIDTH} from '../equipment_ui/constants.ts'
 import ItemDetail from './ItemDetail.vue'
 import ItemSilhouette from './ItemSilhouette.vue'
+import {INVENTORY_DOUBLE_CLICK_MS} from './constants.ts'
 import {useGridDrag} from './drag.ts'
 import GridPiece from './GridPiece.vue'
 import {equipSlotKey} from '../../../character/equipment/types.ts'
@@ -44,7 +48,22 @@ const inventory = computed(() => {
 
 const {dragGhost, startDrag, endDrag} = useGridDrag(props.visible)
 const draggingId = computed(() => dragGhost.value?.instanceId)
+let detailTimer: ReturnType<typeof setTimeout> | undefined
+const cancelDetail = (): void => {
+    clearTimeout(detailTimer)
+    detailTimer = undefined
+}
+onBeforeUnmount(cancelDetail)
+const selectItem = (id: string | undefined): void => {
+    cancelDetail()
+    if (id === undefined || (!props.cb.onQuickEquip && !props.cb.onUse)) {
+        selectedId.value = id
+        return
+    }
+    detailTimer = setTimeout(() => { selectedId.value = id }, INVENTORY_DOUBLE_CLICK_MS)
+}
 const resetInteraction = () => {
+    cancelDetail()
     selectedId.value = undefined
     hoverSlot.value = undefined
     endDrag()
@@ -91,6 +110,7 @@ const selectedDetail = computed(() => {
     const possible = equipped || hands.length ? [] : slotEntries.value.filter(entry => props.cb.canEquip(id, entry.slot))
     return {
         stack,
+        def,
         instanceId: stack.instanceId,
         equipped,
         overloaded: !equipped && !possible.length && hands.every(hand => hand.disabled)
@@ -104,12 +124,13 @@ const selectedDetail = computed(() => {
 const onItemPointerDown = (ev: PointerEvent, instanceId: string): void => {
     ev.stopPropagation()
     if (ev.button !== 0) return
+    cancelDetail()
     selectedId.value = undefined
     const grid = {host: gridWrapRef.value, inventory: inventory.value}
     startDrag(ev, instanceId, grid, [grid], (_, placement) => {
         if (props.cb.onMove(instanceId, placement)) bump()
     }, () => {
-        selectedId.value = instanceId
+        selectItem(instanceId)
     })
 }
 
@@ -147,6 +168,99 @@ const onEquipSelected = (slot: EquipSlot | undefined): void => {
     if (!d || !slot || !props.cb.canEquip(d.instanceId, slot)) return
     if (props.cb.onEquip(d.instanceId, slot)) {
         selectedId.value = undefined
+        props.cb.onEquipmentChanged()
+        bump()
+    }
+}
+
+const onUseItem = (id: string): boolean => {
+    if (!props.cb.onUse?.(id)) return false
+    selectedId.value = undefined
+    return true
+}
+
+const activeConsumable = ref(0)
+const consumableHint = ref('')
+const refreshConsumableHint = (): void => {
+    const bindings = getInputRegistry().getBindings()
+    consumableHint.value = [bindings.consumable_prev, bindings.consumable_next, bindings.use_consumable]
+        .map(combos => combos.map(keyComboToDisplay).join(' / ')).join(' · ')
+}
+watch(inventory, () => { activeConsumable.value = 0 })
+const consumableSlots = computed(() => {
+    void props.version.value
+    void locale.value
+    const bag = inventory.value
+    return Array.from({length: CONSUMABLE_SLOT_COUNT}, (_, index) => {
+        const def = findItemDef(bag.consumableSlots?.[index])
+        const name = def ? itemDisplayName(def) : t('play.inventory.empty_item_slot')
+        const count = def ? bag.stacks.reduce((sum, stack) => sum + (stack.grid && stack.defId === def.id ? stack.count : 0), 0) : 0
+        return {index, def, name, count}
+    })
+})
+const selectConsumable = (index: number): void => {
+    activeConsumable.value = index
+    const def = selectedDetail.value?.def
+    if (!props.visible.value || def?.category !== 'consumable') return
+    const bag = inventory.value
+    const slots = bag.consumableSlots ?? (bag.consumableSlots = Array.from({length: CONSUMABLE_SLOT_COUNT}, () => ''))
+    slots[index] = def.id
+    selectedId.value = undefined
+    bump()
+}
+const clearConsumable = (index: number): void => {
+    const slots = inventory.value.consumableSlots
+    if (!props.visible.value || !slots) return
+    slots[index] = ''
+    bump()
+}
+const stepConsumable = (delta: number): void => {
+    activeConsumable.value = (activeConsumable.value + delta + CONSUMABLE_SLOT_COUNT) % CONSUMABLE_SLOT_COUNT
+}
+const useSelectedConsumable = (): void => {
+    const id = inventory.value.consumableSlots?.[activeConsumable.value]
+    const stack = inventory.value.stacks.find(item => item.grid && item.defId === id)
+    if (stack) onUseItem(stack.instanceId)
+}
+if (props.cb.onUse) {
+    const input = getInputRegistry()
+    refreshConsumableHint()
+    watch([props.visible, locale], refreshConsumableHint)
+    const offPrev = input.onActionDown('consumable_prev', () => stepConsumable(-1))
+    const offNext = input.onActionDown('consumable_next', () => stepConsumable(1))
+    const offUse = input.onActionDown('use_consumable', useSelectedConsumable)
+    onBeforeUnmount(() => { offPrev(); offNext(); offUse() })
+}
+
+const onQuickItem = (id: string): void => {
+    cancelDetail()
+    const stack = findStack(inventory.value, id)
+    const def = findItemDef(stack?.defId)
+    if (!stack?.grid || !def) return
+    if (def.category === 'consumable' && onUseItem(id)) return
+    if (def.equipKind && props.cb.onQuickEquip) {
+        const preferred = def.equipSlot && equipSlotKey(def.equipKind, def.equipSlot)
+        const slots = slotEntries.value.filter(entry => slotAccepts(def, entry.slot, undefined))
+        slots.sort((a, b) => Number(Boolean(a.id)) - Number(Boolean(b.id))
+            || Number(b.slot === preferred) - Number(a.slot === preferred))
+        const placed = slots.some(({slot}) => props.cb.canEquip(id, slot) && props.cb.onEquip(id, slot))
+            || slots.some(({slot}) => props.cb.onQuickEquip?.(id, slot))
+        if (placed) {
+            selectedId.value = undefined
+            props.cb.onEquipmentChanged()
+            bump()
+            return
+        }
+    }
+    selectedId.value = id
+}
+
+const onQuickUnequip = (slot: EquipSlot, id: string | undefined): void => {
+    cancelDetail()
+    if (!id) return
+    const result = props.cb.onUnequip(slot, true)
+    selectedId.value = result === 'ok' ? undefined : id
+    if (result === 'ok') {
         props.cb.onEquipmentChanged()
         bump()
     }
@@ -211,7 +325,8 @@ const onCloseClick = (e: MouseEvent): void => {
                             @pointerleave="hoverSlot = undefined"
                             @focus="hoverSlot = entry.slot"
                             @blur="hoverSlot = undefined"
-                            @click="selectedId = entry.id"
+                            @click="selectItem(entry.id)"
+                            @dblclick="onQuickUnequip(entry.slot, entry.id)"
                             @pointerup="onSlotPointerUp($event, entry.slot)"
                         >
                             <span class="inv-panel__slot-label">{{ entry.label }}</span>
@@ -230,10 +345,11 @@ const onCloseClick = (e: MouseEvent): void => {
                     :version="props.version.value"
                     :selected-id="selectedId"
                     :on-item-pointer-down="onItemPointerDown"
+                    :on-item-double-click="onQuickItem"
                 />
                 <ItemDetail v-if="selectedDetail" :def-id="selectedDetail.stack.defId"
                     :key="selectedDetail.instanceId" :placement="selectedDetail.stack.grid" :on-rotate="rotateSelected"
-                    :count="selectedDetail.stack.count" :equipped-slot="selectedDetail.equipped?.slotLabel"
+                    :count="selectedDetail.stack.count" :legacy-footprint="selectedDetail.stack.legacyFootprint" :equipped-slot="selectedDetail.equipped?.slotLabel"
                     @close="selectedId = undefined">
                     <span v-if="selectedDetail.overloaded" class="dc-text-warning" role="status">
                         {{ t('play.inventory.overload') }}
@@ -250,13 +366,19 @@ const onCloseClick = (e: MouseEvent): void => {
                         </button>
                     </template>
                     <button
-                        v-else-if="!selectedDetail.equipped"
+                        v-else-if="!selectedDetail.equipped && selectedDetail.def.equipKind"
                         type="button"
                         class="dc-btn dc-btn--primary"
                         :disabled="selectedDetail.equipSlot === undefined"
                         @click="onEquipSelected(selectedDetail.equipSlot)"
                     >
                         {{ t('play.inventory.equip') }}
+                    </button>
+                    <button v-if="props.cb.onUse && selectedDetail.def.restoreHealth !== undefined"
+                        type="button" class="dc-btn dc-btn--primary" data-action="use"
+                        :disabled="props.stats.value !== undefined && props.stats.value.health >= props.stats.value.maxHealth"
+                        @click="onUseItem(selectedDetail.instanceId)">
+                        {{ t('play.inventory.use') }}
                     </button>
                     <button
                         v-if="!selectedDetail.equipped"
@@ -288,9 +410,45 @@ const onCloseClick = (e: MouseEvent): void => {
         :class="{'is-valid': dragGhost.valid, 'is-invalid': dragGhost.valid === false}"
         :style="dragGhost.style"
     />
+    <div v-if="props.cb.onUse" class="dc-panel inv-consumables" :class="{'inv-consumables--assign': props.visible.value}" @pointerdown.stop>
+        <span class="dc-dim">{{ props.visible.value ? t('play.inventory.assign_consumable') : consumableHint }}</span>
+        <div class="dc-row" role="group" :aria-label="t('play.inventory.consumable_slots')">
+            <button v-for="slot in consumableSlots" :key="slot.index"
+                type="button" class="dc-btn inv-consumables__slot"
+                :class="{'dc-btn--primary': slot.index === activeConsumable}"
+                :aria-label="slot.name" :aria-pressed="slot.index === activeConsumable" :title="slot.name"
+                @click="selectConsumable(slot.index)" @contextmenu.prevent="clearConsumable(slot.index)">
+                <ItemSilhouette v-if="slot.def" :def="slot.def" />
+                <span>{{ slot.def ? slot.count : slot.index + 1 }}</span>
+            </button>
+        </div>
+    </div>
 </template>
 
 <style scoped>
+.inv-consumables {
+    position: fixed;
+    bottom: var(--dc-space-2);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    padding: var(--dc-space-1);
+    text-align: center;
+}
+
+.inv-consumables--assign {
+    z-index: 61;
+}
+
+.inv-consumables__slot {
+    width: 3rem;
+    height: 3rem;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: center;
+}
+
 .inv-panel {
     position: fixed;
     left: 50%;

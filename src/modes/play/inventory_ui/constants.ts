@@ -73,3 +73,5 @@ export const STONE_SHAPE = [0.5, 0.35, 0.42, 6, 4] as const
 export const ITEM_DRAG_THRESHOLD = 5
 /** 给双击整堆转移留出时间，避免详情遮住第二次点击。 */
 export const CONTAINER_DETAIL_DELAY_MS = 260
+
+export const INVENTORY_DOUBLE_CLICK_MS = 500

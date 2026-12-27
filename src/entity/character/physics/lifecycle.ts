@@ -261,6 +261,7 @@ export const createCharacterLifecycle = (
         materialEffects.set(entity.state.identity.id, createMaterialEffects(entity))
         entity.state.combat.onDamageTaken = (amount: number, event) => {
             const c = entity.state.combat
+            if (amount > 0) entity.state.interaction.drink = undefined
             c.engagementPending = true
             const source = charById.get(event.sourceId)
             if (source !== undefined) source.state.combat.engagementPending = true

@@ -412,3 +412,5 @@ export const GROUNDING_STAGE = {
 /* 建筑生成过程单步演示 */
 export const BUILDING_STEP_INTERVAL = 0.12
 export const BUILDING_DEFAULT_OPS_PER_STEP = 16
+
+export const INTERACTABLE_RANGE_COLOR = 0xb269ff

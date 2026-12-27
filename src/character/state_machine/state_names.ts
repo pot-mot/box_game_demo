@@ -1,5 +1,5 @@
 /** 状态机状态名（仅名称，不包含任何运行时数据；数据统一存于 `CharacterState`） */
-export const CHARACTER_STATES = ['idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'fast_flying', 'swimming', 'fast_swimming', 'floating', 'ascending', 'fast_ascending', 'descending', 'fast_descending', 'swim_jumping', 'ladder_mount', 'ladder_climb', 'ladder_dismount', 'attacking', 'air_attacking', 'swim_attacking', 'dying', 'rolling', 'flinching', 'interacting', 'knockdown', 'getting_up', 'blocking', 'guard_broken'] as const
+export const CHARACTER_STATES = ['idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'fast_flying', 'swimming', 'fast_swimming', 'floating', 'ascending', 'fast_ascending', 'descending', 'fast_descending', 'swim_jumping', 'ladder_mount', 'ladder_climb', 'ladder_dismount', 'attacking', 'air_attacking', 'swim_attacking', 'dying', 'rolling', 'flinching', 'interacting', 'drinking', 'knockdown', 'getting_up', 'blocking', 'guard_broken'] as const
 export type CharacterStateName = typeof CHARACTER_STATES[number]
 
 /** 攻击态（由攻击 clip / 段驱动，不属于基础状态采样器） */

@@ -1,7 +1,50 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, vi} from 'vitest'
 import {pieceWeight} from '../character/equipment/load.ts'
-import {addItem, canEquipStack, inventoryLoad, createInventory, equipStack, unequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
+import {addItem, canEquipStack, inventoryLoad, createInventory, equipStack, unequipSlot, tryUnequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
 import type {EquipSlotDef} from '../character/equipment/types.ts'
+
+it('快速换装和卸装只在掉落成功后移除放不下的旧装备', () => {
+    const inv = createInventory()
+    const old = addItem(inv, 'weapon_long_sword', 1).instanceId!
+    expect(equipStack(inv, old, 'weapon:main_hand')).toBe(true)
+    inv.width = inv.height = 1
+    const grenade = addItem(inv, 'weapon_grenade', 1).instanceId!
+    const drop = vi.fn<(stack: {readonly instanceId: string}) => boolean>(() => false)
+    const before = structuredClone(inv)
+    expect(equipStack(inv, grenade, 'weapon:main_hand', {dropDisplaced: drop})).toBe(false)
+    expect(inv).toEqual(before)
+    drop.mockReturnValue(true)
+    expect(equipStack(inv, grenade, 'weapon:main_hand', {dropDisplaced: drop})).toBe(true)
+    expect(drop.mock.lastCall?.[0]).toMatchObject({instanceId: old})
+    const blocker = addItem(inv, 'key_rusted', 1).instanceId!
+    drop.mockReturnValue(false)
+    expect(tryUnequipSlot(inv, 'weapon:main_hand', drop)).toBe('full')
+    expect(inv.equipment['weapon:main_hand']).toBe(grenade)
+    drop.mockReturnValue(true)
+    expect(tryUnequipSlot(inv, 'weapon:main_hand', drop)).toBe('ok')
+    expect(inv.stacks.map(stack => stack.instanceId)).toEqual([blocker])
+})
+
+it('旧档保留原始容量、坐标和占格，新物品使用当前占格', () => {
+    const bag = inventoryFromSave({
+        width: 1, height: 1, equipment: {},
+        items: [{instanceId: 'old-limb', defId: 'limb_orc_legs', count: 1, grid: {x: 0, y: 0, rot: 0}}],
+    })
+    expect(bag).toMatchObject({width: 1, height: 1, stacks: [{
+        instanceId: 'old-limb', legacyFootprint: true, grid: {x: 0, y: 0, rot: 0},
+    }]})
+    expect(inventoryFromSave(inventoryToSave(bag))).toEqual(bag)
+    const newBag = createInventory(1, 1)
+    expect(addItem(newBag, 'limb_orc_legs', 1).ok).toBe(false)
+    const chest = createInventory(1, 1)
+    expect(transferStack(bag, chest, 'old-limb')).toBe(true)
+    expect(chest.stacks[0].legacyFootprint).toBe(true)
+    const largerBag = createInventory()
+    expect(addItem(largerBag, 'limb_orc_legs', 1).ok).toBe(true)
+    const saved = inventoryToSave(largerBag)
+    expect(saved.items[0].legacyFootprint).toBe(false)
+    expect(inventoryFromSave(saved)).toEqual(largerBag)
+})
 
 describe('装备负重预检与提交', () => {
     it('只统计已装备物品，替换时扣除原槽，满载换手不重复计重，拒绝后背包不变', () => {

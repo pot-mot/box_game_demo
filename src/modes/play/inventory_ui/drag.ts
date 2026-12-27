@@ -2,7 +2,7 @@ import {ITEM_DRAG_THRESHOLD} from './constants.ts'
 import {onBeforeUnmount, ref, watch, type Ref} from 'vue'
 import {buildOccupancy, canPlace, findPlacement, shapeInfo} from '../../../inventory/grid.ts'
 import {findStack, mergeTargetAt} from '../../../inventory/inventory.ts'
-import {findItemDef, type ItemDef} from '../../../inventory/items.ts'
+import {findItemDef, itemWithFootprint, type ItemDef} from '../../../inventory/items.ts'
 import {INVENTORY_CELL_PX as CELL, PLACEMENT_ROTATIONS, type InventoryState, type Placement} from '../../../inventory/types.ts'
 
 export const nextRotation = (rot: Placement['rot']): Placement['rot'] =>
@@ -43,8 +43,9 @@ export const useGridDrag = (visible: Ref<boolean>) => {
     ): void => {
         if (ev.button !== 0 || source.inventory === undefined || source.host === null) return
         const stack = findStack(source.inventory, instanceId)
-        const def = findItemDef(stack?.defId)
-        if (stack?.grid === undefined || def === undefined) return
+        const baseDef = findItemDef(stack?.defId)
+        if (stack?.grid === undefined || baseDef === undefined) return
+        const def = itemWithFootprint(baseDef, stack.legacyFootprint)
         endDrag()
         const rect = source.host.getBoundingClientRect()
         let offsetX = ev.clientX - rect.left - source.host.clientLeft - stack.grid.x * CELL
@@ -100,7 +101,10 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             update(e)
         }, {signal})
         window.addEventListener('keydown', e => {
-            if (e.code !== 'KeyR' || e.repeat) return
+            if (e.code !== 'KeyR') return
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            if (e.repeat) return
             clicked = false
             const nextX = info.h * CELL - offsetY
             offsetY = offsetX
@@ -108,7 +112,7 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             rot = nextRotation(rot)
             info = shapeInfo(def.shape, rot)
             update(last)
-        }, {signal})
+        }, {signal, capture: true})
         window.addEventListener('pointerup', e => {
             if (e.pointerId !== ev.pointerId) return
             const drop = update(e)

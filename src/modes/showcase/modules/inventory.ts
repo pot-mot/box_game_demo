@@ -4,7 +4,8 @@ import type {ShowcaseModule} from '../module.ts'
 import {setupShowcaseStage} from '../scene.ts'
 import {createItemModel} from '../../play/inventory_ui/silhouette.ts'
 import {setupItemEntities, type ItemEntityContext} from '../../../entity/item/index.ts'
-import {bindItemPickup, dropInventoryItem} from '../../play/world_items.ts'
+import {bindItemPickup, dropInventoryItem, spawnInventoryDrop} from '../../play/world_items.ts'
+import {useInventoryItem} from '../../play/inventory_ui/use_item.ts'
 import {setupShowcasePlayer} from '../player.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
@@ -188,7 +189,9 @@ export const inventoryModule: ShowcaseModule = {
             onMove: (instanceId, placement) => moveStack(inventory, instanceId, placement),
             canEquip: (id, slot) => canEquipStack(inventory, id, slot, context()),
             onEquip: (id, slot) => equipStack(inventory, id, slot, context()),
-            onUnequip: (slot) => tryUnequipSlot(inventory, slot),
+            onUnequip: (slot, quick) => tryUnequipSlot(inventory, slot, quick ? stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items) : undefined),
+            onQuickEquip: (id, slot) => equipStack(inventory, id, slot, {...context(), dropDisplaced: stack => spawnInventoryDrop(stack, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items)}),
+            onUse: id => useInventoryItem(inventory, id, characterSystem.getPlayerCharacter, activate => player.requestDrink(activate), () => panel.refresh()),
             onDrop: id => dropInventoryItem(inventory, id, characterSystem.getPlayerCharacter()?.mesh.position, stage.camera, items),
             onEquipmentChanged: () => applyEquipment(),
         })

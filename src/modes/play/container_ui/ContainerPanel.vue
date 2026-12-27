@@ -148,7 +148,7 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
                         />
                     </div>
                 </div>
-                <ItemDetail v-if="selected?.side === side && selectedStack" :def-id="selectedStack.defId"
+                <ItemDetail v-if="selected?.side === side && selectedStack" :def-id="selectedStack.defId" :legacy-footprint="selectedStack.legacyFootprint"
                     :key="selectedStack.instanceId" :placement="selectedStack.grid" :on-rotate="rotateSelected"
                     :count="selectedStack.count" @close="clearSelection">
                     <label v-if="selectedStack.count > 1" class="container-panel__quantity">

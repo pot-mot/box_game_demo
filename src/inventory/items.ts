@@ -50,6 +50,8 @@ export interface ItemDef {
     readonly boxPreset?: BoxPresetId
     /** 区域材质 + 场预设（仅 `blockType === 'area'` 的方块物品） */
     readonly areaPreset?: AreaPresetId
+    readonly restoreHealth?: number
+    readonly legacyShape?: readonly string[]
     readonly dropSize: readonly [number, number, number]
     readonly description: string
     /** 可选：名称文案键（优先于 `ITEM_NAME_KEYS` 与数据 `name`） */
@@ -72,6 +74,7 @@ const weapon = (id: string, name: string, shape: readonly string[], weaponId: st
     icon,
     shape,
     weaponId,
+    ...(weaponId === 'throwing_axe' ? {legacyShape: ['##', '##']} : {}),
     equipKind: 'weapon',
     equipSlot: slot,
     dropSize: [0.35, 0.35, 0.9],
@@ -98,6 +101,7 @@ const limb = (id: string, name: string, shape: readonly string[], limbId: string
     icon,
     shape,
     limbId,
+    ...(shape.length > 1 ? {legacyShape: ['#']} : {}),
     equipKind: 'limb',
     equipSlot: slot,
     equipBodyFormId: bodyFormId,
@@ -162,7 +166,8 @@ const creatureLimbItems = (): readonly ItemSpec[] => CREATURE_LIMB_SETS.flatMap(
             name: creatureLimbPieceName(palette, slot),
             category: 'limb',
             icon: 'item-cloth-vest',
-            shape: ['#'],
+            shape: slot.slot === 'head' ? ['#'] : ['##', '##'],
+            ...(slot.slot === 'head' ? {} : {legacyShape: ['#']}),
             limbId: presetId,
             equipKind: 'limb',
             equipSlot: slot.slot,
@@ -192,7 +197,7 @@ const ITEM_SPECS: readonly ItemSpec[] = [
     weapon('weapon_shotgun', '霰弹枪', ['##', '##', '#.'], 'shotgun', '近距散射', 'item-shotgun'),
     weapon('weapon_staff', '法杖', ['#', '#', '#'], 'staff', '施放魔法', 'item-staff'),
     weapon('weapon_magic_wand', '魔杖', ['#', '#'], 'magic_wand', '蓄能法术', 'item-magic-wand'),
-    weapon('weapon_throwing_axe', '飞斧', ['##', '##'], 'throwing_axe', '投掷兵器', 'item-throwing-axe'),
+    weapon('weapon_throwing_axe', '飞斧', ['#', '#'], 'throwing_axe', '投掷兵器', 'item-throwing-axe'),
     weapon('weapon_grenade', '手雷', ['#'], 'grenade', '范围爆炸', 'item-grenade'),
     weapon('weapon_molotov', '燃烧瓶', ['#', '#'], 'molotov', '范围灼烧', 'item-molotov'),
     weapon('weapon_throwing_dart', '飞镖', ['#', '#'], 'throwing_dart', '轻巧暗器', 'item-throwing-dart'),
@@ -235,17 +240,17 @@ const ITEM_SPECS: readonly ItemSpec[] = [
     armor('armor_stone_legs', '石护腿', ['#', '#'], 'stone_legs', 'legs', '重型防御', 'item-stone-legs'),
     /* ── 人形肢体组件 ── */
     limb('limb_skeleton_head', '骷髅头颅', ['#'], 'skeleton_head', 'head', 'item-cloth-cap', 'humanoid'),
-    limb('limb_skeleton_arms', '骷髅臂骨', ['#'], 'skeleton_arms', 'arms', 'item-cloth-bracers', 'humanoid'),
-    limb('limb_skeleton_body', '骷髅躯干', ['#'], 'skeleton_body', 'body', 'item-cloth-vest', 'humanoid'),
-    limb('limb_skeleton_legs', '骷髅腿骨', ['#'], 'skeleton_legs', 'legs', 'item-cloth-pants', 'humanoid'),
+    limb('limb_skeleton_arms', '骷髅臂骨', ['##', '##'], 'skeleton_arms', 'arms', 'item-cloth-bracers', 'humanoid'),
+    limb('limb_skeleton_body', '骷髅躯干', ['##', '##'], 'skeleton_body', 'body', 'item-cloth-vest', 'humanoid'),
+    limb('limb_skeleton_legs', '骷髅腿骨', ['##', '##', '##'], 'skeleton_legs', 'legs', 'item-cloth-pants', 'humanoid'),
     limb('limb_orc_head', '兽人头颅', ['#'], 'orc_head', 'head', 'item-iron-helmet', 'humanoid'),
-    limb('limb_orc_arms', '兽人臂膀', ['#'], 'orc_arms', 'arms', 'item-iron-bracers', 'humanoid'),
-    limb('limb_orc_body', '兽人躯干', ['#'], 'orc_body', 'body', 'item-iron-plate', 'humanoid'),
-    limb('limb_orc_legs', '兽人腿脚', ['#'], 'orc_legs', 'legs', 'item-iron-greaves', 'humanoid'),
+    limb('limb_orc_arms', '兽人臂膀', ['##', '##'], 'orc_arms', 'arms', 'item-iron-bracers', 'humanoid'),
+    limb('limb_orc_body', '兽人躯干', ['##', '##'], 'orc_body', 'body', 'item-iron-plate', 'humanoid'),
+    limb('limb_orc_legs', '兽人腿脚', ['##', '##', '##'], 'orc_legs', 'legs', 'item-iron-greaves', 'humanoid'),
     limb('limb_elf_head', '精灵头颅', ['#'], 'elf_head', 'head', 'item-mage-hood', 'humanoid'),
-    limb('limb_elf_arms', '精灵手臂', ['#'], 'elf_arms', 'arms', 'item-mage-wraps', 'humanoid'),
-    limb('limb_elf_body', '精灵身躯', ['#'], 'elf_body', 'body', 'item-mage-robe', 'humanoid'),
-    limb('limb_elf_legs', '精灵腿脚', ['#'], 'elf_legs', 'legs', 'item-mage-leggings', 'humanoid'),
+    limb('limb_elf_arms', '精灵手臂', ['##', '##'], 'elf_arms', 'arms', 'item-mage-wraps', 'humanoid'),
+    limb('limb_elf_body', '精灵身躯', ['##', '##'], 'elf_body', 'body', 'item-mage-robe', 'humanoid'),
+    limb('limb_elf_legs', '精灵腿脚', ['##', '##', '##'], 'elf_legs', 'legs', 'item-mage-leggings', 'humanoid'),
     /* ── 非人形护甲（两套具装） ── */
     armor('armor_wolf_head_guard', '皮革护首', ['#'], 'wolf_head_guard', 'head', '轻便护甲', 'item-cloth-cap'),
     armor('armor_wolf_hide', '皮革胸甲', ['##', '##'], 'wolf_hide', 'torso', '物理防御', 'item-leather-armor'),
@@ -285,8 +290,16 @@ const ITEM_SPECS: readonly ItemSpec[] = [
     block('block_force_field', '力场方块', ['#'], 'area', '方向重力', 'item-block-force-field', {area: 'force_field'}),
     /* ── 消耗品 / 材料 / 钥匙 ── */
     {
-        id: 'consumable_flask', name: '恢复药', category: 'consumable', icon: 'item-flask', shape: ['#'], maxStack: FLASK_STACK_LIMIT,
-        dropSize: [0.25, 0.25, 0.25], description: '饮用后恢复生命',
+        id: 'consumable_flask', name: '中回复药', category: 'consumable', icon: 'item-flask', shape: ['#'], maxStack: FLASK_STACK_LIMIT,
+        restoreHealth: 20, dropSize: [0.25, 0.25, 0.25], description: '饮用后恢复生命',
+    },
+    {
+        id: 'consumable_flask_small', name: '小回复药', category: 'consumable', icon: 'item-flask', shape: ['#'], maxStack: FLASK_STACK_LIMIT,
+        restoreHealth: 10, dropSize: [0.2, 0.2, 0.2], description: '饮用后恢复生命',
+    },
+    {
+        id: 'consumable_flask_large', name: '大回复药', category: 'consumable', icon: 'item-flask', shape: ['#'], maxStack: FLASK_STACK_LIMIT,
+        restoreHealth: 40, dropSize: [0.3, 0.3, 0.3], description: '饮用后恢复生命',
     },
     {
         id: 'material_stone', name: '石块', category: 'material', icon: 'item-stone', shape: ['#'], maxStack: STANDARD_STACK_LIMIT,
@@ -415,6 +428,8 @@ const ITEM_NAME_KEYS: Record<string, StringLocaleKey> = {
     block_elasticity: 'item.block_elasticity.name',
     block_water: 'item.block_water.name',
     consumable_flask: 'item.consumable_flask.name',
+    consumable_flask_small: 'item.consumable_flask_small.name',
+    consumable_flask_large: 'item.consumable_flask_large.name',
     material_stone: 'item.material_stone.name',
     key_rusted: 'item.key_rusted.name',
     key_stormveil_rusty: 'item.key_stormveil_rusty.name',
@@ -502,6 +517,8 @@ const ITEM_DESC_KEYS: Record<string, StringLocaleKey> = {
     block_elasticity: 'item.block_elasticity.desc',
     block_water: 'item.block_water.desc',
     consumable_flask: 'item.consumable_flask.desc',
+    consumable_flask_small: 'item.consumable_flask.desc',
+    consumable_flask_large: 'item.consumable_flask.desc',
     material_stone: 'item.material_stone.desc',
     key_rusted: 'item.key_rusted.desc',
     key_stormveil_rusty: 'item.key_stormveil_rusty.desc',
@@ -520,3 +537,9 @@ export const itemDisplayDescription = (def: ItemDef): string => {
     const key = def.descriptionKey ?? ITEM_DESC_KEYS[def.id]
     return key === undefined ? def.description : translate(key)
 }
+/** 已取得的旧物品沿用原占格，拖拽和详情可使用同一视图。 */
+export const itemFootprint = (def: ItemDef, legacyFootprint?: boolean): readonly string[] =>
+    legacyFootprint ? def.legacyShape ?? def.shape : def.shape
+
+export const itemWithFootprint = (def: ItemDef, legacyFootprint?: boolean): ItemDef =>
+    legacyFootprint && def.legacyShape !== undefined ? {...def, shape: def.legacyShape} : def

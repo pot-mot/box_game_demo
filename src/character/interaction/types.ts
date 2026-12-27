@@ -17,6 +17,10 @@ export interface InteractionTarget {
     readonly z: number
     /** 距离评分（越小越优先），由提供方计算 */
     readonly score: number
+    /** 仅在角色水平朝向目标时允许触发。 */
+    readonly requiresFacing?: boolean
+    /** 攀爬有独立的上梯动作，可直接从空中进入。 */
+    readonly immediate?: boolean
 }
 
 /** 交互物提供者：交互物 / 掉落物系统实现，play 侧汇总候选 */
@@ -35,3 +39,5 @@ export const INTERACTION_ACTIVATE_TIME = 0.45
 export const INTERACTION_MAX_DISTANCE = 2.4
 /** 默认优先选择镜头前方约 70° 内的目标，不限制列表。 */
 export const INTERACTION_MAX_ANGLE_COS = 0.34
+/** 近身交互要求角色水平方向与目标夹角不超过 60°。 */
+export const CLOSE_INTERACTION_ANGLE_COS = 0.5

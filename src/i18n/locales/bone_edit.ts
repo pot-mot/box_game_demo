@@ -91,6 +91,7 @@ export type BoneEditLocale = {
     'bone_edit.state.rolling': string
     'bone_edit.state.flinching': string
     'bone_edit.state.interacting': string
+    'bone_edit.state.drinking': string
     'bone_edit.state.knockdown': string
     'bone_edit.state.getting_up': string
     'bone_edit.state.blocking': string
@@ -192,6 +193,7 @@ export const boneEditZh: BoneEditLocale = {
     'bone_edit.state.rolling': '翻滚',
     'bone_edit.state.flinching': '受击硬直',
     'bone_edit.state.interacting': '交互',
+    'bone_edit.state.drinking': '饮用',
     'bone_edit.state.knockdown': '倒地',
     'bone_edit.state.getting_up': '起身',
     'bone_edit.state.blocking': '格挡',
@@ -293,6 +295,7 @@ export const boneEditEn: BoneEditLocale = {
     'bone_edit.state.rolling': 'Roll',
     'bone_edit.state.flinching': 'Flinch',
     'bone_edit.state.interacting': 'Interact',
+    'bone_edit.state.drinking': 'Drink',
     'bone_edit.state.knockdown': 'Knockdown',
     'bone_edit.state.getting_up': 'Get Up',
     'bone_edit.state.blocking': 'Block',

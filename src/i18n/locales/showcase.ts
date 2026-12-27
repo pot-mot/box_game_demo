@@ -162,6 +162,7 @@ export type ShowcaseLocale = {
     'showcase.interact.kill': string
     'showcase.interact.reset': string
     'showcase.interact.hint': string
+    'showcase.interact.show_ranges': string
     'showcase.interact.controls': string
     'showcase.interact.event_save': string
     'showcase.interact.event_teleport': string
@@ -351,6 +352,7 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.interact.kill': '击杀玩家',
     'showcase.interact.reset': '重置',
     'showcase.interact.hint': '靠近交互物按 F 体验，或点击左侧「激活」触发效果',
+    'showcase.interact.show_ranges': '交互范围',
     'showcase.interact.controls': '操作：WASD 移动 · 空格 跳跃 · Shift 翻滚 · F 交互 · K 击杀 · 左右键轻重击 · Ctrl 切换攻击模组',
     'showcase.interact.event_save': '存档点已点燃',
     'showcase.interact.event_teleport': '已触发传送',
@@ -542,6 +544,7 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.interact.kill': 'Kill player',
     'showcase.interact.reset': 'Reset',
     'showcase.interact.hint': 'Walk up and press F, or click Activate on the left',
+    'showcase.interact.show_ranges': 'Interaction ranges',
     'showcase.interact.controls': 'Controls: WASD move \u00b7 Space jump \u00b7 Shift roll \u00b7 F interact \u00b7 K kill · Left/right click to attack · Ctrl cycle attack module',
     'showcase.interact.event_save': 'Save point lit',
     'showcase.interact.event_teleport': 'Teleport triggered',

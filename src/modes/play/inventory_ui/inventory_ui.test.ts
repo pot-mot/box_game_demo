@@ -2,7 +2,9 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {Scene} from 'three'
 import {setupCharacterEntities} from '../../../entity/character/physics/world.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
+import {createInputRegistry} from '../../../input/registry.ts'
 import {nextTick} from 'vue'
+import {useInventoryItem} from './use_item.ts'
 import {itemDetailRows} from './detail.ts'
 import {bindInventoryTab, createInventoryPanel} from './panel.ts'
 import {translate} from '../../../i18n/index.ts'
@@ -298,5 +300,70 @@ it('没有连续空格时提示卸装失败，腾出空间后重试成功并清�
         expect(alert()).toBeNull()
     } finally {
         panel.destroy()
+    }
+})
+
+it('双击装备进出槽位，恢复药只在饮用生效后从所选堆扣一瓶', async () => {
+    const input = createInputRegistry()
+    await RAPIER.init()
+    const shared = createSharedWorld()
+    const system = setupCharacterEntities(new Scene(), shared)
+    system.spawnAt(0, 0, 0)
+    const actor = system.getAll()[0]
+    const inv = createInventory()
+    const sword = addItem(inv, 'weapon_long_sword', 1).instanceId!
+    const potion = addItem(inv, 'consumable_flask', 2).instanceId!
+    let activate: (() => void) | undefined
+    const panel = createInventoryPanel({
+        getInventory: () => inv,
+        getSlots: () => HUMANOID_BODY_FORM.equipSlots,
+        getCharacter: () => actor,
+        canEquip: (id, slot) => canEquipStack(inv, id, slot),
+        onMove: (id, placement) => moveStack(inv, id, placement),
+        onEquip: (id, slot) => equipStack(inv, id, slot),
+        onQuickEquip: (id, slot) => equipStack(inv, id, slot),
+        onUnequip: slot => tryUnequipSlot(inv, slot),
+        onEquipmentChanged: () => panel.refresh(),
+        onDrop: () => {},
+        onUse: id => useInventoryItem(inv, id, () => actor, fn => { activate = fn; return true }, () => panel.refresh()),
+    })
+    const doubleClick = (selector: string) => {
+        const element = document.querySelector(selector)
+        expect(element).not.toBeNull()
+        element?.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))
+    }
+    try {
+        panel.setVisible(true)
+        await nextTick()
+        doubleClick(`[data-instance-id="${sword}"]`)
+        expect(inv.equipment['weapon:main_hand']).toBe(sword)
+        await nextTick()
+        doubleClick('.inv-panel__slot.is-filled')
+        expect(inv.equipment['weapon:main_hand']).toBeUndefined()
+
+        const {combat} = actor.state
+        combat.health = combat.maxHealth - 1
+        await nextTick()
+        doubleClick(`[data-instance-id="${potion}"]`)
+        expect(inv.stacks.find(stack => stack.instanceId === potion)?.count).toBe(2)
+        expect(combat.health).toBe(combat.maxHealth - 1)
+        expect(activate).toBeDefined()
+        activate?.()
+        expect(inv.stacks.find(stack => stack.instanceId === potion)?.count).toBe(1)
+        expect(combat.health).toBe(combat.maxHealth)
+
+        inv.consumableSlots = ['', 'consumable_flask']
+        panel.refresh()
+        await nextTick()
+        combat.health -= 1
+        activate = undefined
+        for (const code of ['KeyE', 'KeyR']) {
+            window.dispatchEvent(new KeyboardEvent('keydown', {code}))
+            window.dispatchEvent(new KeyboardEvent('keyup', {code}))
+        }
+        expect(activate).toBeDefined()
+    } finally {
+        panel.destroy()
+        input.destroy()
     }
 })

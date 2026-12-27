@@ -1,6 +1,6 @@
 import {canChangeLoad, loadOf, pieceWeight} from '../character/equipment/load.ts'
 import type {EquipSlot, InventorySaveData, InventoryState, ItemStack, Placement, PlacementRot} from './types.ts'
-import {INVENTORY_DEFAULT_HEIGHT, INVENTORY_DEFAULT_WIDTH} from './types.ts'
+import {CONSUMABLE_SLOT_COUNT, INVENTORY_DEFAULT_HEIGHT, INVENTORY_DEFAULT_WIDTH} from './types.ts'
 import {
     EMPTY_EQUIPMENT_STATE,
     equipSlotKey,
@@ -14,7 +14,7 @@ import {
 import {findWeaponPreset} from '../character/weapon/catalog.ts'
 import {breathModuleOf} from '../character/weapon/breath_module.ts'
 import {findArmorPreset, findLimbPreset} from '../character/armor/catalog.ts'
-import {ITEM_DEFS, findItemDef, savedStackCount, type ItemDef} from './items.ts'
+import {ITEM_DEFS, findItemDef, itemFootprint, savedStackCount, type ItemDef} from './items.ts'
 import {buildOccupancy, canPlace, findPlacement, shapeInfo} from './grid.ts'
 
 let instanceCounter = 0
@@ -151,7 +151,7 @@ export const moveStack = (inv: InventoryState, instanceId: string, placement: Pl
     if (stack?.grid === undefined) return false
     const def = findItemDef(stack.defId)
     if (def === undefined) return false
-    const info = shapeInfo(def.shape, placement.rot)
+    const info = shapeInfo(itemFootprint(def, stack.legacyFootprint), placement.rot)
     const occ = buildOccupancy(inv, instanceId)
     if (!canPlace(occ, inv.width, inv.height, info, placement.x, placement.y)) return false
     stack.grid = placement
@@ -246,6 +246,7 @@ export const inventoryEquipment = (inv: InventoryState, slots: readonly EquipSlo
 
 /** 装备上下文：当前体形 id 与体形声明的槽位键（由 body_form 提供） */
 export interface EquipContext {
+    readonly dropDisplaced?: (stack: Readonly<ItemStack>) => boolean
     readonly loadCapacity?: number
     readonly bodyFormId?: string
     readonly allowedSlots?: readonly EquipSlot[]
@@ -282,7 +283,7 @@ const planEquip = (
     instanceId: string,
     slot: EquipSlot,
     context: EquipContext = {},
-): {stack: ItemStack; displaced?: {prev: ItemStack; placement: Placement}} | undefined => {
+): {stack: ItemStack; displaced?: {prev: ItemStack; placement: Placement | undefined}} | undefined => {
     const stack = findStack(inv, instanceId)
     if (stack === undefined) return undefined
     const def = findItemDef(stack.defId)
@@ -296,8 +297,8 @@ const planEquip = (
             const prevDef = findItemDef(prev.defId)
             if (prevDef === undefined) return undefined
             const occ = buildOccupancy(inv, instanceId)
-            const placement = findPlacement(occ, inv.width, inv.height, prevDef.shape)
-            if (placement === undefined) return undefined
+            const placement = findPlacement(occ, inv.width, inv.height, itemFootprint(prevDef, prev.legacyFootprint))
+            if (placement === undefined && !context.dropDisplaced) return undefined
             return {stack, displaced: {prev, placement}}
         }
     }
@@ -315,7 +316,11 @@ export const equipStack = (
     const plan = planEquip(inv, instanceId, slot, context)
     if (!plan) return false
     const {stack, displaced} = plan
-    if (displaced) displaced.prev.grid = displaced.placement
+    if (displaced?.placement) displaced.prev.grid = displaced.placement
+    else if (displaced) {
+        if (!context.dropDisplaced?.(displaced.prev)) return false
+        removeAt(inv, displaced.prev.instanceId)
+    }
     clearEquipmentSlot(inv, instanceId)
     stack.grid = undefined
     inv.equipment[slot] = instanceId
@@ -325,7 +330,9 @@ export const equipStack = (
 export type UnequipResult = 'ok' | 'full' | 'invalid'
 
 /** 卸下：把装备中的物品放回背包（无空位则失败） */
-export const tryUnequipSlot = (inv: InventoryState, slot: EquipSlot): UnequipResult => {
+export const tryUnequipSlot = (
+    inv: InventoryState, slot: EquipSlot, dropDisplaced?: (stack: Readonly<ItemStack>) => boolean,
+): UnequipResult => {
     const instanceId = inv.equipment[slot]
     if (instanceId === undefined) return 'invalid'
     const stack = findStack(inv, instanceId)
@@ -336,8 +343,8 @@ export const tryUnequipSlot = (inv: InventoryState, slot: EquipSlot): UnequipRes
     const def = findItemDef(stack.defId)
     if (def === undefined) return 'invalid'
     const occ = buildOccupancy(inv)
-    const placement = findPlacement(occ, inv.width, inv.height, def.shape)
-    if (placement === undefined) return 'full'
+    const placement = findPlacement(occ, inv.width, inv.height, itemFootprint(def, stack.legacyFootprint))
+    if (placement === undefined) return dropDisplaced?.(stack) && removeAt(inv, instanceId) ? 'ok' : 'full'
     stack.grid = placement
     delete inv.equipment[slot]
     return 'ok'
@@ -380,9 +387,9 @@ export const transferStack = (
     const target = placement && mergeTargetAt(to, def, placement.x, placement.y)
     if (placement && !target) {
         // 拖到空格时尊重指定位置和朝向，异类占用或越界不自动改放。
-        const info = shapeInfo(def.shape, placement.rot)
+        const info = shapeInfo(itemFootprint(def, stack.legacyFootprint), placement.rot)
         if (!canPlace(buildOccupancy(to), to.width, to.height, info, placement.x, placement.y)) return false
-        to.stacks.push({instanceId, defId: stack.defId, count, grid: placement})
+        to.stacks.push({...stack, count, grid: placement})
         return removeAt(from, instanceId)
     }
 
@@ -391,10 +398,10 @@ export const transferStack = (
     let moved = count - remaining
     if (remaining > 0) {
         // 来源最多一堆，补满目标后至多再占用一个新格位。
-        const grid = findPlacement(buildOccupancy(to), to.width, to.height, def.shape)
+        const grid = findPlacement(buildOccupancy(to), to.width, to.height, itemFootprint(def, stack.legacyFootprint))
         if (grid) {
             const id = count === stack.count ? instanceId : createInstanceId()
-            to.stacks.push({instanceId: id, defId: stack.defId, count: remaining, grid})
+            to.stacks.push({...stack, instanceId: id, count: remaining, grid})
             moved += remaining
         }
     }
@@ -410,10 +417,12 @@ const clampInt = (v: number, min: number, max: number): number =>
 export const inventoryToSave = (inv: InventoryState): InventorySaveData => ({
     width: inv.width,
     height: inv.height,
+    ...(inv.consumableSlots ? {consumableSlots: [...inv.consumableSlots]} : {}),
     items: inv.stacks.map(s => ({
         instanceId: s.instanceId,
         defId: s.defId,
         count: s.count,
+        ...(findItemDef(s.defId)?.legacyShape ? {legacyFootprint: s.legacyFootprint === true} : {}),
         ...(s.grid !== undefined ? {grid: {x: s.grid.x, y: s.grid.y, rot: s.grid.rot}} : {}),
     })),
     equipment: {...inv.equipment},
@@ -423,6 +432,13 @@ export const inventoryToSave = (inv: InventoryState): InventorySaveData => ({
 export const inventoryFromSave = (data: InventorySaveData | undefined, context: EquipContext = {}): InventoryState => {
     if (data === undefined) return createInventory()
     const inv = createInventory(clampInt(data.width, 1, 16), clampInt(data.height, 1, 12))
+    if (data.consumableSlots) {
+        const slots = data.consumableSlots
+        inv.consumableSlots = Array.from({length: CONSUMABLE_SLOT_COUNT}, (_, index) => {
+            const id = slots[index]
+            return id && findItemDef(id)?.category === 'consumable' ? id : ''
+        })
+    }
     const seen = new Set<string>()
     for (const it of data.items) {
         const def = findItemDef(it.defId)
@@ -432,11 +448,12 @@ export const inventoryFromSave = (data: InventorySaveData | undefined, context: 
             instanceId: it.instanceId,
             defId: it.defId,
             count: savedStackCount(def, it.count),
+            ...(def.legacyShape && it.legacyFootprint !== false ? {legacyFootprint: true as const} : {}),
         }
         if (it.grid !== undefined) {
             const rot = clampInt(it.grid.rot, 0, 3) as PlacementRot
             const placement: Placement = {x: Math.floor(it.grid.x), y: Math.floor(it.grid.y), rot}
-            const info = shapeInfo(def.shape, rot)
+            const info = shapeInfo(itemFootprint(def, stack.legacyFootprint), rot)
             if (canPlace(buildOccupancy(inv), inv.width, inv.height, info, placement.x, placement.y)) {
                 stack.grid = placement
             }
@@ -455,13 +472,12 @@ export const inventoryFromSave = (data: InventorySaveData | undefined, context: 
         stack.grid = undefined
     }
 
-    /* 未装备且无合法格位的物品尝试自动归位。 */
+    /* 仅修复无合法格位的损坏数据，正常旧物品保留坐标。 */
     for (const stack of inv.stacks) {
-        if (stack.grid !== undefined) continue
-        if (Object.values(inv.equipment).includes(stack.instanceId)) continue
+        if (stack.grid !== undefined || Object.values(inv.equipment).includes(stack.instanceId)) continue
         const def = findItemDef(stack.defId)
-        if (def === undefined) continue
-        const placement = findPlacement(buildOccupancy(inv), inv.width, inv.height, def.shape)
+        if (!def) continue
+        const placement = findPlacement(buildOccupancy(inv), inv.width, inv.height, itemFootprint(def, stack.legacyFootprint))
         if (placement !== undefined) stack.grid = placement
     }
     return inv

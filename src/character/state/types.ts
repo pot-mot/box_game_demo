@@ -36,7 +36,7 @@ export interface LadderClimbState {
     readonly exitBottomZ: number
     readonly speed: number
     phase: 'mounting' | 'climbing' | 'dismounting'
-    entryEnd: 'bottom' | 'top'
+    entryEnd: 'bottom' | 'middle' | 'top'
     exitEnd: 'bottom' | 'top'
     /** 上梯 / 下梯 L 型过渡的脚底起止坐标 */
     transitionStartX: number
@@ -163,6 +163,7 @@ export interface CharacterTimersState {
 
 /** 交互悬停目标与攀爬状态 */
 export interface CharacterInteractionState {
+    drink?: "requested" | "active"
     active: boolean
     targetX: number
     targetZ: number

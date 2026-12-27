@@ -126,7 +126,7 @@ export const stormveilBossConfig = (): CharacterAddConfig => ({
     },
     drops: [
         {defId: 'key_stormveil_undercroft', count: 1},
-        {defId: 'consumable_flask', count: 3},
+        {defId: 'consumable_flask_large', count: 3},
     ],
     isPlayer: false,
     navEnabled: true,

@@ -4,6 +4,8 @@
 
 ## 约定
 
+- `drinking` 是独立站定动作，可在有支撑的待机、走路和跑步中起手。受击和离地可打断，物品消耗与治疗由游玩层在饮用生效点结算。
+
 - 普通移动由 `air.ts` 处理离台宽限、玩家跳跃缓冲、装备额外跳跃和落地卸力。空中再跳消耗一次跳跃体力并重设纵向速度，受控、飞行、水中和攀爬期间由相应状态处理。自由落体独立限制纵向速度。
 
 - 倒地时按当前朝向到倒向的最短转角预估翻身时长，与姿态步共用 `yawDelta`。
@@ -21,7 +23,7 @@
   - 无输入为 `floating`。水平移动为 `swimming` / `fast_swimming`，斜向游动保留升降分量。仅竖直移动为 `ascending` / `fast_ascending` 或 `descending` / `fast_descending`，保持直立。
   - 玩家点按空格进入 `swim_jumping`，保留水平操控。持续升降优先于蹬水，水中攻击仍由 `swim_attacking` 驱动。
   - 玩家在游泳、漂浮和水中攻击时共用 `swimVelocityY`，升降键控制持续上浮 / 下潜，基础速度为 1.75 m/s。空格按下时单次蹬水，按地面跳高的一半计算初速度，逐步减速。离水后仍有浸没时延续上升曲线，完全出水后交给空中物理，升降键可接管并取消余速。AI 保留自然浮力与导航蹬水。长按加速时水平及主动升降速度乘 `SWIM_BOOST_MULTIPLIER`（1.5），不放大蹬水冲量和自然浮力。体力耗尽当步回到普通游速。`swim_attacking` 属于 `ATTACK_STATES`（不入 `BASE_CLIP_STATES`），复用段调度、蓄力与体力消耗。俯卧前倾（`SWIM_PRONE_PITCH`）仅对 `uprightRoot !== false` 的竖直体形施加，由 `entity/character/physics/pose_step.ts` 合成。
-- **攀爬梯子**（`ladder_mount` / `ladder_climb` / `ladder_dismount`）：顶部过渡采用 L 型路径防擦撞墙角；`ladder_climb` 优先按相机水平前向 `input.forwardX/Z` 投影使 `W` 上爬、`S` 下爬。攀爬期间关闭刚体重力；退出非梯子状态、死亡、硬直或 `reset` 时恢复 `gravityScale = 1` 并清理 `state.interaction.ladder`。四体形均提供独立三态采样器，期间跳过武器覆盖与 `turnAim`。
+- **攀爬梯子**（`ladder_mount` / `ladder_climb` / `ladder_dismount`）：顶部过渡采用 L 型路径，梯身中途挂上时保留当前脚底高度，攀爬中按交互键原地脱梯；`ladder_climb` 优先按相机水平前向 `input.forwardX/Z` 投影使 `W` 上爬、`S` 下爬。攀爬期间关闭刚体重力；退出非梯子状态、死亡、硬直或 `reset` 时恢复 `gravityScale = 1` 并清理 `state.interaction.ladder`。四体形均提供独立三态采样器，期间跳过武器覆盖与 `turnAim`。
 
 ## 陷阱
 

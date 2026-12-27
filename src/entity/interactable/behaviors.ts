@@ -1,6 +1,7 @@
 import type {Object3D} from 'three'
 import type {LadderClimbState} from '../../character/state/types.ts'
 import type {DoorLockConfig, InteractableConfig, InteractableEntity, InteractableRuntimeContext} from './types.ts'
+import type {LadderEntry} from './types.ts'
 import type {BreakableSource} from './kinds.ts'
 import {
     DOOR_OPEN_SPEED,
@@ -19,7 +20,7 @@ import {findItemDef, itemDisplayName} from '../../inventory/items.ts'
 
 export interface PromptContext {
     readonly actorSide?: '+z' | '-z'
-    readonly ladderEnd?: 'top' | 'bottom'
+    readonly ladderEnd?: LadderEntry
     readonly hasKey?: (keyDefId: string) => boolean
 }
 
@@ -337,6 +338,7 @@ const ladderBehavior: InteractableBehavior = {
         if (!e.on) {
             return end === 'top' ? translate('interact.prompt.ladder_kick_down') : undefined
         }
+        if (end === 'middle') return translate('interact.prompt.ladder_grab')
         return end === 'top' ? translate('interact.prompt.ladder_climb_down') : translate('interact.prompt.ladder_climb_up')
     },
     interact: (e, ctx) => {
@@ -349,7 +351,7 @@ const ladderBehavior: InteractableBehavior = {
             }
             return
         }
-        ctx.hooks.onUseLadder?.(e, end === 'top' ? 'down' : 'up')
+        ctx.hooks.onUseLadder?.(e, end === 'top' ? 'down' : 'up', end)
     },
     onSignal: (e, on) => {
         if (e.config.kind !== 'ladder') return

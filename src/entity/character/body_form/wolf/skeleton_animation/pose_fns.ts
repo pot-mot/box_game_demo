@@ -1,3 +1,4 @@
+import {drinkGesture} from '../../common/creature_runtime/drinking.ts'
 import {quadrupedWaterPose} from '../../common/creature_runtime/water_pose.ts'
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import type {CharacterStateName} from '../../../../../character/state_machine/types.ts'
@@ -375,6 +376,10 @@ const POSES: Partial<Record<CharacterStateName, PoseFunction>> = {
     swim_jumping: quadrupedWaterPose(floating, BODY_Y, BODY_Z, 'kick'),
     ladder_mount: ladderMount, ladder_climb: ladderClimb, ladder_dismount: ladderDismount,
     interacting: () => IDLE_BASE,
+    drinking: t => {
+        const raise = drinkGesture(t)
+        return {...IDLE_BASE, neck: [-0.22 * raise, 0, 0], head: [-0.38 * raise, 0, 0]}
+    },
     blocking: () => IDLE_BASE,
     guard_broken: () => IDLE_BASE,
     knockdown, getting_up: gettingUp,

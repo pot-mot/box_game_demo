@@ -4,6 +4,7 @@ import {Vector3, type Object3D} from 'three'
 import {ref} from 'vue'
 import {setupShowcaseStage} from '../scene.ts'
 import {setupClickFocus} from '../focus.ts'
+import {createInteractableRangeView} from './interactable_ranges.ts'
 import {setupShowcasePlayer} from '../player.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
@@ -252,10 +253,10 @@ export const interactablesModule: ShowcaseModule = {
             consumeKey: (keyDefId) => consumeItemByDefId(showcaseBag, keyDefId, 1),
             onUnlock: () => setStatus('showcase.interact.event_unlock'),
             onBlocked: (_e, reason) => setStatus(reason === 'wrong_side' ? 'showcase.interact.event_one_way_blocked' : 'showcase.interact.event_locked'),
-            onUseLadder: (e, direction) => {
+            onUseLadder: (e, _direction, entry) => {
                 const climb = buildLadderClimbState(e, characterSystem.getPlayerLadderClearance())
                 if (climb !== undefined) {
-                    characterSystem.startPlayerLadderClimb(climb, direction === 'up' ? 'bottom' : 'top')
+                    characterSystem.startPlayerLadderClimb(climb, entry)
                 }
             },
         })
@@ -273,7 +274,10 @@ export const interactablesModule: ShowcaseModule = {
             characterSystem.markPlayer(playerId)
             characterSystem.setCollisionVisible(false)
         }
+        const rangesVisible = ref(false)
+        const ranges = createInteractableRangeView(stage.scene)
         const panelHandle = mountVue(InteractablesPanel, {
+            rangesVisible,
             rows: rowsRef,
             moduleKey: player.moduleKey,
             statusKey,
@@ -334,6 +338,7 @@ export const interactablesModule: ShowcaseModule = {
             }
             stage.followGrid()
             focus.update(dt)
+            ranges.update(rangesVisible.value, interactables.getAll())
             host.renderer.render(stage.scene, stage.camera)
         }
 
@@ -342,6 +347,7 @@ export const interactablesModule: ShowcaseModule = {
             dispose: () => {
                 events.abort()
                 focus.dispose()
+                ranges.dispose()
                 panelHandle.unmount()
                 stage.dispose()
             },

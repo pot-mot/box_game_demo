@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import type {InventoryState} from '../../../inventory/types.ts'
 import {INVENTORY_CELL_PX} from '../../../inventory/types.ts'
-import {findItemDef, itemDisplayName, itemStackLabel} from '../../../inventory/items.ts'
+import {findItemDef, itemDisplayName, itemStackLabel, itemWithFootprint} from '../../../inventory/items.ts'
 import {useI18n} from '../../../i18n/vue.ts'
 import GridPiece from './GridPiece.vue'
 
@@ -41,7 +41,7 @@ const items = computed(() => {
             instanceId: stack.instanceId,
             left: stack.grid.x * INVENTORY_CELL_PX,
             top: stack.grid.y * INVENTORY_CELL_PX,
-            def,
+            def: itemWithFootprint(def, stack.legacyFootprint),
             rot: stack.grid.rot,
             title: itemStackLabel(name, stack.count),
             name,

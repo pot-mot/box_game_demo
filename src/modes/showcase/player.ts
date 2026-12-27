@@ -57,5 +57,5 @@ export const setupShowcasePlayer = (
         const combat = characterSystem.getPlayerCharacter()?.state.combat
         moduleKey.value = combat?.attackModules.get(combat.attackModule)?.def.nameKey ?? 'character.idle'
     }
-    return {update, orbit: player.orbit, moduleKey}
+    return {update, orbit: player.orbit, moduleKey, requestDrink: player.requestDrink}
 }

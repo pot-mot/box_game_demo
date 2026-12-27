@@ -18,6 +18,8 @@ export const MUD_FRICTION_MIN = 0.7
 export const MUD_SPEED_FACTOR = 0.8
 export const ICE_RESPONSE_RATE = 4
 
+export const DRINK_DURATION = 0.9
+export const DRINK_EFFECT_TIME = 0.55
 export const GROUND_DAMPING = 0.85
 export const AIR_DAMPING = 0.95
 /** 空中转向速度（每帧向目标方向靠拢的比例，0~1，越小越迟缓） */

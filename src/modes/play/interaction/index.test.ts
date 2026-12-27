@@ -26,6 +26,7 @@ describe('play 交互：渲染帧采样 / 物理步消费', () => {
         let state: CharacterStateName = 'idle'
         const controller = setupPlayInteraction(new PerspectiveCamera(), {
             getPlayerCharacter: () => ({
+                state: {animation: {params: {facingYaw: Math.PI}}},
                 body: {translation: () => ({x: 0, y: 0, z: 0})},
                 stateMachine: {get currentState() { return state }},
             }),
@@ -77,12 +78,46 @@ describe('play 交互：渲染帧采样 / 物理步消费', () => {
         }
     })
 
+    it('角色仍面向目标时，转开镜头不会取消近身交互', () => {
+        const camera = new PerspectiveCamera()
+        let state: CharacterStateName = 'idle'
+        const activate = vi.fn(() => true)
+        const controller = setupPlayInteraction(camera, {
+            getPlayerCharacter: () => ({
+                state: {animation: {params: {facingYaw: Math.PI}}},
+                body: {translation: () => ({x: 0, y: 0, z: 0})},
+                stateMachine: {get currentState() { return state }},
+            }),
+            setPlayerInteract: () => { state = 'interacting' },
+        })
+        controller.registerProvider({
+            collectInteractionTargets: (_x, _y, _z, out) => out.push({
+                key: 'chest:1', kind: 'chest', prompt: '开箱',
+                x: 0, y: 0, z: -0.4, score: 0.4, requiresFacing: true,
+            }),
+            activateInteraction: activate,
+        })
+        try {
+            pressInteract()
+            controller.sampleInput()
+            controller.fixedUpdate(FIXED_TIME_STEP)
+            expect(state).toBe('interacting')
+            camera.rotation.y = Math.PI
+            controller.fixedUpdate(INTERACTION_ACTIVATE_TIME)
+            expect(activate).toHaveBeenCalledWith('chest:1')
+        } finally {
+            window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyF'}))
+            controller.dispose()
+        }
+    })
+
     it('0 物理步渲染帧清理边沿后，仍在首个物理步消费交互输入', () => {
         const camera = new PerspectiveCamera()
         let state: CharacterStateName = 'idle'
         const setPlayerInteract = vi.fn()
         const source: PlayInteractionCharacterSource = {
             getPlayerCharacter: () => ({
+                state: {animation: {params: {facingYaw: Math.PI}}},
                 body: {translation: () => ({x: 0, y: 0, z: 0})},
                 stateMachine: {get currentState() { return state }},
             }),
@@ -123,6 +158,7 @@ describe('play 交互：渲染帧采样 / 物理步消费', () => {
         const setPlayerInteract = vi.fn()
         const source: PlayInteractionCharacterSource = {
             getPlayerCharacter: () => ({
+                state: {animation: {params: {facingYaw: Math.PI}}},
                 body: {translation: () => ({x: 0, y: 0, z: 0})},
                 stateMachine: {currentState: 'idle'},
             }),

@@ -10,10 +10,11 @@ import type {EntityPanelInfo} from '../../common/types/entity_info.ts'
 import {createEmitter, type SourceEventMap} from '../../common/types/event_emitter.ts'
 import type {EntityType} from '../../constants.ts'
 import type {InteractionTarget} from '../../../character/interaction/types.ts'
-import {INTERACTION_MAX_DISTANCE} from '../../../character/interaction/types.ts'
+import {createInteractionRange, doorFacesLocalX, interactionRegions, isDoorRegion, LADDER_ENTRIES, writeInteractionRange} from '../interaction_range.ts'
 import type {WorldDamageTarget} from '../../../character/combat/world_targets.ts'
 import {
     type InteractableConfig,
+    type LadderEntry,
     type InteractableContext,
     type InteractableEntity,
     type InteractableHooks,
@@ -62,8 +63,9 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         const dx = actor.x - e.base.x
         const dz = actor.z - e.base.z
         const yaw = e.group.rotation.y
-        const localZ = -Math.sin(yaw) * dx + Math.cos(yaw) * dz
-        return localZ >= 0 ? '+z' : '-z'
+        const localZ = Math.sin(yaw) * dx + Math.cos(yaw) * dz
+        const side = doorFacesLocalX(e) ? Math.cos(yaw) * dx - Math.sin(yaw) * dz : localZ
+        return side >= 0 ? '+z' : '-z'
     }
 
     const rebuildPanelInfo = (): void => {
@@ -81,7 +83,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         }
     }
 
-    const runtimeContext = (extra?: {actorSide?: '+z' | '-z'; ladderEnd?: 'top' | 'bottom'}): InteractableRuntimeContext => ({
+    const runtimeContext = (extra?: {actorSide?: '+z' | '-z'; ladderEnd?: LadderEntry}): InteractableRuntimeContext => ({
         setSignal,
         hooks,
         despawn: remove,
@@ -267,7 +269,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         }
     }
 
-    const activate = (id: number, extra?: {actorSide?: '+z' | '-z'; ladderEnd?: 'top' | 'bottom'}): boolean => {
+    const activate = (id: number, extra?: {actorSide?: '+z' | '-z'; ladderEnd?: LadderEntry}): boolean => {
         const e = byId.get(id)
         if (e === undefined) return false
         const behavior = BEHAVIORS[e.config.kind]
@@ -276,75 +278,44 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         return true
     }
 
+    const range = createInteractionRange()
     const collectInteractionTargets = (actorX: number, actorY: number, actorZ: number, out: InteractionTarget[]): number => {
         lastActorPos = {x: actorX, y: actorY, z: actorZ}
-        let count = 0
-        for (const e of entities) {
-            if (e.dead) continue
-            const behavior = BEHAVIORS[e.config.kind]
-            if (!behavior.interactable) continue
-            if (e.config.kind === 'ladder') {
-                const topY = e.base.y + e.config.climbHeight
-                const yaw = e.group.rotation.y
-                const relX = actorX - e.base.x
-                const relZ = actorZ - e.base.z
-                /* Three.js 局部 +Z（梯前开放空间）= (sin yaw, cos yaw)，局部 +X = (cos yaw, -sin yaw) */
-                const localZ = Math.sin(yaw) * relX + Math.cos(yaw) * relZ
-                const localX = Math.cos(yaw) * relX - Math.sin(yaw) * relZ
-                const lateralLimit = e.config.size[0] * 0.5 + 1.2
-                if (Math.abs(localX) > lateralLimit) continue
-                const ends: ReadonlyArray<{end: 'bottom' | 'top'; y: number}> = [
-                    {end: 'bottom', y: e.base.y},
-                    {end: 'top', y: topY},
-                ]
-                for (const item of ends) {
-                    /* 底端仅允许从梯前开放侧触发（防隔墙上梯）；顶端允许从后侧出口平台触发下梯 */
-                    if (item.end === 'bottom' && localZ < -0.15) continue
-                    if (item.end === 'top' && localZ > 0.85) continue
-                    const prompt = behavior.prompt(e, {ladderEnd: item.end, hasKey: hooks.hasKey})
-                    if (prompt === undefined) continue
-                    const dx = e.base.x - actorX
-                    const dy = item.y - actorY
-                    const dz = e.base.z - actorZ
-                    const dist = Math.hypot(dx, dz)
-                    if (dist > INTERACTION_MAX_DISTANCE || Math.abs(dy) > INTERACTION_MAX_DISTANCE) continue
-                    out.push({
-                        key: `interactable:${e.id}:${item.end}`,
-                        kind: e.config.kind,
-                        prompt,
-                        x: e.base.x,
-                        y: item.y,
-                        z: e.base.z,
-                        score: dist,
-                    })
-                    count++
-                }
-                continue
+        const start = out.length
+        for (const entity of entities) {
+            const {base, config} = entity
+            const behavior = BEHAVIORS[config.kind]
+            if (entity.dead || !behavior.interactable) continue
+            const sin = Math.sin(entity.group.rotation.y)
+            const cos = Math.cos(entity.group.rotation.y)
+            const localX = cos * (actorX - base.x) - sin * (actorZ - base.z)
+            const localZ = sin * (actorX - base.x) + cos * (actorZ - base.z)
+            const side = doorFacesLocalX(entity) ? localX : localZ
+            const actorSide = side >= 0 ? '+z' : '-z'
+            for (const region of interactionRegions(entity)) {
+                const end = isDoorRegion(region) ? undefined : region
+                writeInteractionRange(entity, range, region)
+                if (localX < range.minX || localX > range.maxX || localZ < range.minZ || localZ > range.maxZ
+                    || actorY < range.minY || actorY > range.maxY) continue
+                if (end === 'middle' && actorY === range.minY) continue
+                const prompt = behavior.prompt(entity, {actorSide, ladderEnd: end, hasKey: hooks.hasKey})
+                if (prompt === undefined) continue
+                const aimX = Math.max(-range.aimHalfX, Math.min(range.aimHalfX, localX))
+                const aimZ = Math.max(-range.aimHalfZ, Math.min(range.aimHalfZ, localZ))
+                out.push({
+                    key: end ? `interactable:${entity.id}:${end}` : `interactable:${entity.id}`,
+                    kind: config.kind,
+                    prompt,
+                    x: base.x + cos * aimX + sin * aimZ,
+                    y: end === 'middle' ? actorY : range.anchorY,
+                    z: base.z - sin * aimX + cos * aimZ,
+                    score: Math.hypot(localX - aimX, localZ - aimZ),
+                    requiresFacing: true,
+                    immediate: config.kind === 'ladder' && entity.on,
+                })
             }
-            const actorSide = actorLocalSideOf(e, lastActorPos)
-            const prompt = behavior.prompt(e, {actorSide, hasKey: hooks.hasKey})
-            if (prompt === undefined) continue
-            /* 升降梯的交互锚点跟随平台当前位置（乘坐到高处仍可 F 停/启/反向） */
-            const anchorY = e.config.kind === 'elevator'
-                ? e.base.y + e.progress * e.config.travel + e.config.size[1] / 2
-                : e.base.y
-            const dx = e.base.x - actorX
-            const dy = anchorY - actorY
-            const dz = e.base.z - actorZ
-            const dist = Math.hypot(dx, dz)
-            if (dist > INTERACTION_MAX_DISTANCE || Math.abs(dy) > INTERACTION_MAX_DISTANCE) continue
-            out.push({
-                key: `interactable:${e.id}`,
-                kind: e.config.kind,
-                prompt,
-                x: e.base.x,
-                y: anchorY,
-                z: e.base.z,
-                score: dist,
-            })
-            count++
         }
-        return count
+        return out.length - start
     }
 
     const activateInteraction = (key: string): boolean => {
@@ -355,7 +326,7 @@ export const setupInteractables = (scene: Scene, shared: SharedWorld): Interacta
         if (!Number.isFinite(id)) return false
         const e = byId.get(id)
         if (e === undefined) return false
-        const ladderEnd = parts[1] === 'top' || parts[1] === 'bottom' ? parts[1] : undefined
+        const ladderEnd = LADDER_ENTRIES.find(entry => entry === parts[1])
         const actorSide = lastActorPos !== undefined ? actorLocalSideOf(e, lastActorPos) : undefined
         return activate(id, {actorSide, ladderEnd})
     }

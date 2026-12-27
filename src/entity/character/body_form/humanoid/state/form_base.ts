@@ -6,6 +6,7 @@ import {FAST_FLIGHT_FREQUENCY_SCALE, SWIM_KICK_CLIP_DURATION, BLOCKING_POSE_PERI
 import {FLINCH_DURATION} from '../../../../../character/combat/attack_phases.ts'
 import {DEFAULT_GET_UP_DURATION, DEFAULT_KNOCKDOWN_DURATION} from '../../../../../character/combat/constants.ts'
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
+import {DRINK_DURATION} from '../../../../../character/state_machine/constants.ts'
 import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
 import {SWIM_BOOST_MULTIPLIER, LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../../../../../character/state_machine/constants.ts'
 import {WALK_CYCLE_FREQ, SWIM_CYCLE_FREQ, JUMP_EXTEND_END, FALL_END} from './constants.ts'
@@ -39,6 +40,7 @@ export const HUMANOID_CLIP_STATE_META: Readonly<Record<BaseClipState, {duration:
     rolling: {duration: ROLL_DURATION, loop: false},
     flinching: {duration: FLINCH_DURATION, loop: false},
     interacting: {duration: INTERACTION_DURATION, loop: false},
+    drinking: {duration: DRINK_DURATION, loop: false},
     knockdown: {duration: DEFAULT_KNOCKDOWN_DURATION, loop: false},
     getting_up: {duration: DEFAULT_GET_UP_DURATION, loop: false},
     blocking: {duration: BLOCKING_POSE_PERIOD, loop: true},

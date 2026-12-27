@@ -65,6 +65,7 @@ export type EntityLocale = {
     'entity.state.rolling': string
     'entity.state.flinching': string
     'entity.state.interacting': string
+    'entity.state.drinking': string
     'entity.state.knockdown': string
     'entity.state.getting_up': string
     'entity.state.blocking': string
@@ -179,6 +180,8 @@ export type EntityLocale = {
     'interact.prompt.ladder_kick_down': string
     'interact.prompt.ladder_climb_up': string
     'interact.prompt.ladder_climb_down': string
+    'interact.prompt.ladder_grab': string
+    'interact.prompt.ladder_release': string
     'interact.prompt.pickup': (name: string) => string
     'interact.prompt.pickup_full': (name: string) => string
 
@@ -309,6 +312,7 @@ export const entityZh: EntityLocale = {
     'entity.state.rolling': '翻滚',
     'entity.state.flinching': '受击硬直',
     'entity.state.interacting': '交互',
+    'entity.state.drinking': '饮用',
     'entity.state.knockdown': '倒地',
     'entity.state.getting_up': '起身',
     'entity.state.blocking': '格挡',
@@ -423,6 +427,8 @@ export const entityZh: EntityLocale = {
     'interact.prompt.ladder_kick_down': '踢落梯子',
     'interact.prompt.ladder_climb_up': '向上攀爬',
     'interact.prompt.ladder_climb_down': '向下攀爬',
+    'interact.prompt.ladder_grab': '抓住梯子',
+    'interact.prompt.ladder_release': '松开梯子',
     'interact.prompt.pickup_full': (name) => `背包空间不足，重试拾取 ${name}`,
     'interact.prompt.pickup': (name) => `拾取 ${name}`,
 
@@ -553,6 +559,7 @@ export const entityEn: EntityLocale = {
     'entity.state.rolling': 'Roll',
     'entity.state.flinching': 'Flinch',
     'entity.state.interacting': 'Interact',
+    'entity.state.drinking': 'Drink',
     'entity.state.knockdown': 'Knockdown',
     'entity.state.getting_up': 'Get Up',
     'entity.state.blocking': 'Block',
@@ -667,6 +674,8 @@ export const entityEn: EntityLocale = {
     'interact.prompt.ladder_kick_down': 'Kick down ladder',
     'interact.prompt.ladder_climb_up': 'Climb up',
     'interact.prompt.ladder_climb_down': 'Climb down',
+    'interact.prompt.ladder_grab': 'Grab ladder',
+    'interact.prompt.ladder_release': 'Release ladder',
     'interact.prompt.pickup_full': (name) => `Inventory full. Retry picking up ${name}`,
     'interact.prompt.pickup': (name) => `Pick up ${name}`,
 

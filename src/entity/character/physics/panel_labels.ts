@@ -46,6 +46,7 @@ const CHARACTER_STATE_KEYS: Record<CharacterStateName, StringLocaleKey> = {
     rolling: 'entity.state.rolling',
     flinching: 'entity.state.flinching',
     interacting: 'entity.state.interacting',
+    drinking: 'entity.state.drinking',
     knockdown: 'entity.state.knockdown',
     getting_up: 'entity.state.getting_up',
     blocking: 'entity.state.blocking',

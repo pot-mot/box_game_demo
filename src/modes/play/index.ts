@@ -25,6 +25,7 @@ import {segmentCooldownRemaining} from '../../character/combat/attack_runtime.ts
 import {guardMaxOf} from '../../character/combat/types.ts'
 import type {InteractionProvider} from '../../character/interaction/types.ts'
 import {setupPlayInteraction} from './interaction/index.ts'
+import {createConsumableAction} from './consumable_action.ts'
 import {HIT_SHAKE_DURATION, HIT_SHAKE_AMPLITUDE} from './constants.ts'
 import type {PlayWorldOrigin} from './world_origin.ts'
 
@@ -40,6 +41,7 @@ export interface PlayModeController {
     renderUpdate: (dt: number) => void
     /** 注册交互目标提供者（交互物 / 掉落物等系统） */
     registerInteractionProvider: (provider: InteractionProvider) => void
+    requestDrink?: (activate: () => void) => boolean
     /** 释放游玩模式挂载的全部 HUD、监听、头顶状态条与锁定标点（箱庭预览 ↔ 游玩切换回收用） */
     dispose?: () => void
 }
@@ -58,7 +60,7 @@ export const setupPlayPlayer = (
         readonly shared?: SharedWorld
         readonly occluders?: OcclusionSources
     } = {},
-): PlayModeController & {readonly orbit: FocusController} => {
+): PlayModeController & {readonly orbit: FocusController; requestDrink: (activate: () => void) => boolean} => {
     const interaction = setupPlayInteraction(camera, characterSystem, renderer.domElement)
     /* 相机跟随目标取身体中心（mesh 原点在脚底，直接用 mesh.position 会导致相机压低） */
     const cameraTarget = new Vector3()
@@ -118,12 +120,14 @@ export const setupPlayPlayer = (
         resolveCameraDistance: probe,
         resolveOrbitTravel: options.shared && createCameraCollisionResolver(options.shared, {obstacles: 'building'}),
     })
+    const drink = createConsumableAction(characterSystem.getPlayerCharacter)
     const lockMarker = setupLockMarker(scene)
     const hud = createPlayerHUD(options.hudBottomRight)
     options.signal?.addEventListener('abort', () => {
         fade?.dispose()
         characterSystem.setOnMeleeImpact(null)
         interaction.dispose()
+        drink.dispose()
         hud.destroy()
         lockMarker.dispose()
     }, {once: true})
@@ -151,6 +155,7 @@ export const setupPlayPlayer = (
 
     /** 每物理步：交互计时与激活（边沿只在首个物理步消费一次） */
     const fixedUpdate = (dt: number): void => {
+        drink.fixedUpdate()
         interaction.fixedUpdate(dt)
     }
 
@@ -191,6 +196,7 @@ export const setupPlayPlayer = (
         fixedUpdate,
         renderUpdate,
         registerInteractionProvider: interaction.registerProvider,
+        requestDrink: drink.request,
     }
 }
 

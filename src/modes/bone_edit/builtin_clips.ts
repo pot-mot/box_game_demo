@@ -124,6 +124,7 @@ const BASE_STATE_LABELS: Record<BaseState, StringLocaleKey> = {
     rolling: 'bone_edit.state.rolling',
     flinching: 'bone_edit.state.flinching',
     interacting: 'bone_edit.state.interacting',
+    drinking: 'bone_edit.state.drinking',
     knockdown: 'bone_edit.state.knockdown',
     getting_up: 'bone_edit.state.getting_up',
     blocking: 'bone_edit.state.blocking',
@@ -137,7 +138,7 @@ const BASE_STATE_PRIORITY: Record<BaseState, number> = {
     swimming: 12, fast_swimming: 13, swim_jumping: 14,
     ladder_mount: 15, ladder_climb: 16, ladder_dismount: 17,
     rolling: 18, flinching: 19, dying: 20, knockdown: 21, getting_up: 22,
-    interacting: 23, blocking: 24, guard_broken: 25,
+    interacting: 23, drinking: 24, blocking: 25, guard_broken: 26,
 }
 
 /** 基础状态展示顺序（导出供测试校验覆盖全部 `BASE_CLIP_STATES`） */

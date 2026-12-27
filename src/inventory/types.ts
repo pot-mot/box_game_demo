@@ -20,6 +20,7 @@ export interface ItemStack {
     instanceId: string
     defId: string
     count: number
+    readonly legacyFootprint?: true
     /** 背包格位；装备中 / 容器中 / 世界中时缺省 */
     grid?: Placement
 }
@@ -29,11 +30,13 @@ export interface InventoryState {
     width: number
     height: number
     stacks: ItemStack[]
+    consumableSlots?: string[]
     /** 槽位键 → 物品实例 id（装备中的物品仍在 stacks 中） */
     equipment: Partial<Record<EquipSlot, string>>
 }
 
 /** 背包默认尺寸 */
+export const CONSUMABLE_SLOT_COUNT = 8
 export const INVENTORY_DEFAULT_WIDTH = 8
 export const INVENTORY_DEFAULT_HEIGHT = 6
 /** 背包格像素边长（UI） */
@@ -43,10 +46,12 @@ export const INVENTORY_CELL_PX = 44
 export interface InventorySaveData {
     width: number
     height: number
+    consumableSlots?: string[]
     items: Array<{
         instanceId: string
         defId: string
         count: number
+        legacyFootprint?: boolean
         grid?: {x: number; y: number; rot: number}
     }>
     equipment: Partial<Record<EquipSlot, string>>

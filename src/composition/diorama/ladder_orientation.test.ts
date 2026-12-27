@@ -4,6 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {createSharedWorld} from '../../physics/world.ts'
 import {createOwnershipStore} from '../../types/ownership_store.ts'
 import {setupBuildingGenerator} from '../../entity/building_generator/world.ts'
+import {CLOSE_INTERACTION_REACH} from '../../entity/interactable/constants.ts'
 import {setupInteractables} from '../../entity/interactable/index.ts'
 import {setupSlopeBlocks} from '../../entity/slope_block/physics/world.ts'
 import {setupCharacterEntities} from '../../entity/character/physics/world.ts'
@@ -52,16 +53,16 @@ describe('箱庭梯子朝向与净空回归', () => {
             expect(entity.base.z).toBeCloseTo(spec.z + 0.5 - expectedZ * 0.35, 3)
         }
 
-        /* 隔墙交互过滤：从梯子底端后侧（localZ < -0.15）不可触发梯子交互 */
+        /* 隔墙交互过滤：从梯子底端后侧（局部 -Z）不可触发梯子交互 */
         const sample = ladders[0]
         const yaw = sample.group.rotation.y
         const fx = Math.sin(yaw)
         const fz = Math.cos(yaw)
         const targetsBack: import('../../character/interaction/types.ts').InteractionTarget[] = []
         interactable.collectInteractionTargets(
-            sample.base.x - fx * 0.9,
+            sample.base.x - fx * (CLOSE_INTERACTION_REACH / 2),
             sample.base.y,
-            sample.base.z - fz * 0.9,
+            sample.base.z - fz * (CLOSE_INTERACTION_REACH / 2),
             targetsBack,
         )
         expect(targetsBack.some(t => t.key === `interactable:${sample.id}:bottom`)).toBe(false)
@@ -69,11 +70,16 @@ describe('箱庭梯子朝向与净空回归', () => {
         /* 从梯前开放侧（localZ > 0）可以触发底端交互 */
         const targetsFront: import('../../character/interaction/types.ts').InteractionTarget[] = []
         interactable.collectInteractionTargets(
-            sample.base.x + fx * 0.9,
+            sample.base.x + fx * (CLOSE_INTERACTION_REACH / 2),
             sample.base.y,
-            sample.base.z + fz * 0.9,
+            sample.base.z + fz * (CLOSE_INTERACTION_REACH / 2),
             targetsFront,
         )
         expect(targetsFront.some(t => t.key === `interactable:${sample.id}:bottom`)).toBe(true)
+
+        const outside = sample.config.size[2] / 2 + CLOSE_INTERACTION_REACH * 2
+        const targetsFar: import('../../character/interaction/types.ts').InteractionTarget[] = []
+        interactable.collectInteractionTargets(sample.base.x + fx * outside, sample.base.y, sample.base.z + fz * outside, targetsFar)
+        expect(targetsFar.some(t => t.key === `interactable:${sample.id}:bottom`)).toBe(false)
     })
 })

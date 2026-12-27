@@ -73,3 +73,7 @@ export const MIN_COLLIDER_THICKNESS = 0.08
 /** 箱子容器网格尺寸（俄罗斯方块布局） */
 export const CHEST_GRID_WIDTH = 6
 export const CHEST_GRID_HEIGHT = 4
+
+/** 交互区域从物体表面外扩的水平距离，以及角色中心可站立的高度带。 */
+export const CLOSE_INTERACTION_REACH = 0.5
+export const INTERACTION_STANDING_HEIGHT = 1

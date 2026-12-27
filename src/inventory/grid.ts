@@ -1,5 +1,5 @@
 import type {Placement, PlacementRot, InventoryState} from './types.ts'
-import {findItemDef} from './items.ts'
+import {findItemDef, itemFootprint} from './items.ts'
 
 export interface ShapeInfo {
     readonly mask: readonly (readonly boolean[])[]
@@ -47,7 +47,7 @@ export const buildOccupancy = (inv: InventoryState, excludeInstanceId?: string):
         if (stack.grid === undefined || stack.instanceId === excludeInstanceId) continue
         const def = findItemDef(stack.defId)
         if (def === undefined) continue
-        const info = shapeInfo(def.shape, stack.grid.rot)
+        const info = shapeInfo(itemFootprint(def, stack.legacyFootprint), stack.grid.rot)
         for (let y = 0; y < info.h; y++) {
             for (let x = 0; x < info.w; x++) {
                 if (!info.mask[y][x]) continue

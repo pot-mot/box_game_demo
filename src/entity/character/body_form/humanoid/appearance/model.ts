@@ -1,4 +1,5 @@
 import {Euler, type Group, type Mesh} from 'three'
+import {createMeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import type {CharacterConfig} from '../../../../../character/types.ts'
 import type {Handedness} from '../../../../../character/handedness.ts'
 import {humanoidBodyStateOf} from '../state/body_state.ts'
@@ -10,7 +11,7 @@ import type {WeaponAttackBoxSpec} from '../../../../../character/weapon/mesh_con
 import {armorFit, createArmorMesh, createLimbMesh, ARMOR_BODY_PART_JOINTS, type ArmorBodyPart, type LimbMeshResult} from './armor_mesh.ts'
 import {resolveArmorLoadout, resolveLimbLoadout} from '../../../../../character/armor/catalog.ts'
 import {SELECT_PALETTE, WEAPON_GRIP_FLEX} from '../../../appearance/constants.ts'
-import {SHIELD_STOW_TILT_X} from '../state/constants.ts'
+import {DRINK_FLASK, SHIELD_STOW_TILT_X} from '../state/constants.ts'
 import {recolorTwoFaceBoxPart, recolorHeadBoxPart, type TrackedBoxPart} from '../../../../../render/box_parts.ts'
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
 import {createJointHierarchy} from '../../../../../skeleton/render/joint_hierarchy.ts'
@@ -411,7 +412,36 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         if (Object.keys(currentLimb).length > 0) equipLimbs(currentLimb)
     }
 
+    let flask: ReturnType<typeof createMeshBuilder> | undefined
+    const hiddenDuringDrink = new Set<Group>()
+    const showDrinkProp = (visible: boolean): void => {
+        if (!visible) {
+            if (flask) flask.group.visible = false
+            for (const weapon of hiddenDuringDrink) weapon.visible = true
+            hiddenDuringDrink.clear()
+            return
+        }
+        const weapon = offSlot().group
+        if (weapon?.visible && weapon.parent === offSlot().mountJoint) {
+            weapon.visible = false
+            hiddenDuringDrink.add(weapon)
+        }
+        if (!flask) {
+            flask = createMeshBuilder()
+            const glass = flask.material(DRINK_FLASK.glass)
+            const stopper = flask.materialById('wood')
+            flask.add(flask.sphere(DRINK_FLASK.radius), glass, 0, 0, 0)
+            flask.add(flask.cylinder(DRINK_FLASK.neckRadius, DRINK_FLASK.neckRadius, DRINK_FLASK.neckHeight),
+                stopper, 0, DRINK_FLASK.radius, 0)
+            flask.group.position.z = DRINK_FLASK.gripOffset
+        }
+        const wrist = requireGroup(groups, currentHandedness === 'left' ? 'rightWristPivot' : 'leftWristPivot')
+        if (flask.group.parent !== wrist) wrist.add(flask.group)
+        flask.group.visible = true
+    }
+
     const dispose = (): void => {
+        flask?.dispose()
         removeWeapon()
         removeArmor()
         removeLimbs()
@@ -452,6 +482,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         leftLegKnee: requireGroup(groups, 'leftLegKnee'),
         leftShin: leftShinMesh,
         equipWeapon,
+        showDrinkProp,
         setMainStowed,
         setOffhandStowed,
         setHandedness,

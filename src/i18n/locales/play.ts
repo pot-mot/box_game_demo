@@ -56,6 +56,14 @@ export type PlayLocale = {
     'play.inventory.size': string
     'play.inventory.projectile': string
     'play.inventory.equip': string
+    'play.inventory.use': string
+    'play.inventory.assign_consumable': string
+    'play.inventory.consumable_slots': string
+    'play.inventory.empty_item_slot': string
+    'play.inventory.restore_health': string
+    'play.inventory.extra_jumps': string
+    'play.inventory.fall_damage': string
+    'play.inventory.jump_height': string
     'play.inventory.rotate': string
     'play.inventory.rotation_blocked': string
     'play.inventory.equip_hand': (hand: string) => string
@@ -132,6 +140,14 @@ export const playZh: PlayLocale = {
     'play.inventory.size': '掉落尺寸',
     'play.inventory.projectile': '弹速',
     'play.inventory.equip': '装备',
+    'play.inventory.use': '使用',
+    'play.inventory.assign_consumable': '选择消耗品后点击道具槽绑定，右键清除',
+    'play.inventory.consumable_slots': '消耗品槽',
+    'play.inventory.empty_item_slot': '空道具槽',
+    'play.inventory.restore_health': '恢复生命',
+    'play.inventory.extra_jumps': '额外跳跃次数',
+    'play.inventory.fall_damage': '坠落伤害',
+    'play.inventory.jump_height': '跳跃高度',
     'play.inventory.rotate': '旋转',
     'play.inventory.rotation_blocked': '原位旋转空间不足，请先移动物品。',
     'play.inventory.equip_hand': (hand) => `装备到${hand}`,
@@ -208,6 +224,14 @@ export const playEn: PlayLocale = {
     'play.inventory.size': 'Drop size',
     'play.inventory.projectile': 'Projectile speed',
     'play.inventory.equip': 'Equip',
+    'play.inventory.use': 'Use',
+    'play.inventory.assign_consumable': 'Select a consumable and click a slot to assign it. Right-click to clear.',
+    'play.inventory.consumable_slots': 'Consumable slots',
+    'play.inventory.empty_item_slot': 'Empty item slot',
+    'play.inventory.restore_health': 'Health restored',
+    'play.inventory.extra_jumps': 'Extra jumps',
+    'play.inventory.fall_damage': 'Fall damage',
+    'play.inventory.jump_height': 'Jump height',
     'play.inventory.rotate': 'Rotate',
     'play.inventory.rotation_blocked': 'Not enough room to rotate here. Move the item first.',
     'play.inventory.equip_hand': (hand) => `Equip to ${hand}`,
