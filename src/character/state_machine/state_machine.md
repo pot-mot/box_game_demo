@@ -10,7 +10,7 @@
 - **蓄力与预输入**（`attacking` / `air_attacking` / `swim_attacking` 共用）：一旦「按住 → 松开」（`attackCharge > 0`）即置位 `combat.chargeCommitted`，动作阶段再次按住不会冻结或续蓄；`enterAttackSegment` 与状态 `exit` 清零。连段预输入只在后摇窗口（`combat/attack_runtime.ts` 的 `inRecoveryWindow`）写入缓冲，抬手 / 挥斩阶段忽略。
 - **跑步 `sprinting`**：`idle` / `walking` 在 `input.sprint`（长按翻滚键超过阈值）且移动时进入，移速乘 `SPRINT_SPEED_MULTIPLIER`；短按松开触发翻滚，长按本次不触发翻滚。
 - **飞行 `flying` / `fast_flying`**：`idle` / `walking` / `sprinting` / `jumping` / `falling` 在 `input.fly`（双击跳跃键边沿）且 `config.flightEnabled === true`、体力未耗尽时进入。水平沿用空中操控，`input.flyLift`（Z / X）控制升降；进入时关闭刚体重力、退出恢复；再次切换、体力耗尽或主动下降触地退出。长按加速并水平移动或升降时进入加速飞行，目标速度乘 1.5。换速保留起飞计时、重力设置与振翅相位，悬停恢复普通飞行。
-- **体力结算**：`machine.ts` 通常每物理步先调用 `updateStamina` 再检查转换。水中移动在高优先级转换检查后由 `resolveWaterMovement` 结算，避免转入攻击、漂浮或出水时多扣一次体力。进入 `attacking` / `air_attacking` / `rolling` / `jumping` 前守卫校验 `canAffordStaminaEntry` 并在进入时扣除（连段每进新段再扣一次）；跑步 / 飞行 / 格挡按秒扣除，归零当帧退出；跑步 / 格挡需恢复至上限 10% 方可重入。详见 [`stamina.md`](../stamina/stamina.md)。
+- **体力结算**：`machine.ts` 通常每物理步先调用 `updateStamina` 再检查转换。水中移动在高优先级转换检查后由 `resolveWaterMovement` 结算，避免转入攻击、漂浮或出水时多扣一次体力。进入 `attacking` / `air_attacking` / `rolling` / `jumping` 前守卫校验 `canAffordStaminaEntry` 并在进入时扣除（连段每进新段再扣一次）；一次性动作有剩余体力即可透支最后一次。地面探索跑步按行走恢复，战斗跑步 / 飞行按秒扣除。举盾默认按格挡命中扣除，另支持配置持续费用。战斗跑步 / 格挡耗尽后需恢复至上限 10% 方可重入。详见 [`stamina.md`](../stamina/stamina.md)。
 - **水体状态**由 `SWIM_ENTER_FLUID` / `SWIM_EXIT_FLUID` 滞回判定。转换目标 `water_movement` 仅表示按输入解析水中动作，不写入运行时状态。入水、攻击结束和水中切换均在同一步进入实际动作并应用速度。
   - 无输入为 `floating`。水平移动为 `swimming` / `fast_swimming`，斜向游动保留升降分量。仅竖直移动为 `ascending` / `fast_ascending` 或 `descending` / `fast_descending`，保持直立。
   - 玩家点按空格进入 `swim_jumping`，保留水平操控。持续升降优先于蹬水，水中攻击仍由 `swim_attacking` 驱动。

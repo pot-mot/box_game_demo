@@ -17,7 +17,7 @@
 - **发射阶段在 `release`**：远程动画起手即瞄准位，弹丸于 `release` 阶段生成，不依赖遗留 `hitbox_on/off` 事件。
 - **逐弹重力缩放**：降低弹丸重力必须使用 `RigidBodyDesc.setGravityScale`（取武器固有属性 `RangedWeaponConfig.projectileGravityScale`，缺省 `DEFAULT_PROJECTILE_GRAVITY_SCALE`），禁止修改世界重力 `GRAVITY`；该字段不可被存档或面板覆写。
 - **在飞弹丸识别**：空闲刚体以 `setEnabled(false)` 留在世界中复用；测试或外部统计「在飞弹丸」必须只计**启用中**的 sensor 刚体。
-- **盾格挡拦截与宽容半径补扫**：角色命中为宽容半径判定（`PROJECTILE_HIT_RADIUS`），场景命中为 `castShape` 位移扫描（`maxToi = 1`）。`getShieldOwner`（由 `physics/shield_collider.ts` 提供）在角色命中前沿位移做 `shield` 类别扫描；因盾体距角色原点远小于宽容半径，命中举盾目标时须再沿「弹丸 → 身体中心」补扫一次盾体。爆炸弹丸（`explosionRadius > 0`）无视盾判定。
+- **盾格挡拦截与宽容半径补扫**：角色命中为宽容半径判定（`PROJECTILE_HIT_RADIUS`），场景命中为 `castShape` 位移扫描（`maxToi = 1`）。`getShieldOwner`（由 `physics/shield_collider.ts` 提供）在角色命中前沿位移做 `shield` 类别扫描；因盾体距角色原点远小于宽容半径，命中举盾目标时须再沿「弹丸 → 身体中心」补扫一次盾体。拦截成功的伤害事件带 `blocked`，由受击回调统一扣除体力。爆炸弹丸（`explosionRadius > 0`）无视盾判定。
 - **冲击力与削韧透传**：`ProjectileSpawn` / `Projectile` 携带 `impact` / `poiseDamage`（爆炸另带 `explosionImpact` / `explosionPoise`），结算时必须透传给 `DamageEvent` / `applyExplosionDamage`。
 
 ## 扩展指南

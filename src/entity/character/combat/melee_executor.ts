@@ -373,6 +373,7 @@ export const createMeleeExecutor = (
                         sourceId: entity.state.identity.id,
                         targetId: target.state.identity.id,
                         damageType: slotWeapon.damageType,
+                        blocked: true,
                         baseAmount: blockedDamage,
                         finalAmount: blockedDamage,
                         skillId: attackId,

@@ -65,8 +65,6 @@ export const setupPlayPlayer = (
     const fade = probe && options.initialDistance === undefined ? createOcclusion(scene, probe) : undefined
     const lockOn = createPlayerLockOn(characterSystem, camera)
     let aim: Vector3 | undefined
-    let playerHit = false
-    let lastHealth: number | undefined
     const playerControl = createPlayerControl(camera, renderer.domElement, {
         getTarget: () => {
             /* 跟随点使用渲染插值位置。 */
@@ -74,7 +72,6 @@ export const setupPlayPlayer = (
             if (!p) {
                 aim = undefined
                 lockOn.release()
-                lastHealth = undefined
                 return undefined
             }
             cameraTarget.set(p.x, p.y, p.z)
@@ -85,20 +82,7 @@ export const setupPlayPlayer = (
             return config ? bodyFormOf(config.bodyFormId).base.size.height * config.scale : 0
         },
         isAirborne: () => characterSystem.getPlayerCharacter()?.state.physics.isOnGround === false,
-        isEngaged: () => {
-            const player = characterSystem.getPlayerCharacter()
-            if (!player) return false
-            const {combat, identity} = player.state
-            const hit = playerHit || (lastHealth !== undefined && combat.health < lastHealth)
-            playerHit = false
-            lastHealth = combat.health
-            if (hit || combat.attackActive) return true
-            for (const other of characterSystem.getAll()) {
-                if (!other.state.combat.isDead && other.body.isEnabled()
-                    && characterSystem.combatTarget(other.state.identity.id) === identity.id) return true
-            }
-            return false
-        },
+        isEngaged: () => (characterSystem.getPlayerCharacter()?.state.combat.engagementRemaining ?? 0) > 0,
         move: (dx, dz, jump, forwardX, forwardZ, roll, swimLift, sprint, fly, flyLift) => {
             const pos = aim && characterSystem.getPlayerRenderPosition()
             const lockYaw = aim && pos ? Math.atan2(aim.x - pos.x, aim.z - pos.z) : undefined
@@ -143,7 +127,6 @@ export const setupPlayPlayer = (
     /* 近战命中相机震动：由角色系统命中冲击回调触发，叠加在轨道相机更新之后 */
     let shakeTime = 0
     characterSystem.setOnMeleeImpact(() => {
-        playerHit = true
         if (cameraShakeEnabled()) shakeTime = HIT_SHAKE_DURATION
     })
     const applyHitShake = (dt: number): void => {

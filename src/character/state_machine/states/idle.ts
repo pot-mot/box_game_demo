@@ -51,7 +51,7 @@ export const idleHandler: StateHandler = {
         {
             to: 'sprinting',
             guard: (input, entity) => input.sprint
-                && canEnterSustainedStamina(entity.state.stamina)
+                && (entity.state.combat.engagementRemaining === 0 || canEnterSustainedStamina(entity.state.stamina))
                 && Math.hypot(input.dx, input.dz) > 0.001,
         },
         { to: 'walking', guard: (input) => Math.hypot(input.dx, input.dz) > 0.001 },

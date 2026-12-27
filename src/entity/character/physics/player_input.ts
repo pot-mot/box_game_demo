@@ -1,9 +1,10 @@
 import type {CharacterEntity} from '../../../character/types.ts'
-import type {AttackResult} from '../../../character/combat/types.ts'
+import {moduleToDraw, type AttackResult} from '../../../character/combat/types.ts'
 import {canStartAttack, inRecoveryWindow} from '../../../character/combat/attack_runtime.ts'
 import {segmentTotalDuration, isChargeableKey, type AttackKey, type GroundAttackKey} from '../../../character/weapon/attack_chain.ts'
 import {isAirborneAttackState} from '../../../character/state_machine/states/air_attacking.ts'
 import {resolvePhases} from '../../../character/combat/attack_phases.ts'
+import {canAffordStaminaEntry} from '../../../character/stamina/runtime.ts'
 import {holdModeOf} from './equipment_runtime.ts'
 import type {CharacterRegistry} from './character_registry.ts'
 
@@ -72,7 +73,10 @@ export const createPlayerInput = (
             return 'ok'
         }
         /* 非攻击中：按键起手解析（起手候选守卫 + 冷却），无候选才拒绝 */
-        const canStart = canStartAttack(player.state.combat, {dx: playerDx, dz: playerDz, holdDuration: hold, attackKey: key})
+        const {combat} = player.state
+        const canStart = canStartAttack(combat, {
+            dx: playerDx, dz: playerDz, holdDuration: hold, attackKey: key,
+        }, moduleToDraw(combat)?.attacks)
         if (!canStart) return 'cooldown'
         playerAttackPending = true
         playerAttackKey = key
@@ -84,17 +88,14 @@ export const createPlayerInput = (
      * 盾接管按键：主手盾由轻 / 重击键控盾（长按=格挡、短按仍可盾击 / 盾撞）；
      * 副手盾仅重击键控盾（长按=格挡、短按不出招，副手盾无攻击能力）。
      */
-    const shieldHoldKeysOf = (player: CharacterEntity): readonly GroundAttackKey[] => {
-        const holdMode = holdModeOf(player)
-        /* 收起武器时主副手盾牌均挂背，不接管攻击键 */
-        if (holdMode === 'sheathed') return []
-        const main = player.state.combat.weapon
-        if (main !== undefined && main.type === 'melee' && main.block !== undefined) return ['light', 'heavy']
-        /* 副手盾仅在单持 / 双持时握在手中；双手共持时挂背，不接管按键 */
-        const off = player.state.combat.offhand
-        if (off !== undefined && holdMode !== 'two_handed'
-            && off.weapon.type === 'melee' && off.weapon.block !== undefined) return ['heavy']
-        return []
+    const shieldForKey = (player: CharacterEntity, key: GroundAttackKey) => {
+        const {combat} = player.state
+        const drawn = moduleToDraw(combat)
+        const main = drawn?.primaryWeapon ?? combat.weapon
+        if (main.type === 'melee' && main.block) return main.block
+        const off = combat.offhand?.weapon
+        const mode = drawn?.def.holdMode ?? holdModeOf(player)
+        return key === 'heavy' && mode !== 'two_handed' && off?.type === 'melee' ? off.block : undefined
     }
 
     /**
@@ -109,7 +110,7 @@ export const createPlayerInput = (
         if (isAirborneAttackState(player.stateMachine.currentState)) return
         const key = attackKey ?? 'light'
         /* 盾键：记录按下时刻，长按超过阈值后进入格挡（不进蓄力） */
-        if (key !== 'air' && shieldHoldKeysOf(player).includes(key)) {
+        if (key !== 'air' && shieldForKey(player, key) !== undefined) {
             /* 已有盾键按住时忽略后续盾键（主手盾双键均可控盾），避免互相覆盖致松手误出招 */
             if (playerShieldHoldKey !== undefined) return
             playerShieldHoldKey = key
@@ -124,10 +125,12 @@ export const createPlayerInput = (
             return
         }
         /* 该攻击键的起手段声明了 chargeFullTime 才进入蓄力；否则忽略（松开时按原有语义出招） */
-        if (!isChargeableKey(player.state.combat.attacks, key)) return
+        const {combat} = player.state
+        const attacks = moduleToDraw(combat)?.attacks ?? combat.attacks
+        if (!isChargeableKey(attacks, key)) return
         playerAttackHeld = true
-        if (!player.state.combat.attackActive) {
-            if (!canStartAttack(player.state.combat, {dx: playerDx, dz: playerDz, holdDuration: 0, attackKey: key})) {
+        if (!combat.attackActive) {
+            if (!canStartAttack(combat, {dx: playerDx, dz: playerDz, holdDuration: 0, attackKey: key}, attacks)) {
                 playerAttackHeld = false
                 return
             }
@@ -147,8 +150,8 @@ export const createPlayerInput = (
             if (player === undefined) return
             player.state.combat.blockHeld = false
             /* 已进入格挡 → 松手仅落盾；未进入格挡（短按）→ 主手盾出招，副手盾无攻击 */
-            if (!wasBlocking && shieldHoldKeysOf(player).includes(attackKey)
-                && player.state.combat.weapon.type === 'melee' && player.state.combat.weapon.block !== undefined) {
+            const main = moduleToDraw(player.state.combat)?.primaryWeapon ?? player.state.combat.weapon
+            if (!wasBlocking && main.type === 'melee' && main.block !== undefined) {
                 setPlayerAttack(attackKey, holdDuration)
             }
             return
@@ -156,7 +159,7 @@ export const createPlayerInput = (
         /* 盾键但非当前按住键（主手盾双键并存时被忽略者）：松手不应触发攻击 */
         if (attackKey !== 'air') {
             const player = getPlayerCharacter()
-            if (player !== undefined && shieldHoldKeysOf(player).includes(attackKey)) return
+            if (player !== undefined && shieldForKey(player, attackKey) !== undefined) return
         }
         if (playerAttackHeld) {
             playerAttackHeld = false
@@ -198,7 +201,7 @@ export const createPlayerInput = (
     const getPlayerCharacter = (): CharacterEntity | undefined =>
         characters.find(c => c.state.identity.isPlayer && !c.state.combat.isDead)
 
-    const applyInput = (entity: CharacterEntity, dt: number): void => {
+    const applyInput = (entity: CharacterEntity, dt: number, drawWeapon: (actor: CharacterEntity, animate: boolean) => void): void => {
         /* 盾长按计时：按住盾键期间累计时长，供阈值判定举盾 */
         if (playerShieldHoldKey !== undefined) playerShieldHoldTime += dt
         /* 交互目标活跃：本帧按下交互键，或正处于 interacting（攀爬梯子期间屏蔽重复交互目标） */
@@ -208,6 +211,14 @@ export const createPlayerInput = (
             entity.state.interaction.targetX = playerInteractTargetX
             entity.state.interaction.targetZ = playerInteractTargetZ
         }
+        /* 先验证拔出后的招式，真正消费输入时才换挂点，避免普通拖镜按下就拔刀。 */
+        const attack = playerAttackPending && (entity.state.combat.attackActive || canAffordStaminaEntry(entity.state.stamina, 'attack'))
+        if (attack) {
+            drawWeapon(entity, false)
+        } else if (playerShieldHoldKey !== undefined && holdModeOf(entity) === 'sheathed') {
+            const shield = shieldForKey(entity, playerShieldHoldKey)
+            if (shield && playerShieldHoldTime >= shield.holdThreshold) drawWeapon(entity, false)
+        }
         const block = entity.state.combat.block
         const playerBlockHeld = playerShieldHoldKey !== undefined
             && block !== undefined
@@ -215,10 +226,10 @@ export const createPlayerInput = (
             && !entity.state.combat.isDead
             && entity.stateMachine.currentState !== 'guard_broken'
             && playerShieldHoldTime >= block.holdThreshold
-        entity.stateMachine.setInput(playerDx, playerDz, playerJump, playerAttackPending, playerRoll, playerAttackKey, playerAttackHoldDuration, playerAttackHeld, playerInteractPending, playerBlockHeld, playerSwimLift, playerSprint, playerFly, playerFlyLift, playerForwardX, playerForwardZ)
+        entity.stateMachine.setInput(playerDx, playerDz, playerJump, attack, playerRoll, playerAttackKey, playerAttackHoldDuration, playerAttackHeld, playerInteractPending, playerBlockHeld, playerSwimLift, playerSprint, playerFly, playerFlyLift, playerForwardX, playerForwardZ)
         /* 攻击期间（含待起手帧）瞄准方向优先取锁定点，未锁定时取相机前方：角色随之转向瞄准方向，
          * 弹道也按该瞄准方向发射（不随武器骨骼姿态偏差偏轴） */
-        if (playerAttackPending || entity.state.combat.attackActive) {
+        if (attack || entity.state.combat.attackActive) {
             entity.state.combat.attackDirX = lockedYaw === undefined ? playerForwardX : Math.sin(lockedYaw)
             entity.state.combat.attackDirZ = lockedYaw === undefined ? playerForwardZ : Math.cos(lockedYaw)
         }

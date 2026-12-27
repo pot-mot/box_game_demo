@@ -1,6 +1,10 @@
 import {describe, it, expect, beforeAll, beforeEach} from 'vitest'
 import {Scene, type Object3D} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
+import {FIXED_TIME_STEP} from '../../../physics/constants.ts'
+import {DISENGAGE_SECONDS} from '../../../character/combat/constants.ts'
+import {applyDamage} from '../../../character/combat/damage.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
 import {setupCharacterEntities, type CharacterEntitySystem} from './world.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
@@ -28,6 +32,7 @@ const findJoint = (entity: {appearanceGroup: Object3D}, jointId: string): Object
 
 describe('持握模式运行时（setHoldMode / cyclePlayerHoldMode / 副手挂背）', () => {
     let system: CharacterEntitySystem
+    let step: () => void
 
     beforeAll(async () => {
         await RAPIER.init()
@@ -35,7 +40,82 @@ describe('持握模式运行时（setHoldMode / cyclePlayerHoldMode / 副手挂�
 
 
     beforeEach(() => {
-        system = setupCharacterEntities(new Scene(), createSharedWorld())
+        const shared = createSharedWorld()
+        system = setupCharacterEntities(new Scene(), shared)
+        const advance = createFixedStepStepper(shared, [system])
+        step = () => { advance(FIXED_TIME_STEP, 0) }
+    })
+
+    it('收起后首击同一步恢复原持握和武器攻击链，未选择目标也能起手', () => {
+        const {id} = system.add(characterConfig(), 0, 0, 0)
+        system.markPlayer(id)
+        const {combat, stamina} = system.getPlayerCharacter()!.state
+        system.setAttackModule(id, 'two_handed')
+        const attacks = combat.attacks
+        system.setAttackModule(id, 'sheathed')
+        step()
+        expect(combat.engagementRemaining).toBe(0)
+        expect(system.setPlayerAttack('light')).toBe('ok')
+        step()
+        expect(combat.attackModule).toBe('two_handed')
+        expect(combat.attacks).toBe(attacks)
+        expect(combat.attackActive).toBe(true)
+        expect(combat.engagementRemaining).toBeGreaterThan(0)
+        expect(stamina.current).toBeCloseTo(stamina.max - stamina.entryCost.attack)
+    })
+
+    it('AI 选中主控使双方进入战斗，持续被选中不覆盖手动收刀，停用后受击刷新脱战时间', () => {
+        const {id} = system.add(characterConfig(), 0, 0, 0)
+        system.markPlayer(id)
+        const {combat} = system.getPlayerCharacter()!.state
+        system.setAttackModule(id, 'sheathed')
+        const foe = system.add(characterConfig({isPlayer: false, aiEnabled: true, faction: 1}), 0, 0, -4)
+        system.setFacing(foe.id, 0)
+        system.setAIEnabled(true)
+        system.activateAI()
+        system.setupAI([])
+        for (let i = 0; i < 60 && !combat.engagementRemaining; i++) step()
+        expect(system.combatTarget(foe.id)).toBe(id)
+        expect(system.getAll().find(e => e.state.identity.id === foe.id)?.state.combat.engagementRemaining).toBe(DISENGAGE_SECONDS)
+        expect(combat.engagementRemaining).toBe(DISENGAGE_SECONDS)
+        expect(combat.attackModule).not.toBe('sheathed')
+        system.setAttackModule(id, 'sheathed')
+        step()
+        expect(combat.attackModule).toBe('sheathed')
+        system.setAIEnabled(false)
+        step()
+        expect(combat.engagementRemaining).toBeLessThan(DISENGAGE_SECONDS)
+        system.setAttackModule(id, 'one_handed')
+        applyDamage(combat, {
+            sourceId: foe.id, targetId: id, damageType: 'physical', skillId: 'test',
+            baseAmount: 1, finalAmount: 1, impact: 'light', poiseDamage: 0,
+        })
+        step()
+        expect(combat.engagementRemaining).toBe(DISENGAGE_SECONDS)
+        for (let i = 1; i < Math.ceil(DISENGAGE_SECONDS / FIXED_TIME_STEP); i++) step()
+        expect(combat.engagementRemaining).toBeGreaterThan(0)
+        step()
+        expect(combat.engagementRemaining).toBe(0)
+        expect(combat.attackModule).toBe('sheathed')
+    })
+
+    it('实际格挡独立于扣血消耗体力，免疫短路不扣费', () => {
+        const {id} = system.add(characterConfig(), 0, 0, 0)
+        const {combat, stamina} = system.getAll()[0].state
+        const hit = {
+            sourceId: id + 1, targetId: id, damageType: 'physical', skillId: 'test',
+            baseAmount: 0, finalAmount: 0, blocked: true, impact: 'light', poiseDamage: 0,
+        } as const
+        combat.invincibleTimer = 1
+        applyDamage(combat, hit)
+        expect(stamina.current).toBe(stamina.max)
+        combat.invincibleTimer = 0
+        combat.blocking = true
+        stamina.current = 1
+        applyDamage(combat, hit)
+        expect(stamina.current).toBe(0)
+        expect(combat.blocking).toBe(false)
+        expect(combat.health).toBe(combat.maxHealth)
     })
 
     it('默认生成角色双手均填充空手武器（副手不留空）', () => {

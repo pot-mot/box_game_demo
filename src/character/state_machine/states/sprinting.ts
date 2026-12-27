@@ -72,7 +72,7 @@ export const sprintingHandler: StateHandler = {
             to: 'walking',
             guard: (input, entity) =>
                 Math.hypot(input.dx, input.dz) > 0.001
-                && (!input.sprint || isStaminaExhausted(entity.state.stamina)),
+                && (!input.sprint || (entity.state.combat.engagementRemaining > 0 && isStaminaExhausted(entity.state.stamina))),
         },
         { to: 'idle', guard: (input) => Math.hypot(input.dx, input.dz) < 0.001 },
         {

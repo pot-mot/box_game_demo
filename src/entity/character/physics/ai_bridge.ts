@@ -289,6 +289,14 @@ export const createAIBridge = (
                 }
             }
         })
+        /* 只采纳本步真正运行的 AI，避免已停用或切为主控的旧目标续期。 */
+        if (aiCtx.activeFsm === 'combat' && aiCtx.combatTargetId !== undefined) {
+            const target = charById.get(aiCtx.combatTargetId)
+            if (target?.body.isEnabled() && target.state.combat.health > 0) {
+                entity.state.combat.engagementPending = true
+                target.state.combat.engagementPending = true
+            }
+        }
     }
 
     return {

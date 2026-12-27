@@ -76,7 +76,7 @@ export const PLAYER_CAMERA_RETURN_MAX_TIME = 1.5
 /** 第三人称构图。占比以站姿高度和屏幕高度为基准。 */
 export const FRAMING = {
     exploration: 0.3, combat: 0.4, min: 0.2, max: 0.5,
-    transition: 2, disengage: 5,
+    transition: 2,
     followRate: 22, verticalRate: 9, jumpBand: 0.72, snapHeights: 3,
     manualGrace: 0.2, assistSpeed: Math.PI / 3, assistCos: 0.5,
     width: 0.6, height: 0.4, maxPull: 1.5, lockRate: 5, maxPitch: Math.PI / 2 - 0.01,

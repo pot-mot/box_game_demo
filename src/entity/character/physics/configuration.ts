@@ -1,11 +1,12 @@
 import {Euler, Quaternion, Vector3} from 'three'
 import {zeroWorldHurtBlock} from '../../../character/hurt_blocks.ts'
+import {advanceEngagement} from '../../../character/combat/engagement.ts'
 import {refreshStaminaProfile} from '../../../character/stamina/runtime.ts'
 import {bodyFormOf, HUMANOID_BODY_FORM, weaponSelectableFor} from '../body_form/index.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
 import {type TendencyConfig, resolveTendency} from '../../../character/faction.ts'
-import {refreshCombatAttackModules, setCombatAttackModule, setCombatBreath, setCombatEquipment, setCombatWeaponSlot, updateShieldBlock, type WeaponSwitchKind} from '../../../character/combat/types.ts'
+import {moduleToDraw, refreshCombatAttackModules, setCombatAttackModule, setCombatBreath, setCombatEquipment, setCombatWeaponSlot, updateShieldBlock, type WeaponSwitchKind} from '../../../character/combat/types.ts'
 import type {DefenseProfile} from '../../../character/combat/defense.ts'
 import type {DamageTypeProfile} from '../../../character/combat/damage_type.ts'
 import {filterEquipmentState} from '../body_form/common/equip.ts'
@@ -135,7 +136,7 @@ export const createCharacterConfiguration = (
      * 不可用时回退第一个可用模组并返回 false。默认同步更新外观；
      * 传 `{animate: true}` 时启动过渡动画并在中点进度切换视觉挂点。
      */
-    const setAttackModule = (id: number, moduleId: string, options?: {readonly animate?: boolean}): boolean => {
+    const setAttackModule = (id: number, moduleId: string, options?: {readonly animate?: boolean; readonly preserveCooldown?: boolean}): boolean => {
         const entity = charById.get(id)
         if (entity === undefined) return false
         const combat = entity.state.combat
@@ -154,7 +155,7 @@ export const createCharacterConfiguration = (
             entity.state.bodyState = withAttackModuleBodyState(entity.state.bodyState, next)
             combat.activeSegment = undefined
             combat.bufferedSegment = undefined
-            combat.segmentCooldowns.clear()
+            if (!options?.preserveCooldown) combat.segmentCooldowns.clear()
             if (options?.animate === true) {
                 combat.weaponSwitch.active = true
                 combat.weaponSwitch.fromModule = fromModule
@@ -177,12 +178,30 @@ export const createCharacterConfiguration = (
         return supported
     }
 
+    const drawWeapon = (entity: CharacterEntity, animate: boolean): void => {
+        const combat = entity.state.combat
+        const module = moduleToDraw(combat)
+        if (module && !combat.attackActive) {
+            setAttackModule(entity.state.identity.id, module.def.id, {animate, preserveCooldown: true})
+        }
+    }
+
+    const syncEngagement = (entity: CharacterEntity, dt: number): void => {
+        const {combat, identity} = entity.state
+        const change = advanceEngagement(combat, dt)
+        if (change === 'enter') drawWeapon(entity, true)
+        if (change === 'leave' && combat.attackModules.has('sheathed')) {
+            setAttackModule(identity.id, 'sheathed', {animate: true, preserveCooldown: true})
+        }
+    }
+
     /** 推进武器 / 模组切换过渡计时：到中点触发视觉挂点切换，异常状态立即中断并收尾 */
     const tickWeaponSwitch = (entity: CharacterEntity, dt: number): void => {
         const sw = entity.state.combat.weaponSwitch
         if (!sw.active) return
         const st = entity.stateMachine.currentState
         if (entity.state.combat.isDead
+            || entity.state.combat.attackActive
             || st === 'dying'
             || st === 'knockdown'
             || st === 'getting_up'
@@ -548,7 +567,7 @@ export const createCharacterConfiguration = (
     }
 
     return {
-        setTransform, getFacing, setFacing, setAttackModule, cyclePlayerAttackModule, tickWeaponSwitch, setLockPoints,
+        setTransform, getFacing, setFacing, setAttackModule, cyclePlayerAttackModule, tickWeaponSwitch, drawWeapon, syncEngagement, setLockPoints,
         updateCharacterConfig, setBreathModule, setBodyForm, setPoise, setStamina,
     }
 }

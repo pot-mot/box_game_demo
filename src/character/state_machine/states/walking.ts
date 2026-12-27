@@ -62,7 +62,7 @@ export const walkingHandler: StateHandler = {
         {
             to: 'sprinting',
             guard: (input, entity) => input.sprint
-                && canEnterSustainedStamina(entity.state.stamina),
+                && (entity.state.combat.engagementRemaining === 0 || canEnterSustainedStamina(entity.state.stamina)),
         },
         {
             to: 'attacking',

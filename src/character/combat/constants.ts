@@ -1,5 +1,9 @@
 import type {ImpactLevel} from './impact.ts'
 
+/** 最后一次战斗信号后的脱战等待时间（世界秒）。 */
+export const DISENGAGE_SECONDS = 5
+export const ENGAGEMENT_TIME_EPSILON = 1e-9
+
 /** 无盾兜底破防时长（秒） */
 export const FALLBACK_GUARD_BREAK_DURATION = 0.6
 

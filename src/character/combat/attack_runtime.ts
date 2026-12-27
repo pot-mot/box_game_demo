@@ -62,8 +62,9 @@ export const attackContextOf = (
 export const canStartAttack = (
     c: CombatComponent,
     input: {readonly dx: number; readonly dz: number; readonly holdDuration: number; readonly attackKey: AttackKey | undefined},
+    attacks = c.attacks,
 ): boolean => {
     const key = input.attackKey
     if (key === undefined) return false
-    return resolveEntrySegment(c.attacks, key, attackContextOf(c, input)) !== undefined
+    return resolveEntrySegment(attacks, key, attackContextOf(c, input)) !== undefined
 }

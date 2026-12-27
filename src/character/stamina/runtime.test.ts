@@ -21,8 +21,8 @@ describe('体力运行时', () => {
     it('缺省配置回退默认值，局部配置只覆盖对应项', () => {
         const defaults = resolveStaminaConfig(baseConfig())
         expect(defaults.max).toBe(DEFAULT_STAMINA_MAX)
-        expect(defaults.entryCost.attack).toBe(DEFAULT_STAMINA_ENTRY_COST)
-        expect(defaults.drainPerSec.blocking).toBe(DEFAULT_STAMINA_DRAIN_PER_SEC)
+        expect(defaults.entryCost.attack).toBe(DEFAULT_STAMINA_ENTRY_COST.attack)
+        expect(defaults.drainPerSec.blocking).toBe(DEFAULT_STAMINA_DRAIN_PER_SEC.blocking)
 
         const partial = resolveStaminaConfig({
             ...baseConfig(),
@@ -30,9 +30,9 @@ describe('体力运行时', () => {
         })
         expect(partial.max).toBe(12)
         expect(partial.entryCost.attack).toBe(2)
-        expect(partial.entryCost.roll).toBe(DEFAULT_STAMINA_ENTRY_COST)
+        expect(partial.entryCost.roll).toBe(DEFAULT_STAMINA_ENTRY_COST.roll)
         expect(partial.drainPerSec.sprinting).toBe(0.5)
-        expect(partial.drainPerSec.flying).toBe(DEFAULT_STAMINA_DRAIN_PER_SEC)
+        expect(partial.drainPerSec.flying).toBe(DEFAULT_STAMINA_DRAIN_PER_SEC.flying)
     })
 
     it.each([
@@ -47,6 +47,16 @@ describe('体力运行时', () => {
         updateStamina(state, action, 0.25)
         expect(state.current).toBeCloseTo(state.max - rate * 0.25)
         expect(state.regenDelayTimer).toBe(rate > 0 ? state.regenDelay : 0)
+    })
+
+    it.each(['roll', 'jump', 'attack'] as const)('仅剩部分费用时 %s 可再执行一次，耗尽后不能连续透支', action => {
+        const state = createStaminaState({...baseConfig(), stamina: {entryCost: {[action]: 8}}}, undefined, 'humanoid')
+        state.current = 3
+        expect(canAffordStaminaEntry(state, action)).toBe(true)
+        spendStaminaEntry(state, action)
+        expect(state.current).toBe(0)
+        expect(canAffordStaminaEntry(state, action)).toBe(false)
+        expect(state.regenDelayTimer).toBe(state.regenDelay)
     })
 
     it('多件装备 / 武器修正逐项相乘', () => {

@@ -6,6 +6,7 @@ import {bodyFormOf, isKnownBodyFormId} from '../body_form/index.ts'
 import type {CharacterConfig, CharacterEntity} from '../../../character/types.ts'
 import type {AttackConfig} from '../../../character/archetypes.ts'
 import {resolveTendency} from '../../../character/faction.ts'
+import {spendBlockedHit} from '../../../character/stamina/runtime.ts'
 import {createCombatComponent, refreshCombatAttackModules, setCombatEquipment} from '../../../character/combat/types.ts'
 import {filterEquipmentState} from '../body_form/common/equip.ts'
 import {resolveBodyFormBase} from '../body_form/common/base.ts'
@@ -255,6 +256,15 @@ export const createCharacterLifecycle = (
 
         materialEffects.set(entity.state.identity.id, createMaterialEffects(entity))
         entity.state.combat.onDamageTaken = (amount: number, event) => {
+            const c = entity.state.combat
+            c.engagementPending = true
+            const source = charById.get(event.sourceId)
+            if (source !== undefined) source.state.combat.engagementPending = true
+            if (event.blocked) {
+                spendBlockedHit(entity.state.stamina)
+                /* 同一物理步的后续命中不能继续借用已耗尽的格挡。 */
+                if (entity.state.stamina.current === 0) c.blocking = false
+            }
             /* 按 id 查效果（体形切换重建外观后替换 map 条目即可，无需重绑回调） */
             materialEffects.get(entity.state.identity.id)?.onDamage(amount)
             /* 记录冲击方向（死亡倒向依据）：伤害事件携带世界水平单位向量，仅在有效方向时覆盖旧值 */
@@ -262,7 +272,6 @@ export const createCharacterLifecycle = (
                 entity.state.combat.lastHitDirX = event.dirX
                 entity.state.combat.lastHitDirZ = event.dirZ
             }
-            const c = entity.state.combat
             /* 韧性结算：命中按削韧值扣除并重置回充延迟 */
             if (event.poiseDamage > 0) {
                 c.poise = Math.max(0, c.poise - event.poiseDamage)

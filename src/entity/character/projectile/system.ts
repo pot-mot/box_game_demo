@@ -340,6 +340,7 @@ export const createProjectileSystem = (
                 sourceId: p.ownerId,
                 targetId: owner.state.identity.id,
                 damageType: p.damageType,
+                blocked: true,
                 baseAmount: blockedDamage,
                 finalAmount: blockedDamage,
                 skillId: 'ranged',

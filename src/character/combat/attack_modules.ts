@@ -47,7 +47,7 @@ export const resolveAttackModules = (
             })
         }
     }
-    /* 若体形使用 holdMode 且任意武器槽装备了可视化武器，合成「收起武器」模组（双手挂背、出招回退天然空手） */
+    /* 若体形使用 holdMode 且任意武器槽装备了可视化武器，合成「收起武器」模组（双手挂背、空手回退仅用于收纳期间） */
     if (firstHoldSlot !== undefined && sheathedFallback !== undefined && !modules.has('sheathed')) {
         let hasVisibleWeapon = false
         for (const runtime of slotRuntimes.values()) {

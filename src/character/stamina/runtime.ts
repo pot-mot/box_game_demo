@@ -12,6 +12,8 @@ import type {
 } from './types.ts'
 import {STAMINA_DRAIN_STATES, STAMINA_ENTRY_ACTIONS} from './types.ts'
 import {
+    BLOCK_HIT_COST,
+    BLOCK_REGEN_MULTIPLIER,
     DEFAULT_STAMINA_DRAIN_PER_SEC,
     FAST_FLIGHT_DRAIN_MULTIPLIER,
     DEFAULT_STAMINA_ENTRY_COST,
@@ -35,14 +37,14 @@ export const resolveStaminaConfig = (config: CharacterConfig): {
         regenDelay: nonNegativeOr(stamina?.regenDelay, DEFAULT_STAMINA_REGEN_DELAY),
         regenPerSec: nonNegativeOr(stamina?.regenPerSec, DEFAULT_STAMINA_REGEN_PER_SEC),
         entryCost: {
-            attack: nonNegativeOr(stamina?.entryCost?.attack, DEFAULT_STAMINA_ENTRY_COST),
-            roll: nonNegativeOr(stamina?.entryCost?.roll, DEFAULT_STAMINA_ENTRY_COST),
-            jump: nonNegativeOr(stamina?.entryCost?.jump, DEFAULT_STAMINA_ENTRY_COST),
+            attack: nonNegativeOr(stamina?.entryCost?.attack, DEFAULT_STAMINA_ENTRY_COST.attack),
+            roll: nonNegativeOr(stamina?.entryCost?.roll, DEFAULT_STAMINA_ENTRY_COST.roll),
+            jump: nonNegativeOr(stamina?.entryCost?.jump, DEFAULT_STAMINA_ENTRY_COST.jump),
         },
         drainPerSec: {
-            sprinting: nonNegativeOr(stamina?.drainPerSec?.sprinting, DEFAULT_STAMINA_DRAIN_PER_SEC),
-            flying: nonNegativeOr(stamina?.drainPerSec?.flying, DEFAULT_STAMINA_DRAIN_PER_SEC),
-            blocking: nonNegativeOr(stamina?.drainPerSec?.blocking, DEFAULT_STAMINA_DRAIN_PER_SEC),
+            sprinting: nonNegativeOr(stamina?.drainPerSec?.sprinting, DEFAULT_STAMINA_DRAIN_PER_SEC.sprinting),
+            flying: nonNegativeOr(stamina?.drainPerSec?.flying, DEFAULT_STAMINA_DRAIN_PER_SEC.flying),
+            blocking: nonNegativeOr(stamina?.drainPerSec?.blocking, DEFAULT_STAMINA_DRAIN_PER_SEC.blocking),
         },
     }
 }
@@ -155,11 +157,17 @@ export const refreshStaminaProfile = (
 export const canEnterSustainedStamina = (stamina: CharacterStaminaState): boolean =>
     stamina.current >= Math.max(0.01, stamina.max * STAMINA_SUSTAINED_ENTRY_MIN_RATIO)
 
-/** 是否拥有足够体力进入一次性动作状态（消耗为 0 时恒可进入） */
+/** 只要还有余量就允许最后一次行动。零消耗动作不受限制。 */
 export const canAffordStaminaEntry = (
     stamina: CharacterStaminaState,
     action: StaminaEntryAction,
-): boolean => stamina.current + 1e-9 >= stamina.entryCost[action]
+): boolean => stamina.current > 0 || stamina.entryCost[action] === 0
+
+/** 盾牌拦截一次结算一次，与持续举盾可选的每秒消耗分开。 */
+export const spendBlockedHit = (stamina: CharacterStaminaState): void => {
+    stamina.current = Math.max(0, stamina.current - BLOCK_HIT_COST * stamina.modifiers.drain.blocking)
+    stamina.regenDelayTimer = stamina.regenDelay
+}
 
 /** 扣除一次性动作体力并重置恢复延迟（不足时扣到 0） */
 export const spendStaminaEntry = (
@@ -172,7 +180,7 @@ export const spendStaminaEntry = (
     stamina.regenDelayTimer = stamina.regenDelay
 }
 
-/** 持续状态体力扣除或延迟恢复（每物理步调用；返回本步是否仍有体力） */
+/** 持续状态体力扣除或延迟恢复（每物理步调用） */
 export const updateStamina = (
     stamina: CharacterStaminaState,
     state: CharacterStateName,
@@ -182,18 +190,20 @@ export const updateStamina = (
     const draining = STAMINA_DRAIN_STATES.find(candidate => candidate === rateKey)
     if (draining !== undefined) {
         const rate = stamina.drainPerSec[draining] * (state === 'fast_flying' ? FAST_FLIGHT_DRAIN_MULTIPLIER : 1)
-        if (rate > 0 && stamina.current > 0) {
+        if (rate > 0) {
             stamina.current = Math.max(0, stamina.current - rate * dt)
             stamina.regenDelayTimer = stamina.regenDelay
+            return
         }
-        return
+        if (state !== 'blocking' || stamina.current <= 0) return
     }
     if (stamina.regenDelayTimer > 0) {
         stamina.regenDelayTimer = Math.max(0, stamina.regenDelayTimer - dt)
         return
     }
     if (stamina.current < stamina.max) {
-        stamina.current = Math.min(stamina.max, stamina.current + stamina.regenPerSec * dt)
+        const regenMultiplier = state === 'blocking' ? BLOCK_REGEN_MULTIPLIER : 1
+        stamina.current = Math.min(stamina.max, stamina.current + stamina.regenPerSec * dt * regenMultiplier)
     }
 }
 

@@ -945,8 +945,32 @@ describe('体力 / 跑步 / 飞行', () => {
         expect(['walking', 'sprinting']).toContain(e.stateMachine.currentState)
     })
 
-    it('长按跑步键进入 sprinting 并按时间消耗体力', () => {
+    it('探索跑步无体力门槛，持续按住时仅战斗期间扣费', () => {
         const e = makeMock()
+        const run = () => {
+            e.stateMachine.setInput(1, 0, false, false, false, undefined, 0, false, false, false, 0, true)
+            e.stateMachine.update(DT, e)
+        }
+        const stamina = e.state.stamina
+        stamina.current = 0
+        stamina.regenDelayTimer = 1
+        run()
+        run()
+        expect(e.stateMachine.currentState).toBe('sprinting')
+        expect(stamina.current).toBe(0)
+        stamina.current = stamina.max
+        e.state.combat.engagementRemaining = 1
+        run()
+        expect(stamina.current).toBeCloseTo(stamina.max - DT * stamina.drainPerSec.sprinting)
+        const remaining = stamina.current
+        e.state.combat.engagementRemaining = 0
+        run()
+        expect(stamina.current).toBe(remaining)
+    })
+
+    it('战斗跑步按时间消耗体力', () => {
+        const e = makeMock()
+        e.state.combat.engagementRemaining = 1
         e.stateMachine.setInput(1, 0, false, false, false, undefined, 0, false, false, false, 0, true)
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('sprinting')
@@ -971,6 +995,7 @@ describe('体力 / 跑步 / 飞行', () => {
 
     it('奔跑体力耗尽后自动退回行走', () => {
         const e = makeMock()
+        e.state.combat.engagementRemaining = 1
         e.stateMachine.setInput(1, 0, false, false, false, undefined, 0, false, false, false, 0, true)
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('sprinting')
@@ -1045,9 +1070,10 @@ describe('体力 / 跑步 / 飞行', () => {
         expect(getMockBody(e).gravityScale()).toBe(1)
     })
 
-    it('体力不足时无法进入翻滚 / 跳跃 / 攻击', () => {
+    it('体力耗尽且处于恢复延迟时无法进入翻滚 / 跳跃 / 攻击', () => {
         const e = makeMock()
         e.state.stamina.current = 0
+        e.state.stamina.regenDelayTimer = DT * 4
         e.stateMachine.setInput(0, 0, true, false)
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('idle')

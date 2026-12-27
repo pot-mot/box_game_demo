@@ -15,7 +15,7 @@ export const createFraming = () => {
     let from = ratio
     let to = ratio
     let elapsed = 0
-    let remaining = 0
+    let combatFraming = false
     let manualAt = -Infinity
     let previousInput = 0
     let heading: number | undefined
@@ -25,14 +25,13 @@ export const createFraming = () => {
     const zoom = (factor: number): void => {
         ratio = to = MathUtils.clamp(ratio / factor, F.min, F.max)
         from = ratio
-        if (remaining === 0) exploration = ratio
+        if (!combatFraming) exploration = ratio
     }
     const advance = (dt: number, engaged: boolean): number => {
-        const wasEngaged = remaining > 0
-        remaining = engaged ? F.disengage : Math.max(0, remaining - dt)
-        if (wasEngaged !== (remaining > 0)) {
+        if (combatFraming !== engaged) {
+            combatFraming = engaged
             from = ratio
-            to = remaining > 0 ? F.combat : exploration
+            to = engaged ? F.combat : exploration
             elapsed = 0
         }
         elapsed = Math.min(F.transition, elapsed + dt)

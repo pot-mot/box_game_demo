@@ -5,6 +5,8 @@ import {reduceByDefense} from './defense.ts'
 
 /** 伤害来源描述 — 经过 modifier 管线与目标防御结算后的最终数据 */
 export interface DamageEvent {
+    /** 盾牌实际拦截，供受击方按命中次数结算体力。 */
+    readonly blocked?: boolean
     readonly sourceId: number
     readonly targetId: number
     /** 攻击类别（武器固有；决定按哪一类防御结算固定减伤） */

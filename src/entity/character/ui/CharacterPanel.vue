@@ -637,14 +637,14 @@ const handleApply = (): void => {
         regenDelay: parseOpt(staminaRegenDelay.value) ?? DEFAULT_STAMINA_REGEN_DELAY,
         regenPerSec: parseOpt(staminaRegenRate.value) ?? DEFAULT_STAMINA_REGEN_PER_SEC,
         entryCost: {
-            attack: parseOpt(staminaEntry.value.attack) ?? DEFAULT_STAMINA_ENTRY_COST,
-            roll: parseOpt(staminaEntry.value.roll) ?? DEFAULT_STAMINA_ENTRY_COST,
-            jump: parseOpt(staminaEntry.value.jump) ?? DEFAULT_STAMINA_ENTRY_COST,
+            attack: parseOpt(staminaEntry.value.attack) ?? DEFAULT_STAMINA_ENTRY_COST.attack,
+            roll: parseOpt(staminaEntry.value.roll) ?? DEFAULT_STAMINA_ENTRY_COST.roll,
+            jump: parseOpt(staminaEntry.value.jump) ?? DEFAULT_STAMINA_ENTRY_COST.jump,
         },
         drainPerSec: {
-            sprinting: parseOpt(staminaDrain.value.sprinting) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
-            flying: parseOpt(staminaDrain.value.flying) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
-            blocking: parseOpt(staminaDrain.value.blocking) ?? DEFAULT_STAMINA_DRAIN_PER_SEC,
+            sprinting: parseOpt(staminaDrain.value.sprinting) ?? DEFAULT_STAMINA_DRAIN_PER_SEC.sprinting,
+            flying: parseOpt(staminaDrain.value.flying) ?? DEFAULT_STAMINA_DRAIN_PER_SEC.flying,
+            blocking: parseOpt(staminaDrain.value.blocking) ?? DEFAULT_STAMINA_DRAIN_PER_SEC.blocking,
         },
     }
 

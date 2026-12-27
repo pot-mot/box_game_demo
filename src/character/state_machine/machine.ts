@@ -123,7 +123,10 @@ export const createCharacterStateMachine = (
         entity.state.combat.blockHeld = input.block
         /* 游泳在确认本步仍有游动输入后结算，避免漂浮、出水或转入攻击时多扣体力。 */
         const flight = isFlight(data.currentState) ? flightStateOf(input) : undefined
-        if (!isWaterMovement(data.currentState)) updateStamina(entity.state.stamina, flight ?? data.currentState, dt)
+        if (!isWaterMovement(data.currentState)) {
+            const freeSprint = data.currentState === 'sprinting' && entity.state.combat.engagementRemaining === 0
+            updateStamina(entity.state.stamina, freeSprint ? 'walking' : flight ?? data.currentState, dt)
+        }
 
         /* 全局倒地：任意非死亡 / 非倒地状态在韧性归零或受 knockdown 冲击时强制进入 knockdown（dying 优先级最高） */
         if (

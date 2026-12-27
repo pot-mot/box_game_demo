@@ -253,8 +253,12 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             ground.checkGround(entity, dt)
 
             const aiCtx = aiMap.get(entity.state.identity.id)
-            if (entity.state.identity.isPlayer) player.applyInput(entity, dt)
-            else if (aiCtx !== undefined) ai.applyInput(entity, dt, aiCtx)
+            if (entity.state.identity.isPlayer) player.applyInput(entity, dt, config.drawWeapon)
+            else if (aiCtx !== undefined) {
+                ai.applyInput(entity, dt, aiCtx)
+                const {combat} = entity.state
+                if (combat.engagementPending && combat.engagementRemaining === 0) config.drawWeapon(entity, true)
+            }
 
             entity.stateMachine.update(dt, entity)
             /* 梯子状态直接改写刚体坐标：同步回 mesh 避免 captureRenderState 滞后一拍 */
@@ -288,6 +292,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         ground.separateCharacters()
         player.finishStep()
         attacks.updateBullets(dt)
+        for (const entity of simulated) config.syncEngagement(entity, rawDt)
         registry.processing.finish(simulated, player.getPlayerCharacter())
         simulated.length = 0
 

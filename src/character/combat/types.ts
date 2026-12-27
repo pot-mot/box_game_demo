@@ -75,6 +75,11 @@ export interface CombatComponent {
     equipment: EquipmentState
     /** 槽位 bodyPart → 武器运行时（全部武器槽；天然武器也在装备槽中） */
     readonly weapons: Map<string, WeaponRuntime>
+    /** 剩余战斗时间与本步攻击、受击或索敌信号。仅运行期。 */
+    engagementRemaining: number
+    engagementPending: boolean
+    /** 收起后再次拔出优先恢复上次有效持握。 */
+    drawnModule: AttackModuleId | undefined
     /** 当前攻击模组 id */
     attackModule: AttackModuleId
     /** 当前全部可用攻击模组（由全部武器槽解析） */
@@ -313,6 +318,7 @@ export const setCombatBreath = (c: CombatComponent, breath: BreathRuntime | unde
 export const setCombatAttackModule = (c: CombatComponent, moduleId: AttackModuleId): boolean => {
     const module = c.attackModules.get(moduleId)
     if (module === undefined) return false
+    if (module.def.holdMode !== undefined && module.def.holdMode !== 'sheathed') c.drawnModule = moduleId
     c.attackModule = moduleId
     c.weapon = module.primaryWeapon
     c.baseAttacks = module.attacks
@@ -323,6 +329,17 @@ export const setCombatAttackModule = (c: CombatComponent, moduleId: AttackModule
         : module.primaryWeapon
     updateShieldBlock(c, module.def.holdMode)
     return true
+}
+
+/** 收纳时按当前装备重新验证之前的持握，已失效则选第一个可持握模组。 */
+export const moduleToDraw = (c: CombatComponent): AttackModuleRuntime | undefined => {
+    if (holdModeOfCombat(c) !== 'sheathed') return undefined
+    const previous = c.drawnModule === undefined ? undefined : c.attackModules.get(c.drawnModule)
+    if (previous?.def.holdMode !== undefined && previous.def.holdMode !== 'sheathed') return previous
+    for (const module of c.attackModules.values()) {
+        if (module.def.holdMode !== undefined && module.def.holdMode !== 'sheathed') return module
+    }
+    return undefined
 }
 
 /** 兼容旧调用的攻击链写入（吐息组合已由模组解析器负责） */
@@ -403,6 +420,9 @@ export const createCombatComponent = (
     const combat: CombatComponent = {
         equipment: EMPTY_EQUIPMENT_STATE,
         weapons: new Map(),
+        engagementRemaining: 0,
+        engagementPending: false,
+        drawnModule: undefined,
         attackModule: runtime.attackModule,
         attackModules: new Map(),
         sheathedFallback: undefined,
