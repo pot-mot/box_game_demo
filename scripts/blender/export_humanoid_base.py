@@ -111,4 +111,3 @@ for obj in bpy.context.scene.objects:
     if obj.type == 'MESH' and obj.name != '无缝背景':
         export_mesh(obj)
 OUTPUT.write_text(json.dumps(parts, separators=(',', ':')), encoding='utf-8')
-
