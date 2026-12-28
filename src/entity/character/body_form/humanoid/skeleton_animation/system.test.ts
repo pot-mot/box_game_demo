@@ -1,7 +1,6 @@
 import {BASE_POSE_SAMPLERS, BASE_CLIP_META} from './pose_fns.ts'
 import {describe, it, expect} from 'vitest'
 import type {AnimationContext} from '../../../appearance/types.ts'
-import {BASE_CLIP_META} from './pose_fns.ts'
 import {resolveHumanoidFrame} from './progress_graph.ts'
 import {HUMANOID_ANIMATION} from './system.ts'
 import {createHumanoidModel} from '../body_form.ts'

@@ -10,7 +10,7 @@ import {createCombatComponent} from '../combat/types.ts'
 import {ROLL_COOLDOWN} from '../combat/roll_skill.ts'
 import {createTestWeaponRuntime, TEST_WEAPON_CHARGE_HOLD} from '../../test_fixtures/test_weapon.ts'
 import {MELEE_HEAVY_WINDUP} from '../weapon/melee_attacks.ts'
-import {FLINCH_IMMUNITY_DURATION} from '../combat/attack_phases.ts'
+import {FLINCH_IMMUNITY_DURATION, phaseDurationOf, resolvePhases} from '../combat/attack_phases.ts'
 import {INTERACTION_DURATION} from '../interaction/types.ts'
 import type {CharacterEntity} from '../types.ts'
 
@@ -662,15 +662,33 @@ describe('受击硬直与保护窗口', () => {
     })
 
     it('单手剑后退挥砍，只有前摇及后摇末段能翻滚取消', () => {
-        for (const steps of [5, 30, 40, 58]) {
+        const windows = [
+            ['windup', 0.5, true],
+            ['strike', 0.5, false],
+            ['recovery', 0.2, false],
+            ['recovery', 0.8, true],
+        ] as const
+        for (const [name, fraction, allowed] of windows) {
             const e = makeMock()
             enterAttacking(e)
             e.stateMachine.setInput(0, -1, false, false)
-            for (let i = 0; i < steps; i++) e.stateMachine.update(DT, e)
+            const combat = e.state.combat
+            const segment = combat.activeSegment!
+            const phases = resolvePhases(segment.phases)
+            const inWindow = () => {
+                const phase = phases[combat.phaseIndex]
+                return phase?.name === name &&
+                    combat.phaseTimer >= fraction * phaseDurationOf(phase, segment.duration, segment.recovery)
+            }
+            for (let i = 0; i < 180; i++) {
+                e.stateMachine.update(DT, e)
+                if (inWindow()) break
+            }
+            expect(inWindow()).toBe(true)
             expect(getMockBody(e).linvel().z).toBeLessThan(-1)
             e.stateMachine.setInput(0, -1, false, false, true)
             e.stateMachine.update(DT, e)
-            expect(e.stateMachine.currentState).toBe(steps === 5 || steps === 58 ? 'rolling' : 'attacking')
+            expect(e.stateMachine.currentState).toBe(allowed ? 'rolling' : 'attacking')
         }
     })
 
