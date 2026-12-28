@@ -15,6 +15,8 @@
 - **体力与飞行**：体力基础配置在 `CharacterConfig.stamina`（可选，回退 `stamina/constants.ts`），运行时值在 `state.stamina`。`CharacterConfig.flightEnabled`（默认 `false`）控制双击跳跃键能否飞行，任意体形均可开启，存档持久化。
 - **行为原点策略 / 追击半径**：定义见 `ai_strategy/types.ts`（`ORIGIN_SUB_STRATEGIES`）与 `ai_strategy/origin.ts`（`DEFAULT_ORIGIN_CONFIGS`）。运行时字段在 `state.ai`（`originStrategy`、`originInterval`、`chaseLeashRadius`、`aiBlockDuration`、`aiBlockCooldown`、`aiMeleePause`、`aiResumeRatio`）。
 
+- 受击块世界化可传入已有输出对象。局部旋转轴按欧拉角对象及三个角度缓存，世界矩阵和形状尺寸每次重新计算。
+
 ## 陷阱
 
 - **索敌距离与视线**：AI 发现目标与玩家索敌均以观察者身体中心算三维距离（AI 取目标身体中心，玩家逐个检查锁定点；体形眼高用于遮挡查询）。远程 AI 开火另用 `inTargetVolume` 校验射程与上下各 60° 限制（含边界）。

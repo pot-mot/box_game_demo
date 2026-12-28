@@ -44,13 +44,18 @@ export const createRuntimeLimbChain = (
     const solve = (worldTarget: Vector3, worldNormal: Vector3, weight: number, alignDistal = false): void => {
         if (!(weight > 0) || !Number.isFinite(worldTarget.lengthSq() + worldNormal.lengthSq())) return
         const amount = Math.min(1, weight)
+        // 连续父子链从末端刷新一次即可读取所有关节矩阵。
+        end.updateWorldMatrix(true, false)
         for (let i = 0; i <= last; i++) {
-            joints[i].getWorldPosition(points[i])
-            initial[i].copy(joints[i].quaternion)
+            points[i].setFromMatrixPosition(joints[i].matrixWorld)
+            if (amount < 1) initial[i].copy(joints[i].quaternion)
         }
+        const rootParent = joints[0].parent
+        if (rootParent) rootParent.matrixWorld.decompose(from, parent, to)
+        else parent.identity()
         base.copy(points[0])
         // 将末端前向投影到水平面，保留偏航，再叠加坡度。
-        end.getWorldQuaternion(foot)
+        end.matrixWorld.decompose(from, foot, to)
         from.set(0, 1, 0).applyQuaternion(foot)
         foot.premultiply(local.setFromUnitVectors(from, up))
         to.copy(worldNormal).normalize()
@@ -67,7 +72,7 @@ export const createRuntimeLimbChain = (
             const along = (a * a - b * b + d * d) / (2 * d)
             // 用父节点的前向固定弯曲半平面，直腿过渡时不会翻膝。
             pole.set(0, 0, bendSign)
-            if (joints[0].parent) pole.applyQuaternion(joints[0].parent.getWorldQuaternion(parent))
+            pole.applyQuaternion(parent)
             pole.addScaledVector(axis, -pole.dot(axis))
             if (pole.lengthSq() < IK_EPSILON) pole.crossVectors(axis, up)
             if (pole.lengthSq() < IK_EPSILON) pole.set(1, 0, 0)
@@ -114,9 +119,6 @@ export const createRuntimeLimbChain = (
                 }
             }
         }
-        const rootParent = joints[0].parent
-        if (rootParent) rootParent.getWorldQuaternion(parent)
-        else parent.identity()
         for (let i = 0; i < last; i++) {
             const joint = joints[i]
             from.copy(joints[i + 1].position).normalize().applyQuaternion(joint.quaternion)

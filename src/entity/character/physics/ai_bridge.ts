@@ -251,8 +251,7 @@ export const createAIBridge = (
             let finalDZ = dz
             if (dx !== 0 || dz !== 0) {
                 const myHandle = entity.mainCollider.handle
-                for (const pair of contactTracker.pairs.values()) {
-                    if (pair.colliderAHandle !== myHandle && pair.colliderBHandle !== myHandle) continue
+                for (const pair of contactTracker.pairsInvolving(myHandle)) {
                     const otherHandle = pair.colliderAHandle === myHandle ? pair.colliderBHandle : pair.colliderAHandle
                     const otherCollider = world.getCollider(otherHandle)
                     if (!otherCollider) continue

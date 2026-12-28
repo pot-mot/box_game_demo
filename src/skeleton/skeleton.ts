@@ -133,14 +133,20 @@ export const createSkeleton = (options?: SkeletonOptions): Skeleton => {
         bones.delete(id)
     }
 
+    // roll 可由编辑器直接修改，每次 FK 仅扫描一次骨骼表。保留同末端多段的声明顺序。
+    const rolled: SkeletonBone[] = []
+    const rollAxis = new Vector3()
+    const rollRotation = new Quaternion()
+    const identity = new Quaternion()
+    const origin = new Vector3()
     /** 收集骨骼 roll 旋转：joint 是某骨骼 tail 时返回绕段轴的四元数（roll ≠ 0）。
  *  tailWorldPos 为 joint 本次 FK 计算出的世界位置（尚未入缓存） */
     const rollQuatFor = (joint: SkeletonJoint, tailWorldPos: Vector3, out: Quaternion): Quaternion | undefined => {
-        for (const bone of bones.values()) {
-            if (bone.tail !== joint || bone.roll === 0) continue
+        for (const bone of rolled) {
+            if (bone.tail !== joint) continue
             const headPos = world.get(bone.head.id)?.position
             if (headPos === undefined) continue
-            const axis = tailWorldPos.clone().sub(headPos)
+            const axis = rollAxis.subVectors(tailWorldPos, headPos)
             if (axis.lengthSq() < 1e-12) continue
             return out.setFromAxisAngle(axis.normalize(), bone.roll)
         }
@@ -149,10 +155,10 @@ export const createSkeleton = (options?: SkeletonOptions): Skeleton => {
 
     const dfs = (joint: SkeletonJoint, parentPos: Vector3, parentRot: Quaternion): void => {
         const worldPos = joint.position.clone().applyQuaternion(parentRot).add(parentPos)
-        let worldRot = parentRot.clone().multiply(joint.rotation)
-        const rollQuat = rollQuatFor(joint, worldPos, new Quaternion())
+        const worldRot = parentRot.clone().multiply(joint.rotation)
+        const rollQuat = rolled.length ? rollQuatFor(joint, worldPos, rollRotation) : undefined
         if (rollQuat !== undefined) {
-            worldRot = rollQuat.multiply(worldRot)
+            worldRot.premultiply(rollQuat)
         }
         world.set(joint.id, {position: worldPos, rotation: worldRot})
         for (const child of joint.children) {
@@ -162,8 +168,8 @@ export const createSkeleton = (options?: SkeletonOptions): Skeleton => {
 
     const updateWorldTransforms = (): void => {
         world.clear()
-        const identity = new Quaternion()
-        const origin = new Vector3()
+        rolled.length = 0
+        for (const bone of bones.values()) if (bone.roll !== 0) rolled.push(bone)
         for (const joint of joints.values()) {
             if (joint.parent === undefined) {
                 dfs(joint, origin, identity)

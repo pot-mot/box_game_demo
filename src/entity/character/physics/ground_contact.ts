@@ -24,6 +24,7 @@ export const createGroundContact = (
     const _supportVec = new Vector3()
     /* 地面检测排除角色接触：否则对方竖直胶囊的近水平侧面法线会成为 groundNormal，
      * 瞬态坡面投影把水平速度转成垂直速度（翻滚撞人时表现为「跳到对方头顶」），也会误判为着地而站在对方身上 */
+    const canSupport = (groups: number) => collisionCategoryOf(groups) !== 'character'
     const buildGroundContacts = (entity: CharacterEntity): GroundContactLike[] => {
         const layout = bodyFormOf(entity.state.config.bodyFormId).skeleton.colliderLayout
         const contacts: GroundContactLike[] = []
@@ -31,9 +32,8 @@ export const createGroundContact = (
             const spec = layout[i]
             if (i !== 0 && !(spec?.kind === 'capsule' && spec.groundSupport)) continue
             const collider = entity.colliders[i]
-            for (const c of queryColliderContacts(world, collider, contactTracker.pairsInvolving(collider.handle))) {
-                if (collisionCategoryOf(c.otherCollisionGroups) !== 'character') contacts.push(c)
-            }
+            const pairs = contactTracker.pairsInvolving(collider.handle)
+            if (pairs.length) contacts.push(...queryColliderContacts(world, collider, pairs, canSupport))
         }
         return contacts
     }

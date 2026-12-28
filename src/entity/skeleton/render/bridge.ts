@@ -49,6 +49,7 @@ export const createSkeletonFromGroups = (
     }
 
     /** 把局部 pose 写回 Group：局部旋转由世界缓存折算（含 roll 的 tail 关节），保证渲染与查询一致 */
+    const localRotation = new Quaternion()
     const writeBackToGroups = (): void => {
         for (const [jointId, group] of groupByJointId) {
             const joint = skeleton.findJoint(jointId)
@@ -67,7 +68,7 @@ export const createSkeletonFromGroups = (
             const parentWorld = skeleton.getWorldRotation(joint.parent.id)
             const world = skeleton.getWorldRotation(jointId)
             if (parentWorld !== undefined && world !== undefined) {
-                group.quaternion.copy(parentWorld.clone().invert().multiply(world))
+                group.quaternion.copy(localRotation.copy(parentWorld).invert().multiply(world))
             } else {
                 group.quaternion.copy(joint.rotation)
             }

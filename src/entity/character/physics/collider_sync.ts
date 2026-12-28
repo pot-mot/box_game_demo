@@ -1,7 +1,7 @@
 import {Euler, Matrix4, type Object3D, Quaternion, Vector3} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import {createColliderForBody, setBodyMass} from '../../../physics/rapier_utils.ts'
-import {worldizeHurtBlock, zeroWorldHurtBlock, type WorldHurtBlock} from '../../../character/hurt_blocks.ts'
+import {worldizeHurtBlock, zeroWorldHurtBlock} from '../../../character/hurt_blocks.ts'
 import {bodyFormOf} from '../body_form/index.ts'
 import type {CharacterEntity} from '../../../character/types.ts'
 import type {EquipmentState} from '../../../character/equipment/types.ts'
@@ -17,34 +17,32 @@ export const createColliderSync = (
 ) => {
     const {world, appearanceModels, equipmentColliderSpecs} = registry
 
-    const copyWorldInto = (out: WorldHurtBlock, src: WorldHurtBlock): void => {
-        out.kind = src.kind
-        out.center.x = src.center.x; out.center.y = src.center.y; out.center.z = src.center.z
-        for (let a = 0; a < 3; a++) {
-            out.axes[a].x = src.axes[a].x
-            out.axes[a].y = src.axes[a].y
-            out.axes[a].z = src.axes[a].z
-        }
-        out.half.x = src.half.x; out.half.y = src.half.y; out.half.z = src.half.z
-        out.radius = src.radius; out.halfHeight = src.halfHeight
-    }
-
-    /**
-     * 逐帧世界化受击子块（动画 + 根姿态之后调用）：
-     * 优先按关节上的视觉部件矩阵 + 几何尺寸（自动含骨骼段长度与粗细）；
-     * 无部件时退回关节矩阵 + 预设形状常量。
-     */
+    const paths = new WeakMap<CreatureModel, {profile: CharacterEntity['state']['hurtProfile'], nodes: Object3D[]}>()
     const refreshHurtBlocks = (entity: CharacterEntity, model: CreatureModel): void => {
         const profile = entity.state.hurtProfile
         const out = entity.state.hurtBlocks
         if (profile === undefined || out === undefined) return
-        model.group.updateWorldMatrix(true, true)
+        // 物理步只刷新受击关节路径，不递归遍历护甲和调试网格。
+        let path = paths.get(model)
+        if (!path || path.profile !== profile) {
+            const seen = new Set<Object3D>()
+            const visit = (node: Object3D | null | undefined): void => {
+                if (!node || node === model.group || seen.has(node)) return
+                visit(node.parent)
+                seen.add(node)
+            }
+            for (const def of profile) visit(model.jointGroups.get(def.jointId))
+            path = {profile, nodes: [...seen]}
+            paths.set(model, path)
+        }
+        model.group.updateWorldMatrix(true, false)
+        for (const node of path.nodes) node.updateWorldMatrix(false, false)
         for (let i = 0; i < profile.length && i < out.length; i++) {
             const def = profile[i]
             /* 受击块只由骨架数据声明；外形部件不参与尺寸计算 */
             const group = model.jointGroups.get(def.jointId)
             if (group === undefined) continue
-            copyWorldInto(out[i], worldizeHurtBlock(def, group.matrixWorld.elements))
+            worldizeHurtBlock(def, group.matrixWorld.elements, out[i])
         }
     }
 
@@ -69,7 +67,6 @@ export const createColliderSync = (
     const syncColliderFromNode = (
         collider: RAPIER.Collider | undefined,
         group: Object3D | undefined,
-        rootGroup: Object3D,
         scale: number,
         centerY: number,
         localOffset?: {readonly x: number; readonly y: number; readonly z: number},
@@ -77,9 +74,6 @@ export const createColliderSync = (
     ): void => {
         if (collider === undefined || group === undefined) return
         group.updateWorldMatrix(true, false)
-        rootGroup.updateWorldMatrix(true, false)
-        /* 刚体锁定旋转；模型根的真实世界朝向必须烘入碰撞体相对变换。 */
-        _rootInv.copy(rootGroup.matrixWorld).invert()
         _relMatrix.multiplyMatrices(_rootInv, group.matrixWorld)
         _relMatrix.premultiply(bodyToFacing)
         if (localOffset !== undefined || localRotation !== undefined) {
@@ -113,13 +107,15 @@ export const createColliderSync = (
         inverseBody.copy(bodyRotation).invert()
         centerOffset.set(0, -1, 0).applyQuaternion(inverseBody)
         bodyToFacing.makeRotationFromQuaternion(inverseBody.multiply(entity.mesh.quaternion))
+        model.group.updateWorldMatrix(true, false)
+        _rootInv.copy(model.group.matrixWorld).invert()
         const layout = bodyFormOf(entity.state.config.bodyFormId).skeleton.colliderLayout
         const scale = entity.state.config.scale
         const centerY = originToCenterY(entity.state.config)
         for (let i = 0; i < layout.length && i < entity.colliders.length; i++) {
             const node = model.jointGroups.get(layout[i].nodeId)
             if (node === undefined) continue
-            syncColliderFromNode(entity.colliders[i], node, model.group, scale, centerY)
+            syncColliderFromNode(entity.colliders[i], node, scale, centerY)
         }
         const equipment = equipmentColliderSpecs.get(entity.state.identity.id) ?? []
         const colliders = entity.equipmentColliders ?? []
@@ -127,7 +123,7 @@ export const createColliderSync = (
             const spec = equipment[i]
             const node = model.jointGroups.get(spec.nodeId)
             if (node === undefined) continue
-            syncColliderFromNode(colliders[i], node, model.group, scale, centerY, spec.offset, spec.rotation)
+            syncColliderFromNode(colliders[i], node, scale, centerY, spec.offset, spec.rotation)
         }
     }
 

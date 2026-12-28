@@ -1,4 +1,5 @@
 import type {Group, Object3D} from 'three'
+import {batchArmor} from '../armor_batch.ts'
 import type {CharacterMaterialId} from '../../../../../render/character_materials.ts'
 import type {EquipmentState} from '../../../../../character/equipment/types.ts'
 import type {EquipmentAppearanceBuilder, EquipmentAppearanceHandle} from '../types.ts'
@@ -60,9 +61,7 @@ export const createCreatureEquipmentAppearance = (
                 accentColor: meshInfo.accentColor ?? darkenColor(meshInfo.color, 0.65),
                 pieceId: piece.id,
             })
-            for (const child of joint.children) {
-                if (!before.has(child)) created.push(child)
-            }
+            created.push(...batchArmor(ctx.builder, joint.children.filter(child => !before.has(child))))
         }
     }
     return {

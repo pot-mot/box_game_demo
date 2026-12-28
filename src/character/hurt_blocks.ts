@@ -54,67 +54,52 @@ export interface WorldHurtBlock {
     halfHeight: number
 }
 
-const boxHalfOf = (block: HurtBlock): HurtVec3 =>
-    block.shape.kind === 'box' ? block.shape.half : {x: 0, y: 0, z: 0}
-
-/**
- * 把受击块经关节世界变换矩阵（列主序 elements）世界化（无视觉部件时的兜底路径）：
- * 盒半长按各列缩放；球半径取三列长度均值；柱半径取水平列均值、半高按 Y 列缩放。
- */
-export const worldizeHurtBlock = (block: HurtBlock, elements: readonly number[]): WorldHurtBlock => {
-    const c0 = {x: elements[0], y: elements[1], z: elements[2]}
-    const c1 = {x: elements[4], y: elements[5], z: elements[6]}
-    const c2 = {x: elements[8], y: elements[9], z: elements[10]}
-    const len0 = Math.hypot(c0.x, c0.y, c0.z) || 1
-    const len1 = Math.hypot(c1.x, c1.y, c1.z) || 1
-    const len2 = Math.hypot(c2.x, c2.y, c2.z) || 1
-    const off = block.offsetLocal ?? {x: 0, y: 0, z: 0}
-    const center = {
-        x: elements[12] + c0.x * off.x + c1.x * off.y + c2.x * off.z,
-        y: elements[13] + c0.y * off.x + c1.y * off.y + c2.y * off.z,
-        z: elements[14] + c0.z * off.x + c1.z * off.y + c2.z * off.z,
-    }
-    const rx = block.rotationLocal?.x ?? 0
-    const ry = block.rotationLocal?.y ?? 0
-    const rz = block.rotationLocal?.z ?? 0
-    const localAxes: [HurtVec3, HurtVec3, HurtVec3] = [
-        rotateEuler({x: 1, y: 0, z: 0}, rx, ry, rz),
-        rotateEuler({x: 0, y: 1, z: 0}, rx, ry, rz),
-        rotateEuler({x: 0, y: 0, z: 1}, rx, ry, rz),
-    ]
-    const axes: [HurtVec3, HurtVec3, HurtVec3] = [
-        normalize({
-            x: c0.x * localAxes[0].x + c1.x * localAxes[0].y + c2.x * localAxes[0].z,
-            y: c0.y * localAxes[0].x + c1.y * localAxes[0].y + c2.y * localAxes[0].z,
-            z: c0.z * localAxes[0].x + c1.z * localAxes[0].y + c2.z * localAxes[0].z,
-        }),
-        normalize({
-            x: c0.x * localAxes[1].x + c1.x * localAxes[1].y + c2.x * localAxes[1].z,
-            y: c0.y * localAxes[1].x + c1.y * localAxes[1].y + c2.y * localAxes[1].z,
-            z: c0.z * localAxes[1].x + c1.z * localAxes[1].y + c2.z * localAxes[1].z,
-        }),
-        normalize({
-            x: c0.x * localAxes[2].x + c1.x * localAxes[2].y + c2.x * localAxes[2].z,
-            y: c0.y * localAxes[2].x + c1.y * localAxes[2].y + c2.y * localAxes[2].z,
-            z: c0.z * localAxes[2].x + c1.z * localAxes[2].y + c2.z * localAxes[2].z,
-        }),
-    ]
-    const hb = boxHalfOf(block)
-    const half = {x: hb.x * len0, y: hb.y * len1, z: hb.z * len2}
-    let radius = 0
-    let halfHeight = 0
-    if (block.shape.kind === 'sphere') {
-        radius = block.shape.radius * ((len0 + len1 + len2) / 3)
-    } else if (block.shape.kind === 'cylinder') {
-        radius = block.shape.radius * ((len0 + len2) / 2)
-        halfHeight = (block.shape.height / 2) * len1
-    }
-    return {id: block.id, kind: block.shape.kind, center, axes, half, radius, halfHeight}
+const zero = {x: 0, y: 0, z: 0}
+const rotations = new WeakMap<HurtVec3, {x: number, y: number, z: number, axes: HurtVec3[]}>()
+const writeAxis = (v: HurtVec3, x: number, y: number, z: number): number => {
+    const length = Math.sqrt(x * x + y * y + z * z) || 1
+    v.x = x / length
+    v.y = y / length
+    v.z = z / length
+    return length
 }
 
-const normalize = (v: HurtVec3): HurtVec3 => {
-    const len = Math.hypot(v.x, v.y, v.z) || 1
-    return {x: v.x / len, y: v.y / len, z: v.z / len}
+/** 运行时复用世界块。局部轴只依赖受击定义中的欧拉角。 */
+export const worldizeHurtBlock = (
+    block: HurtBlock, m: readonly number[], out: WorldHurtBlock = zeroWorldHurtBlock(block.id),
+): WorldHurtBlock => {
+    const {x, y, z} = block.offsetLocal ?? zero
+    out.id = block.id
+    out.kind = block.shape.kind
+    out.center.x = m[12] + m[0] * x + m[4] * y + m[8] * z
+    out.center.y = m[13] + m[1] * x + m[5] * y + m[9] * z
+    out.center.z = m[14] + m[2] * x + m[6] * y + m[10] * z
+    const a = writeAxis(out.axes[0], m[0], m[1], m[2])
+    const b = writeAxis(out.axes[1], m[4], m[5], m[6])
+    const c = writeAxis(out.axes[2], m[8], m[9], m[10])
+    const r = block.rotationLocal
+    if (r) {
+        let rotation = rotations.get(r)
+        if (!rotation || rotation.x !== r.x || rotation.y !== r.y || rotation.z !== r.z) {
+            const axes = [{x: 1, y: 0, z: 0}, {x: 0, y: 1, z: 0}, {x: 0, y: 0, z: 1}]
+                .map(v => rotateEuler(v, r.x, r.y, r.z))
+            rotation = {x: r.x, y: r.y, z: r.z, axes}
+            rotations.set(r, rotation)
+        }
+        for (let i = 0; i < 3; i++) {
+            const v = rotation.axes[i]
+            writeAxis(out.axes[i], m[0] * v.x + m[4] * v.y + m[8] * v.z,
+                m[1] * v.x + m[5] * v.y + m[9] * v.z, m[2] * v.x + m[6] * v.y + m[10] * v.z)
+        }
+    }
+    const shape = block.shape
+    const half = shape.kind === 'box' ? shape.half : zero
+    out.half.x = half.x * a
+    out.half.y = half.y * b
+    out.half.z = half.z * c
+    out.radius = shape.kind === 'box' ? 0 : shape.radius * (shape.kind === 'sphere' ? (a + b + c) / 3 : (a + c) / 2)
+    out.halfHeight = shape.kind === 'cylinder' ? shape.height * b / 2 : 0
+    return out
 }
 
 /** 绕 XYZ 欧拉角旋转向量（与 three Euler 'XYZ' 一致的最小实现，领域层不依赖 three） */

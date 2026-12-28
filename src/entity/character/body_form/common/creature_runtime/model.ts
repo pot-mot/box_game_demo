@@ -1,3 +1,4 @@
+import {createSurfaceUpdate} from './dynamic_surface.ts'
 import {trimInterior} from './interior.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createSweeps, type SweepPath} from './sweep.ts'
@@ -247,6 +248,7 @@ const createWingMembrane = (
     mesh.userData.deform = 'wing_membrane'
     wrist.add(mesh)
 
+    const refreshSurface = createSurfaceUpdate(geometry, positionAttribute)
     const wristInverse = new Matrix4()
     const worldPos = new Vector3()
     const writeVertex = (index: number, value: Vector3): void => {
@@ -277,9 +279,7 @@ const createWingMembrane = (
                 }
             }
         }
-        positionAttribute.needsUpdate = true
-        geometry.computeBoundingSphere()
-        geometry.computeVertexNormals()
+        refreshSurface()
     }
     update()
     return {mesh, update}

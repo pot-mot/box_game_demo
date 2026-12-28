@@ -28,7 +28,7 @@ const bundle = await build({
     build: {write: false, rolldownOptions: {input: 'scripts/gameplay_fixture.mjs', output: {codeSplitting: false}}},
 })
 const script = bundle.output.find(item => item.isEntry).code
-const cases = ['solo', 'duel', 'crowd', 'mixed']
+const cases = ['solo', 'duel', 'crowd', 'mixed', 'armored']
 const executable = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const profile = await mkdtemp(join(tmpdir(), 'box-gameplay-'))
 const server = createServer()

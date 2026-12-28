@@ -9,7 +9,11 @@ import {BODY_FORMS} from '../src/entity/character/body_form/index.ts'
 import {setupBuildingGenerator} from '../src/entity/building_generator/world.ts'
 
 const name = location.search.slice(1)
-const count = {solo: 1, duel: 2, crowd: 20, mixed: 20}[name]
+const count = {solo: 1, duel: 2, crowd: 20, mixed: 20, armored: 20}[name]
+const armorSets = {wolf: 'armor_set.wolf_bone', horse: 'armor_set.horse_leather', wyvern: 'armor_set.wyvern_bone'}
+const armorFor = id => id === 'humanoid'
+    ? {head: 'iron_helmet', chest: 'iron_plate', arms: 'iron_bracers', legs: 'iron_greaves'}
+    : BODY_FORMS[id].armorSets.find(set => set.nameKey === armorSets[id]).armor
 const warmup = 30
 const frames = 120
 const seed = 20260501
@@ -40,7 +44,7 @@ const run = async () => {
     building.fillRegion(castle.id, 30, 29, 30, 70, 29, 70, 'brick')
     for (let i = 0; i < 60; i++) building.updateView(camera, 0)
     const actors = setupCharacterEntities(scene, shared)
-    const forms = name === 'mixed' ? ['humanoid', 'wolf', 'horse', 'wyvern'] : ['humanoid']
+    const forms = name === 'mixed' || name === 'armored' ? ['humanoid', 'wolf', 'horse', 'wyvern'] : ['humanoid']
     for (let i = 0; i < count; i++) {
         const bodyFormId = forms[i % forms.length]
         const weapon = {...BODY_FORMS[bodyFormId].defaultWeaponLoadout}
@@ -48,7 +52,7 @@ const run = async () => {
         const angle = i * 2 * Math.PI / count
         const radius = count === 1 ? 0 : count === 2 ? 1.5 : 6
         actors.add({bodyFormId, aiEnabled: true, speed: 6, jumpHeight: 2, scale: 1,
-            equipment: {limb: {}, armor: {}, weapon}, maxHealth: 10000, isPlayer: false,
+            equipment: {limb: {}, armor: name === 'armored' ? {...armorFor(bodyFormId)} : {}, weapon}, maxHealth: 10000, isPlayer: false,
             tendency: {tendencyId: 'hostileExceptSelf'}, faction: i % 2 + 1},
         radius * Math.cos(angle), 31, radius * Math.sin(angle))
     }
@@ -88,7 +92,7 @@ const run = async () => {
         if (i >= 0) {
             peakHeap = Math.max(peakHeap, performance.memory.usedJSHeapSize)
             results.push({...sample, simulation: simulated - start, submit: submitted - simulated,
-                total: elapsed, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles})
+                gpuWait: start + elapsed - submitted, total: elapsed, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles})
         }
         if (i % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0))
     }
@@ -96,13 +100,29 @@ const run = async () => {
         throw new Error('参战人数不足：' + fighting.size + '/' + count)
     }
     if (count > 1 && (!attackers.size || !injured.size)) throw new Error('场景未发生实际攻击或伤害')
+    let armored = 0
+    for (const actor of actors.getAll()) {
+        const equipped = actor.state.combat.equipment.armor
+        if (Object.keys(equipped).length) armored++
+        if (name === 'armored') {
+            const expected = armorFor(actor.state.config.bodyFormId)
+            if (!Object.keys(expected).length || Object.entries(expected).some(([slot, id]) => equipped[slot] !== id)) {
+                throw new Error('套装未完整装备 ' + actor.state.config.bodyFormId)
+            }
+        }
+    }
+    if (armored !== (name === 'armored' ? count : 0)) throw new Error('穿甲人数不符 ' + armored)
     const stats = {}
     for (const key of Object.keys(results[0])) {
         const values = results.map(row => row[key]).sort((a, b) => a - b)
         stats[key] = [0.5, 0.95].map(q => Number(values[Math.ceil(q * frames) - 1].toFixed(3)))
     }
-    return {name, gpu, browser: navigator.userAgent, frames, participants: fighting.size, attackers: attackers.size, injured: injured.size,
-        heapMiB: Math.round(peakHeap / 1048576), medianAndP95: stats}
+    // 以总耗时排序后取同一批慢帧，避免把不同帧的分项 P95 相加。
+    const slowFrames = results.map((r, frame) => ({frame, ...r})).sort((a, b) => b.total - a.total)
+        .slice(0, Math.ceil(frames * 0.05)).map(({frame, total, simulation, pose, submit, gpuWait}) =>
+            [frame, total, simulation, pose, submit, gpuWait].map(value => Number(value.toFixed(3))))
+    return {name, gpu, browser: navigator.userAgent, frames, armored, participants: fighting.size, attackers: attackers.size, injured: injured.size,
+        heapMiB: Math.round(peakHeap / 1048576), medianAndP95: stats, slowFrames}
 }
 run().catch(error => ({error: error.stack ?? String(error)}))
     .then(result => fetch('/result', {method: 'POST', body: JSON.stringify(result)}))

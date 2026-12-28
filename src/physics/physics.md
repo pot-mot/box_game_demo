@@ -18,6 +18,8 @@
 - **碰撞类别与盾遮挡体**：新增碰撞体须显式调用 `setCollisionGroups` 并经 `collision_category.ts` 的 `categoryCollisionGroups(group, mask, category)` 标注类别（`ground` / `box` / `fragment` / `area` / `terrain` / `character` / `building` / `interactable` / `item` / `shield`）。`'shield'`（位 `1 << 14`）为无父刚体的 parentless sensor，membership 仅含盾位、mask 0，仅供子弹 `castShape` 识别，`isBlockingGeometry` 对其返回 `true` 兜底阻挡。
 - **魔法数集中**：步长、碰撞组与镜头探测常量统一定义在 `constants.ts`。
 
+- 支撑探针通过 Rapier 查询组筛选启用碰撞的可站立场景实体，排除传感器与自身，结果在下一次调用时复用。接触跟踪按双方碰撞体建立索引，结束事件和失效清理同步删除两端记录。
+
 ## 陷阱
 
 - **禁止无历史更新直接调 `syncPositions()`**：`syncPositions()` 在存在插值历史时只写 `lerp(prev, curr, alpha)`，不会读取刚体当前位置。编辑模式 / 单步 / 自建循环等非固定插值路径必须按 `syncTrueTransforms()` → 游戏逻辑 `fixedUpdate` / `update` → `captureRenderState()` → `syncPositions()` 顺序执行，否则模型停在旧位姿。

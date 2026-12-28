@@ -1,3 +1,4 @@
+import {createSurfaceUpdate} from './dynamic_surface.ts'
 import {BufferAttribute, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, type Group, type Object3D, Matrix4, Vector3} from 'three'
 import {FACET_SEGMENTS} from '../../../../../render/constants.ts'
 
@@ -52,6 +53,7 @@ export const createSweeps = (
     geometry.setAttribute('position', position)
     geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
     geometry.setIndex(indices)
+    const refreshSurface = createSurfaceUpdate(geometry, position)
     const tangent = new Vector3()
     const across = new Vector3()
     const normal = new Vector3()
@@ -84,9 +86,7 @@ export const createSweeps = (
                 }
             }
         }
-        position.needsUpdate = true
-        geometry.computeVertexNormals()
-        geometry.computeBoundingSphere()
+        refreshSurface()
     }
     update()
     return drivers.size ? {geometry, update} : {geometry}

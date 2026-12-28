@@ -3,8 +3,7 @@ import type {CharacterEntity} from '../../../../character/types.ts'
 import type {CreatureModel} from '../../appearance/types.ts'
 import type {SupportDefinition} from '../../body_form/common/support.ts'
 import type {SharedWorld} from '../../../../physics/world.ts'
-import {createRapierRayCaster} from '../../../../physics/raycast.ts'
-import {COLLISION_CATEGORY_BIT as bit} from '../../../../physics/collision_category.ts'
+import {createSupportProbe} from '../../../../physics/raycast.ts'
 import type {RuntimeLimbChain} from '../../../../skeleton/runtime_ik/types.ts'
 import {
     ANCHOR_HOLD_DISTANCE, ANCHOR_RELEASE_DISTANCE, BODY_RESPONSE, CONTACT_MARGIN, CONTACT_WIDTH, MAX_BODY_SHIFT, MAX_REACH_RATIO, MAX_TILT,
@@ -21,9 +20,7 @@ export const createGrounding = (
 ) => {
     const state = entity.state.support
     const scale = entity.state.config.scale
-    const ray = createRapierRayCaster(shared)
-    const filter = {includeMask: bit.ground | bit.terrain | bit.box | bit.building | bit.interactable,
-        excludeMask: 0, excludeBodies: [entity.body.handle]}
+    const ray = createSupportProbe(shared, entity.body)
     const body = model.jointGroups.get('body')
     const pelvis = ['leftLegHip', 'rightLegHip', 'spine'].map(id => model.jointGroups.get(id))
     const point = new Vector3(), local = new Vector3(), root = new Vector3(), target = new Vector3()
@@ -37,7 +34,7 @@ export const createGrounding = (
         anchorNormal: new Vector3(), clearance: 0,
     }))
     const height = PROBE_HEIGHT * scale
-    const probe = (p: Vector3) => ray.castOne(p.x, p.y + height, p.z, 0, -1, 0, height * 2, filter)
+    const probe = (p: Vector3) => ray(p.x, p.y + height, p.z, height * 2)
     const soleClearance = (i: number, center: Vector3, normal: Vector3): number => {
         const sample = samples[i]
         let clearance = 0

@@ -6,7 +6,7 @@ import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge
 import {applyJointBlend, snapshotJoints, type JointSnapshot} from '../../../appearance/joint_blend.ts'
 import {STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
 import type {SkeletonSceneBridge} from '../../../../skeleton/render/bridge.ts'
-import {jointEulersToSkeletonPose} from '../../common/skeleton_animation/progress_pose.ts'
+import {createPoseWriter} from '../../common/skeleton_animation/progress_pose.ts'
 import {evaluateProgressComposition, type ProgressAnimationEvent} from '../../common/skeleton_animation/progress_composition.ts'
 import {createLocomotionProgress} from '../../common/skeleton_animation/locomotion_progress.ts'
 import {BASE_CLIP_META} from './pose_fns.ts'
@@ -39,6 +39,7 @@ const fireRange = (
 
 /** 人形进度式动画系统：每物理步求值单一组合树，不再使用 clip player */
 export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions): AppearanceSystem => {
+    const writePose = createPoseWriter()
     let bridge: SkeletonSceneBridge | undefined
     let currentModel: CreatureModel | undefined
     let currentKey: string | undefined
@@ -91,7 +92,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 restPose: frame.restPose,
                 params: frame.params,
             })
-            bridge.applyPose(jointEulersToSkeletonPose(pose, bridge))
+            writePose(pose, bridge)
             if (blendFrom !== null) {
                 blendT = applyJointBlend(blendFrom, blendT, dt, STATE_BLEND_DURATION)
                 if (blendT >= STATE_BLEND_DURATION) blendFrom = null

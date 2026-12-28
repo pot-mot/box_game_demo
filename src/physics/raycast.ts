@@ -223,3 +223,28 @@ export const createRapierRayCaster = (shared: SharedWorld): RapierRayCaster => {
 
     return {castOne}
 }
+
+/** 竖直支撑探针。场景可站立实体均启用碰撞，查询组在 Rapier 内过滤自身以外的角色和传感器。
+ * 只回传支撑求解所需字段，避免逐趾计算碰撞体的世界 AABB。结果在下一次调用时复用。 */
+export const createSupportProbe = (shared: SharedWorld, body: RAPIER.RigidBody) => {
+    const bit = COLLISION_CATEGORY_BIT
+    const groups = (0xffff0000 | bit.ground | bit.terrain | bit.box | bit.building | bit.interactable) >>> 0
+    const ray = new RAPIER.Ray({x: 0, y: 0, z: 0}, {x: 0, y: -1, z: 0})
+    const out = {pointX: 0, pointY: 0, pointZ: 0, normalX: 0, normalY: 0, normalZ: 0, bodyHandle: -1}
+    return (x: number, y: number, z: number, distance: number) => {
+        ray.origin.x = x
+        ray.origin.y = y
+        ray.origin.z = z
+        const hit = shared.world.castRayAndGetNormal(ray, distance, true,
+            RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups, undefined, body)
+        if (!hit) return undefined
+        out.pointX = x
+        out.pointY = y - hit.timeOfImpact
+        out.pointZ = z
+        out.normalX = hit.normal.x
+        out.normalY = hit.normal.y
+        out.normalZ = hit.normal.z
+        out.bodyHandle = hit.collider.parent()?.handle ?? -1
+        return out
+    }
+}

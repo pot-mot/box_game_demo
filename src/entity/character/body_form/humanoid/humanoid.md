@@ -49,6 +49,8 @@ blender --background --factory-startup blender/character/humanoid/humanoid_base.
 - `appearance/humanoid_base.json` 为生成文件。各部位记录定点化的三维位置、法线、线性顶点颜色与按材质分组的三角形索引。纵向位置按骨骼段归一化，横向尺寸由 `appearance/constants.ts` 与预设骨架尺寸适配。眼睛等固定配色保留，衣裤、皮肤与头发按角色调色板着色。
 - `appearance/humanoid_base.ts` 按需建立共享几何，最后一个角色或编辑预览销毁时释放。角色独占材质和蒙皮骨骼。修改后检查 `appearance/humanoid_base.test.ts`、抬肩屈髋、双手持握、种族替换和戴盔卸盔。
 
+- 人形护甲单挂点建模结束后调用共享的 `batchArmor`，保留护甲槽和挂点缩放。独立显隐的肢体部件不参与合并。
+
 ## 陷阱
 
 - 肩 `rx <= 0`、膝 `rx >= 0`；禁止整条手臂/腿取反。

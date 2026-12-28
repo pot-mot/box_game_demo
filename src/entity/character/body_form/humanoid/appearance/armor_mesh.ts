@@ -1,3 +1,4 @@
+import {batchArmor} from '../../common/armor_batch.ts'
 import {Group, type Object3D, TorusGeometry, type MeshStandardMaterial} from 'three'
 import {createBoxMaterial, drawRaceFaceCanvas, type BoxPartPalette} from '../../../../../render/box_parts.ts'
 import {BONE_IVORY_COLOR, ELF_CLOTH_COLOR, ELF_GOLDEN_HAIR_COLOR, SHOULDER_HEIGHT, darkenColor} from '../../../../../render/constants.ts'
@@ -313,6 +314,7 @@ export const createArmorMesh = (config: ArmorMeshConfig, jointId: string): Armor
         builder.add(builder.facet('drape', w * 1.11, h * 0.38, d * 0.24), skirt, 0, -h * 0.026, -d * 0.54, 0.17)
         builder.add(builder.box(w * 1.07, h * 0.093, d * 1.19), edging, 0, h * 0.126, 0)
     }
+    batchArmor(builder, builder.group.children)
     return {group: builder.group, cleanup: builder.dispose}
 }
 

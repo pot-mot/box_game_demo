@@ -15,6 +15,8 @@
   - 狼 / 马 / 飞龙：`common/skeleton_animation/progress_creature.ts`。
 - **编辑器预设注入**：`src/entity/skeleton/world.ts` 仅接收 `SkeletonPresetSource`；体形定义与外观由 `src/entity/character/skeleton/form_preset.ts` 注入，骨骼实体层不得反向依赖具体体形。
 
+- 运行时支撑链按父子连续性装配，求解从末端一次刷新整条祖先路径。FK 每次更新先收集非零 roll 骨段，保留修改和多段重合时的声明顺序。
+
 ## 陷阱
 
 - 高频运行期路径不得频繁调用 `connectJoint` 重连层级。

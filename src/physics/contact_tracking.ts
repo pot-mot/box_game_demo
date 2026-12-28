@@ -25,31 +25,44 @@ export interface ContactTracker {
 
 export const createContactTracker = (bus: CollisionEventBus): ContactTracker => {
     const pairs = new Map<string, ActiveContactPair>()
+    const involving = new Map<number, Set<ActiveContactPair>>()
+    const remove = (key: string): void => {
+        const pair = pairs.get(key)
+        if (!pair) return
+        pairs.delete(key)
+        for (const id of [pair.colliderAHandle, pair.colliderBHandle]) {
+            const set = involving.get(id)
+            set?.delete(pair)
+            if (!set?.size) involving.delete(id)
+        }
+    }
     bus.subscribe((handle1, handle2, started) => {
         const key = handle1 < handle2 ? `${handle1}-${handle2}` : `${handle2}-${handle1}`
         if (started) {
-            pairs.set(key, {colliderAHandle: handle1, colliderBHandle: handle2})
+            if (pairs.has(key)) return
+            const pair = {colliderAHandle: handle1, colliderBHandle: handle2}
+            pairs.set(key, pair)
+            for (const id of [handle1, handle2]) {
+                let set = involving.get(id)
+                if (!set) {
+                    set = new Set()
+                    involving.set(id, set)
+                }
+                set.add(pair)
+            }
         } else {
-            pairs.delete(key)
+            remove(key)
         }
     })
     return {
         pairs,
-        pairsInvolving: (colliderHandle) => {
-            const result: ActiveContactPair[] = []
-            for (const pair of pairs.values()) {
-                if (pair.colliderAHandle === colliderHandle || pair.colliderBHandle === colliderHandle) {
-                    result.push(pair)
-                }
-            }
-            return result
-        },
+        pairsInvolving: handle => Array.from(involving.get(handle) ?? []),
         /* 移除刚体不会产生 collision-stopped 事件（碎片到期、箱子销毁等），
          * 残留接触对会让 Map 增长并拖慢每帧遍历，这里按帧对账清除 */
         prune: (world) => {
             for (const [key, pair] of pairs) {
                 if (!world.getCollider(pair.colliderAHandle) || !world.getCollider(pair.colliderBHandle)) {
-                    pairs.delete(key)
+                    remove(key)
                 }
             }
         },
@@ -84,6 +97,7 @@ export const queryColliderContacts = (
     world: RAPIER.World,
     queryCollider: RAPIER.Collider,
     pairs: Iterable<ActiveContactPair>,
+    acceptGroups?: (groups: number) => boolean,
 ): ColliderContact[] => {
     const contacts: ColliderContact[] = []
     const myHandle = queryCollider.handle
@@ -97,6 +111,7 @@ export const queryColliderContacts = (
         const otherBody = otherCollider.parent()
         if (!otherBody) continue
         const otherCollisionGroups = otherCollider.collisionGroups()
+        if (acceptGroups && !acceptGroups(otherCollisionGroups)) continue
 
         let normal: {x: number; y: number; z: number} | undefined
         let sawManifold = false

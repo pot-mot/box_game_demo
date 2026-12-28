@@ -3,27 +3,34 @@ import type {JointEulers} from '../creature_runtime/pose.ts'
 import {isPoseWithPosition} from '../creature_runtime/pose.ts'
 import type {JointPose as SkeletonJointPose, Skeleton, SkeletonPose} from '../../../../../skeleton/skeleton.ts'
 
-/** 欧拉姿态 → 骨架 pose：只旋转的姿态沿用桥接骨架当前局部位置 */
-export const jointEulersToSkeletonPose = (
-    pose: JointEulers,
-    skeleton?: Skeleton,
-): SkeletonPose => {
+/** 动画系统独占转换工作区，结果只供同步 applyPose 消费。未采样的关节不得沿用上一帧。 */
+export const createPoseWriter = () => {
+    const pool = new Map<string, SkeletonJointPose>()
     const jointPoses = new Map<string, SkeletonJointPose>()
-    for (const [jointId, jointPose] of Object.entries(pose)) {
-        if (isPoseWithPosition(jointPose)) {
-            const [x, y, z] = jointPose.position
-            const [rx, ry, rz] = jointPose.rotation
-            jointPoses.set(jointId, {
-                position: new Vector3(x, y, z),
-                rotation: new Quaternion().setFromEuler(new Euler(rx, ry, rz, 'XYZ')),
-            })
-        } else {
-            const current = skeleton?.findJoint(jointId)?.position.clone()
-            jointPoses.set(jointId, {
-                position: current ?? new Vector3(),
-                rotation: new Quaternion().setFromEuler(new Euler(jointPose[0], jointPose[1], jointPose[2], 'XYZ')),
-            })
+    const result: SkeletonPose = {jointPoses, boneRolls: new Map()}
+    const euler = new Euler()
+    return (pose: JointEulers, skeleton: Skeleton): void => {
+        jointPoses.clear()
+        for (const id in pose) {
+            if (!Object.hasOwn(pose, id)) continue
+            let output = pool.get(id)
+            if (!output) {
+                output = {position: new Vector3(), rotation: new Quaternion()}
+                pool.set(id, output)
+            }
+            const input = pose[id]
+            if (isPoseWithPosition(input)) {
+                output.position.fromArray(input.position)
+                euler.set(...input.rotation)
+            } else {
+                const current = skeleton.findJoint(id)
+                if (!current) continue
+                output.position.copy(current.position)
+                euler.set(...input)
+            }
+            output.rotation.setFromEuler(euler)
+            jointPoses.set(id, output)
         }
+        skeleton.applyPose(result)
     }
-    return {jointPoses, boneRolls: new Map()}
 }

@@ -134,8 +134,6 @@ const addNormal = (
     weight: number,
 ): void => {
     const current = acc.get(jointId)
-    const rotation = current?.rotation ?? [0, 0, 0]
-    const position = current?.position ?? [0, 0, 0]
     const next: NormalAccumulator = current ?? {
         rotation: [0, 0, 0],
         position: [0, 0, 0],
@@ -143,18 +141,18 @@ const addNormal = (
         weight: 0,
         positionWeight: 0,
     }
-    next.rotation[0] = rotation[0] + pose.rotation[0] * weight
-    next.rotation[1] = rotation[1] + pose.rotation[1] * weight
-    next.rotation[2] = rotation[2] + pose.rotation[2] * weight
+    next.rotation[0] += pose.rotation[0] * weight
+    next.rotation[1] += pose.rotation[1] * weight
+    next.rotation[2] += pose.rotation[2] * weight
     next.weight += weight
     if (pose.position !== undefined) {
-        next.position[0] = position[0] + pose.position[0] * weight
-        next.position[1] = position[1] + pose.position[1] * weight
-        next.position[2] = position[2] + pose.position[2] * weight
+        next.position[0] += pose.position[0] * weight
+        next.position[1] += pose.position[1] * weight
+        next.position[2] += pose.position[2] * weight
         next.positionWeight += weight
         next.hasPosition = true
     }
-    acc.set(jointId, next)
+    if (!current) acc.set(jointId, next)
 }
 
 /**
@@ -179,7 +177,9 @@ export const evaluateProgressComposition = (
     ): void => {
         if (isLeaf(source)) {
             const sampled = source.sample(clamp01(sourceProgress), params)
-            for (const [jointId, jointPose] of Object.entries(sampled)) {
+            for (const jointId in sampled) {
+                if (!Object.hasOwn(sampled, jointId)) continue
+                const jointPose = sampled[jointId]
                 const weight = pathWeight * (jointWeights?.[jointId] ?? 1)
                 if (!(weight > 0)) continue
                 const working = toWorkingPose(jointPose)
@@ -239,18 +239,11 @@ export const evaluateProgressComposition = (
         result.set(contribution.jointId, base)
     }
 
-    const output: Record<string, JointPose> = {}
-    const jointIds = new Set<string>([...Object.keys(options.restPose), ...result.keys()])
-    for (const jointId of jointIds) {
-        const pose = result.get(jointId)
-        if (pose !== undefined) {
-            output[jointId] = pose.position !== undefined
-                ? {rotation: pose.rotation, position: pose.position}
-                : pose.rotation
-            continue
-        }
-        const rest = options.restPose[jointId]
-        if (rest !== undefined) output[jointId] = rest
+    const output: Record<string, JointPose> = {...options.restPose}
+    for (const [jointId, pose] of result) {
+        output[jointId] = pose.position !== undefined
+            ? {rotation: pose.rotation, position: pose.position}
+            : pose.rotation
     }
     return output
 }

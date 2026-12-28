@@ -24,7 +24,7 @@ import {
 } from './progress_composition.ts'
 import {createLocomotionProgress, DEFAULT_WALK_STATES, locomotionScale} from './locomotion_progress.ts'
 import {createProgressClipLeaf} from './progress_clip_leaf.ts'
-import {jointEulersToSkeletonPose} from './progress_pose.ts'
+import {createPoseWriter} from './progress_pose.ts'
 import type {FormAnimation, FormPreviewRequest} from './form_animation.ts'
 import {bakeProgressPreviewClip} from './preview.ts'
 
@@ -400,6 +400,7 @@ export const createCreatureProgressSystem = (
     config: CreatureProgressConfig,
     options?: AppearanceSystemOptions,
 ): AppearanceSystem => {
+    const writePose = createPoseWriter()
     let bridge: ReturnType<typeof createCharacterSkeletonBridge> | undefined
     // 装备挂点的局部姿态由换装系统维护，完整骨架回写和跨状态混合均不得改变它。
     const preserved = config.preservedJoints?.map(id => ({id, rotation: new Quaternion(), position: new Vector3()}))
@@ -457,7 +458,7 @@ export const createCreatureProgressSystem = (
                 mount.rotation.copy(joint.quaternion)
                 mount.position.copy(joint.position)
             }
-            bridge.applyPose(jointEulersToSkeletonPose(pose, bridge))
+            writePose(pose, bridge)
             if (blendFrom !== null) {
                 blendT = applyJointBlend(blendFrom, blendT, dt, STATE_BLEND_DURATION)
                 if (blendT >= STATE_BLEND_DURATION) blendFrom = null
