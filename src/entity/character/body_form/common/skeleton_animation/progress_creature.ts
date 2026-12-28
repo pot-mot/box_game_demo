@@ -1,5 +1,5 @@
 import {yawDelta} from '../../../../../character/yaw.ts'
-import {Euler} from 'three'
+import {Euler, Quaternion, Vector3} from 'three'
 import type {AppearanceSystem, AppearanceSystemOptions, AnimationContext, CreatureModel} from '../../../appearance/types.ts'
 import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge.ts'
 import {applyJointBlend, snapshotJoints, type JointSnapshot} from '../../../appearance/joint_blend.ts'
@@ -401,6 +401,8 @@ export const createCreatureProgressSystem = (
     options?: AppearanceSystemOptions,
 ): AppearanceSystem => {
     let bridge: ReturnType<typeof createCharacterSkeletonBridge> | undefined
+    // 装备挂点的局部姿态由换装系统维护，完整骨架回写和跨状态混合均不得改变它。
+    const preserved = config.preservedJoints?.map(id => ({id, rotation: new Quaternion(), position: new Vector3()}))
     let currentModel: CreatureModel | undefined
     let currentKey: string | undefined
     let blendFrom: readonly JointSnapshot[] | null = null
@@ -450,10 +452,20 @@ export const createCreatureProgressSystem = (
                 restPose: frame.restPose,
                 params: frame.params,
             })
+            if (preserved) for (const mount of preserved) {
+                const joint = model.jointGroups.get(mount.id)!
+                mount.rotation.copy(joint.quaternion)
+                mount.position.copy(joint.position)
+            }
             bridge.applyPose(jointEulersToSkeletonPose(pose, bridge))
             if (blendFrom !== null) {
                 blendT = applyJointBlend(blendFrom, blendT, dt, STATE_BLEND_DURATION)
                 if (blendT >= STATE_BLEND_DURATION) blendFrom = null
+            }
+            if (preserved) for (const mount of preserved) {
+                const joint = model.jointGroups.get(mount.id)!
+                joint.quaternion.copy(mount.rotation)
+                joint.position.copy(mount.position)
             }
             model.updateDeform?.()
         },

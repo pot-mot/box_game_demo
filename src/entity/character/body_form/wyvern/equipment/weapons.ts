@@ -123,11 +123,17 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
 }
 
+const WING_BLADE = {id: 'sword', bladeLen: 0.55, color: 0x9a7a5a, gripColor: 0x3a2a18} as const
+
 const MODELS: Record<string, WeaponModelConfig> = {
     wyvern_wing_blade: {
         id: 'wyvern_wing_blade', weight: 5, classId: 'wyvern_wing_blade', formId: FORM_ID, name: '翼刃', nameKey: 'weapon.wyvern_wing_blade',
         equipBodyParts: ['wing_claw'],
-        mesh: {id: 'sword', bladeLen: 0.55, color: 0x9a7a5a, gripColor: 0x3a2a18},
+        mesh: WING_BLADE,
+        mounts: ['wingRClaw', 'wingLClaw'].map(jointId => ({
+            jointId, mesh: WING_BLADE, offset: {x: 0, y: 0.073, z: 0.08},
+            rotation: {x: 1.32, y: 0, z: 0},
+        })),
         attackBoxes: [clawBox('wingRWrist'), clawBox('wingRClaw'), clawBox('wingLWrist'), clawBox('wingLClaw')],
         colliders: [],
         hurtBoxes: [],

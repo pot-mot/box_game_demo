@@ -102,13 +102,16 @@ export const WYVERN_PARTS: readonly CreaturePartSpec[] = [
     {jointId: 'body', shape: {kind: 'cone', r: 0.055, h: 0.18, segments: 5}, material: 'horn', color: HORN, offset: [0, 0.27, 0.0], rot: [-0.2, 0, 0]},
     {jointId: 'body', shape: {kind: 'cone', r: 0.05, h: 0.16, segments: 5}, material: 'horn', color: HORN, offset: [0, 0.25, -0.3], rot: [-0.15, 0, 0]},
     /* S 形长颈 */
-    {jointId: 'withers', shape: {kind: 'tube', rTop: 0.17, rBottom: 0.25, h: 0.26, sides: 12}, material: 'scale', color: SCALE, offset: [0, 0.1, 0.075], rot: alignYTo(0, 0.2, 0.15)},
+    {jointId: 'withers', material: 'scale', color: SCALE, shape: {kind: 'sweep', paths: [[
+        [0, -0.105, -0.09, 0.253, 0.242], [0, 0.06, 0.035, 0.226, 0.204],
+        [0, 0, 0, 0.182, 0.172, 'neck'], [0, 0.16, 0.124, 0.159, 0.167, 'neck'],
+        [0, 0, 0.056, 0.143, 0.138, 'head'],
+    ]]}},
     // 颈背棘与颌侧短角延续头冠的后掠轮廓。
     {jointId: 'neck', shape: {kind: 'cone', r: 0.08, h: 0.26, segments: 5}, material: 'horn', color: HORN, offset: [0, 0.24, -0.07], rot: alignYTo(0, 1, -1.2)},
     {jointId: 'neck', shape: {kind: 'cone', r: 0.065, h: 0.21, segments: 5}, material: 'horn', color: HORN, offset: [0, 0.34, 0.07], rot: alignYTo(0, 1, -1.3)},
     {jointId: 'head', shape: {kind: 'cone', r: 0.07, h: 0.29, segments: 5}, material: 'scale', color: SCALE_DARK, offset: [-0.21, 0.06, 0.02], rot: alignYTo(-0.6, 0.2, -1)},
     {jointId: 'head', shape: {kind: 'cone', r: 0.07, h: 0.29, segments: 5}, material: 'scale', color: SCALE_DARK, offset: [0.21, 0.06, 0.02], rot: alignYTo(0.6, 0.2, -1)},
-    {jointId: 'neck', shape: {kind: 'tube', rTop: 0.14, rBottom: 0.17, h: 0.43, sides: 12}, material: 'scale', color: SCALE, offset: [0, 0.15, 0.15], rot: alignYTo(0, 0.3, 0.3)},
     /* 长颅 + 吻部 + 双角 + 眉脊 + 牙 + 眼 */
     {jointId: 'head', shape: {kind: 'ellipsoid', rx: 0.25, ry: 0.14, rz: 0.23, widthSegments: 14, heightSegments: 10}, material: 'scale', color: SCALE, offset: [0, 0.07, 0.16]},
     {jointId: 'head', shape: {kind: 'tube', rTop: 0.1, rBottom: 0.18, h: 0.4, sides: 10, depthRatio: 0.6}, material: 'scale', color: SCALE, offset: [0, -0.02, 0.44], rot: alignYTo(0, 0, 1)},

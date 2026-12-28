@@ -7,17 +7,24 @@ export const WYVERN_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
     /* 支撑与翼爪步态解耦，胸腹和后躯分别包围 */
     {nodeId: 'groundCollider', kind: 'capsule', radius: 0.25, halfHeight: 0.02, offsetY: 0},
     {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.18, halfHeight: 0.02, offsetY: 0},
-    {nodeId: 'bodyCollider', kind: 'box', half: {x: 0.4, y: 0.28, z: 0.4}, offsetY: 0},
+    {nodeId: 'bodyCollider', kind: 'box', half: {x: 0.415, y: 0.293, z: 0.414}, offsetY: 0},
     {nodeId: 'torsoCollider', kind: 'box', half: {x: 0.34, y: 0.24, z: 0.36}, offsetY: 0},
     {nodeId: 'neckCollider', kind: 'capsule', radius: 0.15, halfHeight: 0.18, offsetY: 0},
-    {nodeId: 'leftWingRootCollider', kind: 'capsule', radius: 0.16, halfHeight: 0.18, offsetY: 0},
-    {nodeId: 'rightWingRootCollider', kind: 'capsule', radius: 0.16, halfHeight: 0.18, offsetY: 0},
+    {nodeId: 'leftWingRootCollider', kind: 'capsule', radius: 0.145, halfHeight: 0.145, offsetY: 0},
+    {nodeId: 'rightWingRootCollider', kind: 'capsule', radius: 0.145, halfHeight: 0.145, offsetY: 0},
     {nodeId: 'tailRootCollider', kind: 'capsule', radius: 0.16, halfHeight: 0.18, offsetY: 0},
-    {nodeId: 'headCollider', kind: 'box', half: {x: 0.22, y: 0.16, z: 0.32}, offsetY: 0},
+    {nodeId: 'headCollider', kind: 'box', half: {x: 0.22, y: 0.154, z: 0.35}, offsetY: 0},
 ]
 
 const I: readonly [number, number, number, number] = [0, 0, 0, 1]
 const P = (x: number, y: number, z: number): readonly [number, number, number] => [x, y, z]
+
+/** 将胶囊的局部 Y 轴对准骨段。参数是非零骨段向量。 */
+const alongBone = (x: number, y: number, z: number): Joint['rotation'] => {
+    const w = Math.hypot(x, y, z) + y
+    const length = Math.hypot(z, x, w)
+    return length === 0 ? [1, 0, 0, 0] : [z / length, 0, -x / length, w / length]
+}
 
 interface Joint {
     readonly id: string
@@ -64,7 +71,7 @@ const buildJoints = (): SkeletonDefinition['joints'] => [
     {id: 'neck', name: '颈', parentId: 'withers', position: P(0, 0.2, 0.15), rotation: I},
     {id: 'neckCollider', name: '颈部碰撞体', parentId: 'neck', position: P(0, 0.15, 0.15), rotation: [Math.sin(Math.PI / 8), 0, 0, Math.cos(Math.PI / 8)]},
     {id: 'head', name: '头', parentId: 'neck', position: P(0, 0.3, 0.3), rotation: I},
-    {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: P(0, 0.05, 0.26), rotation: I},
+    {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: P(0, 0.022, 0.298), rotation: I},
     {id: 'jaw', name: '下颚', parentId: 'head', position: P(0, 0, 0.3), rotation: I},
     {id: 'mouthMount', name: '口部挂点', parentId: 'jaw', position: P(0, -0.05, 0.3), rotation: I},
 
@@ -75,9 +82,9 @@ const buildJoints = (): SkeletonDefinition['joints'] => [
 
     ...side('l', -1),
     ...side('r', 1),
-    {id: 'leftWingRootCollider', name: '左翼根碰撞体', parentId: 'wingLBase', position: P(-0.05, 0, 0), rotation: I},
-    {id: 'rightWingRootCollider', name: '右翼根碰撞体', parentId: 'wingRBase', position: P(0.05, 0, 0), rotation: I},
-    {id: 'tailRootCollider', name: '尾根碰撞体', parentId: 'tailA', position: P(0, 0, -0.06), rotation: I},
+    {id: 'leftWingRootCollider', name: '左翼根碰撞体', parentId: 'wingLBase', position: P(-0.068, 0.11, -0.056), rotation: alongBone(-0.34, 0.55, -0.28)},
+    {id: 'rightWingRootCollider', name: '右翼根碰撞体', parentId: 'wingRBase', position: P(0.068, 0.11, -0.056), rotation: alongBone(0.34, 0.55, -0.28)},
+    {id: 'tailRootCollider', name: '尾根碰撞体', parentId: 'tailA', position: P(0, -0.03, -0.15), rotation: alongBone(0, -0.1, -0.5)},
 ]
 
 /** 每侧翼的主链骨骼段（翼指共用腕关节原点，不生成零长度段） */

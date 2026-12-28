@@ -10,5 +10,5 @@ export const HORSE_EQUIP_SLOTS: readonly EquipSlotDef[] = [
     {kind: 'armor', bodyPart: 'hooves', mountJointIds: ['flFoot', 'frFoot', 'rlFoot', 'rrFoot'], nameKey: 'equip_slot.hooves'},
     {kind: 'armor', bodyPart: 'head', mountJointIds: ['head'], nameKey: 'equip_slot.head'},
     {kind: 'armor', bodyPart: 'torso', mountJointIds: ['body'], nameKey: 'equip_slot.torso'},
-    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['flHip', 'frHip', 'rlHip', 'rrHip'], nameKey: 'equip_slot.legs'},
+    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['flHip', 'flKnee', 'frHip', 'frKnee', 'rlHip', 'rlKnee', 'rrHip', 'rrKnee'], nameKey: 'equip_slot.legs'},
 ]

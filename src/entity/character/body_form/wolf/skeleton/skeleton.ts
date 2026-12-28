@@ -8,7 +8,7 @@ export const WOLF_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
     {nodeId: 'groundCollider', kind: 'capsule', radius: 0.12, halfHeight: 0.02, offsetY: 0},
     {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.12, halfHeight: 0.02, offsetY: 0},
     {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.2, halfHeight: 0.3, offsetY: 0},
-    {nodeId: 'headCollider', kind: 'box', half: {x: 0.12, y: 0.13, z: 0.2}, offsetY: 0},
+    {nodeId: 'headCollider', kind: 'box', half: {x: 0.13, y: 0.123, z: 0.218}, offsetY: 0},
 ]
 
 const I: readonly [number, number, number, number] = [0, 0, 0, 1]
@@ -24,18 +24,18 @@ export const buildWolfSkeleton = (): SkeletonDefinition => {
     const joints: SkeletonDefinition['joints'] = [
         {id: 'root', name: '根', position: [0, 0, 0], rotation: I},
         {id: 'body', name: '躯干', parentId: 'root', position: [0, 0.45, 0.05], rotation: I},
-        {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: [0, 0.14, 0.29], rotation: I},
-        {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: [0, 0.14, -0.13], rotation: I},
+        {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: [0, 0.14, 0.30], rotation: I},
+        {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: [0, 0.14, -0.08], rotation: I},
         {id: 'bodyCollider', name: '躯干碰撞体（横胶囊·体长）', parentId: 'body', position: [0, 0, 0], rotation: QX90},
         {id: 'torsoCollider', name: '备用躯干碰撞节点', parentId: 'body', position: [0, 0, -0.1], rotation: QX90},
-        {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: [0, 0.04, 0.17], rotation: I},
+        {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: [0, 0.05, 0.193], rotation: I},
 
         {id: 'neck', name: '颈', parentId: 'body', position: [0, 0.1, 0.3], rotation: I},
         {id: 'head', name: '头', parentId: 'neck', position: [0, 0.05, 0.16], rotation: I},
         {id: 'jaw', name: '下颚', parentId: 'head', position: [0, 0, 0.13], rotation: I},
         {id: 'mouthMount', name: '口部挂点', parentId: 'jaw', position: [0, -0.02, 0.12], rotation: I},
         /* 背部武器挂点（切到爪击时收纳口咬剑，沿狼背贴放） */
-        {id: 'backWeaponMount', name: '背部武器挂点', parentId: 'body', position: [0, 0.22, -0.02], rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2]},
+        {id: 'backWeaponMount', name: '背部武器挂点', parentId: 'body', position: [0, 0.212, 0.055], rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]},
         {id: 'earL', name: '左耳', parentId: 'head', position: [-0.095, 0.15, 0.0], rotation: I},
         {id: 'earR', name: '右耳', parentId: 'head', position: [0.095, 0.15, 0.0], rotation: I},
 

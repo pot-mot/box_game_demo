@@ -596,6 +596,13 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         if (slotGroup === null) return
         const target = stowed && backJoint !== undefined ? backJoint : mainSlot.mountJoint
         if (slotGroup.parent !== target) target.add(slotGroup)
+        // 逐关节装配已有独立朝向，不能用单手握柄角覆盖第一件。
+        const primary = mainSlot.mountsConfig?.find(mount => mount.jointId === mainSlot.mountJointId)
+        if (primary && target === mainSlot.mountJoint) {
+            const r = primary.rotation
+            slotGroup.rotation.set(r?.x ?? 0, r?.y ?? 0, r?.z ?? 0)
+            return
+        }
         const id = mainSlot.meshConfig?.id
         const grip = id !== undefined ? WEAPON_MESH_GRIPS[id] : undefined
         slotGroup.quaternion.setFromEuler(new Euler(grip?.rx ?? 0, grip?.ry ?? 0, grip?.rz ?? 0))

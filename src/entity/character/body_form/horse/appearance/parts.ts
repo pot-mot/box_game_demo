@@ -50,17 +50,17 @@ export const HORSE_PARTS: readonly CreaturePartSpec[] = [
         [0, -0.006, -0.17, 0.292, 0.334], [0, 0.015, 0.09, 0.299, 0.319],
         // 胸、肩、颈根共享一排顶点，颈部弯曲时只移动后续截面。
         [0, 0.066, 0.24, 0.309, 0.29], [0, 0.156, 0.36, 0.293, 0.242],
-        [0, -0.024, -0.012, 0.24, 0.217, 'withers'], [0, 0.142, 0.048, 0.196, 0.192, 'withers'],
-        [0, 0, 0, 0.17, 0.164, 'neck'], [0, 0.135, 0.105, 0.148, 0.151, 'neck'],
+        [0, -0.024, -0.012, 0.24, 0.217, 'withers'], [0, 0.112, 0.048, 0.196, 0.192, 'withers'],
+        [0, 0, 0, 0.17, 0.164, 'neck'], [0, 0.105, 0.105, 0.148, 0.151, 'neck'],
         [0, 0, 0, 0.128, 0.13, 'head'],
     ]]}, material: 'hide', color: COAT},
-    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.23, ry: 0.17, rz: 0.62, widthSegments: 12, heightSegments: 8}, material: 'hide', color: BELLY, offset: [0, -0.24, -0.1]},
+    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.23, ry: 0.128, rz: 0.57, widthSegments: 12, heightSegments: 8}, material: 'hide', color: BELLY, offset: [0, -0.218, -0.1]},
     // 连续鬃脊上覆盖宽窄错开的弯曲发束，根部嵌入颈背。
     ...(['withers', 'neck'] as const).map((jointId): CreaturePartSpec => ({
         jointId, material: 'mane', color: MANE,
         shape: {kind: 'sweep', paths: Array.from({length: 3}, (_, i) => {
             const t = i / 2
-            const y = t * 0.28
+            const y = t * 0.215
             const z = jointId === 'neck' ? t * 0.21 - 0.08 : t * 0.18 - 0.16
             const side = 1
             const length = 0.16 + (i % 3) * 0.032

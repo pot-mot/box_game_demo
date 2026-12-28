@@ -11,6 +11,8 @@ export interface CreatureArmorKit {
     readonly joint: Group
     readonly main: MeshStandardMaterial
     readonly accent: MeshStandardMaterial
+    /** 椭圆护腿，沿骨段方向收窄，半径按近端和远端分别指定。 */
+    readonly cuff: (mat: MeshStandardMaterial, top: number, bottom: number, height: number, y: number, z: number, pitch?: number) => Mesh
     /** 锥台护板（axis = 本地 Y；taper = 顶端相对底端的宽度；d = 本地 Z 厚度） */
     readonly plate: (
         material: MeshStandardMaterial,
@@ -50,6 +52,8 @@ export const createCreatureArmorKit = (
         joint,
         main,
         accent,
+        cuff: (mat, top, bottom, height, y, z, pitch = 0) =>
+            builder.add(builder.tube(top, bottom, height, 10, 1.15), mat, 0, y, z, pitch, 0, 0, joint),
         plate: (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, taper = 0.9) =>
             builder.add(builder.frustum(Math.max(0.01, w * taper), Math.max(0.01, w), h, d / Math.max(0.01, w)), mat, x, y, z, rx, ry, rz, joint),
         box: (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) =>

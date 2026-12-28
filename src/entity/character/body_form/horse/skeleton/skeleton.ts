@@ -7,9 +7,9 @@ export const HORSE_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
     /* 前后蹄组共用左右支撑宽度，腹下保留横向通道 */
     {nodeId: 'groundCollider', kind: 'capsule', radius: 0.18, halfHeight: 0.18, offsetY: 0},
     {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.18, halfHeight: 0.18, offsetY: 0},
-    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.3, halfHeight: 0.4, offsetY: 0},
-    {nodeId: 'muzzleCollider', kind: 'box', half: {x: 0.14, y: 0.15, z: 0.29}, offsetY: 0},
-    {nodeId: 'headCollider', kind: 'box', half: {x: 0.15, y: 0.28, z: 0.16}, offsetY: 0},
+    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.325, halfHeight: 0.41, offsetY: 0},
+    {nodeId: 'muzzleCollider', kind: 'box', half: {x: 0.143, y: 0.16, z: 0.30}, offsetY: 0},
+    {nodeId: 'headCollider', kind: 'box', half: {x: 0.17, y: 0.235, z: 0.19}, offsetY: 0},
 ]
 
 const I: readonly [number, number, number, number] = [0, 0, 0, 1]
@@ -30,12 +30,12 @@ export const buildHorseSkeleton = (): SkeletonDefinition => {
         {id: 'rearGroundCollider', name: '后蹄组支撑碰撞体', parentId: 'root', position: [0, 0.36, -0.35], rotation: I},
         {id: 'bodyCollider', name: '桶状碰撞体（横胶囊·体长）', parentId: 'body', position: [0, 0, -0.1], rotation: QX90},
         {id: 'torsoCollider', name: '备用躯干碰撞节点', parentId: 'body', position: [0, 0, -0.1], rotation: QX90},
-        {id: 'headCollider', name: '头颈碰撞体', parentId: 'neck', position: [0, -0.06, 0.11], rotation: I},
+        {id: 'headCollider', name: '头颈碰撞体', parentId: 'neck', position: [0, -0.015, 0.035], rotation: I},
 
         {id: 'withers', name: '颈根', parentId: 'body', position: [0, 0.3, 0.42], rotation: I},
-        {id: 'neck', name: '颈', parentId: 'withers', position: [0, 0.31, 0.12], rotation: I},
-        {id: 'head', name: '头', parentId: 'neck', position: [0, 0.27, 0.21], rotation: I},
-        {id: 'muzzleCollider', name: '吻部碰撞体', parentId: 'head', position: [0, -0.03, 0.24], rotation: I},
+        {id: 'neck', name: '颈', parentId: 'withers', position: [0, 0.23, 0.12], rotation: I},
+        {id: 'head', name: '头', parentId: 'neck', position: [0, 0.21, 0.21], rotation: I},
+        {id: 'muzzleCollider', name: '吻部碰撞体', parentId: 'head', position: [0, 0.005, 0.175], rotation: I},
         {id: 'mouthMount', name: '口部挂点', parentId: 'head', position: [0, -0.05, 0.4], rotation: I},
         {id: 'earL', name: '左耳', parentId: 'head', position: [-0.1, 0.16, 0.02], rotation: I},
         {id: 'earR', name: '右耳', parentId: 'head', position: [0.1, 0.16, 0.02], rotation: I},

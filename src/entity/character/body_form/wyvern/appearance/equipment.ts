@@ -29,29 +29,30 @@ const head: CreatureArmorSlotBuild = ctx => {
 const torso: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.plate(kit.main, 0.92, 0.20, 0.90, 0, 0.08, 0.15, 0, 0, 0, 0.96)
-    kit.plate(kit.main, 0.82, 0.14, 0.78, 0, -0.10, 0.12, 0, 0, 0, 0.98)
-    kit.box(kit.accent, 0.07, 0.36, 0.08, 0, 0.10, 0.58)
-    for (const y of [-0.08, 0.02, 0.12]) {
-        kit.box(kit.accent, 0.05, 0.10, 0.45, -0.47, y, 0.05, 0, 0, 0.25)
-        kit.box(kit.accent, 0.05, 0.10, 0.45, 0.47, y, 0.05, 0, 0, -0.25)
+    // 按胸腔收束前后缘，避开翼根活动范围。
+    for (const [z, front, back, length] of [[0.405, 0.263, 0.439, 0.27], [0.144, 0.439, 0.44, 0.258], [-0.08, 0.44, 0.332, 0.2]]) {
+        kit.builder.add(kit.builder.tube(front, back, length, 12, 0.75), kit.main, 0, -0.012, z, Math.PI / 2, 0, 0, kit.joint)
     }
-    kit.spike(kit.accent, 0.045, 0.20, -0.42, 0.22, 0.00, 0, 0, 0.60, 4)
-    kit.spike(kit.accent, 0.045, 0.20, 0.42, 0.22, 0.00, 0, 0, -0.60, 4)
+    kit.box(kit.accent, 0.075, 0.32, 0.068, 0, -0.012, 0.556)
+    for (const side of [-1, 1]) {
+        kit.plate(kit.accent, 0.055, 0.18, 0.33, side * 0.427, -0.045, 0.135, 0, 0, -side * 0.2)
+    }
     for (const z of [-0.15, -0.32, -0.48]) {
-        kit.spike(kit.accent, 0.04, bone ? 0.20 : 0.16, 0, 0.34, z, -0.40, 0, 0, 4)
+        kit.spike(kit.accent, 0.04, bone ? 0.20 : 0.16, 0, 0.239, z, -0.40, 0, 0, 4)
     }
 }
 
 /** 龙腿鳞甲：大腿 / 小腿叠甲 + 束带 + 膝前利爪尖刺 + 侧刃 */
 const legs: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
-    kit.plate(kit.main, 0.44, 0.28, 0.44, 0, -0.22, 0, 0, 0, 0, 0.82)
-    kit.plate(kit.main, 0.28, 0.32, 0.28, 0, -0.56, 0, 0, 0, 0, 0.86)
-    kit.box(kit.accent, 0.46, 0.045, 0.46, 0, -0.38, 0)
-    kit.spike(kit.accent, 0.05, 0.22, 0, -0.40, 0.18, Math.PI / 2, 0, 0, 5)
-    kit.box(kit.accent, 0.04, 0.24, 0.06, -0.16, -0.50, 0.02, 0, 0, 0.20)
-    kit.box(kit.accent, 0.04, 0.24, 0.06, 0.16, -0.50, 0.02, 0, 0, -0.20)
+    if (ctx.jointId.endsWith('Knee')) {
+        kit.cuff(kit.main, 0.154, 0.107, 0.31, -0.157, -0.103, 0.61)
+        kit.cuff(kit.accent, 0.123, 0.118, 0.04, -0.26, -0.175, 0.61)
+        return
+    }
+    kit.cuff(kit.main, 0.243, 0.166, 0.285, -0.279, 0.137, -0.49)
+    kit.cuff(kit.accent, 0.186, 0.175, 0.044, -0.381, 0.192, -0.49)
+    kit.spike(kit.accent, 0.052, 0.19, 0, -0.38, 0.44, Math.PI / 2, 0, 0, 5)
 }
 
 /** 龙翼护甲：沿翼骨方向的翼根甲 + 前缘刃 + 外侧尖刺；骸骨套附加第二段翼甲 */

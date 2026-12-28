@@ -39,7 +39,7 @@ const leg = (hip: string, knee: string, foot: string, side: number, rear: boolea
 export const WOLF_PARTS: readonly CreaturePartSpec[] = [
     /* 胸腔 + 收腹 + 腰腹 */
     {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.178, ry: 0.203, rz: 0.3, widthSegments: 16, heightSegments: 12}, material: 'fur', color: FUR, offset: [0, -0.01, 0.16]},
-    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.156, ry: 0.168, rz: 0.32, widthSegments: 16, heightSegments: 12}, material: 'fur', color: FUR, offset: [0, 0.0, -0.14]},
+    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.151, ry: 0.147, rz: 0.31, widthSegments: 16, heightSegments: 12}, material: 'fur', color: FUR, offset: [0, 0.0, -0.14]},
     {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.119, ry: 0.075, rz: 0.263, widthSegments: 12, heightSegments: 8}, material: 'fur', color: BELLY, offset: [0, -0.095, 0.023]},
     /* 颈（流线锥管）+ 颈周毛领 */
     {jointId: 'neck', shape: {kind: 'tube', rTop: 0.115, rBottom: 0.165, h: 0.36, sides: 12}, material: 'fur', color: FUR_LIGHT, offset: [0, 0.05, 0.15], rot: alignYTo(0, 0.1, 0.3)},
@@ -66,12 +66,12 @@ export const WOLF_PARTS: readonly CreaturePartSpec[] = [
                 [-side * 0.042, -0.081, 0.082, 0.05, 0.043],
                 [-side * 0.019, -0.01, 0.028, 0.069, 0.042],
                 [side * 0.004, 0.065, 0.013, 0.05, 0.029],
-                [side * 0.024, 0.145, -0.012, 0.007, 0.006],
+                [side * 0.024, 0.122, -0.012, 0.007, 0.006],
             ]]}, material: 'fur', color: FUR_DARK},
             {jointId, shape: {kind: 'sweep', paths: [[
                 [-side * 0.017, 0.005, 0.064, 0.027, 0.008],
                 [0, 0.052, 0.048, 0.032, 0.009],
-                [side * 0.016, 0.115, 0.016, 0.004, 0.005],
+                [side * 0.016, 0.096, 0.016, 0.004, 0.005],
             ]]}, material: 'fur', color: BELLY},
         ]
     }),

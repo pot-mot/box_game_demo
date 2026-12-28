@@ -146,6 +146,8 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
 }
 
+const CLAW_BLADE = {id: 'sword', bladeLen: 0.3, color: 0x8a8f98, gripColor: 0x332211} as const
+
 const MODELS: Record<string, WeaponModelConfig> = {
     wolf_bite: {
         id: 'wolf_bite', weight: 0, classId: 'wolf_bite', formId: FORM_ID, name: '狼吻', nameKey: 'weapon.wolf_bite',
@@ -180,7 +182,11 @@ const MODELS: Record<string, WeaponModelConfig> = {
     wolf_claw_blade: {
         id: 'wolf_claw_blade', weight: 3, classId: 'wolf_claw_blade', formId: FORM_ID, name: '爪刃', nameKey: 'weapon.wolf_claw_blade',
         equipBodyParts: ['claw'],
-        mesh: {id: 'sword', bladeLen: 0.3, color: 0x8a8f98, gripColor: 0x332211},
+        mesh: CLAW_BLADE,
+        mounts: ['flFoot', 'frFoot'].map(jointId => ({
+            jointId, mesh: CLAW_BLADE, offset: {x: 0, y: 0.092, z: 0.086},
+            rotation: {x: 1.48, y: 0, z: 0},
+        })),
         attackBoxes: CLAW_BOXES,
         colliders: [],
         hurtBoxes: [],

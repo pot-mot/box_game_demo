@@ -39,6 +39,26 @@ const rotationOf = (pose: JointPose | undefined): readonly [number, number, numb
     return 'rotation' in pose ? pose.rotation : pose
 }
 
+it('装备控制的口部挂点在动作切换和换装后保留当前局部姿态', () => {
+    const model = WOLF_BODY_FORM.createModel({speed: 3, scale: 1, jumpHeight: 1}, 0)
+    const animation = WOLF_BODY_FORM.animation.createSystem({})
+    try {
+        const sword = findWeaponPreset('wolf_long_sword')!
+        const mount = model.jointGroups.get(sword.mountJointId!)!
+        animation.update(1 / 60, model, 'idle', ctx({}))
+        model.equipWeapon({main: sword.mesh, mainMountJointId: sword.mountJointId, mainMountRotation: sword.mountRotation})
+        const held = mount.quaternion.clone()
+        animation.update(1 / 60, model, 'walking', ctx({horizontalSpeed: 2}))
+        expect(mount.quaternion.angleTo(held)).toBeLessThan(1e-6)
+        model.removeWeapon()
+        const released = mount.quaternion.clone()
+        animation.update(1 / 60, model, 'walking', ctx({horizontalSpeed: 2}))
+        expect(mount.quaternion.angleTo(released)).toBeLessThan(1e-6)
+    } finally {
+        model.dispose()
+    }
+})
+
 describe('resolveCreatureFrame', () => {
     it.each([
         ['flying', 'fast_flying'],

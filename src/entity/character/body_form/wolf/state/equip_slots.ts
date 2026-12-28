@@ -12,5 +12,5 @@ export const WOLF_EQUIP_SLOTS: readonly EquipSlotDef[] = [
     {kind: 'armor', bodyPart: 'claw', mountJointIds: ['flFoot', 'frFoot'], nameKey: 'equip_slot.claw'},
     {kind: 'armor', bodyPart: 'head', mountJointIds: ['head'], nameKey: 'equip_slot.head'},
     {kind: 'armor', bodyPart: 'torso', mountJointIds: ['body'], nameKey: 'equip_slot.torso'},
-    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['flHip', 'frHip', 'rlHip', 'rrHip'], nameKey: 'equip_slot.legs'},
+    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['flHip', 'flKnee', 'frHip', 'frKnee', 'rlHip', 'rlKnee', 'rrHip', 'rrKnee'], nameKey: 'equip_slot.legs'},
 ]

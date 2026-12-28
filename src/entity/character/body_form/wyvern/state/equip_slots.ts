@@ -12,7 +12,7 @@ export const WYVERN_EQUIP_SLOTS: readonly EquipSlotDef[] = [
     {kind: 'weapon', bodyPart: 'breath', mountJointIds: ['mouthMount'], nameKey: 'equip_slot.breath'},
     {kind: 'armor', bodyPart: 'head', mountJointIds: ['head'], nameKey: 'equip_slot.head'},
     {kind: 'armor', bodyPart: 'torso', mountJointIds: ['body'], nameKey: 'equip_slot.torso'},
-    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['lHip', 'rHip'], nameKey: 'equip_slot.legs'},
+    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['lHip', 'lKnee', 'rHip', 'rKnee'], nameKey: 'equip_slot.legs'},
     {kind: 'armor', bodyPart: 'wing', mountJointIds: ['wingLBase', 'wingRBase'], nameKey: 'equip_slot.wing'},
     {kind: 'armor', bodyPart: 'tail', mountJointIds: ['tailA'], nameKey: 'equip_slot.tail'},
 ]

@@ -9,8 +9,8 @@ const kitOf = (ctx: Parameters<CreatureArmorSlotBuild>[0]) =>
 const head: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.plate(kit.main, 0.32, 0.10, 0.30, 0, 0.20, 0.07, 0.06, 0, 0, 0.80)
-    kit.box(kit.accent, 0.32, 0.045, 0.10, 0, 0.13, 0.23, 0.22, 0, 0)
+    kit.plate(kit.main, 0.286, 0.083, 0.26, 0, 0.177, 0.07, 0.06, 0, 0, 0.80)
+    kit.box(kit.accent, 0.279, 0.036, 0.08, 0, 0.132, 0.187, 0.22, 0, 0)
     kit.plate(kit.main, 0.16, 0.08, 0.22, 0, 0.02, 0.34, 0.05, 0, 0, 0.55)
     kit.box(kit.accent, 0.05, 0.13, 0.20, -0.155, 0.06, 0.13, 0, 0, 0.12)
     kit.box(kit.accent, 0.05, 0.13, 0.20, 0.155, 0.06, 0.13, 0, 0, -0.12)
@@ -27,17 +27,21 @@ const head: CreatureArmorSlotBuild = ctx => {
 const torso: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.plate(kit.main, 0.48, 0.18, 0.24, 0, 0.10, 0.36, 0, 0, 0, 0.92)
-    kit.plate(kit.main, 0.40, 0.12, 0.28, 0, -0.10, 0.10, 0, 0, 0, 0.96)
+    kit.plate(kit.main, 0.405, 0.165, 0.242, 0, 0.083, 0.33, 0, 0, 0, 0.92)
+    kit.plate(kit.main, 0.36, 0.096, 0.245, 0, -0.123, 0.1, 0, 0, 0, 1.04)
     kit.box(kit.accent, 0.055, 0.28, 0.055, 0, 0.10, 0.48)
-    kit.spike(kit.accent, 0.05, 0.17, -0.24, 0.18, 0.30, 0, 0, 0.55, 4)
-    kit.spike(kit.accent, 0.05, 0.17, 0.24, 0.18, 0.30, 0, 0, -0.55, 4)
+    kit.spike(kit.accent, 0.05, 0.17, -0.205, 0.167, 0.30, 0, 0, 0.55, 4)
+    kit.spike(kit.accent, 0.05, 0.17, 0.205, 0.167, 0.30, 0, 0, -0.55, 4)
     if (bone) {
-        kit.box(kit.accent, 0.06, 0.22, 0.05, 0, 0.24, -0.14, -0.45, 0, 0)
-        kit.box(kit.accent, 0.05, 0.20, 0.05, 0, 0.23, -0.30, -0.55, 0, 0)
-        kit.spike(kit.accent, 0.045, 0.16, 0, 0.28, -0.02, -0.45, 0, 0, 4)
+        // 背甲两侧承托骨刺，中线留给收纳的口含剑。
+        for (const side of [-1, 1]) {
+            kit.box(kit.main, 0.072, 0.056, 0.39, side * 0.089, 0.125, -0.09, -0.135, 0, -side * 0.4)
+            for (const z of [-0.19, -0.045, 0.1]) {
+                kit.spike(kit.accent, 0.034, 0.152, side * 0.093, 0.177 + z * 0.13, z, -0.48, 0, -side * 0.15, 5)
+            }
+        }
     } else {
-        kit.box(kit.accent, 0.46, 0.035, 0.035, 0, -0.01, 0.46)
+        kit.box(kit.accent, 0.366, 0.035, 0.036, 0, 0.01, 0.445)
         kit.box(kit.accent, 0.38, 0.03, 0.032, 0, -0.17, 0.20)
     }
 }
@@ -45,22 +49,23 @@ const torso: CreatureArmorSlotBuild = ctx => {
 /** 狼腿护甲：髋 / 胫两段护板 + 膝前尖刺 + 束带；骨甲套附加侧刃 */
 const legs: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
-    const bone = ctx.pieceId.includes('bone')
-    kit.plate(kit.main, 0.20, 0.20, 0.20, 0, -0.06, 0, 0, 0, 0, 0.84)
-    kit.plate(kit.main, 0.15, 0.20, 0.15, 0, -0.24, 0, 0, 0, 0, 0.90)
-    kit.box(kit.accent, 0.20, 0.035, 0.20, 0, -0.15, 0)
-    kit.spike(kit.accent, 0.035, 0.16, 0, -0.18, 0.10, Math.PI / 2, 0, 0, 5)
-    if (bone) {
-        kit.box(kit.accent, 0.035, 0.20, 0.05, -0.10, -0.15, 0.01, 0, 0, 0.20)
-        kit.box(kit.accent, 0.035, 0.20, 0.05, 0.10, -0.15, 0.01, 0, 0, -0.20)
+    const rear = ctx.jointId.startsWith('r')
+    if (ctx.jointId.endsWith('Knee')) {
+        const angle = rear ? 0.65 : 0.18
+        kit.cuff(kit.main, 0.062, 0.049, 0.113, -0.043, rear ? -0.034 : -0.01, angle)
+        kit.cuff(kit.accent, 0.055, 0.053, 0.02, -0.083, rear ? -0.065 : -0.018, angle)
+        return
     }
+    kit.cuff(kit.main, 0.088, 0.062, 0.13, -0.096, 0)
+    kit.cuff(kit.accent, 0.07, 0.067, 0.022, -0.148, 0)
+    if (ctx.pieceId.includes('bone')) kit.spike(kit.accent, 0.026, 0.095, 0, -0.14, 0.102, Math.PI / 2, 0, 0, 5)
 }
 
 /** 狼爪护甲：掌背甲 + 束带 + 三根前伸爪刃 */
 const claw: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.plate(kit.main, 0.16, 0.10, 0.16, 0, 0.045, 0.07, 0, 0, 0, 0.80)
+    kit.plate(kit.main, 0.15, 0.082, 0.16, 0, 0.049, 0.07, 0, 0, 0, 0.80)
     kit.box(kit.accent, 0.15, 0.032, 0.15, 0, 0.095, 0.04)
     const length = bone ? 0.13 : 0.10
     for (const x of [-0.045, 0, 0.045]) {
