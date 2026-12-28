@@ -29,7 +29,7 @@
   - `wyvern`：双足 + 双翼；行走/奔跑翼与对角后腿同步前后摆，飞行上下振翅（上挥收拢、下挥展开）；天然 `wyvern_claw` 五段爪击，重击经独立 `breath` 装备槽（火球/雷电/激光）。
 - **通用生物运行时**（`common/`）：
   - `creature_runtime/model.ts`：`createCreatureModel` / `createCreatureAppearance`，装备外观由 `spec.equipmentAppearance` 注入。
-  - `creature_runtime/sweep.ts`：切面放样构建器（角、耳、翼根、毛束；尾骨驱动跨关节变形；放样部件初始姿态与其余兽形纹理密度一致，变形沿用初始 UV）。
+  - `creature_runtime/sweep.ts`：切面放样构建器（角、耳、翼根、毛束；腿、颈与尾部由多节骨骼驱动连续截面。驱动节点须位于网格挂点的子树内，装配时绑定父子链，更新时按顺序相乘局部矩阵。狼的外展由髋骨定位，脚掌、爪甲和支撑共用足骨坐标；放样部件初始姿态与其余兽形纹理密度一致，变形沿用初始 UV）。
   - `creature_runtime/armor_kit.ts`：低多边形锻造器（按狼/马/飞龙解剖区分分片护板/束带/背脊/尖刺/翼根甲/尾刃）。
   - `creature_runtime/equipment.ts`：生物装备外观公共装配器。
   - `skeleton_animation/progress_composition.ts` / `progress_clip_leaf.ts` / `progress_creature.ts`：进度组合树求值、clip 叶子与生物动画运行时。

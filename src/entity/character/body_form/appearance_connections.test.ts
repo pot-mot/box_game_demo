@@ -25,6 +25,34 @@ it('人形双侧护甲挂载到对应关节且可完整卸下', () => {
 })
 
 for (const form of [WOLF_BODY_FORM, HORSE_BODY_FORM, WYVERN_BODY_FORM]) {
+    it(form.id + ' 腿部屈膝驱动连续网格，复位时不累积变形', () => {
+        const model = form.createModel(config, 0)
+        try {
+            const legs = form.equipSlots.find(slot => slot.kind === 'limb' && slot.bodyPart === 'legs')!
+            for (const hip of legs.mountJointIds) {
+                const chain = form.skeleton.support!.find(def => def.joints[0] === hip)!
+                const joint = model.jointGroups.get(chain.joints[1])!
+                const rest = joint.quaternion.clone()
+                const parts = meshes(model.jointGroups.get(hip)!).map(mesh => {
+                    const position = mesh.geometry.getAttribute('position')
+                    return {position, before: Array.from(position.array)}
+                })
+                joint.rotateX(0.6 * chain.bend)
+                model.updateDeform?.()
+                for (const {position} of parts) expect(position.array.every(Number.isFinite)).toBe(true)
+                expect(parts.some(({position, before}) =>
+                    position.array.some((v, i) => Math.abs(v - before[i]) > 1e-5))).toBe(true)
+                joint.quaternion.copy(rest)
+                model.updateDeform?.()
+                for (const {position, before} of parts) {
+                    expect(position.array.every((v, i) => Math.abs(v - before[i]) < 1e-5)).toBe(true)
+                }
+            }
+        } finally {
+            model.dispose()
+        }
+    })
+
     it(form.id + ' 尾骨摆动驱动网格形变且顶点坐标有限', () => {
         const model = form.createModel(config, 0)
         try {

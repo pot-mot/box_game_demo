@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, type Group, Matrix4, Vector3} from 'three'
+import {BufferAttribute, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, type Group, type Object3D, Matrix4, Vector3} from 'three'
 import {FACET_SEGMENTS} from '../../../../../render/constants.ts'
 
 /** 关节局部中心、横向半径、纵向半径和可选的驱动关节。 */
@@ -14,12 +14,25 @@ export const createSweeps = (
         const angle = i * Math.PI * 2 / sides
         return {x: Math.cos(angle), y: Math.sin(angle)}
     })
-    const drivers = new Map<Group, Matrix4>()
+    // 装配时按父子顺序绑定。变形只需要相对挂点的矩阵，无需反复刷新整棵子树。
+    const drivers = new Map<Object3D, Matrix4>()
+    const bindings: {node: Object3D, matrix: Matrix4, ancestor?: Matrix4}[] = []
+    const bind = (node: Object3D): Matrix4 => {
+        const existing = drivers.get(node)
+        if (existing) return existing
+        if (!node.parent) throw new Error('放样驱动关节不在挂点下')
+        const ancestor = node.parent === parent ? undefined : bind(node.parent)
+        const matrix = new Matrix4()
+        bindings.push({node, matrix, ancestor})
+        drivers.set(node, matrix)
+        return matrix
+    }
     const indices: number[] = []
     const uv: number[] = []
     const strands = paths.map(path => path.map(([x, y, z, width, depth, joint], row) => {
         const driver = joint === undefined ? undefined : groups.get(joint)
-        if (driver && !drivers.has(driver)) drivers.set(driver, new Matrix4())
+        if (joint !== undefined && !driver) throw new Error('缺少放样驱动关节 ' + joint)
+        const matrix = driver && driver !== parent ? bind(driver) : undefined
         const base = uv.length / 2
         for (let i = 0; i < sides; i++) {
             uv.push(i / sides, row / (path.length - 1))
@@ -31,25 +44,23 @@ export const createSweeps = (
                 if (row === path.length - 1) indices.push(base, a, b)
             }
         }
-        return {local: new Vector3(x, y, z), center: new Vector3(), width, depth, matrix: driver && drivers.get(driver)}
+        return {local: new Vector3(x, y, z), center: new Vector3(), width, depth, matrix}
     }))
-    const bindings = Array.from(drivers)
     const geometry = new BufferGeometry()
     const position = new BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)
     if (drivers.size) position.setUsage(DynamicDrawUsage)
     geometry.setAttribute('position', position)
     geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
     geometry.setIndex(indices)
-    const inverse = new Matrix4()
     const tangent = new Vector3()
     const across = new Vector3()
     const normal = new Vector3()
     const point = new Vector3()
     const update = (): void => {
-        if (drivers.size) {
-            parent.updateWorldMatrix(true, true)
-            inverse.copy(parent.matrixWorld).invert()
-            for (const binding of bindings) binding[1].multiplyMatrices(inverse, binding[0].matrixWorld)
+        for (const {node, matrix, ancestor} of bindings) {
+            if (node.matrixAutoUpdate) node.updateMatrix()
+            if (ancestor) matrix.multiplyMatrices(ancestor, node.matrix)
+            else matrix.copy(node.matrix)
         }
         let vertex = 0
         for (const strand of strands) {

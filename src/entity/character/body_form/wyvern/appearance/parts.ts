@@ -1,4 +1,4 @@
-﻿import {alignYTo, type CreaturePartSpec} from '../../common/creature_runtime/model.ts'
+import {alignYTo, type CreaturePartSpec} from '../../common/creature_runtime/model.ts'
 
 /**
  * wyvern 配色（半写实，固定）：暗苔绿鳞、浅腹、近黑角爪、暗红翅膜。
@@ -79,11 +79,13 @@ const wing = (sign: number): CreaturePartSpec[] => {
 
 /** 反曲后足：大腿 → 小腿 → 跗 + 趾爪 */
 const leg = (hip: string, knee: string, hock: string): CreaturePartSpec[] => [
-    seg(hip, [0, -0.5, 0.26], 0.11, 0.17, 'scale', SCALE),
-    {jointId: hip, shape: {kind: 'ellipsoid', rx: 0.21, ry: 0.25, rz: 0.27, widthSegments: 12, heightSegments: 10}, material: 'scale', color: SCALE, offset: [0, -0.18, 0.1]},
-    {jointId: knee, shape: {kind: 'ellipsoid', rx: 0.145, ry: 0.14, rz: 0.143}, material: 'scale', color: SCALE},
+    {jointId: hip, material: 'scale', color: SCALE, shape: {kind: 'sweep', paths: [[
+        [0, 0.1, -0.052, 0.118, 0.14], [0, -0.045, 0.01, 0.187, 0.205],
+        [0, -0.19, 0.085, 0.211, 0.24], [0, -0.35, 0.178, 0.151, 0.166],
+        [0, 0, 0, 0.135, 0.14, knee], [0, -0.144, -0.082, 0.12, 0.133, knee],
+        [0, -0.33, -0.245, 0.075, 0.086, knee], [0, 0, 0, 0.092, 0.084, hock],
+    ]]}},
     {jointId: hock, shape: {kind: 'ellipsoid', rx: 0.097, ry: 0.087, rz: 0.094}, material: 'scale', color: SCALE_DARK},
-    seg(knee, [0, -0.5, -0.36], 0.08, 0.12, 'scale', SCALE_DARK),
     {jointId: hock, shape: {kind: 'ellipsoid', rx: 0.115, ry: 0.065, rz: 0.132, widthSegments: 10, heightSegments: 6}, material: 'scale', color: SCALE_DARK, offset: [0, 0.025, 0.088]},
     {jointId: hock, shape: {kind: 'cone', r: 0.038, h: 0.186, segments: 6}, material: 'claw', color: HORN, offset: [-0.064, 0.016, 0.235], rot: [1.75, 0, 0]},
     {jointId: hock, shape: {kind: 'cone', r: 0.038, h: 0.186, segments: 6}, material: 'claw', color: HORN, offset: [0.064, 0.016, 0.235], rot: [1.75, 0, 0]},

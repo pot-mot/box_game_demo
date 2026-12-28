@@ -19,29 +19,22 @@ const paw = (foot: string): CreaturePartSpec[] => [
     {jointId: foot, shape: {kind: 'cone', r: 0.014, h: 0.055, segments: 6}, material: 'claw', color: CLAW, offset: [0, 0.03, 0.15], rot: [1.75, 0, 0]},
 ]
 
-/** 外展肢段，跗部向后折，掌根仍落在原有支撑平面。 */
+/** 外展由骨架承担。膝圈、跗部和掌根分别在对应骨段的局部空间中定位。 */
 const leg = (hip: string, knee: string, foot: string, side: number, rear: boolean): CreaturePartSpec[] => {
-    const x = side * 0.041
     const bend = rear ? -0.071 : -0.02
-    const toes = paw(foot).map((part): CreaturePartSpec => {
-        const [px, py, pz] = part.offset ?? [0, 0, 0]
-        return {...part, offset: [px + x, py, pz]}
-    })
     return [
         {jointId: hip, material: 'fur', color: FUR, shape: {kind: 'sweep', paths: [[
-            [0, 0.105, rear ? -0.045 : 0, 0.06, 0.083],
-            [x * 0.6, 0.012, rear ? -0.026 : 0, 0.078, rear ? 0.097 : 0.079],
-            [x, -0.105, 0.008, 0.062, 0.069], [x, -0.211, 0, 0.044, 0.044],
+            [-side * 0.041, 0.105, rear ? -0.045 : 0, 0.06, 0.083],
+            [-side * 0.016, 0.012, rear ? -0.026 : 0, 0.078, rear ? 0.097 : 0.079],
+            [0, -0.105, 0.008, 0.062, 0.069],
+            [0, 0, 0, 0.046, 0.049, knee],
+            [0, -0.085, bend, 0.036, 0.036, knee],
+            [0, -0.109, bend, 0.037, 0.037, knee],
+            [0, 0.038, 0, 0.034, 0.039, foot],
         ]]}},
-        {jointId: knee, material: 'fur', color: FUR_DARK, shape: {kind: 'sweep', paths: [[
-            [x, 0.031, 0, 0.041, 0.041], [x, -0.003, 0, 0.046, 0.049],
-            [x, -0.085, bend, 0.036, 0.036], [x, -0.109, bend, 0.037, 0.037],
-            [x, -0.162, rear ? 0.02 : -0.02, 0.034, 0.039],
-        ]]}},
-        ...toes,
+        ...paw(foot),
     ]
 }
-
 /** 狼低多面体部件（深胸 / 收腹、流线颈、楔形头 / 立耳 / 牙 / 蓬松三节尾 / 四足） */
 export const WOLF_PARTS: readonly CreaturePartSpec[] = [
     /* 胸腔 + 收腹 + 腰腹 */

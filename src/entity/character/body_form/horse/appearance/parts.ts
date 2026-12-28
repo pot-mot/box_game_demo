@@ -24,12 +24,10 @@ const ironHoof = (foot: string): CreaturePartSpec[] => [
 const foreleg = (hip: string, knee: string, fetlock: string, foot: string): CreaturePartSpec[] => [
     {jointId: hip, shape: {kind: 'sweep', paths: [[
         [0, 0.16, -0.05, 0.109, 0.128], [0, 0, -0.02, 0.147, 0.155], [0, -0.16, -0.047, 0.106, 0.105],
-        [0, -0.34, -0.014, 0.061, 0.066], [0, -0.43, 0, 0.055, 0.06],
+        [0, -0.31, -0.014, 0.061, 0.066], [0, 0, 0, 0.073, 0.072, knee],
+        [0, -0.14, -0.018, 0.045, 0.046, knee], [0, 0, 0, 0.056, 0.06, fetlock],
+        [0, 0.08, 0, 0.046, 0.052, foot],
     ]]}, material: 'hide', color: COAT},
-    {jointId: knee, shape: {kind: 'sweep', paths: [[
-        [0, 0.046, 0, 0.06, 0.063], [0, -0.018, 0, 0.073, 0.072], [0, -0.17, -0.018, 0.045, 0.046], [0, -0.274, 0.01, 0.056, 0.06],
-    ]]}, material: 'hide', color: COAT_DARK},
-    {jointId: fetlock, shape: {kind: 'tube', rTop: 0.057, rBottom: 0.045, h: 0.17, sides: 8}, material: 'hide', color: COAT_DARK, offset: [0, -0.063, 0.005]},
     ...ironHoof(foot),
 ]
 
@@ -37,12 +35,10 @@ const foreleg = (hip: string, knee: string, fetlock: string, foot: string): Crea
 const hindleg = (hip: string, knee: string, hock: string, foot: string): CreaturePartSpec[] => [
     {jointId: hip, shape: {kind: 'sweep', paths: [[
         [0, 0.16, -0.065, 0.131, 0.161], [0, 0, -0.065, 0.165, 0.206], [0, -0.14, -0.031, 0.142, 0.157],
-        [0, -0.32, 0.046, 0.082, 0.085], [0, -0.398, 0.05, 0.061, 0.066],
+        [0, -0.26, 0.036, 0.094, 0.102], [0, 0, 0, 0.079, 0.078, knee],
+        [0, -0.09, -0.047, 0.078, 0.086, knee], [0, -0.19, -0.09, 0.057, 0.066, knee],
+        [0, 0, 0, 0.06, 0.061, hock], [0, 0.08, 0, 0.045, 0.052, foot],
     ]]}, material: 'hide', color: COAT},
-    {jointId: knee, shape: {kind: 'sweep', paths: [[
-        [0, 0.045, 0, 0.079, 0.078], [0, -0.05, -0.031, 0.084, 0.092], [0, -0.21, -0.09, 0.057, 0.066], [0, -0.286, -0.08, 0.05, 0.049],
-    ]]}, material: 'hide', color: COAT_DARK},
-    {jointId: hock, shape: {kind: 'tube', rTop: 0.06, rBottom: 0.045, h: 0.18, sides: 8}, material: 'hide', color: COAT_DARK, offset: [0, -0.069, 0.011], rot: alignYTo(0, 0.18, -0.03)},
     ...ironHoof(foot),
 ]
 
