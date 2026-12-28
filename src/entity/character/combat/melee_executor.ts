@@ -342,12 +342,11 @@ export const createMeleeExecutor = (
                 if (combat.attackedTargets.has(target.state.identity.id)) continue
                 if (!combat.attackTendency(combat.faction, target.state.combat.faction)) continue
 
+                const hitBlocks = hitHurtBlocksOf(weaponOBB, target, getFacingAngle)
+                if (hitBlocks === undefined) continue
                 const tTrans = target.body.translation()
                 const tx = tTrans.x
                 const tz = tTrans.z
-
-                const hitBlocks = hitHurtBlocksOf(weaponOBB, target, getFacingAngle)
-                if (hitBlocks === undefined) continue
 
                 /* 翻滚无敌帧：不算命中 —— 不写 attackedTargets、不击退、不触发打击反馈（顿帧/震动）；
                  * 无敌结束后只要仍在命中窗口内，同一段仍可命中该目标 */

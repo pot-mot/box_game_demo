@@ -8,7 +8,7 @@ import {setupCharacterEntities} from '../src/entity/character/physics/world.ts'
 import {BODY_FORMS} from '../src/entity/character/body_form/index.ts'
 import {setupBuildingGenerator} from '../src/entity/building_generator/world.ts'
 
-const name = location.search.slice(1)
+const [name, tracing] = location.search.slice(1).split('&')
 const count = {solo: 1, duel: 2, crowd: 20, mixed: 20, armored: 20}[name]
 const armorSets = {wolf: 'armor_set.wolf_bone', horse: 'armor_set.horse_leather', wyvern: 'armor_set.wyvern_bone'}
 const armorFor = id => id === 'humanoid'
@@ -64,6 +64,19 @@ const run = async () => {
         ...actors,
         preSync: () => {globalThis.sample.physics += performance.now() - physicsStart},
     }], {beforeStep: () => {physicsStart = performance.now()}})
+    // 诊断模式额外统计 Rapier 查询，查询时间嵌套于 AI、支撑、攻击等调用方。
+    if (tracing) {
+        for (const key of ['castRay', 'castRayAndGetNormal', 'castShape', 'contactPair']) {
+            const query = shared.world[key].bind(shared.world)
+            shared.world[key] = (...args) => {
+                const start = performance.now()
+                const hit = query(...args)
+                globalThis.sample.queries += performance.now() - start
+                globalThis.sample.queryCount++
+                return hit
+            }
+        }
+    }
     const results = []
     const fighting = new Set()
     const attackers = new Set()
@@ -71,7 +84,11 @@ const run = async () => {
     const pixel = new Uint8Array(4)
     let peakHeap = 0
     for (let i = -warmup; i < frames; i++) {
-        const sample = globalThis.sample = {ai: 0, pose: 0, finish: 0, physics: 0}
+        const sample = globalThis.sample = {ai: 0, pose: 0, finish: 0, physics: 0, state: 0, ground: 0, combat: 0}
+        if (tracing) {
+            sample.queries = sample.queryCount = 0
+            if (i >= 0) performance.mark('gameFrame:' + i)
+        }
         const start = performance.now()
         step(2 * FIXED_TIME_STEP, 0)
         const simulated = performance.now()
@@ -122,7 +139,7 @@ const run = async () => {
         .slice(0, Math.ceil(frames * 0.05)).map(({frame, total, simulation, pose, submit, gpuWait}) =>
             [frame, total, simulation, pose, submit, gpuWait].map(value => Number(value.toFixed(3))))
     return {name, gpu, browser: navigator.userAgent, frames, armored, participants: fighting.size, attackers: attackers.size, injured: injured.size,
-        heapMiB: Math.round(peakHeap / 1048576), medianAndP95: stats, slowFrames}
+        heapMiB: Math.round(peakHeap / 1048576), medianAndP95: stats, slowFrames, rows: tracing ? results : undefined}
 }
 run().catch(error => ({error: error.stack ?? String(error)}))
     .then(result => fetch('/result', {method: 'POST', body: JSON.stringify(result)}))

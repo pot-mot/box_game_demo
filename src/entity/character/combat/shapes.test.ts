@@ -55,3 +55,10 @@ describe('worldizeHurtBlock', () => {
         expect(wb.center.x).toBeCloseTo(1)
     })
 })
+
+it('快速排除保留旋转长柱端部与武器边界的接触', () => {
+    const column = cylinderBlock(0.125, 4)
+    column.axes[1] = {x: 1, y: 0, z: 0}
+    expect(obbIntersectsHurt(obb(2.625, 0, 0, 0.5, 0.1, 0.1), column)).toBe(true)
+    expect(obbIntersectsHurt(obb(2.626, 0, 0, 0.5, 0.1, 0.1), column)).toBe(false)
+})

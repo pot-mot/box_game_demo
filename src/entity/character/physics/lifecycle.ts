@@ -1,3 +1,4 @@
+import {installCharacterInstances} from '../render/instances.ts'
 import {DEFAULT_AI_MELEE_PAUSE, DEFAULT_AI_RESUME_RATIO} from '../../../character/ai_strategy/constants.ts'
 import {loadOf} from '../../../character/equipment/load.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -65,6 +66,7 @@ export const createCharacterLifecycle = (
         debugViews, equipmentColliderSpecs, events, panelInfos, materialEffects,
     } = registry
 
+    let releaseInstances: (() => void) | undefined
     let nextId = 1
 
     const spawnEntity = (
@@ -242,6 +244,7 @@ export const createCharacterLifecycle = (
         charById.set(entity.state.identity.id, entity)
         meshBodyHandle.set(entity.mesh, body.handle)
         characters.push(entity)
+        if (characters.length === 2) releaseInstances = installCharacterInstances(scene, characters)
         appearanceModels.set(entity.state.identity.id, model)
         /* 按解析后的实际攻击模组与全部武器槽重新同步外观（确保存档 bodyState.attackModule 与非人形多槽位一致） */
         syncWeaponAppearanceForEntity(model, entity)
@@ -375,6 +378,10 @@ export const createCharacterLifecycle = (
         shields.destroy(entity.state.identity.id)
 
         characters.splice(idx, 1)
+        if (characters.length < 2 && releaseInstances) {
+            releaseInstances()
+            releaseInstances = undefined
+        }
         aiMap.delete(id)
         aiTargetDirs.delete(id)
         materialEffects.delete(id)

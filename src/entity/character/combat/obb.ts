@@ -70,6 +70,11 @@ export const obbFromTransform = (
     }
 }
 
+// SAT 同步执行且不调用外部回调，复用固定大小的投影工作区。
+const R = Array.from({length: 3}, () => new Float64Array(3))
+const AbsR = Array.from({length: 3}, () => new Float64Array(3))
+const t = new Float64Array(3), ah = new Float64Array(3), bh = new Float64Array(3)
+
 /**
  * OBB-OBB 相交检测（分离轴定理，15 轴：双方各 3 轴 + 9 组叉积轴）。
  * 参考 Gottschalk OBBTree 经典实现；叉积轴接近零（两轴近平行）时跳过该轴。
@@ -77,8 +82,6 @@ export const obbFromTransform = (
 export const obbIntersect = (a: OBB, b: OBB): boolean => {
     const EPS = 1e-6
     /* R[i][j] = dot(a.axes[i], b.axes[j])；|R| 加 eps 避免叉积轴退化时的数值误差 */
-    const R: number[][] = [[], [], []]
-    const AbsR: number[][] = [[], [], []]
     for (let i = 0; i < 3; i++) {
         for (let j = 0; j < 3; j++) {
             R[i][j] = dot(a.axes[i], b.axes[j])
@@ -90,13 +93,12 @@ export const obbIntersect = (a: OBB, b: OBB): boolean => {
     const dx = b.center.x - a.center.x
     const dy = b.center.y - a.center.y
     const dz = b.center.z - a.center.z
-    const t = [
-        dx * a.axes[0].x + dy * a.axes[0].y + dz * a.axes[0].z,
-        dx * a.axes[1].x + dy * a.axes[1].y + dz * a.axes[1].z,
-        dx * a.axes[2].x + dy * a.axes[2].y + dz * a.axes[2].z,
-    ]
-    const ah = [a.half.x, a.half.y, a.half.z]
-    const bh = [b.half.x, b.half.y, b.half.z]
+    for (let i = 0; i < 3; i++) {
+        const axis = a.axes[i]
+        t[i] = dx * axis.x + dy * axis.y + dz * axis.z
+    }
+    ah[0] = a.half.x; ah[1] = a.half.y; ah[2] = a.half.z
+    bh[0] = b.half.x; bh[1] = b.half.y; bh[2] = b.half.z
 
     /* A 的 3 条轴 */
     for (let i = 0; i < 3; i++) {

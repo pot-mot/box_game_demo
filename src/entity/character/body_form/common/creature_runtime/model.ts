@@ -1,3 +1,4 @@
+import {registerRigidPart} from '../../../render/instances.ts'
 import {createSurfaceUpdate} from './dynamic_surface.ts'
 import {trimInterior} from './interior.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -378,6 +379,7 @@ export const createCreatureAppearance = (
             first.scale.setScalar(1)
             for (let i = 1; i < batch.length; i++) batch[i].removeFromParent()
         }
+        registerRigidPart(first)
         partMeshes.push(first)
     }
     const colliderMeshes = createColliderDebugMeshes(groups, colliderLayout)

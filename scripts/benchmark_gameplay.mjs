@@ -1,3 +1,4 @@
+import {startTrace} from './gameplay_trace.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtemp, rm} from 'node:fs/promises'
@@ -13,6 +14,14 @@ const timings = {
     transform(source, id) {
         if (!id.replaceAll('\\', '/').endsWith('/entity/character/physics/world.ts')) return
         for (const [key, call] of [
+            ['state', 'entity.stateMachine.update(dt, entity)'],
+            ['combat', 'attacks.updateAttack(entity, dt)'],
+            ['combat', 'attacks.applyRollDamage(entity)'],
+            ['combat', 'attacks.updateBullets(dt)'],
+            ['combat', 'attacks.tickTimers(entity, dt)'],
+            ['ground', 'ground.checkGround(entity, dt)'],
+            ['ground', 'stepUp(entity, dt)'],
+            ['ground', 'ground.separateCharacters()'],
             ['ai', 'ai.applyInput(entity, dt, aiCtx)'],
             ['pose', 'pose.updatePose(entity, dt, aiCtx)'],
             ['finish', 'registry.processing.finish(simulated, player.getPlayerCharacter())'],
@@ -28,7 +37,8 @@ const bundle = await build({
     build: {write: false, rolldownOptions: {input: 'scripts/gameplay_fixture.mjs', output: {codeSplitting: false}}},
 })
 const script = bundle.output.find(item => item.isEntry).code
-const cases = ['solo', 'duel', 'crowd', 'mixed', 'armored']
+const trace = process.argv.includes('--trace')
+const cases = trace || process.argv.includes('--armored') ? ['armored'] : ['solo', 'duel', 'crowd', 'mixed', 'armored']
 const executable = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const profile = await mkdtemp(join(tmpdir(), 'box-gameplay-'))
 const server = createServer()
@@ -50,14 +60,26 @@ const measure = async name => {
             res.end(js ? script : '<body><script type="module" src="/fixture.js"></script>')
         })
     })
-    const child = spawn(executable, ['--headless=new', '--no-first-run', '--disable-background-networking',
+    const child = spawn(executable, [...(trace ? ['--remote-debugging-pipe'] : []), '--headless=new', '--no-first-run', '--disable-background-networking',
         '--enable-precise-memory-info', '--user-data-dir=' + join(profile, name),
-        'http://127.0.0.1:' + server.address().port + '/?' + name], {windowsHide: true, stdio: 'ignore'})
+        'http://127.0.0.1:' + server.address().port + '/?' + name + (trace ? '&trace' : '')],
+    {windowsHide: true, stdio: trace ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore'})
     const exit = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), 180000)
     try {
-        const payload = JSON.parse(await Promise.race([result, exit.then(() => {throw new Error(name + ' 浏览器退出或超时')})]))
+        const untilExit = promise => Promise.race([promise, exit.then(() => {throw new Error(name + ' 浏览器退出或超时')})])
+        const stop = trace ? await untilExit(startTrace(child)) : undefined
+        const payload = JSON.parse(await untilExit(result))
         if (payload.error) throw new Error(payload.error)
+        if (stop) {
+            await untilExit(stop(payload.rows))
+            const rows = payload.rows
+            const gc = rows.map(r => r.gc).sort((a, b) => a - b)
+            payload.gc = {frames: gc.filter(ms => ms > 0).length, p95: gc[Math.ceil(gc.length * 0.95) - 1], max: gc.at(-1)}
+            payload.slowFrames = rows.map((r, frame) => ({frame, ...r})).sort((a, b) => b.total - a.total)
+                .slice(0, Math.ceil(rows.length * 0.05))
+            delete payload.rows
+        }
         process.stdout.write(JSON.stringify({cpu: cpus()[0].model, ...payload}) + '\n')
     } finally {
         clearTimeout(timeout)

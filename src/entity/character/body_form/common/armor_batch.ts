@@ -1,3 +1,4 @@
+import {registerRigidPart} from '../../render/instances.ts'
 import {BufferAttribute, Mesh, MeshStandardMaterial, type Object3D} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {MeshBuilder} from '../../../common/render/mesh_builder.ts'
@@ -46,6 +47,7 @@ export const batchArmor = (builder: MeshBuilder, parts: Object3D[]): Object3D[] 
         }
         first.updateMatrix()
         first.matrixAutoUpdate = false
+        registerRigidPart(first)
         result.push(first)
     }
     return result

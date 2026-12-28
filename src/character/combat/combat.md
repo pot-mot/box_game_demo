@@ -27,6 +27,8 @@
 - **受击子块（hurt blocks）**：领域模型见 `character/hurt_blocks.ts`（`HurtShape` / `HurtBlock` / `HurtBlockProfile` / `worldizeHurtBlock`）。`collider_sync.ts` 每步同步世界坐标至 `state.hurtBlocks`。命中检定优先用子块（无子块时回退旧身体盒）：近战用 `entity/character/combat/shapes.ts` 的 `obbIntersectsHurt`，远程 / 爆炸用 `character/combat/shapes.ts` 的 `pointIntersectsHurt` / `sphereIntersectsHurt`。
 - **常量来源**：`MIN_DAMAGE`、`DEFAULT_POISE_*`、`DYING_*`、`GET_UP_*` 等见 `constants.ts`；阶段与硬直时长见 `attack_phases.ts`。
 
+近战先在武器局部三轴上保守排除远离的受击块。盒保留 SAT 投影容差，柱覆盖半高与端部半径。通过初筛后仍逐块执行原精检，返回全部命中 ID。SAT 投影工作区仅供同步调用。
+
 ## 陷阱
 
 - **禁止重复减伤或加攻**：攻击加成只在生成 `DamageEvent` 前的攻击侧计算；防御减伤只在 `applyDamage` 内执行一次。
