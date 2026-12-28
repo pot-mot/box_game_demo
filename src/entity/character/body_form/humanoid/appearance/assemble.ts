@@ -2,7 +2,7 @@ import type {Group, Mesh} from 'three'
 import {CapsuleGeometry, Mesh as ThreeMesh, MeshBasicMaterial} from 'three'
 import type {Skeleton} from '../../../../../skeleton/skeleton.ts'
 import type {BoxPartPalette, TrackedBoxPart} from '../../../../../render/box_parts.ts'
-import {createTraveler, type TravelerJoint} from './traveler.ts'
+import {createHumanoidBase, type HumanoidBaseJoint} from './humanoid_base.ts'
 import type {BonePartBinding, SkeletonAppearance} from '../../../../skeleton/appearance.ts'
 import {PRESET_PART_SIZES} from '../skeleton/skeleton.ts'
 import {MODEL_BASE_HEIGHT, MODEL_BASE_WIDTH} from '../../../../../render/constants.ts'
@@ -29,15 +29,15 @@ export const assembleCharacterAppearance = (
     palette: BoxPartPalette,
 ): CharacterAppearance => {
     const s = PRESET_PART_SIZES
-    const traveler = createTraveler(groups, palette)
+    const humanoidBase = createHumanoidBase(groups, palette)
     const boneParts = new Map<string, BonePartBinding>()
     const jointParts = new Map<string, TrackedBoxPart>()
     const partMeshes: Mesh[] = []
 
-    const mount = (jointId: TravelerJoint, boneId?: string, baseHeight = 0): void => {
+    const mount = (jointId: HumanoidBaseJoint, boneId?: string, baseHeight = 0): void => {
         const group = groups.get(jointId)
         if (!group) return
-        const part = traveler.mount(jointId)
+        const part = humanoidBase.mount(jointId)
         part.mesh.userData.jointId = jointId
         if (boneId !== undefined) {
             part.mesh.userData.boneId = boneId
@@ -46,7 +46,7 @@ export const assembleCharacterAppearance = (
         group.add(part.mesh)
         partMeshes.push(part.mesh)
         if (jointId === 'headNeck') {
-            const hair = traveler.mount('hair')
+            const hair = humanoidBase.mount('hair')
             const fringe = hair.mesh
             fringe.userData.jointId = jointId
             part.mesh.add(fringe)
@@ -85,7 +85,7 @@ export const assembleCharacterAppearance = (
     }
 
     const cleanup = (): void => {
-        traveler.cleanup()
+        humanoidBase.cleanup()
         for (const mesh of colliderMeshes) {
             mesh.removeFromParent()
             mesh.geometry.dispose()

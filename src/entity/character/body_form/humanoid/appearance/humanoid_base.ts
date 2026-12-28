@@ -6,45 +6,45 @@ import type {BoxPartPalette, TrackedBoxPart} from '../../../../../render/box_par
 import {MODEL_ROUGHNESS} from '../../../../../render/constants.ts'
 import {PRESET_PART_SIZES as sizes} from '../skeleton/skeleton.ts'
 import {
-    TRAVELER_COLOR_PRECISION, TRAVELER_HEAD_HEIGHT, TRAVELER_HEAD_SCALE, TRAVELER_HEIGHT_PRECISION, TRAVELER_LEG_RADIUS,
-    TRAVELER_JOINT_BLEND, TRAVELER_LIMB_RADIUS, TRAVELER_NORMAL_PRECISION,
-    TRAVELER_TORSO_HALF_WIDTH, TRAVELER_VERTEX_STRIDE, TRAVELER_WIDTH_PRECISION,
+    HUMANOID_BASE_COLOR_PRECISION, HUMANOID_BASE_HEAD_HEIGHT, HUMANOID_BASE_HEAD_SCALE, HUMANOID_BASE_HEIGHT_PRECISION, HUMANOID_BASE_LEG_RADIUS,
+    HUMANOID_BASE_JOINT_BLEND, HUMANOID_BASE_LIMB_RADIUS, HUMANOID_BASE_NORMAL_PRECISION,
+    HUMANOID_BASE_TORSO_HALF_WIDTH, HUMANOID_BASE_VERTEX_STRIDE, HUMANOID_BASE_WIDTH_PRECISION,
 } from './constants.ts'
-import data from './traveler.json' with {type: 'json'}
+import data from './humanoid_base.json' with {type: 'json'}
 
 type Section = keyof typeof data
-export type TravelerJoint = Exclude<Section, 'hair'>
+export type HumanoidBaseJoint = Exclude<Section, 'hair'>
 
 interface Segment {
     readonly widthScale: number
     readonly length: number
     readonly offset: number
-    readonly chain?: readonly [TravelerJoint, TravelerJoint]
+    readonly chain?: readonly [HumanoidBaseJoint, HumanoidBaseJoint]
 }
 
 const arm = (side: 'right' | 'left', upper: boolean): Segment => ({
-    widthScale: sizes.armW / (2 * TRAVELER_LIMB_RADIUS),
+    widthScale: sizes.armW / (2 * HUMANOID_BASE_LIMB_RADIUS),
     length: upper ? sizes.upperArmH : sizes.forearmH,
     offset: upper ? -sizes.upperArmH : 0,
     chain: [`${side}ArmShoulder`, `${side}ArmElbow`],
 })
 
 const leg = (side: 'right' | 'left', upper: boolean): Segment => ({
-    widthScale: sizes.legW / (2 * TRAVELER_LEG_RADIUS),
+    widthScale: sizes.legW / (2 * HUMANOID_BASE_LEG_RADIUS),
     length: upper ? sizes.thighH : sizes.shinH,
     offset: upper ? -sizes.thighH : 0,
     chain: [`${side}LegHip`, `${side}LegKnee`],
 })
 
 const head = {
-    widthScale: sizes.headH * TRAVELER_HEAD_SCALE / TRAVELER_HEAD_HEIGHT,
-    length: sizes.headH * TRAVELER_HEAD_SCALE,
+    widthScale: sizes.headH * HUMANOID_BASE_HEAD_SCALE / HUMANOID_BASE_HEAD_HEIGHT,
+    length: sizes.headH * HUMANOID_BASE_HEAD_SCALE,
     offset: sizes.headH,
 }
-const hand = {widthScale: sizes.armW / (2 * TRAVELER_LIMB_RADIUS), length: sizes.forearmH, offset: 0}
+const hand = {widthScale: sizes.armW / (2 * HUMANOID_BASE_LIMB_RADIUS), length: sizes.forearmH, offset: 0}
 const segments: Record<Section, Segment> = {
     hair: head, headNeck: head,
-    spine: {widthScale: sizes.bodyW / (2 * TRAVELER_TORSO_HALF_WIDTH), length: sizes.bodyH, offset: 0},
+    spine: {widthScale: sizes.bodyW / (2 * HUMANOID_BASE_TORSO_HALF_WIDTH), length: sizes.bodyH, offset: 0},
     leftHandPivot: hand, rightHandPivot: hand,
     leftArmShoulder: arm('left', true), rightArmShoulder: arm('right', true),
     leftArmElbow: arm('left', false), rightArmElbow: arm('right', false),
@@ -61,16 +61,16 @@ const buildGeometry = (id: Section): BufferGeometry => {
     const colors: number[] = []
     const indices: number[] = []
     const weights: number[] = []
-    for (let i = 0; i < points.length; i += TRAVELER_VERTEX_STRIDE) {
-        const height = points[i + 1] / TRAVELER_HEIGHT_PRECISION
-        positions.push(points[i] * widthScale / TRAVELER_WIDTH_PRECISION,
-            height * length + offset, points[i + 2] * widthScale / TRAVELER_WIDTH_PRECISION)
+    for (let i = 0; i < points.length; i += HUMANOID_BASE_VERTEX_STRIDE) {
+        const height = points[i + 1] / HUMANOID_BASE_HEIGHT_PRECISION
+        positions.push(points[i] * widthScale / HUMANOID_BASE_WIDTH_PRECISION,
+            height * length + offset, points[i + 2] * widthScale / HUMANOID_BASE_WIDTH_PRECISION)
         for (let j = 0; j < 3; j++) {
-            normals.push(points[i + 3 + j] / TRAVELER_NORMAL_PRECISION)
-            colors.push(points[i + 6 + j] / TRAVELER_COLOR_PRECISION)
+            normals.push(points[i + 3 + j] / HUMANOID_BASE_NORMAL_PRECISION)
+            colors.push(points[i + 6 + j] / HUMANOID_BASE_COLOR_PRECISION)
         }
         if (chain) {
-            const upper = Math.max(0, Math.min(1, (1 + height / TRAVELER_JOINT_BLEND) / 2))
+            const upper = Math.max(0, Math.min(1, (1 + height / HUMANOID_BASE_JOINT_BLEND) / 2))
             indices.push(0, 1, 0, 0)
             weights.push(upper, 1 - upper, 0, 0)
         }
@@ -97,9 +97,9 @@ const geometries = new Map<Section, BufferGeometry>()
 let users = 0
 
 /** 每个模型共用四组双关节蒙皮，骨骼只读取关节层级的变换。 */
-export const createTraveler = (groups: ReadonlyMap<string, Group>, palette: BoxPartPalette) => {
+export const createHumanoidBase = (groups: ReadonlyMap<string, Group>, palette: BoxPartPalette) => {
     users++
-    const chains = new Map<TravelerJoint, Skeleton>()
+    const chains = new Map<HumanoidBaseJoint, Skeleton>()
     const parts = new Map<Section, TrackedBoxPart>()
     const mount = (id: Section): TrackedBoxPart => {
         const {chain} = segments[id]
@@ -130,9 +130,9 @@ export const createTraveler = (groups: ReadonlyMap<string, Group>, palette: BoxP
             const skin = new SkinnedMesh(geometry, materials)
             // 绑定空间固定在上臂或大腿，避免把场景坐标和角色缩放烘入骨骼。
             skin.bind(skeleton, new Matrix4().makeTranslation(0, id === chain[0] ? 0 : -distance, 0))
-            if (!geometry.boundingSphere) throw new Error('旅行者网格缺少包围球')
+            if (!geometry.boundingSphere) throw new Error('人型基础模型网格缺少包围球')
             skin.boundingSphere = geometry.boundingSphere.clone()
-            skin.boundingSphere.radius += distance * TRAVELER_JOINT_BLEND
+            skin.boundingSphere.radius += distance * HUMANOID_BASE_JOINT_BLEND
             mesh = skin
         } else {
             mesh = new Mesh(geometry, materials)
@@ -171,7 +171,7 @@ const applyPalette = (material: MeshStandardMaterial, palette: BoxPartPalette): 
     }
 }
 
-export const recolorTraveler = (parts: ReadonlyMap<string, TrackedBoxPart>, palette: BoxPartPalette): void => {
+export const recolorHumanoidBase = (parts: ReadonlyMap<string, TrackedBoxPart>, palette: BoxPartPalette): void => {
     for (const part of parts.values()) {
         for (const material of part.materials) applyPalette(material, palette)
     }

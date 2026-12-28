@@ -12,9 +12,9 @@ import {armorFit, createArmorMesh, createLimbMesh, ARMOR_BODY_PART_JOINTS, type 
 import {resolveArmorLoadout, resolveLimbLoadout} from '../../../../../character/armor/catalog.ts'
 import {SELECT_PALETTE, WEAPON_GRIP_FLEX} from '../../../appearance/constants.ts'
 import {DRINK_FLASK, SHIELD_STOW_TILT_X} from '../state/constants.ts'
-import {TRAVELER_HEAD_SCALE} from './constants.ts'
+import {HUMANOID_BASE_HEAD_SCALE} from './constants.ts'
 import {PRESET_PART_SIZES} from '../skeleton/skeleton.ts'
-import {recolorTraveler} from './traveler.ts'
+import {recolorHumanoidBase} from './humanoid_base.ts'
 import type {TrackedBoxPart} from '../../../../../render/box_parts.ts'
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
 import {createJointHierarchy} from '../../../../../skeleton/render/joint_hierarchy.ts'
@@ -84,7 +84,7 @@ interface MountedArmorPart {
 
 /**
  * 构建完整的低多面体人形模型：由**人形预设骨架定义**生成关节 Group 层级（`createJointHierarchy`），
- * 再用**游戏与骨骼编辑器共用的外观装配器**（`assembleCharacterAppearance`）挂上旅行者部件（含手部模型）。
+ * 再用**游戏与骨骼编辑器共用的外观装配器**（`assembleCharacterAppearance`）挂上人型基础模型部件（含手部模型）。
  * 武器挂点（rightWeaponMount / leftWeaponMount / backWeaponMount）是独立关节，不并入手部骨骼：
  * 主手武器挂右腕，副手武器平时握左手、双手共持时挂背（`setOffhandStowed`）。
  */
@@ -257,7 +257,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         hiddenBodyParts = new Map()
         const helmet = currentArmor.head?.mesh.id === 'helmet'
         // 头盔按预设颈根至头顶的长度开眼缝。戴盔时恢复该长度，头顶保持原位。
-        const scale = helmet ? 1 / TRAVELER_HEAD_SCALE : 1
+        const scale = helmet ? 1 / HUMANOID_BASE_HEAD_SCALE : 1
         headMesh.scale.setScalar(scale)
         headMesh.position.y = PRESET_PART_SIZES.headH * (1 - scale)
         const hair = jointParts.get('headNeck')?.fringe
@@ -406,7 +406,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         /* 固定调色板体形：外观不随阵营重着色 */
         if (fixedPalette !== undefined) return
         currentPalette = newPalette
-        recolorTraveler(jointParts, newPalette)
+        recolorHumanoidBase(jointParts, newPalette)
         /* 肢体外观的颜色随阵营调色板：仅换阵营时重建（非每帧） */
         if (Object.keys(currentLimb).length > 0) equipLimbs(currentLimb)
     }

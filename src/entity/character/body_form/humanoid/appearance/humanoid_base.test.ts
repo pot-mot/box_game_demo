@@ -7,7 +7,7 @@ import {PRESET_PART_SIZES} from '../skeleton/skeleton.ts'
 
 const config = {speed: 3, jumpHeight: 1, scale: 1}
 
-describe('旅行者人形外观', () => {
+describe('人型基础模型外观', () => {
     it('膝部边环屈曲后保持闭合，位置跟随同一根节点的平移与缩放', () => {
         const model = createHumanoidModel({...config, scale: 2}, 0)
         try {

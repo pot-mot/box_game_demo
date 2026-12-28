@@ -1,4 +1,4 @@
-"""将旅行者第五版按人形骨架的挂载部位导出。仅供 Blender 后台运行。"""
+"""将人型基础模型按人形骨架的挂载部位导出。仅供 Blender 后台运行。"""
 from pathlib import Path
 import json
 
@@ -6,7 +6,7 @@ import bpy
 
 
 OUTPUT = (Path(__file__).resolve().parents[2] /
-          'src/entity/character/body_form/humanoid/appearance/traveler.json')
+          'src/entity/character/body_form/humanoid/appearance/humanoid_base.json')
 # 建模单位为厘米。按作者静止姿态对齐纵向关节，运行时再乘游戏骨架段长。
 HIP, KNEE, SHOULDER, ELBOW, GRIP = 91, 47, 139, 115, 86
 NECK, CROWN = 151, 183.8
