@@ -23,17 +23,37 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         })
         return createRuntimeLimbChain(id, joints, joints[joints.length - 1], new Vector3(...(def.contact ?? [0, 0, 0])), def.bend)
     })
+    // 同一腕部的翼指保留原动作方向，避免爪掌贴地时把整片翼膜翻到台阶下方。
+    const branches = tasks.flatMap(({def}, i) => {
+        if (!def.preserveBranches?.length) return []
+        const parent = chains[i].end.parent!
+        const children = def.preserveBranches.map(id => {
+            const child = model.jointGroups.get(id)
+            if (!child || child.parent !== parent) throw new Error('支撑旁支挂点错误 ' + id)
+            return child
+        })
+        return [{parent, children, before: parent.quaternion.clone(), delta: parent.quaternion.clone(), limb: i}]
+    })
+    const captureBranches = (): void => {
+        for (const entry of branches) entry.parent.getWorldQuaternion(entry.before)
+    }
+    const restoreBranches = (): void => {
+        for (const {parent, children, before, delta} of branches) {
+            parent.getWorldQuaternion(delta).invert().multiply(before)
+            for (const child of children) child.quaternion.premultiply(delta)
+        }
+    }
     const support = createCharacterSupportState(chains.length)
     entity.state.support = support
     const swing = new Float32Array(chains.length)
     const ground = createGrounding(entity, model, shared, chains, tasks.map(task => task.def))
-    const nodes = new Set(chains.flatMap(chain => chain.joints))
+    const nodes = new Set([...chains.flatMap(chain => chain.joints), ...branches.flatMap(entry => entry.children)])
     for (const id of ['body', 'spine']) {
         const joint = model.jointGroups.get(id)
         if (joint) nodes.add(joint)
     }
     const poses = Array.from(nodes, node => ({
-        node, limb: chains.findIndex(chain => chain.joints.includes(node)), base: node.position.clone(), rotation: node.quaternion.clone(),
+        node, limb: branches.find(entry => entry.children.includes(node))?.limb ?? chains.findIndex(chain => chain.joints.includes(node)), base: node.position.clone(), rotation: node.quaternion.clone(),
         game: node.position.clone(), gameRotation: node.quaternion.clone(),
         prev: node.position.clone(), from: node.quaternion.clone(),
         current: node.position.clone(), to: node.quaternion.clone(),
@@ -77,7 +97,9 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
             }
             support.weights[i] = weight
         }
-        ground.updateBody(dt, support.weights, active && state === 'attacking')
+        captureBranches()
+        ground.updateBody(dt, support.weights, active && state === 'attacking', active ? swing : undefined)
+        restoreBranches()
         for (const p of poses) {
             p.game.copy(p.node.position)
             p.gameRotation.copy(p.node.quaternion)
@@ -102,7 +124,9 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
     const finish = (quality: 0 | 1 | 2 | 3): void => {
         if (captured && (quality === 3) !== (previousLevel === 3)) blendSteps = LOD_BLEND_STEPS
         previousLevel = quality
+        captureBranches()
         ground.updateVisual(support.weights, swing, quality)
+        restoreBranches()
         for (const p of poses) {
             p.prev.copy(captured ? p.current : p.node.position)
             p.from.copy(captured ? p.to : p.node.quaternion)

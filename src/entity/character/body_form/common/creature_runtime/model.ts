@@ -1,3 +1,5 @@
+import {trimInterior} from './interior.ts'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createSweeps, type SweepPath} from './sweep.ts'
 import {BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, DynamicDrawUsage, Euler, Float32BufferAttribute, Matrix4, type Object3D, Quaternion, Vector3, type Group, Mesh, MeshBasicMaterial, MeshStandardMaterial} from 'three'
 import type {SkeletonDefinition} from '../../../../../skeleton/anim/serialization.ts'
@@ -23,7 +25,7 @@ export type CreatureShape =
     | {readonly kind: 'ellipsoid'; readonly rx: number; readonly ry: number; readonly rz: number; readonly widthSegments?: number; readonly heightSegments?: number}
     | {readonly kind: 'cone'; readonly r: number; readonly h: number; readonly segments?: number}
     | {readonly kind: 'sphere'; readonly r: number; readonly widthSegments?: number; readonly heightSegments?: number}
-    | {readonly kind: 'sweep'; readonly paths: readonly SweepPath[]}
+    | {readonly kind: 'sweep'; readonly paths: readonly SweepPath[]; readonly openEnd?: boolean}
     /** 三角扇（薄片）：`points` 为关节局部顶点，按首点扇形三角化 */
     | {readonly kind: 'fan'; readonly points: readonly (readonly [number, number, number])[]}
     /**
@@ -314,6 +316,8 @@ export const createCreatureAppearance = (
     const builder = createMeshBuilder('faceted')
     const partMeshes: Mesh[] = []
     const deformers: (() => void)[] = []
+    const rigid = new Map<CreaturePartSpec, Mesh>()
+    const batches = new Map<string, Mesh[]>()
     for (const spec of partSpecs) {
         const joint = groups.get(spec.jointId)
         if (joint === undefined) continue
@@ -328,11 +332,15 @@ export const createCreatureAppearance = (
             continue
         }
         let geometry: BufferGeometry
+        let deforming = false
         if (spec.shape.kind === 'sweep') {
-            const sweep = createSweeps(spec.shape.paths, joint, groups)
+            const sweep = createSweeps(spec.shape.paths, joint, groups, spec.shape.openEnd)
             geometry = sweep.geometry
             builder.trackGeometry(geometry)
-            if (sweep.update) deformers.push(sweep.update)
+            if (sweep.update) {
+                deforming = true
+                deformers.push(sweep.update)
+            }
         } else {
             geometry = buildPartGeometry(builder, spec.shape)
         }
@@ -343,7 +351,34 @@ export const createCreatureAppearance = (
         if (spec.scale !== undefined) mesh.scale.set(spec.scale[0], spec.scale[1], spec.scale[2])
         mesh.userData.jointId = spec.jointId
         mesh.userData.materialId = spec.material
-        partMeshes.push(mesh)
+        // 变形网格保留各自的顶点缓冲。静态几何仅合并同挂点、同材质与颜色的部件。
+        if (deforming) {
+            partMeshes.push(mesh)
+            continue
+        }
+        if (geometry.index && !material.transparent && !material.alphaTest) rigid.set(spec, mesh)
+        const key = [spec.jointId, spec.material, spec.color, !!geometry.index].join(':')
+        const batch = batches.get(key)
+        if (batch) batch.push(mesh)
+        else batches.set(key, [mesh])
+    }
+    trimInterior(partSpecs, rigid, builder.trackGeometry)
+    for (const batch of batches.values()) {
+        const first = batch[0]
+        if (batch.length > 1) {
+            const merged = mergeGeometries(batch.map(mesh => {
+                mesh.updateMatrix()
+                return mesh.geometry.clone().applyMatrix4(mesh.matrix)
+            }))
+            if (!merged) throw new Error('静态部件合并失败 ' + first.userData.jointId)
+            builder.trackGeometry(merged)
+            first.geometry = merged
+            first.position.setScalar(0)
+            first.rotation.set(0, 0, 0)
+            first.scale.setScalar(1)
+            for (let i = 1; i < batch.length; i++) batch[i].removeFromParent()
+        }
+        partMeshes.push(first)
     }
     const colliderMeshes = createColliderDebugMeshes(groups, colliderLayout)
     const update = deformers.length > 0

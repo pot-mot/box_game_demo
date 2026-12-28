@@ -42,6 +42,16 @@ const allLegs = (hip: number, knee: number, foot: number): JointEulers => {
     return out
 }
 
+/** 腾空时前爪向前探，后腿收向腹下，足端单独回正。 */
+const airborneLegs = (reach: number): JointEulers => {
+    const out: Record<string, readonly [number, number, number]> = {}
+    putLeg(out, LEGS.fl, -0.46 - reach * 0.54, 0.83 - reach * 0.55, -0.16 + reach * 0.34)
+    putLeg(out, LEGS.fr, -0.32 - reach * 0.47, 0.75 - reach * 0.46, -0.19 + reach * 0.29)
+    putLeg(out, LEGS.rl, -0.43 + reach * 0.52, 1.02 - reach * 0.28, -0.31)
+    putLeg(out, LEGS.rr, -0.31 + reach * 0.54, 0.92 - reach * 0.22, -0.24)
+    return out
+}
+
 /** 对角小跑步态：fl/rr 同相，fr/rl 反相；支撑相脚掌向后推、摆动相抬脚向前 */
 const trotPose = (phase: number, amplitude: number, liftScale = 1): JointEulers => {
     const out: Record<string, readonly [number, number, number]> = {}
@@ -402,7 +412,7 @@ const bitePose = (segment: AttackSegment, t: number): JointEulers => {
             head: [0.06 - windup * 0.05 - thrust * 0.35, 0, 0],
             jaw: [Math.max(0, open), 0, 0],
             ...freeTail(t, 3.4, 0.18, 0.08),
-            ...allLegs(0.45, 0.75, 0.18),
+            ...airborneLegs(thrust),
             ...freeEar(t, 0.2 + thrust * 0.15),
         }
     }
@@ -470,7 +480,7 @@ const swordPose = (segment: AttackSegment, t: number): JointEulers => {
             ? [-0.04 + coil * 0.12 + follow * 0.18, yaw * 0.3, 0]
             : [-0.03, yaw * 0.55, side * follow * 0.18],
         jaw: [chop ? 0.08 + follow * 0.12 : 0.06, 0, 0],
-        ...(air ? allLegs(0.45, 0.75, 0.18) : trotPose(phase.progress * 0.75, 0.18 + coil * 0.04)),
+        ...(air ? airborneLegs(follow) : trotPose(phase.progress * 0.75, 0.18 + coil * 0.04)),
         ...freeTail(t, 4.2, 0.2, -yaw * 0.6 + (chop ? follow * 0.2 : 0)),
         ...freeEar(t, 0.15 + coil * 0.15 + strike * 0.1),
     }

@@ -22,7 +22,7 @@ const ironHoof = (foot: string): CreaturePartSpec[] => [
 
 /** 前肢：肩 / 上臂肌肉体块 + 前臂 + 球节 + 铁蹄 */
 const foreleg = (hip: string, knee: string, fetlock: string, foot: string): CreaturePartSpec[] => [
-    {jointId: hip, shape: {kind: 'sweep', paths: [[
+    {jointId: hip, shape: {kind: 'sweep', openEnd: true, paths: [[
         [0, 0.36, -0.121, 0.071, 0.099], [0, 0.154, -0.043, 0.143, 0.178], [0, 0.011, 0, 0.136, 0.152],
         [0, -0.147, -0.058, 0.084, 0.092],
         [0, -0.31, -0.014, 0.061, 0.066], [0, 0, 0, 0.073, 0.072, knee],
@@ -34,7 +34,7 @@ const foreleg = (hip: string, knee: string, fetlock: string, foot: string): Crea
 
 /** 后肢：大腿 / 后臀肌肉体块 + 胫管 + 飞节 + 铁蹄 */
 const hindleg = (hip: string, knee: string, hock: string, foot: string): CreaturePartSpec[] => [
-    {jointId: hip, shape: {kind: 'sweep', paths: [[
+    {jointId: hip, shape: {kind: 'sweep', openEnd: true, paths: [[
         [0, 0.335, -0.083, 0.082, 0.125], [0, 0.174, -0.091, 0.158, 0.213],
         [0, 0, -0.073, 0.163, 0.204], [0, -0.14, -0.016, 0.135, 0.155],
         [0, -0.26, 0.036, 0.094, 0.102], [0, 0, 0, 0.071, 0.065, knee],

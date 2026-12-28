@@ -303,6 +303,7 @@ export const createPoseStep = (
         animParams.weaponSwitchProgress = weaponSwitchProgress
         animParams.weaponSwitchKind = weaponSwitchKind
         sys.update(dt, model, animState, {
+            deferDeform: true,
             stateTime: animStateTime,
             ...(stateDuration !== undefined ? {stateDuration} : {}),
             horizontalSpeed: hSpeed,

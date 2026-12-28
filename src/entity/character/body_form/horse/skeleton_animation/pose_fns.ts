@@ -371,8 +371,8 @@ export const horseAttackPose = (segment: AttackSegment): PoseFunction => (t) => 
             withers: [0.3 + kick * 0.08, 0, 0], neck: [0.02, 0, 0], head: [-0.25 + kick * 0.1, 0, 0],
             flHip: [raise * 0.2 - kick * 1.12, 0, 0], flKnee: [0.1 + raise * 0.3 - kick * 0.35, 0, 0], flFetlock: [0.02 - kick * 0.15, 0, 0], flFoot: [-0.03 - kick * 0.2, 0, 0],
             frHip: [raise * 0.2 - kick * 1.02, 0, 0], frKnee: [0.1 + raise * 0.3 - kick * 0.3, 0, 0], frFetlock: [0.02 - kick * 0.15, 0, 0], frFoot: [-0.03 - kick * 0.2, 0, 0],
-            rlHip: [-kick * 0.2 + 0.15, 0, 0], rlKnee: [0.3 + kick * 0.1, 0, 0], rlHock: [0.1, 0, 0], rlFoot: [0, 0, 0],
-            rrHip: [-kick * 0.2 + 0.15, 0, 0], rrKnee: [0.3 + kick * 0.1, 0, 0], rrHock: [0.1, 0, 0], rrFoot: [0, 0, 0],
+            rlHip: [-0.29 + kick * 0.24, 0, 0], rlKnee: [0.97 + kick * 0.08, 0, 0], rlHock: [-0.52, 0, 0], rlFoot: [0.32, 0, 0],
+            rrHip: [-0.19 + kick * 0.28, 0, 0], rrKnee: [0.89 + kick * 0.08, 0, 0], rrHock: [-0.44, 0, 0], rrFoot: [0.28, 0, 0],
             ...freeTail(t, 4.4, 0.2, -kick * 0.2),
         }
     }

@@ -467,7 +467,7 @@ export const createCreatureProgressSystem = (
                 joint.quaternion.copy(mount.rotation)
                 joint.position.copy(mount.position)
             }
-            model.updateDeform?.()
+            if (!ctx.deferDeform) model.updateDeform?.()
         },
     }
 }

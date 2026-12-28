@@ -38,13 +38,12 @@ export const createColliderSync = (
         const profile = entity.state.hurtProfile
         const out = entity.state.hurtBlocks
         if (profile === undefined || out === undefined) return
-        model.group.updateMatrixWorld(true)
+        model.group.updateWorldMatrix(true, true)
         for (let i = 0; i < profile.length && i < out.length; i++) {
             const def = profile[i]
             /* 受击块只由骨架数据声明；外形部件不参与尺寸计算 */
             const group = model.jointGroups.get(def.jointId)
             if (group === undefined) continue
-            group.updateWorldMatrix(true, false)
             copyWorldInto(out[i], worldizeHurtBlock(def, group.matrixWorld.elements))
         }
     }

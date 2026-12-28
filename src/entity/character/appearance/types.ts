@@ -175,6 +175,8 @@ export interface HumanoidAnimationContext {
 
 /** 动画上下文，由 animation system 每帧传入（horizontalSpeed 用于行走步频变速与下落腿张开的体态随速度） */
 export interface AnimationContext {
+    /** 固定步仅更新骨架，渲染插值完成后统一刷新可变网格。 */
+    readonly deferDeform?: boolean
     readonly stateTime: number
     /**
      * 当前状态配置时长（秒；仅倒地 / 起身这类可由角色属性配置时长的状态提供）。

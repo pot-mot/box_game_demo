@@ -54,7 +54,7 @@ const wing = (sign: number): CreaturePartSpec[] => {
             [sign * 0.112, 0.184, -0.082, 0.136, 0.149], [sign * 0.246, 0.394, -0.204, 0.082, 0.093],
             [0, 0, 0, 0.091, 0.102, elbow],
         ]]}},
-        {jointId: elbow, material: 'scale', color: SCALE_DARK, shape: {kind: 'sweep', paths: [[
+        {jointId: elbow, material: 'scale', color: SCALE_DARK, shape: {kind: 'sweep', openEnd: true, paths: [[
             [0, 0.075, -0.036, 0.043, 0.044], [0, -0.027, 0.025, 0.101, 0.112],
             [-sign * 0.049, -0.34, 0.128, 0.084, 0.109], [-sign * 0.13, -1.07, 0.349, 0.051, 0.071],
             [0, 0, 0, 0.079, 0.085, wrist],

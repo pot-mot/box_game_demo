@@ -52,6 +52,10 @@
   - `skeleton/support.ts` 声明支撑链（近端至接触端、局部接触偏移、弯曲方向、相位偏移、支撑比例、`holdDistance` 与可选 `replant`），经 `skeleton.support` 注册。天然武器命中挂点占用的链让出支撑控制。
 - **运行时切换**（`world.setBodyForm(id, planId)`）：未知或同体形返回 `false`；否则重设 `bodyFormId`、武器槽按 `defaultWeaponLoadout` 回填、护甲/肢体按新槽位及 `allowedBodyFormIds` 过滤、重建最终数值/模型/动画/受击子块/碰撞体、重装外观与材质效果，并按 `centerOffsetY` 保持脚底不动重定位。
 
+## 兽形网格
+
+连续放样的相邻截面共享顶点，埋入足部和翼腕的末端可用 `openEnd` 省略端盖。`common/creature_runtime/interior.ts` 在装配时按关节检查刚性部件。仅剔除三个顶点都严格落在同一封闭凸体内的三角形。按不可变部件表缓存结果，裁剪前复制共享几何。随后按挂点、材质、颜色和索引类型合并静态部件，保留换色边界。动态放样、翼膜和可拆装备独立更新。
+
 ## 陷阱
 
 - 非人形骨架必须自带上/下（或等价）碰撞节点，否则 `syncCollidersFromNodes` 会跳过更新导致碰撞体停留在初始位置。

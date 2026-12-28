@@ -570,6 +570,33 @@ const breathPose = (segment: AttackSegment, t: number): JointEulers => {
     }, Math.max(inhale, blast))
 }
 
+/** 腾空时由另一侧翼保持平衡，双爪段则同时向前下方探出。 */
+const airClaw = (segment: AttackSegment, t: number): JointEulers => {
+    const phase = attackPhaseProgress(t, segment)
+    const sweep = smoothstep(phase.strike) * (1 - smoothstep(phase.recovery))
+    const gather = smoothstep(phase.windup) * (1 - phase.strike)
+    const both = segment.step === 2
+    const strike: WingPose = {
+        base: [-0.17 - gather * 0.18, 0, -0.56 + sweep * 0.31],
+        elbow: [-0.08 - sweep * 0.42, 0, 0.95 - sweep * 0.52],
+        wrist: [0.34 + sweep * 0.42, 0, 0],
+        claw: [-0.15 + sweep * 0.14, 0, 0],
+        finger: [0, 0, -0.18],
+    }
+    return {
+        body: poseAt([0.06 + sweep * 0.12, 0, both ? 0 : -0.08 * sweep], [0, BODY_Y, 0]),
+        withers: [-0.04, 0, 0], neck: [0.23, 0, 0], head: [-0.22, 0, 0],
+        jaw: [0.12 + sweep * 0.26, 0, 0],
+        ...wingOf(1, strike),
+        ...wingOf(-1, both ? strike : {
+            base: [-0.12, 0, -0.96], elbow: [0.08, 0, 1.52], wrist: [0.1, 0, 0],
+            claw: [-0.1, 0, 0], finger: [0.1, 0, -0.23],
+        }),
+        ...allLegs(0.33, 0.64, -0.28),
+        ...freeTail(t, 2.8, 0.1, 0),
+    }
+}
+
 /** 攻击姿态：吐息（远程模组）与爪击（五段）分离；按段 id / attackWeaponId 判别。 */
 export const wyvernAttackPose = (segment: AttackSegment): PoseFunction => {
     const isBreath = segment.attackWeaponId !== undefined || segment.id.startsWith('breath_')
@@ -577,7 +604,7 @@ export const wyvernAttackPose = (segment: AttackSegment): PoseFunction => {
     /* 重爪：双翼高举后双爪下砸（与轻击第 5 段同源但占用重击节奏与蓄力） */
     if (segment.key === 'heavy') return (t) => doubleClaw(segment, t)
     if (segment.key === 'air') {
-        return (t) => (segment.step === 2 ? doubleClaw(segment, t) : rightWingStrike(segment, t, segment.step === 1 ? 1 : -1))
+        return (t) => airClaw(segment, t)
     }
     switch (segment.step) {
         case 1: return (t) => rightWingStrike(segment, t, 1)

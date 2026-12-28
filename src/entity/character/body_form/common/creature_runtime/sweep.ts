@@ -7,7 +7,7 @@ export type SweepPath = readonly [SweepRing, SweepRing, ...SweepRing[]]
 
 /** 毛束、角和多关节尾巴共用的连续截面。只在路径两端封口，相邻骨段共享同一圈顶点。 */
 export const createSweeps = (
-    paths: readonly SweepPath[], parent: Group, groups: ReadonlyMap<string, Group>,
+    paths: readonly SweepPath[], parent: Group, groups: ReadonlyMap<string, Group>, openEnd = false,
 ): {geometry: BufferGeometry, update?: () => void} => {
     const sides = FACET_SEGMENTS
     const circle = Array.from({length: sides}, (_, i) => {
@@ -41,7 +41,7 @@ export const createSweeps = (
             if (row > 0) indices.push(a - sides, b - sides, b, a - sides, b, a)
             if (i > 0 && i < sides - 1) {
                 if (row === 0) indices.push(base, b, a)
-                if (row === path.length - 1) indices.push(base, a, b)
+                if (!openEnd && row === path.length - 1) indices.push(base, a, b)
             }
         }
         return {local: new Vector3(x, y, z), center: new Vector3(), width, depth, matrix}

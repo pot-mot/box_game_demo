@@ -23,7 +23,7 @@ const paw = (foot: string): CreaturePartSpec[] => [
 const leg = (hip: string, knee: string, foot: string, side: number, rear: boolean): CreaturePartSpec[] => {
     const bend = rear ? -0.114 : -0.018
     return [
-        {jointId: hip, material: 'fur', color: FUR, shape: {kind: 'sweep', paths: [[
+        {jointId: hip, material: 'fur', color: FUR, shape: {kind: 'sweep', openEnd: true, paths: [[
             [-side * 0.047, 0.16, rear ? -0.052 : -0.076, 0.051, 0.075],
             [-side * 0.022, 0.065, rear ? -0.036 : -0.021, 0.081, rear ? 0.124 : 0.09],
             [0, -0.036, rear ? 0.02 : 0.011, 0.071, rear ? 0.109 : 0.075],

@@ -23,6 +23,10 @@
 - **战斗移动腿层**：`blocking` 与 `attacking`（含蓄力与普通攻击）在水平速度达到 `ENGAGED_WALK_MIN_SPEED` 时，在人形组合树腿层叠加下半身行走步态（仅写髋/膝，见 `humanoid/skeleton_animation/progress_graph.ts`）。
 - **支撑进度与快照**：生产动画系统通过 `supportProgress` 提供当前实际采样的移动周期（人形持盾/攻击移动取下身步态进度）。过渡前由姿态处理器还原基础关节，确保视觉修正不进入 `snapshotJoints`；末端与躯干使用与根一致的插值系数。
 
+## 兽形变形时机
+
+动画上下文的 `deferDeform` 供物理步使用。开启后仍写入骨骼姿态，由渲染插值结束时统一更新放样和翼膜。直接调用动画的预览默认同步更新网格。
+
 ## 陷阱
 
 - **状态过渡混合排除 `root`**（详见根 `AGENTS.md` 高危红线）：`joint_blend.ts` 的 `snapshotJoints` 禁止包含根关节。

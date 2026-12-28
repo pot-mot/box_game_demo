@@ -54,7 +54,7 @@ export const createGrounding = (
         return clearance
     }
     let tick = 0
-    const updateBody = (dt: number, weights: Float32Array, groundedAttack = false): void => {
+    const updateBody = (dt: number, weights: Float32Array, groundedAttack = false, swing?: Float32Array): void => {
         tick++
         model.group.getWorldPosition(root)
         model.group.getWorldQuaternion(inverse).invert()
@@ -162,6 +162,30 @@ export const createGrounding = (
                 target.y += sample.lift
                 chain.solve(target, sample.normal, 1, true)
                 sample.solved = true
+            } else if (!groundedAttack && swing && (swing[i] > 0 || weights[i] > 0)) {
+                // 摆动相先保住当前足底，再按步态提前越过下一级。实际穿透不能乘渐变权重。
+                chain.end.localToWorld(point.copy(chain.contactOffset))
+                const hit = probe(point)
+                if (!hit || hit.normalY < MIN_NORMAL) continue
+                const normal = visualNormal.set(hit.normalX, hit.normalY, hit.normalZ)
+                target.set(point.x, hit.pointY, point.z)
+                // 射线结果复用工作区，下一次探测前保存当前台面的高度。
+                if (target.y - point.y > SWING_HEIGHT * scale) continue
+                target.y += soleClearance(i, target, normal)
+                const phase = swing[i]
+                if (phase > 0) {
+                    const velocity = entity.body.linvel()
+                    local.set(point.x + velocity.x * SWING_LOOKAHEAD, point.y, point.z + velocity.z * SWING_LOOKAHEAD)
+                    const ahead = probe(local)
+                    if (ahead && ahead.normalY >= MIN_NORMAL) {
+                        const rise = ahead.pointY - point.y
+                        if (rise > 0 && rise < SWING_HEIGHT * scale) target.y = Math.max(target.y, point.y + rise * phase)
+                    }
+                }
+                target.y += phase * CONTACT_MARGIN * scale
+                const weight = target.y >= point.y ? 1 : weights[i]
+                if (weight > 0) chain.solve(target, normal, weight, true)
+                sample.solved = true
             } else if (groundedAttack && weights[i] === 0) {
                 // 攻击肢体不锁脚，只在触地时消除下穿。深踏时从根部高度以上发射探针。
                 chain.end.localToWorld(point.copy(chain.contactOffset))
@@ -198,6 +222,7 @@ export const createGrounding = (
                 state.release[i] = 0
                 state.surface[i] = -1
             }
+            if (sample.solved && w < 1) continue
             if (swing[i] > 0 && quality < 2) {
                 chain.end.localToWorld(point.copy(chain.contactOffset))
                 const velocity = entity.body.linvel()
@@ -275,7 +300,13 @@ export const createGrounding = (
             if ((tick + i) % RECHECK_INTERVAL[quality] === 0) {
                 sample.clearance = soleClearance(i, target, normal)
             }
-            target.y += Math.max(sample.lift, sample.clearance)
+            // 旧锚点跨过台阶边缘时切回本步解，避免再次抬高或把脚压回下一级。
+            if (sample.solved && Math.abs(sample.clearance - sample.lift) > CONTACT_MARGIN * scale) {
+                state.release[i] = 1
+                state.locked[i] = 0
+                continue
+            }
+            target.y += sample.clearance
             chain.solve(target, normal, w, !!sample.sole)
         }
     }
