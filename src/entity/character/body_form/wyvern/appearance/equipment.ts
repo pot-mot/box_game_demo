@@ -1,48 +1,53 @@
 import type {CreatureArmorSlotBuild} from '../../common/creature_runtime/equipment.ts'
 import {createCreatureEquipmentAppearance} from '../../common/creature_runtime/equipment.ts'
 import {createCreatureArmorKit} from '../../common/creature_runtime/armor_kit.ts'
-import {alignYTo} from '../../common/creature_runtime/model.ts'
 
 const kitOf = (ctx: Parameters<CreatureArmorSlotBuild>[0]) =>
-    createCreatureArmorKit(ctx.builder, ctx.joint, ctx.material, ctx.color, ctx.accentColor)
+    createCreatureArmorKit(ctx.builder, ctx.joint, ctx.pieceId.includes('bone') ? 'bone' : 'metal',
+        ctx.color, ctx.pieceId.includes('bone') ? 0x8f6342 : 0x17334f)
 
-/** 龙首甲冠：颅顶甲板 + 眉脊 + 颊甲 + 后掠角冠；骸骨套角冠更长 */
+/** 冠甲沿眉弓上挑，保留角根和眼窝。 */
 const head: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.plate(kit.main, 0.54, 0.12, 0.38, 0, 0.20, 0.06, 0.06, 0, 0, 0.80)
-    kit.box(kit.accent, 0.52, 0.05, 0.12, 0, 0.07, 0.28, 0.18, 0, 0)
-    kit.plate(kit.main, 0.22, 0.08, 0.30, 0, 0.00, 0.44, 0.05, 0, 0, 0.55)
-    kit.box(kit.accent, 0.06, 0.14, 0.26, -0.27, 0.06, 0.18, 0, 0, 0.10)
-    kit.box(kit.accent, 0.06, 0.14, 0.26, 0.27, 0.06, 0.18, 0, 0, -0.10)
-    const horn = bone ? 0.44 : 0.36
-    kit.spike(kit.accent, 0.055, horn, -0.13, 0.24, 0.00, -0.90, 0, 0.30, 5)
-    kit.spike(kit.accent, 0.055, horn, 0.13, 0.24, 0.00, -0.90, 0, -0.30, 5)
-    kit.spike(kit.accent, 0.04, bone ? 0.30 : 0.24, 0, 0.28, -0.06, -1.00, 0, 0, 5)
-    if (bone) {
-        kit.spike(kit.accent, 0.035, 0.22, -0.19, 0.18, -0.06, -0.70, 0, 0.55, 4)
-        kit.spike(kit.accent, 0.035, 0.22, 0.19, 0.18, -0.06, -0.70, 0, -0.55, 4)
-    }
+    const trim = kit.builder.material(bone ? 0x884838 : 0xe9b35c, 0.43, 0.25)
+    kit.shell(kit.main, [-1, 1].map(d => [
+        [d * 0.052, 0.126, 0.402, 0.027, 0.016], [d * 0.133, 0.178, 0.28, 0.074, 0.034],
+        [d * 0.223, 0.169, 0.153, 0.064, 0.055], [d * 0.291, 0.223, -0.017, 0.037, 0.048],
+        [d * 0.34, bone ? 0.311 : 0.249, -0.274, 0.004, 0.004],
+    ]))
+    kit.shell(trim, [[
+        [0, 0.049, 0.592, 0.021, 0.008], [0, 0.122, 0.412, 0.043, 0.027],
+        [0, 0.222, 0.244, 0.099, 0.035], [0, 0.277, 0.117, 0.065, 0.047],
+        [0, 0.382, -0.181, 0.004, 0.006],
+    ]])
+    kit.shell(kit.accent, [-1, 1].map(d => [
+        [d * 0.214, 0.148, 0.205, 0.041, 0.058], [d * 0.251, 0.052, 0.157, 0.036, 0.094],
+        [d * 0.317, -0.01, -0.103, 0.005, 0.005],
+    ]))
 }
 
-/** 龙鳞胸甲：胸 / 腹两片叠甲 + 中脊 + 两胁肋骨甲 + 背脊棘 + 翼根肩甲 */
+/** 层叠胸鳞，左右两列沿胸骨向翼根展开。 */
 const torso: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
-    const bone = ctx.pieceId.includes('bone')
-    // 按胸腔收束前后缘，避开翼根活动范围。
-    for (const [z, front, back, length] of [[0.405, 0.263, 0.439, 0.27], [0.144, 0.439, 0.44, 0.258], [-0.08, 0.44, 0.332, 0.2]]) {
-        kit.builder.add(kit.builder.tube(front, back, length, 12, 0.75), kit.main, 0, -0.012, z, Math.PI / 2, 0, 0, kit.joint)
+    const trim = kit.builder.material(ctx.pieceId.includes('bone') ? 0xa05b37 : 0xe3ac55, 0.39, 0.26)
+    for (const d of [-1, 1]) {
+        kit.shell(kit.main, [0, 1, 2].map(i => [
+            [d * 0.032, 0.179 - i * 0.119, 0.571 - i * 0.014, 0.05, 0.074],
+            [d * 0.239, 0.147 - i * 0.13, 0.469 - i * 0.01, 0.101, 0.105],
+            [d * (0.395 - i * 0.014), 0.106 - i * 0.108, 0.243, 0.075, 0.094],
+            [d * (0.371 - i * 0.027), 0.177 - i * 0.106, -0.073 - i * 0.064, 0.009, 0.018],
+        ]))
+        kit.shell(trim, [[
+            [d * 0.011, 0.192, 0.616, 0.025, 0.031], [d * 0.223, 0.247, 0.493, 0.028, 0.031],
+            [d * 0.353, 0.224, 0.362, 0.022, 0.021], [d * 0.429, 0.241, 0.204, 0.004, 0.006],
+        ]])
     }
-    kit.box(kit.accent, 0.075, 0.32, 0.068, 0, -0.012, 0.556)
-    for (const side of [-1, 1]) {
-        kit.plate(kit.accent, 0.055, 0.18, 0.33, side * 0.427, -0.045, 0.135, 0, 0, -side * 0.2)
-    }
-    for (const z of [-0.15, -0.32, -0.48]) {
-        kit.spike(kit.accent, 0.04, bone ? 0.20 : 0.16, 0, 0.239, z, -0.40, 0, 0, 4)
-    }
+    kit.shell(trim, [[[0, 0.26, 0.527, 0.022, 0.023], [0, 0.137, 0.609, 0.09, 0.062],
+        [0, -0.088, 0.576, 0.066, 0.055], [0, -0.237, 0.392, 0.017, 0.019]]])
 }
 
-/** 龙腿鳞甲：大腿 / 小腿叠甲 + 束带 + 膝前利爪尖刺 + 侧刃 */
+/** 龙腿鳞甲：大腿 / 小腿叠甲 + 束带 + 膝前利爪尖刺 */
 const legs: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     if (ctx.jointId.endsWith('Knee')) {
@@ -55,37 +60,34 @@ const legs: CreatureArmorSlotBuild = ctx => {
     kit.spike(kit.accent, 0.052, 0.19, 0, -0.38, 0.44, Math.PI / 2, 0, 0, 5)
 }
 
-/** 龙翼护甲：沿翼骨方向的翼根甲 + 前缘刃 + 外侧尖刺；骸骨套附加第二段翼甲 */
+/** 翼根沿上臂分片，外缘向翼肘收尖。 */
 const wing: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
-    const sign = ctx.jointId.includes('L') ? -1 : 1
-    const dx = sign * 0.34
-    const dy = 0.55
-    const dz = -0.28
-    const rot = alignYTo(dx, dy, dz)
-    kit.plate(kit.main, 0.26, 0.52, 0.13, dx * 0.34, dy * 0.34, dz * 0.34, rot[0], rot[1], rot[2], 0.42)
-    kit.box(kit.accent, 0.045, 0.40, 0.07, dx * 0.30, dy * 0.30 + 0.05, dz * 0.30, rot[0], rot[1], rot[2])
-    kit.spike(kit.accent, 0.045, 0.26, dx * 0.10, dy * 0.10, dz * 0.10, 0, 0, -sign * 0.70, 4)
-    if (ctx.pieceId.includes('bone')) {
-        const rot2 = rot
-        kit.plate(kit.main, 0.18, 0.34, 0.10, dx * 0.78, dy * 0.78, dz * 0.78, rot2[0], rot2[1], rot2[2], 0.35)
-        kit.spike(kit.accent, 0.035, 0.18, dx * 0.92, dy * 0.92, dz * 0.92, rot2[0], rot2[1], rot2[2], 4)
-    }
+    const d = ctx.jointId.includes('L') ? -1 : 1
+    const trim = kit.builder.material(0xeab968, 0.4, 0.28)
+    kit.shell(kit.main, [[
+        [-d * 0.031, -0.028, 0.004, 0.162, 0.178], [d * 0.053, 0.088, -0.038, 0.192, 0.195],
+        [d * 0.169, 0.272, -0.134, 0.141, 0.162], [d * 0.272, 0.447, -0.229, 0.093, 0.109],
+    ]])
+    kit.shell(trim, [0, 1].map(i => [
+        [d * (0.015 + i * 0.107), 0.048 + i * 0.175, 0.164 - i * 0.124, 0.017, 0.019],
+        [d * (0.171 + i * 0.082), 0.116 + i * 0.162, 0.111 - i * 0.12, 0.034, 0.036],
+        [d * (0.291 + i * 0.077), 0.171 + i * 0.157, -0.051 - i * 0.101, 0.032, 0.037],
+        [d * (0.373 + i * 0.08), 0.297 + i * 0.162, -0.196 - i * 0.12, 0.003, 0.003],
+    ]))
 }
 
-/** 龙尾棘甲：两节尾甲 + 背脊棘 + 尾刃；骸骨套尾刃更长 */
+/** 尾根护片与后掠棘。 */
 const tail: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.box(kit.main, 0.24, 0.14, 0.32, 0, 0.00, -0.14)
-    kit.box(kit.main, 0.20, 0.12, 0.30, 0, -0.01, -0.42)
-    kit.box(kit.accent, 0.26, 0.04, 0.06, 0, 0.07, -0.12)
-    kit.box(kit.accent, 0.22, 0.03, 0.05, 0, 0.06, -0.40)
-    kit.spike(kit.accent, 0.04, bone ? 0.22 : 0.18, 0, 0.10, -0.20, -0.35, 0, 0, 4)
-    kit.spike(kit.accent, 0.035, bone ? 0.20 : 0.15, 0, 0.09, -0.48, -0.55, 0, 0, 4)
-    if (bone) {
-        kit.spike(kit.accent, 0.03, 0.20, 0, 0.07, -0.60, -0.80, 0, 0, 4)
-    }
+    kit.shell(kit.main, [[[0, -0.005, -0.08, 0.212, 0.209], [0, -0.047, -0.26, 0.211, 0.193],
+        [0, -0.094, -0.473, 0.166, 0.166]]])
+    kit.shell(kit.accent, [0, 1, 2].map(i => [
+        [0, 0.121 - i * 0.036, -0.127 - i * 0.145, 0.066, 0.056],
+        [0, 0.211 - i * 0.043, -0.168 - i * 0.145, 0.034, 0.046],
+        [0, (bone ? 0.339 : 0.273) - i * 0.046, -0.266 - i * 0.145, 0.004, 0.004],
+    ]))
 }
 
 /** 龙护甲外观：低多边形锐角鳞甲 / 角冠 / 翼根甲 / 尾棘；骨甲套偏骨白长刃 */

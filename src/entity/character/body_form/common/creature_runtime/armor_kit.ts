@@ -1,3 +1,4 @@
+import {createSweeps, type SweepPath} from './sweep.ts'
 import type {Group, Mesh, MeshStandardMaterial} from 'three'
 import type {MeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import type {CharacterMaterialId} from '../../../../../render/character_materials.ts'
@@ -9,6 +10,8 @@ import type {CharacterMaterialId} from '../../../../../render/character_material
 export interface CreatureArmorKit {
     readonly builder: MeshBuilder
     readonly joint: Group
+    /** 同一挂点、材质的多片甲合为单个静态网格。 */
+    readonly shell: (mat: MeshStandardMaterial, paths: readonly SweepPath[]) => void
     readonly main: MeshStandardMaterial
     readonly accent: MeshStandardMaterial
     /** 椭圆护腿，沿骨段方向收窄，半径按近端和远端分别指定。 */
@@ -52,6 +55,11 @@ export const createCreatureArmorKit = (
         joint,
         main,
         accent,
+        shell: (mat, paths) => {
+            const {geometry} = createSweeps(paths, joint, new Map())
+            builder.trackGeometry(geometry)
+            builder.add(geometry, mat, 0, 0, 0, 0, 0, 0, joint)
+        },
         cuff: (mat, top, bottom, height, y, z, pitch = 0) =>
             builder.add(builder.tube(top, bottom, height, 10, 1.15), mat, 0, y, z, pitch, 0, 0, joint),
         plate: (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, taper = 0.9) =>

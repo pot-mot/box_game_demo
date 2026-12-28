@@ -5,11 +5,11 @@ import {alignYTo, type CreaturePartSpec} from '../../common/creature_runtime/mod
  * 造型按飞龙解剖：宽矮胸躯 + 收腹、S 形颈、宽矮长颅 + 双角 + 利齿、四节尾 + 尾鳍、
  * 反曲后足、巨翼（三节臂 + 翼指 + 腕端三爪）。
  */
-const SCALE = 0x3f5a34
-const SCALE_DARK = 0x2e4227
-const BELLY = 0x6d8452
-const HORN = 0x241f19
-const MEMBRANE = 0x4a3540
+const SCALE = 0x30838a
+const SCALE_DARK = 0x163747
+const BELLY = 0xc6a564
+const HORN = 0xd6ae70
+const MEMBRANE = 0xa34441
 
 /** 由关节局部「起 → 止」向量生成锥管部件（起点在关节原点） */
 const seg = (
@@ -35,13 +35,12 @@ const wing = (sign: number): CreaturePartSpec[] => {
     const elbow = `wing${S}Elbow`
     const wrist = `wing${S}Wrist`
     const claw = `wing${S}Claw`
-    const toElbow: readonly [number, number, number] = [sign * 0.34, 0.55, -0.28]
-    const toWrist: readonly [number, number, number] = [sign * -0.16, -1.45, 0.42]
+
     const fingers: readonly {joint: string; to: readonly [number, number, number]}[] = [
-        {joint: `wing${S}FingerA`, to: [sign * 0.1, 1.7, -1.05]},
-        {joint: `wing${S}FingerB`, to: [sign * 0.32, 1.6, -0.85]},
-        {joint: `wing${S}FingerC`, to: [sign * 0.52, 1.42, -0.62]},
-        {joint: `wing${S}FingerD`, to: [sign * 0.68, 1.2, -0.4]},
+        {joint: `wing${S}FingerA`, to: [sign * 0.1, 1.65, -1.48]},
+        {joint: `wing${S}FingerB`, to: [sign * 0.26, 1.49, -1.74]},
+        {joint: `wing${S}FingerC`, to: [sign * 0.405, 1.16, -1.82]},
+        {joint: `wing${S}FingerD`, to: [sign * 0.485, 0.68, -1.97]},
     ]
     return [
         // 肩胛连到胸廓，翼根关节的肌束随抬翼旋转。
@@ -49,9 +48,17 @@ const wing = (sign: number): CreaturePartSpec[] => {
             [sign * 0.065, -0.09, -0.05, 0.17, 0.15], [sign * 0.225, 0, -0.08, 0.18, 0.17],
             [sign * 0.34, 0.05, -0.1, 0.13, 0.12],
         ]]}, material: 'scale', color: SCALE},
-        {jointId: base, shape: {kind: 'ellipsoid', rx: 0.157, ry: 0.17, rz: 0.156}, material: 'scale', color: SCALE_DARK},
-        seg(base, toElbow, 0.1, 0.14, 'scale', SCALE),
-        seg(elbow, toWrist, 0.065, 0.095, 'scale', SCALE),
+        // 肩峰到翼肘渐细，前臂骨嵴向腕部收束。
+        {jointId: base, material: 'scale', color: SCALE, shape: {kind: 'sweep', paths: [[
+            [-sign * 0.095, -0.094, 0.032, 0.116, 0.144], [0, 0, 0, 0.177, 0.183],
+            [sign * 0.112, 0.184, -0.082, 0.136, 0.149], [sign * 0.246, 0.394, -0.204, 0.082, 0.093],
+            [0, 0, 0, 0.091, 0.102, elbow],
+        ]]}},
+        {jointId: elbow, material: 'scale', color: SCALE_DARK, shape: {kind: 'sweep', paths: [[
+            [0, 0.075, -0.036, 0.043, 0.044], [0, -0.027, 0.025, 0.101, 0.112],
+            [-sign * 0.049, -0.34, 0.128, 0.084, 0.109], [-sign * 0.13, -1.07, 0.349, 0.051, 0.071],
+            [0, 0, 0, 0.079, 0.085, wrist],
+        ]]}},
         /* 腕端勾爪（常态撑地） */
         seg(wrist, [0, -0.18, 0.1], 0.07, 0.08, 'scale', SCALE_DARK),
         {jointId: wrist, shape: {kind: 'ellipsoid', rx: 0.093, ry: 0.092, rz: 0.094}, material: 'scale', color: SCALE},
@@ -60,7 +67,7 @@ const wing = (sign: number): CreaturePartSpec[] => {
             [i * 0.049, 0.032, 0.054, 0.036, 0.037], [i * 0.069, 0.027, 0.114, 0.031, 0.033],
             [i * 0.086, 0.006, 0.17, 0.02, 0.022], [i * 0.094, -0.039, i === 0 ? 0.225 : 0.198, 0.004, 0.004],
         ])}, material: 'claw', color: HORN},
-        ...fingers.map(finger => seg(finger.joint, finger.to, 0.028, 0.058, 'scale', SCALE_DARK)),
+        ...fingers.map(finger => seg(finger.joint, finger.to, 0.009, 0.048, 'scale', SCALE_DARK)),
         /* 翅膜（骨骼驱动）：翼根→翼肘→翼腕→四指末端，随翼指张合实时拉伸 */
         {
             jointId: wrist,
@@ -83,21 +90,34 @@ const leg = (hip: string, knee: string, hock: string): CreaturePartSpec[] => [
         [0, 0.1, -0.052, 0.118, 0.14], [0, -0.045, 0.01, 0.187, 0.205],
         [0, -0.19, 0.085, 0.211, 0.24], [0, -0.35, 0.178, 0.151, 0.166],
         [0, 0, 0, 0.135, 0.14, knee], [0, -0.144, -0.082, 0.12, 0.133, knee],
-        [0, -0.33, -0.245, 0.075, 0.086, knee], [0, 0, 0, 0.092, 0.084, hock],
+        [0, -0.298, -0.281, 0.087, 0.095, knee],
+        [0, -0.362, -0.445, 0.084, 0.072, knee], [0, -0.461, -0.417, 0.064, 0.065, knee], [0, 0, 0, 0.092, 0.084, hock],
     ]]}},
-    {jointId: hock, shape: {kind: 'ellipsoid', rx: 0.097, ry: 0.087, rz: 0.094}, material: 'scale', color: SCALE_DARK},
-    {jointId: hock, shape: {kind: 'ellipsoid', rx: 0.115, ry: 0.065, rz: 0.132, widthSegments: 10, heightSegments: 6}, material: 'scale', color: SCALE_DARK, offset: [0, 0.025, 0.088]},
-    {jointId: hock, shape: {kind: 'cone', r: 0.038, h: 0.186, segments: 6}, material: 'claw', color: HORN, offset: [-0.064, 0.016, 0.235], rot: [1.75, 0, 0]},
-    {jointId: hock, shape: {kind: 'cone', r: 0.038, h: 0.186, segments: 6}, material: 'claw', color: HORN, offset: [0.064, 0.016, 0.235], rot: [1.75, 0, 0]},
-    {jointId: hock, shape: {kind: 'cone', r: 0.038, h: 0.186, segments: 6}, material: 'claw', color: HORN, offset: [0, 0.016, 0.268], rot: [1.75, 0, 0]},
+    {jointId: hock, material: 'scale', color: SCALE_DARK, shape: {kind: 'sweep', paths: [-1, 0, 1].map(i => [
+        [i * 0.038, 0.043, -0.064, 0.042, 0.043], [i * 0.053, 0.009, 0.012, 0.061, 0.077],
+        [i * 0.083, 0.008, 0.109, 0.049, 0.059], [i * 0.102, -0.006, i === 0 ? 0.219 : 0.17, 0.038, 0.044],
+    ])}},
+    {jointId: hock, material: 'claw', color: HORN, shape: {kind: 'sweep', paths: [-1, 0, 1].map(i => [
+        [i * 0.102, -0.009, i === 0 ? 0.206 : 0.158, 0.032, 0.036],
+        [i * 0.119, -0.012, i === 0 ? 0.281 : 0.226, 0.023, 0.024],
+        [i * 0.129, -0.045, i === 0 ? 0.345 : 0.285, 0.003, 0.003],
+    ])}},
 ]
 
 /** wyvern 半写实部件 */
 export const WYVERN_PARTS: readonly CreaturePartSpec[] = [
-    /* 胸躯 + 后胯 + 腹鳞 */
-    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.43, ry: 0.29, rz: 0.43, widthSegments: 14, heightSegments: 12}, material: 'scale', color: SCALE, offset: [0, 0.0, 0.15]},
-    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.38, ry: 0.24, rz: 0.38, widthSegments: 14, heightSegments: 12}, material: 'scale', color: SCALE, offset: [0, -0.03, -0.45]},
-    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.3, ry: 0.14, rz: 0.6, widthSegments: 12, heightSegments: 8}, material: 'belly', color: BELLY, offset: [0, -0.18, -0.12]},
+    /* 长胸骨、腰窝与骨盆，腹鳞沿龙骨向尾根收束。 */
+    {jointId: 'body', material: 'scale', color: SCALE, shape: {kind: 'sweep', paths: [[
+        [0, -0.04, -0.801, 0.167, 0.148], [0, 0.003, -0.61, 0.308, 0.231],
+        [0, 0.021, -0.436, 0.361, 0.251], [0, 0.041, -0.217, 0.279, 0.208],
+        [0, 0.003, 0.015, 0.359, 0.272], [0, 0.018, 0.184, 0.403, 0.322],
+        [0, 0.062, 0.369, 0.338, 0.291], [0, 0.13, 0.516, 0.204, 0.177],
+    ]]}},
+    {jointId: 'body', material: 'belly', color: BELLY, shape: {kind: 'sweep', paths: [[
+        [0, -0.158, -0.423, 0.115, 0.044], [0, -0.121, -0.214, 0.151, 0.071],
+        [0, -0.184, 0.019, 0.21, 0.112], [0, -0.212, 0.211, 0.236, 0.119],
+        [0, -0.139, 0.382, 0.191, 0.106], [0, 0.074, 0.502, 0.132, 0.053],
+    ]]}},
     /* 背脊棘 */
     {jointId: 'body', shape: {kind: 'cone', r: 0.055, h: 0.18, segments: 5}, material: 'horn', color: HORN, offset: [0, 0.27, 0.0], rot: [-0.2, 0, 0]},
     {jointId: 'body', shape: {kind: 'cone', r: 0.05, h: 0.16, segments: 5}, material: 'horn', color: HORN, offset: [0, 0.25, -0.3], rot: [-0.15, 0, 0]},
@@ -119,14 +139,18 @@ export const WYVERN_PARTS: readonly CreaturePartSpec[] = [
         {jointId: 'head', shape: {kind: 'sweep', paths: [[
             [side * 0.11, 0.125, 0.16, 0.085, 0.09], [side * 0.155, 0.17, 0.05, 0.079, 0.073],
             [side * 0.21, 0.21, -0.09, 0.058, 0.052], [side * 0.24, 0.265, -0.21, 0.035, 0.032],
-            [side * 0.23, 0.35, -0.34, 0.005, 0.005],
+            [side * 0.285, 0.368, -0.449, 0.005, 0.005],
         ]]}, material: 'horn', color: HORN},
         {jointId: 'head', shape: {kind: 'sweep', paths: [[
             [side * 0.09, 0.134, 0.31, 0.032, 0.038], [side * 0.185, 0.151, 0.293, 0.047, 0.038],
             [side * 0.2, 0.134, 0.115, 0.043, 0.048], [side * 0.166, 0.16, 0.052, 0.068, 0.065],
         ]]}, material: 'scale', color: SCALE_DARK},
     ]),
-    {jointId: 'head', shape: {kind: 'box', w: 0.31, h: 0.055, d: 0.18}, material: 'scale', color: SCALE_DARK, offset: [0, 0.17, 0.26]},
+    {jointId: 'head', material: 'scale', color: SCALE_DARK, shape: {kind: 'sweep', paths: [[
+        [0, 0.192, -0.123, 0.009, 0.012], [0, 0.18, 0.116, 0.095, 0.065],
+        [0, 0.164, 0.261, 0.107, 0.061], [0, 0.071, 0.453, 0.063, 0.047],
+        [0, 0.042, 0.602, 0.049, 0.01],
+    ]]}},
     {jointId: 'head', shape: {kind: 'cone', r: 0.026, h: 0.11, segments: 6}, material: 'tooth', offset: [-0.1, -0.04, 0.46], rot: [Math.PI, 0, 0]},
     {jointId: 'head', shape: {kind: 'cone', r: 0.026, h: 0.11, segments: 6}, material: 'tooth', offset: [0.1, -0.04, 0.46], rot: [Math.PI, 0, 0]},
     ...[-1, 1].flatMap((side): CreaturePartSpec[] => [

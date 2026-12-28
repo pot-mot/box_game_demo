@@ -205,7 +205,8 @@ const createWingMembrane = (
         tip: new Vector3().fromArray([...finger.tip]),
     }))
 
-    const vertexCount = 3 + fingers.length
+    const edgeStart = 3 + fingers.length
+    const vertexCount = edgeStart + Math.max(0, fingers.length - 1)
     const positions = new Float32Array(vertexCount * 3)
     const uvs = new Float32Array(vertexCount * 2)
     /* 顶点顺序：0 翼根、1 翼肘、2 翼腕（扇心）、3.. 各翼指末端 */
@@ -219,7 +220,14 @@ const createWingMembrane = (
     for (let i = 0; i < fingers.length; i++) setUv(3 + i, 0.35 + i * 0.15, 0.98)
 
    /* 扇心（翼腕）连接外缘：翼根→翼肘→翼指……→翼根 */
-    const rim = [0, 1, ...fingers.map((_, i) => 3 + i)]
+    const rim = [0, 1]
+    for (let i = 0; i < fingers.length; i++) {
+        rim.push(3 + i)
+        if (i + 1 < fingers.length) {
+            rim.push(edgeStart + i)
+            setUv(edgeStart + i, 0.425 + i * 0.15, 0.91)
+        }
+    }
     const indices: number[] = []
     for (let i = 0; i < rim.length; i++) {
         indices.push(2, rim[i], rim[(i + 1) % rim.length])
@@ -258,6 +266,14 @@ const createWingMembrane = (
             /* 翼指关节与腕同点、仅旋转：末端 = 关节局部位移 + 旋转后的骨段方向 */
             worldPos.copy(finger.tip).applyQuaternion(finger.group.quaternion).add(finger.group.position)
             writeVertex(3 + i, worldPos)
+            if (i > 0) {
+                // 指间膜缘向腕部内收，沿运动中的翼指保持弧形缺口。
+                const previous = (2 + i) * 3
+                const edge = (edgeStart + i - 1) * 3
+                for (let axis = 0; axis < 3; axis++) {
+                    positions[edge + axis] = (positions[previous + axis] + positions[previous + 3 + axis]) * 0.458
+                }
+            }
         }
         positionAttribute.needsUpdate = true
         geometry.computeBoundingSphere()

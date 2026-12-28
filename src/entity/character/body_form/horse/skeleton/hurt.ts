@@ -1,13 +1,23 @@
 import type {HurtBlockProfile} from '../../../../../character/hurt_blocks.ts'
+import {boneHurtBuilder, boxHurt} from '../../common/creature_runtime/hurt.ts'
+import {buildHorseSkeleton} from './skeleton.ts'
 
-/** 马受击子块（头 / 颈 / 躯干 / 尾 / 四肢）：全部尺寸由骨架数据声明，不读取外观几何。 */
+const bone = boneHurtBuilder(buildHorseSkeleton())
+
+const leg = (id: string, key: string, rear: boolean): HurtBlockProfile => [
+    bone(id, key + 'Knee', rear ? 0.117 : 0.096),
+    bone(id + 'Shin', key + (rear ? 'Hock' : 'Fetlock'), rear ? 0.065 : 0.051),
+    bone(id + 'Pastern', key + 'Foot', 0.046),
+    boxHurt(id + 'Hoof', key + 'Foot', [0, 0.061, 0.025], [0.078, 0.061, 0.092]),
+]
+
 export const HORSE_HURT_BLOCKS: HurtBlockProfile = [
-    {id: 'head', jointId: 'head', shape: {kind: 'box', half: {x: 0.16, y: 0.18, z: 0.3}}, offsetLocal: {x: 0, y: 0, z: 0.18}},
-    {id: 'neck', jointId: 'neck', shape: {kind: 'box', half: {x: 0.18, y: 0.26, z: 0.28}}},
-    {id: 'torso', jointId: 'body', shape: {kind: 'box', half: {x: 0.26, y: 0.3, z: 0.7}}},
-    {id: 'tail', jointId: 'tailA', shape: {kind: 'box', half: {x: 0.08, y: 0.08, z: 0.22}}},
-    {id: 'frontLeftLeg', jointId: 'flHip', shape: {kind: 'box', half: {x: 0.11, y: 0.22, z: 0.11}}, offsetLocal: {x: 0, y: -0.2, z: 0}},
-    {id: 'frontRightLeg', jointId: 'frHip', shape: {kind: 'box', half: {x: 0.11, y: 0.22, z: 0.11}}, offsetLocal: {x: 0, y: -0.2, z: 0}},
-    {id: 'rearLeftLeg', jointId: 'rlHip', shape: {kind: 'box', half: {x: 0.11, y: 0.22, z: 0.11}}, offsetLocal: {x: 0, y: -0.2, z: 0}},
-    {id: 'rearRightLeg', jointId: 'rrHip', shape: {kind: 'box', half: {x: 0.11, y: 0.22, z: 0.11}}, offsetLocal: {x: 0, y: -0.2, z: 0}},
+    boxHurt('head', 'head', [0, 0.02, 0.067], [0.128, 0.139, 0.158]),
+    boxHurt('muzzle', 'head', [0, -0.017, 0.338], [0.087, 0.093, 0.127]),
+    bone('neck', 'head', 0.14), bone('neckBase', 'neck', 0.176),
+    boxHurt('torso', 'body', [0, 0, -0.171], [0.27, 0.287, 0.555]),
+    boxHurt('chest', 'body', [0, 0.05, 0.298], [0.237, 0.286, 0.206]),
+    bone('tail', 'tailB', 0.069), bone('tailMid', 'tailC', 0.075),
+    ...leg('frontLeftLeg', 'fl', false), ...leg('frontRightLeg', 'fr', false),
+    ...leg('rearLeftLeg', 'rl', true), ...leg('rearRightLeg', 'rr', true),
 ]

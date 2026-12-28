@@ -21,11 +21,11 @@ const piece = (
 
 /** 龙鳞具装：鳞甲头冠 / 胸甲 / 翼甲 / 尾棘 + 龙骸具装（原肢体套装迁移） */
 export const WYVERN_ARMOR_PIECES: readonly ArmorPieceConfig[] = [
-    piece('wyvern_head_crest', 3, '龙首甲冠', 'head', {physical: 2, magic: 1}, {physical: 0, magic: 0}, 1, 0x6b7a5a, 'armor.wyvern_head_crest'),
-    piece('wyvern_scale_plate', 10, '龙鳞胸甲', 'torso', {physical: 3, magic: 2}, {physical: 0, magic: 0}, 0.96, 0x6b7a5a, 'armor.wyvern_scale_plate'),
-    piece('wyvern_wing_guards', 5, '龙翼护甲', 'wing', {physical: 1, magic: 2}, {physical: 0, magic: 0}, 1.01, 0x6b7a5a, 'armor.wyvern_wing_guards'),
-    piece('wyvern_tail_spikes', 3, '龙尾棘甲', 'tail', {physical: 1, magic: 0}, {physical: 1, magic: 0}, 1.02, 0x6b7a5a, 'armor.wyvern_tail_spikes'),
-    piece('wyvern_leg_guards', 5, '龙腿鳞甲', 'legs', {physical: 2, magic: 0}, {physical: 0, magic: 0}, 1, 0x6b7a5a, 'armor.wyvern_leg_guards'),
+    piece('wyvern_head_crest', 3, '龙首甲冠', 'head', {physical: 2, magic: 1}, {physical: 0, magic: 0}, 1, 0x517da0, 'armor.wyvern_head_crest'),
+    piece('wyvern_scale_plate', 10, '龙鳞胸甲', 'torso', {physical: 3, magic: 2}, {physical: 0, magic: 0}, 0.96, 0x517da0, 'armor.wyvern_scale_plate'),
+    piece('wyvern_wing_guards', 5, '龙翼护甲', 'wing', {physical: 1, magic: 2}, {physical: 0, magic: 0}, 1.01, 0x517da0, 'armor.wyvern_wing_guards'),
+    piece('wyvern_tail_spikes', 3, '龙尾棘甲', 'tail', {physical: 1, magic: 0}, {physical: 1, magic: 0}, 1.02, 0x517da0, 'armor.wyvern_tail_spikes'),
+    piece('wyvern_leg_guards', 5, '龙腿鳞甲', 'legs', {physical: 2, magic: 0}, {physical: 0, magic: 0}, 1, 0x517da0, 'armor.wyvern_leg_guards'),
     /* 龙骸具装（原肢体套装迁移）：骨白色头 / 尾 / 翼 / 躯干 / 腿护具 */
     piece('wyvern_bone_head', 2, '龙骸护首', 'head', {physical: 1, magic: 1}, {physical: 0, magic: 1}, 1, 0xe6e2d3, 'armor.wyvern_bone_head'),
     piece('wyvern_bone_tail', 2, '龙骸护尾', 'tail', {physical: 1, magic: 0}, {physical: 1, magic: 0}, 1.01, 0xe6e2d3, 'armor.wyvern_bone_tail'),

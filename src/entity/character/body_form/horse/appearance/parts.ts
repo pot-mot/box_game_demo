@@ -1,20 +1,20 @@
-﻿import {alignYTo, type CreaturePartSpec} from '../../common/creature_runtime/model.ts'
+﻿import type {CreaturePartSpec} from '../../common/creature_runtime/model.ts'
 
 /**
  * 马配色（半写实，固定）：深栗褐毛、浅腹、近黑鬃尾、铁灰蹄。
  * 造型按马解剖：深胸长桶、拱形长颈 + 颈脊鬃毛、长口鼻、立耳、飘尾、长腿 + 铁蹄。
  */
-const COAT = 0x6b5340
-const COAT_DARK = 0x4a382a
-const MANE = 0x2a1f16
+const COAT = 0xa55e36
+const COAT_DARK = 0x563627
+const MANE = 0x281c21
 const BELLY = 0x8a7360
 const IRON = 0x3b3f42
 const IRON_DARK = 0x25282b
 
 /** 铁蹄：蹄壳 + 蹄缘 + 钉头（蹄底落在地面 y=0） */
 const ironHoof = (foot: string): CreaturePartSpec[] => [
-    {jointId: foot, shape: {kind: 'frustum', wTop: 0.15, wBottom: 0.18, h: 0.13, depthRatio: 1.35}, material: 'dark_metal', color: IRON, offset: [0, 0.065, 0.025]},
-    {jointId: foot, shape: {kind: 'frustum', wTop: 0.17, wBottom: 0.185, h: 0.035, depthRatio: 1.4}, material: 'metal', color: IRON_DARK, offset: [0, 0.018, 0.025]},
+    {jointId: foot, shape: {kind: 'tube', rTop: 0.057, rBottom: 0.084, h: 0.13, sides: 8, depthRatio: 1.21}, material: 'dark_metal', color: IRON, offset: [0, 0.065, 0.025]},
+    {jointId: foot, shape: {kind: 'tube', rTop: 0.081, rBottom: 0.087, h: 0.035, sides: 8, depthRatio: 1.24}, material: 'metal', color: IRON_DARK, offset: [0, 0.018, 0.025]},
     {jointId: foot, shape: {kind: 'sphere', r: 0.014, widthSegments: 6, heightSegments: 4}, material: 'metal', color: IRON_DARK, offset: [-0.065, 0.045, 0.09]},
     {jointId: foot, shape: {kind: 'sphere', r: 0.014, widthSegments: 6, heightSegments: 4}, material: 'metal', color: IRON_DARK, offset: [0.065, 0.045, 0.09]},
     {jointId: foot, shape: {kind: 'sphere', r: 0.014, widthSegments: 6, heightSegments: 4}, material: 'metal', color: IRON_DARK, offset: [0, 0.045, 0.11]},
@@ -23,9 +23,10 @@ const ironHoof = (foot: string): CreaturePartSpec[] => [
 /** 前肢：肩 / 上臂肌肉体块 + 前臂 + 球节 + 铁蹄 */
 const foreleg = (hip: string, knee: string, fetlock: string, foot: string): CreaturePartSpec[] => [
     {jointId: hip, shape: {kind: 'sweep', paths: [[
-        [0, 0.16, -0.05, 0.109, 0.128], [0, 0, -0.02, 0.147, 0.155], [0, -0.16, -0.047, 0.106, 0.105],
+        [0, 0.36, -0.121, 0.071, 0.099], [0, 0.154, -0.043, 0.143, 0.178], [0, 0.011, 0, 0.136, 0.152],
+        [0, -0.147, -0.058, 0.084, 0.092],
         [0, -0.31, -0.014, 0.061, 0.066], [0, 0, 0, 0.073, 0.072, knee],
-        [0, -0.14, -0.018, 0.045, 0.046, knee], [0, 0, 0, 0.056, 0.06, fetlock],
+        [0, -0.14, -0.018, 0.036, 0.038, knee], [0, 0, 0, 0.056, 0.06, fetlock],
         [0, 0.08, 0, 0.046, 0.052, foot],
     ]]}, material: 'hide', color: COAT},
     ...ironHoof(foot),
@@ -34,8 +35,9 @@ const foreleg = (hip: string, knee: string, fetlock: string, foot: string): Crea
 /** 后肢：大腿 / 后臀肌肉体块 + 胫管 + 飞节 + 铁蹄 */
 const hindleg = (hip: string, knee: string, hock: string, foot: string): CreaturePartSpec[] => [
     {jointId: hip, shape: {kind: 'sweep', paths: [[
-        [0, 0.16, -0.065, 0.131, 0.161], [0, 0, -0.065, 0.165, 0.206], [0, -0.14, -0.031, 0.142, 0.157],
-        [0, -0.26, 0.036, 0.094, 0.102], [0, 0, 0, 0.079, 0.078, knee],
+        [0, 0.335, -0.083, 0.082, 0.125], [0, 0.174, -0.091, 0.158, 0.213],
+        [0, 0, -0.073, 0.163, 0.204], [0, -0.14, -0.016, 0.135, 0.155],
+        [0, -0.26, 0.036, 0.094, 0.102], [0, 0, 0, 0.071, 0.065, knee],
         [0, -0.09, -0.047, 0.078, 0.086, knee], [0, -0.19, -0.09, 0.057, 0.066, knee],
         [0, 0, 0, 0.06, 0.061, hock], [0, 0.08, 0, 0.045, 0.052, foot],
     ]]}, material: 'hide', color: COAT},
@@ -46,29 +48,28 @@ const hindleg = (hip: string, knee: string, hock: string, foot: string): Creatur
 export const HORSE_PARTS: readonly CreaturePartSpec[] = [
     /* 躯干：胸 + 桶 + 后臀 */
     {jointId: 'body', shape: {kind: 'sweep', paths: [[
-        [0, 0, -0.82, 0.08, 0.13], [0, 0, -0.68, 0.265, 0.302], [0, 0.012, -0.5, 0.31, 0.339],
-        [0, -0.006, -0.17, 0.292, 0.334], [0, 0.015, 0.09, 0.299, 0.319],
-        // 胸、肩、颈根共享一排顶点，颈部弯曲时只移动后续截面。
-        [0, 0.066, 0.24, 0.309, 0.29], [0, 0.156, 0.36, 0.293, 0.242],
-        [0, -0.024, -0.012, 0.24, 0.217, 'withers'], [0, 0.112, 0.048, 0.196, 0.192, 'withers'],
-        [0, 0, 0, 0.17, 0.164, 'neck'], [0, 0.105, 0.105, 0.148, 0.151, 'neck'],
-        [0, 0, 0, 0.128, 0.13, 'head'],
+        [0, 0.012, -0.823, 0.084, 0.125], [0, 0.025, -0.746, 0.219, 0.245],
+        [0, 0.047, -0.592, 0.293, 0.3], [0, 0.026, -0.423, 0.286, 0.297],
+        [0, 0.018, -0.276, 0.264, 0.263], [0, -0.022, -0.093, 0.293, 0.296],
+        [0, -0.027, 0.093, 0.301, 0.325], [0, 0.028, 0.262, 0.284, 0.35],
+        [0, 0.124, 0.393, 0.256, 0.297], [0, 0.001, -0.009, 0.201, 0.237, 'withers'],
+        [0, 0.11, 0.041, 0.168, 0.216, 'withers'], [0, 0, -0.002, 0.14, 0.191, 'neck'],
+        [0, 0.103, 0.065, 0.118, 0.172, 'neck'], [0, 0.038, -0.021, 0.099, 0.119, 'head'],
     ]]}, material: 'hide', color: COAT},
-    {jointId: 'body', shape: {kind: 'ellipsoid', rx: 0.23, ry: 0.128, rz: 0.57, widthSegments: 12, heightSegments: 8}, material: 'hide', color: BELLY, offset: [0, -0.218, -0.1]},
     // 连续鬃脊上覆盖宽窄错开的弯曲发束，根部嵌入颈背。
     ...(['withers', 'neck'] as const).map((jointId): CreaturePartSpec => ({
         jointId, material: 'mane', color: MANE,
-        shape: {kind: 'sweep', paths: Array.from({length: 3}, (_, i) => {
-            const t = i / 2
+        shape: {kind: 'sweep', paths: Array.from({length: 5}, (_, i) => {
+            const t = i / 4
             const y = t * 0.215
             const z = jointId === 'neck' ? t * 0.21 - 0.08 : t * 0.18 - 0.16
             const side = 1
-            const length = 0.16 + (i % 3) * 0.032
+            const length = 0.205 + (i % 3) * 0.029
             return [
                 [0, y, z, 0.06, 0.092], [side * 0.032, y + 0.064, z - 0.063, 0.066, 0.096],
                 [side * 0.095, y + 0.037, z - 0.105, 0.048, 0.081],
                 [side * 0.144, y - length * 0.46, z - 0.098, 0.032, 0.059],
-                [side * 0.153, y - length, z - 0.085, 0.004, 0.006],
+                [side * 0.143, y - length, z - 0.179, 0.004, 0.006],
             ]
         })},
     })),
@@ -78,8 +79,20 @@ export const HORSE_PARTS: readonly CreaturePartSpec[] = [
     ]]}},
     /* 头：颅骨 + 长口鼻 + 下颚 + 立耳 + 眼 + 鼻孔 */
     {jointId: 'head', shape: {kind: 'ellipsoid', rx: 0.147, ry: 0.153, rz: 0.211, widthSegments: 14, heightSegments: 10}, material: 'hide', color: COAT, offset: [0, 0.03, 0.063]},
-    {jointId: 'head', shape: {kind: 'tube', rTop: 0.075, rBottom: 0.13, h: 0.328, sides: 12, depthRatio: 0.85}, material: 'hide', color: COAT, offset: [0, -0.01, 0.299], rot: alignYTo(0, 0, 1)},
-    {jointId: 'head', shape: {kind: 'tube', rTop: 0.08, rBottom: 0.1, h: 0.305, sides: 10, depthRatio: 0.7}, material: 'hide', color: COAT_DARK, offset: [0, -0.083, 0.286], rot: alignYTo(0, 0, 1)},
+    {jointId: 'head', material: 'hide', color: COAT, shape: {kind: 'sweep', paths: [[
+        [0, 0.014, 0.068, 0.131, 0.145], [0, 0.011, 0.19, 0.119, 0.126],
+        [0, -0.007, 0.29, 0.083, 0.101], [0, -0.027, 0.389, 0.081, 0.087],
+    ]]}},
+    {jointId: 'head', material: 'hide', color: COAT_DARK, shape: {kind: 'sweep', paths: [[
+        [0, -0.026, 0.346, 0.074, 0.081], [0, -0.034, 0.405, 0.102, 0.095],
+        [0, -0.041, 0.458, 0.079, 0.073], [0, -0.049, 0.475, 0.059, 0.045],
+    ]]}},
+    // 鼻梁白斑随额骨收窄。
+    {jointId: 'head', material: 'hide', color: 0xf1dab4, shape: {kind: 'sweep', paths: [[
+        [0, 0.184, 0.066, 0.012, 0.009], [0, 0.164, 0.164, 0.039, 0.014],
+        [0, 0.119, 0.243, 0.021, 0.012], [0, 0.089, 0.319, 0.013, 0.009],
+        [0, 0.061, 0.393, 0.024, 0.006],
+    ]]}},
     ...[-1, 1].flatMap((side): CreaturePartSpec[] => {
         const jointId = side < 0 ? 'earL' : 'earR'
         return [
@@ -87,7 +100,7 @@ export const HORSE_PARTS: readonly CreaturePartSpec[] = [
                 [-side * 0.042, -0.081, 0.023, 0.05, 0.043],
                 [-side * 0.019, -0.01, 0.028, 0.047, 0.042],
                 [side * 0.004, 0.065, 0.013, 0.042, 0.029],
-                [side * 0.024, 0.166, -0.012, 0.007, 0.006],
+                [side * 0.024, 0.134, -0.045, 0.007, 0.006],
             ]]}, material: 'hide', color: COAT_DARK},
             {jointId, shape: {kind: 'sweep', paths: [[
                 [-side * 0.017, 0.005, 0.064, 0.027, 0.008],

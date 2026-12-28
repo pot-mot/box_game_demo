@@ -7,8 +7,8 @@ export const WYVERN_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
     /* 支撑与翼爪步态解耦，胸腹和后躯分别包围 */
     {nodeId: 'groundCollider', kind: 'capsule', radius: 0.25, halfHeight: 0.02, offsetY: 0},
     {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.18, halfHeight: 0.02, offsetY: 0},
-    {nodeId: 'bodyCollider', kind: 'box', half: {x: 0.415, y: 0.293, z: 0.414}, offsetY: 0},
-    {nodeId: 'torsoCollider', kind: 'box', half: {x: 0.34, y: 0.24, z: 0.36}, offsetY: 0},
+    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.313, halfHeight: 0.098, offsetY: 0},
+    {nodeId: 'torsoCollider', kind: 'capsule', radius: 0.256, halfHeight: 0.121, offsetY: 0},
     {nodeId: 'neckCollider', kind: 'capsule', radius: 0.15, halfHeight: 0.18, offsetY: 0},
     {nodeId: 'leftWingRootCollider', kind: 'capsule', radius: 0.145, halfHeight: 0.145, offsetY: 0},
     {nodeId: 'rightWingRootCollider', kind: 'capsule', radius: 0.145, halfHeight: 0.145, offsetY: 0},
@@ -46,11 +46,11 @@ const side = (s: 'l' | 'r', sign: number): readonly Joint[] => {
     return [
         {id: `${s}Hip`, name: sign < 0 ? '左髋' : '右髋', parentId: 'body', position: P(sign * 0.36, 0.1, -0.45), rotation: I},
         {id: `${s}Knee`, name: sign < 0 ? '左膝' : '右膝', parentId: `${s}Hip`, position: P(0, -0.5, 0.26), rotation: I},
-        {id: `${s}Hock`, name: sign < 0 ? '左跗' : '右跗', parentId: `${s}Knee`, position: P(0, -0.5, -0.36), rotation: I},
+        {id: `${s}Hock`, name: sign < 0 ? '左跗' : '右跗', parentId: `${s}Knee`, position: P(0, -0.555, -0.36), rotation: I},
 
         {id: `wing${S}Base`, name: sign < 0 ? '左翼根' : '右翼根', parentId: 'withers', position: P(sign * 0.34, 0.05, -0.1), rotation: I},
         {id: `wing${S}Elbow`, name: sign < 0 ? '左翼肘' : '右翼肘', parentId: `wing${S}Base`, position: P(sign * 0.34, 0.55, -0.28), rotation: I},
-        {id: `wing${S}Wrist`, name: sign < 0 ? '左翼腕' : '右翼腕', parentId: `wing${S}Elbow`, position: P(sign * -0.16, -1.45, 0.42), rotation: I},
+        {id: `wing${S}Wrist`, name: sign < 0 ? '左翼腕' : '右翼腕', parentId: `wing${S}Elbow`, position: P(sign * -0.16, -1.534, 0.42), rotation: I},
         {id: `wing${S}Claw`, name: sign < 0 ? '左翼爪' : '右翼爪', parentId: `wing${S}Wrist`, position: P(0, -0.18, 0.1), rotation: I},
         {id: `wing${S}FingerA`, name: sign < 0 ? '左翼指一' : '右翼指一', parentId: `wing${S}Wrist`, position: P(0, 0, 0), rotation: I},
         {id: `wing${S}FingerB`, name: sign < 0 ? '左翼指二' : '右翼指二', parentId: `wing${S}Wrist`, position: P(0, 0, 0), rotation: I},
@@ -62,10 +62,10 @@ const side = (s: 'l' | 'r', sign: number): readonly Joint[] => {
 const buildJoints = (): SkeletonDefinition['joints'] => [
     {id: 'root', name: '根', position: P(0, 0, 0), rotation: I},
     {id: 'body', name: '躯干', parentId: 'root', position: P(0, 1.0, 0), rotation: I},
-    {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: P(0, 0.27, 0), rotation: I},
-    {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: P(0, 0.2, -0.48), rotation: I},
-    {id: 'bodyCollider', name: '胸腹碰撞体', parentId: 'body', position: P(0, 0, 0.15), rotation: I},
-    {id: 'torsoCollider', name: '后躯碰撞体', parentId: 'body', position: P(0, -0.03, -0.45), rotation: I},
+    {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: P(0, 0.27, 0.415), rotation: I},
+    {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: P(0, 0.2, -0.485), rotation: I},
+    {id: 'bodyCollider', name: '胸腹碰撞体', parentId: 'body', position: P(0, 0.012, 0.155), rotation: alongBone(0, 0, 1)},
+    {id: 'torsoCollider', name: '后躯碰撞体', parentId: 'body', position: P(0, 0.01, -0.423), rotation: alongBone(0, 0, 1)},
 
     {id: 'withers', name: '肩部', parentId: 'body', position: P(0, 0.25, 0.35), rotation: I},
     {id: 'neck', name: '颈', parentId: 'withers', position: P(0, 0.2, 0.15), rotation: I},

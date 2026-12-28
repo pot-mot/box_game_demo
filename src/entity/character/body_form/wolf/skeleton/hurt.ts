@@ -1,14 +1,25 @@
 import type {HurtBlockProfile} from '../../../../../character/hurt_blocks.ts'
+import {boneHurtBuilder, boxHurt, segmentHurt} from '../../common/creature_runtime/hurt.ts'
+import {buildWolfSkeleton} from './skeleton.ts'
 
-/** 狼受击子块（头 / 颈 / 躯干 / 尾 / 四肢）：按体形语义分区 */
+const bone = boneHurtBuilder(buildWolfSkeleton())
+
+const leg = (id: string, key: string, rear: boolean): HurtBlockProfile => [
+    bone(id, key + 'Knee', rear ? 0.069 : 0.058),
+    segmentHurt(id + 'Shin', key + 'Knee', [0, -0.123, rear ? -0.114 : -0.018], 0.037),
+    segmentHurt(id + 'Pastern', key + 'Knee', [0, -0.2, rear ? -0.075 : 0.02], 0.03,
+        [0, -0.123, rear ? -0.114 : -0.018]),
+    boxHurt(id + 'Paw', key + 'Foot', [0, 0.036, 0.055], [0.053, 0.036, 0.078]),
+]
+
 export const WOLF_HURT_BLOCKS: HurtBlockProfile = [
-    {id: 'head', jointId: 'head', shape: {kind: 'box', half: {x: 0.16, y: 0.15, z: 0.18}}, offsetLocal: {x: 0, y: 0.02, z: 0.06}},
-    {id: 'neck', jointId: 'neck', shape: {kind: 'box', half: {x: 0.15, y: 0.15, z: 0.16}}},
-    /* 躯干受击箱适度收窄（原 0.21×0.2×0.55 略大） */
-    {id: 'torso', jointId: 'body', shape: {kind: 'box', half: {x: 0.17, y: 0.17, z: 0.44}}},
-    {id: 'tail', jointId: 'tailA', shape: {kind: 'box', half: {x: 0.06, y: 0.06, z: 0.16}}},
-    {id: 'frontLeftLeg', jointId: 'flHip', shape: {kind: 'box', half: {x: 0.08, y: 0.13, z: 0.08}}, offsetLocal: {x: 0, y: -0.1, z: 0}},
-    {id: 'frontRightLeg', jointId: 'frHip', shape: {kind: 'box', half: {x: 0.08, y: 0.13, z: 0.08}}, offsetLocal: {x: 0, y: -0.1, z: 0}},
-    {id: 'rearLeftLeg', jointId: 'rlHip', shape: {kind: 'box', half: {x: 0.08, y: 0.13, z: 0.08}}, offsetLocal: {x: 0, y: -0.1, z: 0}},
-    {id: 'rearRightLeg', jointId: 'rrHip', shape: {kind: 'box', half: {x: 0.08, y: 0.13, z: 0.08}}, offsetLocal: {x: 0, y: -0.1, z: 0}},
+    boxHurt('head', 'head', [0, 0.054, 0.115], [0.108, 0.103, 0.127]),
+    boxHurt('muzzle', 'head', [0, 0.005, 0.313], [0.061, 0.055, 0.092]),
+    bone('neck', 'head', 0.124),
+    boxHurt('torso', 'body', [0, 0, 0.17], [0.145, 0.171, 0.191]),
+    boxHurt('haunch', 'body', [0, 0.039, -0.19], [0.131, 0.131, 0.194]),
+    bone('tail', 'tailB', 0.067), bone('tailMid', 'tailC', 0.085),
+    segmentHurt('tailTip', 'tailC', [0, -0.113, -0.21], 0.053),
+    ...leg('frontLeftLeg', 'fl', false), ...leg('frontRightLeg', 'fr', false),
+    ...leg('rearLeftLeg', 'rl', true), ...leg('rearRightLeg', 'rr', true),
 ]
