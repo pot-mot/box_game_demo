@@ -51,7 +51,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
             },
             hitMounts: {
                 light_1: ['wingRWrist', 'wingRClaw'], light_2: ['wingLWrist', 'wingLClaw'],
-                heavy_1: ['wingRWrist', 'wingRClaw'], air_1: ['wingRWrist', 'wingRClaw'],
+                heavy_1: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'], air_1: ['wingRWrist', 'wingRClaw'],
             },
         },
         breath: {
@@ -61,7 +61,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
             },
             hitMounts: {
                 light_1: ['wingRWrist', 'wingRClaw'], light_2: ['wingLWrist', 'wingLClaw'],
-                heavy_1: ['wingRWrist', 'wingRClaw'], air_1: ['wingRWrist', 'wingRClaw'],
+                heavy_1: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'], air_1: ['wingRWrist', 'wingRClaw'],
             },
         },
     }),
@@ -123,7 +123,19 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
 }
 
-const WING_BLADE = {id: 'sword', bladeLen: 0.55, color: 0x9a7a5a, gripColor: 0x3a2a18} as const
+const WING_BLADE = {id: 'sword', bladeLen: 0.55, color: 0xc5e3f3, gripColor: 0x354865, bracer: true} as const
+
+const bladeMount = {offset: {x: 0, y: 0.106, z: 0.142}, rotation: {x: 1.46, y: 0, z: 0}}
+const bladeBox = (jointId: string): WeaponAttackBoxSpec => {
+    const {offset, rotation} = bladeMount
+    const length = WING_BLADE.bladeLen * 0.7 * 1.09
+    return {
+        jointId, rotation,
+        center: {x: 0, y: offset.y + Math.cos(rotation.x) * length / 2, z: offset.z + Math.sin(rotation.x) * length / 2},
+        half: {x: 0.06, y: length / 2 + 0.025, z: 0.068},
+        reach: offset.z + length,
+    }
+}
 
 const MODELS: Record<string, WeaponModelConfig> = {
     wyvern_wing_blade: {
@@ -131,10 +143,9 @@ const MODELS: Record<string, WeaponModelConfig> = {
         equipBodyParts: ['wing_claw'],
         mesh: WING_BLADE,
         mounts: ['wingRClaw', 'wingLClaw'].map(jointId => ({
-            jointId, mesh: WING_BLADE, offset: {x: 0, y: 0.073, z: 0.08},
-            rotation: {x: 1.32, y: 0, z: 0},
+            jointId, mesh: WING_BLADE, ...bladeMount,
         })),
-        attackBoxes: [clawBox('wingRWrist'), clawBox('wingRClaw'), clawBox('wingLWrist'), clawBox('wingLClaw')],
+        attackBoxes: [clawBox('wingRWrist'), bladeBox('wingRClaw'), clawBox('wingLWrist'), bladeBox('wingLClaw')],
         colliders: [],
         hurtBoxes: [],
     },

@@ -62,8 +62,8 @@ const side = (s: 'l' | 'r', sign: number): readonly Joint[] => {
 const buildJoints = (): SkeletonDefinition['joints'] => [
     {id: 'root', name: '根', position: P(0, 0, 0), rotation: I},
     {id: 'body', name: '躯干', parentId: 'root', position: P(0, 1.0, 0), rotation: I},
-    {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: P(0, 0.27, 0.415), rotation: I},
-    {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: P(0, 0.2, -0.485), rotation: I},
+    {id: 'groundCollider', name: '足底碰撞体（落地）', parentId: 'root', position: P(0, 0.27, 0.49), rotation: I},
+    {id: 'rearGroundCollider', name: '后足组支撑碰撞体', parentId: 'root', position: P(0, 0.2, -0.505), rotation: I},
     {id: 'bodyCollider', name: '胸腹碰撞体', parentId: 'body', position: P(0, 0.012, 0.155), rotation: alongBone(0, 0, 1)},
     {id: 'torsoCollider', name: '后躯碰撞体', parentId: 'body', position: P(0, 0.01, -0.423), rotation: alongBone(0, 0, 1)},
 
@@ -72,8 +72,8 @@ const buildJoints = (): SkeletonDefinition['joints'] => [
     {id: 'neckCollider', name: '颈部碰撞体', parentId: 'neck', position: P(0, 0.15, 0.15), rotation: [Math.sin(Math.PI / 8), 0, 0, Math.cos(Math.PI / 8)]},
     {id: 'head', name: '头', parentId: 'neck', position: P(0, 0.3, 0.3), rotation: I},
     {id: 'headCollider', name: '头部碰撞体', parentId: 'head', position: P(0, 0.022, 0.298), rotation: I},
-    {id: 'jaw', name: '下颚', parentId: 'head', position: P(0, 0, 0.3), rotation: I},
-    {id: 'mouthMount', name: '口部挂点', parentId: 'jaw', position: P(0, -0.05, 0.3), rotation: I},
+    {id: 'jaw', name: '下颚', parentId: 'head', position: P(0, -0.081, 0.235), rotation: I},
+    {id: 'mouthMount', name: '口部挂点', parentId: 'jaw', position: P(0, 0.018, 0.326), rotation: I},
 
     {id: 'tailA', name: '尾根', parentId: 'body', position: P(0, -0.05, -0.62), rotation: I},
     {id: 'tailB', name: '尾中', parentId: 'tailA', position: P(0, -0.1, -0.5), rotation: I},

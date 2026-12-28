@@ -440,13 +440,13 @@ const swordPose = (segment: AttackSegment, t: number): JointEulers => {
         const turn = -coil * 0.55
         return {
             body: poseAt(
-                [0.1 + coil * 0.1 - follow * 0.12, turn - spin, -coil * 0.06],
-                [0, BODY_Y - coil * 0.05 + follow * 0.01, BODY_Z],
+                [0.04 + coil * 0.064 - follow * 0.09, turn - spin, -coil * 0.06],
+                [0, BODY_Y - coil * 0.024 + follow * 0.012, BODY_Z],
             ),
             neck: [0.02 + coil * 0.15 - follow * 0.1, turn * 0.15, 0],
             head: [-0.08, turn * 0.2, 0],
             jaw: [0.06 + coil * 0.1, 0, 0],
-            ...allLegs(0.18 + coil * 0.25, 0.3 + coil * 0.2, 0.05 + coil * 0.05),
+            ...allLegs(0.05 + coil * 0.08, 0.12 + coil * 0.08, 0.04),
             ...freeTail(t, 5.5, 0.22, follow * 1.1),
             ...freeEar(t, 0.2 + follow * 0.25),
         }

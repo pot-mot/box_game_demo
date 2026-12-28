@@ -6,5 +6,5 @@ export interface RuntimeLimbChain {
     readonly end: Group
     readonly contactOffset: Vector3
     readonly reachableLength: number
-    solve(worldTarget: Vector3, worldNormal: Vector3, weight: number): void
+    solve(worldTarget: Vector3, worldNormal: Vector3, weight: number, alignDistal?: boolean): void
 }

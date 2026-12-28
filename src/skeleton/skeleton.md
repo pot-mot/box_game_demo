@@ -9,7 +9,7 @@
 - **父级重连**：`connectJoint(parent, child)` 在 `child` 已有父级时先自动断开旧连接再挂到新父级；禁止自环，`parent` 不得是 `child` 的祖先/后代。重连只改层级，不改局部变换；避免在高频路径调用。
 - **编辑器节点 IK 与生产 IK 分离**：
   - 节点 IK 配置在末端关节 `SkeletonJoint.ik?: {solver: 'ccd' | 'fabrik', chainDepth: number}`，`resolveIkChain(end, chainDepth)` 默认回溯 2 段，`solveIkChain` 按 solver 分发到 CCD / FABRIK。**仅骨骼编辑器 Gizmo 拖拽调用**。
-  - 生产运行时贴地通过独立的纯数学求解器 `src/skeleton/runtime_ik/`（`limb_solver.ts`）执行，不依赖角色或 Rapier，也不读取编辑器目标。
+  - 生产运行时贴地通过独立的纯数学求解器 `src/skeleton/runtime_ik/`（`limb_solver.ts`）执行，不依赖角色或 Rapier，也不读取编辑器目标。启用 `alignDistal` 时，三段链先按足底朝向定位倒数第二个关节，在可达范围内解析求解前两段，否则回退到原有迭代求解。
 - **骨骼动画组合**：所有体形运行时统一使用 `src/entity/character/body_form/common/skeleton_animation/progress_composition.ts` 求值进度组合树（规范见 [`docs/design/animation_composition.md`](../../docs/design/animation_composition.md)）。
   - 人形：`humanoid/skeleton_animation/progress_graph.ts` 与 `progress_system.ts`；攻击作者数据位于 `src/entity/character/body_form/humanoid/skeleton_animation/attack_clips/`，支撑手双轨来自 `clips/generated/`。
   - 狼 / 马 / 飞龙：`common/skeleton_animation/progress_creature.ts`。

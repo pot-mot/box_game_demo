@@ -380,14 +380,14 @@ export const horseAttackPose = (segment: AttackSegment): PoseFunction => (t) => 
         const slam = strike * (1 - recover)
         return {
             body: poseAt(
-                [0.02 - raise * 0.38 + slam * 0.42, 0, -raise * 0.02 + slam * 0.02],
-                [0, BODY_Y + raise * 0.035 - slam * 0.14, BODY_Z - raise * 0.02 + slam * 0.06],
+                [0.02 - raise * 0.31 + slam * 0.046, 0, -raise * 0.02 + slam * 0.02],
+                [0, BODY_Y + raise * 0.075 - slam * 0.024, BODY_Z - raise * 0.02 + slam * 0.06],
             ),
             withers: [0.12 - raise * 0.22 + slam * 0.28, 0, 0],
             neck: [0.02 + raise * 0.12 + slam * 0.2, 0, 0],
             head: [-0.13 - raise * 0.22 + slam * 0.32, 0, 0],
-            flHip: [-raise * 1.25 + slam * 0.08, 0, 0], flKnee: [0.08 + raise * 0.55 - slam * 0.14, 0, 0], flFetlock: [0.02 + raise * 0.32 - slam * 0.08, 0, 0], flFoot: [-0.03 + raise * 0.15 - slam * 0.18, 0, 0],
-            frHip: [-raise * 1.18 + slam * 0.06, 0, 0], frKnee: [0.08 + raise * 0.52 - slam * 0.13, 0, 0], frFetlock: [0.02 + raise * 0.3 - slam * 0.08, 0, 0], frFoot: [-0.03 + raise * 0.14 - slam * 0.17, 0, 0],
+            flHip: [-raise * 1.25 - slam * 0.16, 0, 0], flKnee: [0.08 + raise * 0.55 - slam * 0.14, 0, 0], flFetlock: [0.02 + raise * 0.32 - slam * 0.08, 0, 0], flFoot: [-0.03 + raise * 0.15 - slam * 0.18, 0, 0],
+            frHip: [-raise * 1.18 - slam * 0.16, 0, 0], frKnee: [0.08 + raise * 0.52 - slam * 0.13, 0, 0], frFetlock: [0.02 + raise * 0.3 - slam * 0.08, 0, 0], frFoot: [-0.03 + raise * 0.14 - slam * 0.17, 0, 0],
             rlHip: [-raise * 0.12 + slam * 0.05, 0, 0], rlKnee: [0.3 + raise * 0.12, 0, 0], rlHock: [0.1 + raise * 0.05, 0, 0], rlFoot: [0, 0, 0],
             rrHip: [-raise * 0.12 + slam * 0.05, 0, 0], rrKnee: [0.3 + raise * 0.12, 0, 0], rrHock: [0.1 + raise * 0.05, 0, 0], rrFoot: [0, 0, 0],
             ...freeTail(t, 3.8, 0.2, -raise * 0.2 + slam * 0.12),
@@ -405,10 +405,11 @@ export const horseAttackPose = (segment: AttackSegment): PoseFunction => (t) => 
             rlHip: [-gather * 0.5 + kick * 1.2, 0, 0], rlKnee: [0.08 + gather * 0.65 - kick * 0.3, 0, 0], rlHock: [-0.12 + gather * 0.45 - kick * 0.3, 0, 0], rlFoot: [-0.03 + gather * 0.2 - kick * 0.15, 0, 0],
             rrHip: [-gather * 0.46 + kick * 1.12, 0, 0], rrKnee: [0.08 + gather * 0.62 - kick * 0.28, 0, 0], rrHock: [-0.12 + gather * 0.42 - kick * 0.28, 0, 0], rrFoot: [-0.03 + gather * 0.18 - kick * 0.14, 0, 0],
             ...freeTail(t, 4.6, 0.22, -kick * 0.25),
+            tailA: [0.1 + kick * 0.86, Math.sin(t * 4.6) * 0.22 - kick * 0.25, 0],
         }
     }
     return {
-        body: poseAt([0.02 - raise * 0.3 + kick * 0.18, 0, -raise * 0.02 + kick * 0.02], [0, BODY_Y - raise * 0.015 - kick * 0.01, BODY_Z + kick * 0.05]),
+        body: poseAt([0.02 - raise * 0.22 + kick * 0.064, 0, -raise * 0.02 + kick * 0.02], [0, BODY_Y - raise * 0.015 - kick * 0.01, BODY_Z + kick * 0.05]),
         withers: [0.16 + raise * 0.12 - kick * 0.1, 0, 0],
         neck: [0.0 - raise * 0.06 + kick * 0.08, 0, 0],
         head: [-0.13 - raise * 0.18 + kick * 0.12, 0, 0],

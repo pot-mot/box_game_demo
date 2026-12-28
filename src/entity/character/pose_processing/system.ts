@@ -77,7 +77,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
             }
             support.weights[i] = weight
         }
-        ground.updateBody(dt, support.weights)
+        ground.updateBody(dt, support.weights, active && state === 'attacking')
         for (const p of poses) {
             p.game.copy(p.node.position)
             p.gameRotation.copy(p.node.quaternion)

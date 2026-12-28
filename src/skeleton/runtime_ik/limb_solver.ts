@@ -21,7 +21,27 @@ export const createRuntimeLimbChain = (
     const local = new Quaternion(), parent = new Quaternion(), foot = new Quaternion()
     const initial = joints.map(j => j.quaternion.clone())
     const scale = end.getWorldScale(new Vector3()).x
-    const solve = (worldTarget: Vector3, worldNormal: Vector3, weight: number): void => {
+    // 三段支撑链优先保持最末骨段相对足底的静止方向，防止近距离落地时腕、跗反折。
+    const alignLast = (): boolean => {
+        const [a, b, c] = lengths
+        from.copy(end.position).normalize().applyQuaternion(foot)
+        to.copy(target).addScaledVector(from, -c)
+        const d = base.distanceTo(to)
+        if (d < Math.abs(a - b) + IK_EPSILON || d > a + b) return false
+        axis.subVectors(to, base).divideScalar(d)
+        const along = (a * a - b * b + d * d) / (2 * d)
+        // 长前臂保留肘部外展方向，短末肢按配置的弯曲半平面屈膝。
+        if (b > a) pole.subVectors(points[1], base)
+        else pole.set(0, 0, bendSign).applyQuaternion(foot)
+        pole.addScaledVector(axis, -pole.dot(axis))
+        if (pole.lengthSq() < IK_EPSILON) pole.set(1, 0, 0).cross(axis)
+        if (pole.lengthSq() < IK_EPSILON) pole.crossVectors(axis, up)
+        points[1].copy(base).addScaledVector(axis, along).addScaledVector(pole.normalize(), Math.sqrt(Math.max(0, a * a - along * along)))
+        points[2].copy(to)
+        points[3].copy(target)
+        return true
+    }
+    const solve = (worldTarget: Vector3, worldNormal: Vector3, weight: number, alignDistal = false): void => {
         if (!(weight > 0) || !Number.isFinite(worldTarget.lengthSq() + worldNormal.lengthSq())) return
         const amount = Math.min(1, weight)
         for (let i = 0; i <= last; i++) {
@@ -55,7 +75,7 @@ export const createRuntimeLimbChain = (
             points[2].copy(base).addScaledVector(axis, d)
         } else if (distance >= reachableLength) {
             for (let i = 1; i <= last; i++) points[i].copy(points[i - 1]).addScaledVector(axis, lengths[i - 1])
-        } else {
+        } else if (!(alignDistal && last === 3 && alignLast())) {
             // 从原动作出发反向、正向交替保持各骨段长度。
             for (let pass = 0; pass < IK_ITERATIONS; pass++) {
                 points[last].copy(target)

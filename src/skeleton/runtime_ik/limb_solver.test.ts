@@ -39,3 +39,20 @@ it('三段反曲链收敛到接触面，超限目标保持骨长，非法链拒�
     knee.position.setScalar(0)
     expect(() => createRuntimeLimbChain('zero', joints, foot, offset)).toThrow('骨长')
 })
+
+it('屈曲三段链贴坡时，腕部在掌面上方并保持骨长', () => {
+    const root = new Group(), knee = new Group(), wrist = new Group(), palm = new Group()
+    root.add(knee)
+    knee.add(wrist)
+    wrist.add(palm)
+    knee.position.y = -0.4
+    wrist.position.y = -0.3
+    palm.position.y = -0.16
+    wrist.rotation.x = 2.4
+    const chain = createRuntimeLimbChain('support', [root, knee, wrist, palm], palm, new Vector3())
+    const normal = new Vector3(0, 1, -0.25).normalize()
+    const target = new Vector3(0, -0.5, 0.18)
+    chain.solve(target, normal, 1, true)
+    expect(palm.getWorldPosition(new Vector3()).distanceTo(target)).toBeLessThan(1e-6)
+    expect(wrist.getWorldPosition(new Vector3()).sub(target).dot(normal)).toBeCloseTo(0.16)
+})

@@ -51,11 +51,11 @@ const torso: CreatureArmorSlotBuild = ctx => {
 const legs: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     if (ctx.jointId.endsWith('Knee')) {
-        kit.cuff(kit.main, 0.154, 0.107, 0.31, -0.157, -0.103, 0.61)
+        kit.cuff(kit.main, 0.147, 0.107, 0.274, -0.17, -0.112, 0.61)
         kit.cuff(kit.accent, 0.123, 0.118, 0.04, -0.26, -0.175, 0.61)
         return
     }
-    kit.cuff(kit.main, 0.243, 0.166, 0.285, -0.279, 0.137, -0.49)
+    kit.cuff(kit.main, 0.239, 0.164, 0.261, -0.282, 0.137, -0.49)
     kit.cuff(kit.accent, 0.186, 0.175, 0.044, -0.381, 0.192, -0.49)
     kit.spike(kit.accent, 0.052, 0.19, 0, -0.38, 0.44, Math.PI / 2, 0, 0, 5)
 }

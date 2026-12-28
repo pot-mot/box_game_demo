@@ -155,9 +155,18 @@ const genSword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'sword' }): Weap
     /* 刃面立在本地 Y-Z 平面（宽沿本地 Z = 世界上下，薄沿本地 X），护手与刃共面；
      * 八棱握把 + 切面剑首 + 横档护手 + 带中脊的收尖刃 */
     const gripTop = -bd * 0.25
-    b.add(b.cylinder(gR, gR, gLen, 8), gm, 0, gripTop - gLen / 2, 0)
-    b.add(b.sphere(gR * 1.25, 8, 6), bm, 0, gripTop - gLen, 0)
-    b.add(b.box(bd * 1.5, 0.025, bw * 2.4), bm, 0, gripTop, 0)
+    if (cfg.bracer) {
+        // 臂刃背板与两道箍带固定在掌背，刃轴仍沿局部 +Y。
+        const rim = b.materialById('gold')
+        b.add(b.tube(0.087, 0.116, gLen, 8, 0.55), gm, 0, -gLen / 2, 0.038)
+        b.add(b.tube(0.102, 0.109, 0.032, 8, 0.59), rim, 0, -0.063, 0.038)
+        b.add(b.tube(0.118, 0.123, 0.028, 8, 0.57), rim, 0, -0.16, 0.038)
+        b.add(b.facet('blade', 0.078, 0.183, 0.052), bm, 0, -0.066, -0.011)
+    } else {
+        b.add(b.cylinder(gR, gR, gLen, 8), gm, 0, gripTop - gLen / 2, 0)
+        b.add(b.sphere(gR * 1.25, 8, 6), bm, 0, gripTop - gLen, 0)
+        b.add(b.box(bd * 1.5, 0.025, bw * 2.4), bm, 0, gripTop, 0)
+    }
     b.add(b.facet('blade', bd, bh * 1.09, bw), bm, 0, gripTop + bh * 0.545, 0)
     b.add(b.facet('gem', bd * 1.8, bw, bw), b.materialById('gold'), 0, gripTop, 0)
     /* 命中箱：单盒包裹整把武器（柄 — 护手 — 刃），柄相交同样造成伤害；横向按最宽部件取整 + 局部外扩 */

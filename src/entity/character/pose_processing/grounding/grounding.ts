@@ -30,6 +30,7 @@ export const createGrounding = (
     const visualNormal = new Vector3()
     const rotation = new Quaternion(), inverse = new Quaternion(), offset = new Vector3()
     const samples = chains.map((_, i) => ({
+        sole: definitions[i]?.sole, solved: false, lift: 0,
         holdDistance: definitions[i]?.holdDistance ?? ANCHOR_HOLD_DISTANCE,
         replant: definitions[i]?.replant,
         position: new Vector3(), normal: new Vector3(), handle: -1, valid: false,
@@ -37,21 +38,43 @@ export const createGrounding = (
     }))
     const height = PROBE_HEIGHT * scale
     const probe = (p: Vector3) => ray.castOne(p.x, p.y + height, p.z, 0, -1, 0, height * 2, filter)
+    const soleClearance = (i: number, center: Vector3, normal: Vector3): number => {
+        const sample = samples[i]
+        let clearance = 0
+        for (let sign = -1; sign <= 1; sign += 2) {
+            const span = sample.sole ? sample.sole[sign < 0 ? 0 : 1] : CONTACT_WIDTH
+            offset.set(0, 0, span * scale).applyQuaternion(model.group.quaternion)
+            local.copy(center).addScaledVector(offset, sign)
+            const hit = probe(local)
+            if (hit && hit.normalY >= MIN_NORMAL) {
+                const error = hit.pointY - center.y + sign * offset.dot(normal) / normal.y
+                if (error > CONTACT_MARGIN * scale && error < height) clearance = Math.max(clearance, error)
+            }
+        }
+        return clearance
+    }
     let tick = 0
-    const updateBody = (dt: number, weights: Float32Array): void => {
+    const updateBody = (dt: number, weights: Float32Array, groundedAttack = false): void => {
         tick++
         model.group.getWorldPosition(root)
         model.group.getWorldQuaternion(inverse).invert()
         let sum = 0, x = 0, z = 0, y = 0, xx = 0, zz = 0, xz = 0, xy = 0, zy = 0
+        let slopeX = 0, slopeZ = 0, supports = 0
         let limit = MAX_BODY_SHIFT
         for (let i = 0; i < chains.length; i++) {
-            const chain = chains[i], sample = samples[i], w = weights[i]
+            const chain = chains[i], sample = samples[i]
+            // 攻击肢下方地形只补充躯干坡度，不能成为承重锚点或限制抬腿。
+            const striking = groundedAttack && weights[i] === 0 && !!sample.sole
+            const w = striking ? 1 : weights[i]
+            sample.solved = false
+            sample.lift = 0
             if (!(w > 0)) {
                 sample.valid = false
                 sample.clearance = 0
                 continue
             }
             chain.end.localToWorld(point.copy(chain.contactOffset))
+            if (striking) point.y = root.y
             // 仅复用默认静态地面。可破坏建筑、箱子、地形与平台逐步复检。
             const reuse = sample.valid && sample.handle === shared.groundBody.handle
                 && (tick + i + entity.state.identity.id) % STATIC_RECHECK_STEPS !== 0
@@ -71,6 +94,11 @@ export const createGrounding = (
             }
             local.subVectors(sample.position, root).applyQuaternion(inverse).divideScalar(scale)
             const dx = local.x, dz = local.z, dy = local.y
+            if (groundedAttack && sample.sole) {
+                local.copy(sample.normal).applyQuaternion(inverse)
+                slopeX -= local.x / local.y * w
+                slopeZ -= local.z / local.y * w
+            }
             sum += w
             x += dx * w
             z += dz * w
@@ -80,13 +108,18 @@ export const createGrounding = (
             xz += dx * dz * w
             xy += dx * dy * w
             zy += dz * dy * w
+            if (striking) {
+                sample.valid = false
+                continue
+            }
+            supports++
             chain.joints[0].getWorldPosition(local)
             const horizontal = (local.x - point.x) ** 2 + (local.z - point.z) ** 2
             const reach = Math.sqrt(Math.max(0, chain.reachableLength ** 2 - horizontal))
             limit = Math.min(limit, (sample.position.y + reach - local.y) / scale - chain.contactOffset.y)
         }
         let pitch = 0, roll = 0
-        if (body && sum > 0) {
+        if (body && supports > 0) {
             xx -= x * x / sum
             zz -= z * z / sum
             xz -= x * z / sum
@@ -98,21 +131,54 @@ export const createGrounding = (
                 roll = Math.atan((xy * zz - zy * xz) / det)
                 pitch = -Math.atan((zy * xx - xy * xz) / det)
             } else if (trace > Number.EPSILON) {
-                roll = Math.atan(xy / trace)
-                pitch = -Math.atan(zy / trace)
+                // 前踢、后踹只剩一排支点，沿支撑线用高度差，垂直方向用地面法线补足。
+                const sx = slopeX / sum, sz = slopeZ / sum
+                roll = Math.atan((xy + zz * sx - xz * sz) / trace)
+                pitch = -Math.atan((zy + xx * sz - xz * sx) / trace)
             }
         }
         const response = 1 - Math.exp(-dt * BODY_RESPONSE)
-        const shift = sum > 0 ? Math.min(y / sum, limit) : 0
+        const shift = supports > 0 ? Math.min((y - x * Math.tan(roll) + z * Math.tan(pitch)) / sum, limit) : 0
         state.bodyHeight += (clamp(shift, MAX_BODY_SHIFT) - state.bodyHeight) * response
         state.bodyPitch += (clamp(pitch, MAX_TILT) - state.bodyPitch) * response
         state.bodyRoll += (clamp(roll, MAX_TILT) - state.bodyRoll) * response
         if (body) {
             body.position.y += state.bodyHeight
-            body.rotateX(state.bodyPitch)
-            body.rotateZ(state.bodyRoll)
+            // 地形斜率在角色根坐标中求出，旋身攻击时不能跟随躯干偏航再转一次。
+            rotation.setFromAxisAngle(offset.set(1, 0, 0), state.bodyPitch)
+            rotation.multiply(inverse.setFromAxisAngle(offset.set(0, 0, 1), state.bodyRoll))
+            body.quaternion.premultiply(rotation)
         } else {
             for (const node of pelvis) if (node) node.position.y += state.bodyHeight
+        }
+        // 地形支撑参与受击检定，平台锚点和视觉分级不反向影响判定。
+        for (let i = 0; i < chains.length; i++) {
+            const chain = chains[i], sample = samples[i]
+            if (!sample.sole) continue
+            if (weights[i] === 1 && sample.valid) {
+                sample.clearance = 0
+                target.copy(sample.position)
+                sample.lift = soleClearance(i, target, sample.normal)
+                target.y += sample.lift
+                chain.solve(target, sample.normal, 1, true)
+                sample.solved = true
+            } else if (groundedAttack && weights[i] === 0) {
+                // 攻击肢体不锁脚，只在触地时消除下穿。深踏时从根部高度以上发射探针。
+                chain.end.localToWorld(point.copy(chain.contactOffset))
+                local.copy(point)
+                local.y = Math.max(root.y, local.y)
+                const hit = probe(local)
+                if (!hit || hit.normalY < MIN_NORMAL) continue
+                const normal = visualNormal.set(hit.normalX, hit.normalY, hit.normalZ)
+                target.set(point.x, hit.pointY, point.z)
+                const approach = sample.sole[1] * scale
+                if (point.y > target.y + approach) continue
+                target.y += soleClearance(i, target, normal)
+                // 仅在接近表面时渐进调平，保留主动抬起的高度。
+                const amount = Math.min(1, 1 - (point.y - target.y) / approach)
+                target.y = Math.max(point.y, target.y)
+                chain.solve(target, normal, amount * amount, true)
+            }
         }
     }
     const updateVisual = (weights: Float32Array, swing: Float32Array, quality: 0 | 1 | 2 | 3): void => {
@@ -147,6 +213,13 @@ export const createGrounding = (
                 continue
             }
             if (!sample.valid) continue
+            // 旋身、踏击跨台阶时，旧锚点不能再把脚拉回上一级。
+            if (sample.solved && entity.stateMachine.currentState === 'attacking') {
+                state.locked[i] = 0
+                state.surface[i] = -1
+                state.release[i] = 0
+                continue
+            }
             const isGround = sample.handle === shared.groundBody.handle
             const platform = sample.handle < 0 || isGround ? undefined : shared.world.getRigidBody(sample.handle)
             if (sample.handle >= 0 && !isGround && !platform) {
@@ -197,21 +270,13 @@ export const createGrounding = (
                 normal.copy(sample.anchorNormal).applyQuaternion(rotation).lerp(sample.normal, release).normalize()
             }
             // 趾、跟分采样只检查穿透，不将两级台阶拟合成斜面。
+            if (sample.solved && target.distanceToSquared(sample.position) <= 1e-10
+                && normal.distanceToSquared(sample.normal) <= 1e-10) continue
             if ((tick + i) % RECHECK_INTERVAL[quality] === 0) {
-                offset.set(0, 0, CONTACT_WIDTH * scale).applyQuaternion(model.group.quaternion)
-                let clearance = 0
-                for (let sign = -1; sign <= 1; sign += 2) {
-                    local.copy(target).addScaledVector(offset, sign)
-                    const hit = probe(local)
-                    if (hit && hit.normalY >= MIN_NORMAL) {
-                        const error = hit.pointY - target.y + sign * offset.dot(normal) / normal.y
-                        if (error > CONTACT_MARGIN * scale && error < height) clearance = Math.max(clearance, error)
-                    }
-                }
-                sample.clearance = clearance
+                sample.clearance = soleClearance(i, target, normal)
             }
-            target.y += sample.clearance
-            chain.solve(target, normal, w)
+            target.y += Math.max(sample.lift, sample.clearance)
+            chain.solve(target, normal, w, !!sample.sole)
         }
     }
     return {updateBody, updateVisual}

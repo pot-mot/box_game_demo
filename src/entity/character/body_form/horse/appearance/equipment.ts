@@ -72,13 +72,18 @@ const legs: CreatureArmorSlotBuild = ctx => {
     const rear = ctx.jointId.startsWith('r')
     if (ctx.jointId.endsWith('Knee')) {
         const angle = rear ? 0.36 : -0.04
-        kit.cuff(kit.main, rear ? 0.106 : 0.084, rear ? 0.077 : 0.055, 0.19, -0.087, rear ? -0.044 : -0.01, angle)
+        // 前侧护膝随下腿转动，后侧留出折叠空间。
+        kit.shell(kit.main, [[
+            [0, 0.058, 0.036, 0.06, 0.027], [0, 0.004, 0.066, 0.091, 0.038],
+            [0, -0.068, rear ? 0.043 : 0.059, 0.062, 0.023],
+        ]])
+        kit.cuff(kit.main, rear ? 0.106 : 0.084, rear ? 0.077 : 0.055, 0.162, -0.104, rear ? -0.053 : -0.009, angle)
         kit.cuff(kit.accent, rear ? 0.092 : 0.065, rear ? 0.087 : 0.061, 0.028, -0.155, rear ? -0.073 : -0.008, angle)
         return
     }
     kit.cuff(kit.main, rear ? 0.156 : 0.109, rear ? 0.098 : 0.076, 0.19, -0.22, rear ? 0.018 : -0.036, rear ? -0.38 : -0.24)
     kit.cuff(kit.accent, rear ? 0.115 : 0.09, rear ? 0.11 : 0.084, 0.034, -0.302, rear ? 0.051 : -0.016, rear ? -0.38 : -0.24)
-    kit.spike(kit.accent, 0.035, 0.11, 0, -0.3, rear ? 0.17 : 0.081, Math.PI / 2, 0, 0, 5)
+    kit.spike(kit.accent, 0.03, 0.084, 0, -0.28, rear ? 0.157 : 0.077, Math.PI / 2, 0, 0, 5)
 }
 
 /** 马蹄铁护甲：蹄壳 + 前缘踏刃 + 蹄缘束带 */

@@ -20,7 +20,7 @@ interface WeaponMeshCommon {
 
 /** 武器模型配置（每种武器仅携带自身需要的参数） */
 export type WeaponMeshConfig = WeaponMeshCommon & (
-    | { id: 'sword';        bladeLen: number; color: number; gripColor: number }
+    | { id: 'sword';        bladeLen: number; color: number; gripColor: number; bracer?: boolean }
     | { id: 'heavy_sword';  bladeLen: number; color: number; gripColor: number }
     | { id: 'spear';        poleLen: number;  headLen: number; color: number; headColor: number }
     | { id: 'dual_axe';     bladeSize: number; color: number; gripColor: number }

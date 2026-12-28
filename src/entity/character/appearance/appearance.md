@@ -10,7 +10,7 @@
 - **目录边界**：
   - `types.ts`：`FormModel` / `AnimationContext` / `HumanoidAnimationContext` / `WeaponEquipConfig` / `AppearanceSystem` / `CharacterColorPalette`。
   - `constants.ts`：阵营调色板、`factionColorOf`、`SELECT_PALETTE`、`walkSpeedScale`、`STATE_BLEND_DURATION`、`WEAPON_GRIP_FLEX`、`PRESET_PALETTE`、格挡/死亡姿态时长等共享常量。
-  - `weapon_mesh.ts`：武器网格生成器、固有握持 `WEAPON_MESH_GRIPS` 与本地命中箱。
+  - `weapon_mesh.ts`：武器网格生成器、固有握持 `WEAPON_MESH_GRIPS` 与本地命中箱。剑配方可选 `bracer`，用背板和两道箍带固定剑身，保留沿局部 +Y 的剑刃轴。
   - `weapon_trail.ts`：刀光拖尾（世界系采样；换原点时同步平移已有顶点与采样队列，后续更新写入同一几何缓冲）。
   - `skeleton_bridge.ts`：场景 `Group` 与领域骨架桥接。
   - 通用程序化几何/材质工厂位于 `src/entity/common/render/mesh_builder.ts`。

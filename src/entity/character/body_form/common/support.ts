@@ -1,6 +1,8 @@
 export interface SupportDefinition {
     readonly joints: readonly string[]
     readonly contact?: readonly [number, number, number]
+    /** 沿前向从接触中心到后缘、前缘的距离。声明后支撑链在战斗判定前按地形校正。 */
+    readonly sole?: readonly [heel: number, toe: number]
     readonly walk: number
     readonly run: number
     readonly stance: number

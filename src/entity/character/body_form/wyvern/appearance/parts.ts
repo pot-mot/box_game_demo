@@ -134,7 +134,11 @@ export const WYVERN_PARTS: readonly CreaturePartSpec[] = [
     {jointId: 'head', shape: {kind: 'cone', r: 0.07, h: 0.29, segments: 5}, material: 'scale', color: SCALE_DARK, offset: [0.21, 0.06, 0.02], rot: alignYTo(0.6, 0.2, -1)},
     /* 长颅 + 吻部 + 双角 + 眉脊 + 牙 + 眼 */
     {jointId: 'head', shape: {kind: 'ellipsoid', rx: 0.25, ry: 0.14, rz: 0.23, widthSegments: 14, heightSegments: 10}, material: 'scale', color: SCALE, offset: [0, 0.07, 0.16]},
-    {jointId: 'head', shape: {kind: 'tube', rTop: 0.1, rBottom: 0.18, h: 0.4, sides: 10, depthRatio: 0.6}, material: 'scale', color: SCALE, offset: [0, -0.02, 0.44], rot: alignYTo(0, 0, 1)},
+    {jointId: 'head', shape: {kind: 'sweep', paths: [[
+        [0, 0.026, -0.065, 0.127, 0.111], [0, 0.005, 0.147, 0.194, 0.118],
+        [0, -0.01, 0.323, 0.166, 0.094], [0, -0.018, 0.485, 0.125, 0.069],
+        [0, -0.015, 0.598, 0.107, 0.06], [0, -0.024, 0.641, 0.084, 0.041],
+    ]]}, material: 'scale', color: SCALE},
     ...[-1, 1].flatMap((side): CreaturePartSpec[] => [
         {jointId: 'head', shape: {kind: 'sweep', paths: [[
             [side * 0.11, 0.125, 0.16, 0.085, 0.09], [side * 0.155, 0.17, 0.05, 0.079, 0.073],
@@ -151,16 +155,20 @@ export const WYVERN_PARTS: readonly CreaturePartSpec[] = [
         [0, 0.164, 0.261, 0.107, 0.061], [0, 0.071, 0.453, 0.063, 0.047],
         [0, 0.042, 0.602, 0.049, 0.01],
     ]]}},
-    {jointId: 'head', shape: {kind: 'cone', r: 0.026, h: 0.11, segments: 6}, material: 'tooth', offset: [-0.1, -0.04, 0.46], rot: [Math.PI, 0, 0]},
-    {jointId: 'head', shape: {kind: 'cone', r: 0.026, h: 0.11, segments: 6}, material: 'tooth', offset: [0.1, -0.04, 0.46], rot: [Math.PI, 0, 0]},
+    {jointId: 'head', shape: {kind: 'cone', r: 0.026, h: 0.11, segments: 6}, material: 'tooth', offset: [-0.11, -0.078, 0.439], rot: [Math.PI, 0, 0]},
+    {jointId: 'head', shape: {kind: 'cone', r: 0.026, h: 0.11, segments: 6}, material: 'tooth', offset: [0.11, -0.078, 0.439], rot: [Math.PI, 0, 0]},
     ...[-1, 1].flatMap((side): CreaturePartSpec[] => [
         {jointId: 'head', shape: {kind: 'ellipsoid', rx: 0.029, ry: 0.016, rz: 0.010}, material: 'eye', color: 0xe5a53b, offset: [side * 0.104, 0.103, 0.372], rot: [0, side * 0.15, side * 0.18]},
         {jointId: 'head', shape: {kind: 'ellipsoid', rx: 0.009, ry: 0.012, rz: 0.004}, material: 'eye', color: 0x120e0c, offset: [side * 0.106, 0.103, 0.381], rot: [0, side * 0.12, 0]},
     ]),
     /* 下颚 + 下齿列 */
-    {jointId: 'jaw', shape: {kind: 'tube', rTop: 0.12, rBottom: 0.14, h: 0.4, sides: 10, depthRatio: 0.55}, material: 'belly', color: BELLY, offset: [0, -0.03, 0.19], rot: alignYTo(0, 0, 1)},
-    {jointId: 'jaw', shape: {kind: 'cone', r: 0.02, h: 0.08, segments: 6}, material: 'tooth', offset: [-0.08, 0.05, 0.27]},
-    {jointId: 'jaw', shape: {kind: 'cone', r: 0.02, h: 0.08, segments: 6}, material: 'tooth', offset: [0.08, 0.05, 0.27]},
+    {jointId: 'jaw', shape: {kind: 'sweep', paths: [[
+        [0, 0.03, -0.109, 0.127, 0.041], [0, -0.001, 0.027, 0.14, 0.057],
+        [0, -0.021, 0.133, 0.113, 0.051], [0, -0.019, 0.26, 0.091, 0.034],
+        [0, -0.009, 0.338, 0.076, 0.022], [0, -0.002, 0.358, 0.052, 0.011],
+    ]]}, material: 'scale', color: SCALE_DARK},
+    {jointId: 'jaw', shape: {kind: 'cone', r: 0.014, h: 0.045, segments: 6}, material: 'tooth', offset: [-0.048, 0.011, 0.259]},
+    {jointId: 'jaw', shape: {kind: 'cone', r: 0.014, h: 0.045, segments: 6}, material: 'tooth', offset: [0.048, 0.011, 0.259]},
     /* 四节尾 + 尾鳍 */
     {jointId: 'tailA', shape: {kind: 'sweep', paths: [[
         [0, 0, 0.1, 0.2, 0.19], [0, -0.04, -0.22, 0.19, 0.18],

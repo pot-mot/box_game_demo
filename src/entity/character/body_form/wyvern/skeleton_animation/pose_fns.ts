@@ -451,16 +451,16 @@ const rightWingStrike = (segment: AttackSegment, t: number, sign: number): Joint
     const shake = Math.sin(phase.progress * TAU * 5) * phase.recovery * (1 - phase.recovery)
     /* 前摇只做小幅抬翼，肘关节不越过待机角过多（原先 +0.5rad 会把前臂反折进躯干） */
     const pose: WingPose = {
-        base: [-0.1 - coil * 0.3 + settle * 0.05, 0, 0.02 + coil * 0.4 - settle * 0.02],
+        base: [-0.1 - coil * 0.3 - settle * 0.084, 0, 0.02 + coil * 0.4 - settle * 0.02],
         elbow: [0.05 + coil * 0.05 - settle * 0.15, 0, 0],
-        wrist: [0.1 - coil * 0.5 + settle * 1.4, 0, 0],
-        claw: [0.1 + settle * 0.75, 0, 0],
+        wrist: [0.1 + coil * 0.43 + settle * 0.22, 0, 0],
+        claw: [-0.08 - coil * 0.13 - settle * 0.25, 0, 0],
         finger: [-settle * 0.08, 0, 0],
     }
     return blendPoseFromIdle({
         body: poseAt(
-            [0.03 - coil * 0.2 + settle * 0.22, -sign * (coil * 0.45 + sweep * 0.55), sign * (coil * 0.1 - settle * 0.18)],
-            [0, BODY_Y - settle * 0.04, 0],
+            [0.03 - coil * 0.2 + settle * 0.091, -sign * (coil * 0.45 + sweep * 0.55), sign * (coil * 0.1 - settle * 0.065)],
+            [0, BODY_Y + settle * 0.012, 0],
         ),
         withers: [0.02 - coil * 0.06 + settle * 0.08, -sign * settle * 0.22, 0],
         neck: [0.28 + coil * 0.08 + settle * 0.14, sign * (coil * 0.3 + sweep * 0.25), 0],
@@ -469,7 +469,7 @@ const rightWingStrike = (segment: AttackSegment, t: number, sign: number): Joint
         ...wingOf(sign, pose),
         ...braceWing(-sign, settle),
         ...freeTail(t, 3.6, 0.17, -sign * settle * 0.35),
-        ...allLegs(0.15 + coil * 0.2, 0.25 + settle * 0.1, 0.05),
+        ...allLegs(0.02 + coil * 0.11 - settle * 0.1, 0.12 + settle * 0.08, 0.02),
     }, Math.max(coil, settle))
 }
 
@@ -482,14 +482,14 @@ const biteStrike = (segment: AttackSegment, t: number): JointEulers => {
     const lunge = strike * (1 - recover)
     const shake = Math.sin(phase.progress * TAU * 6) * phase.recovery * (1 - phase.recovery)
     return blendPoseFromIdle({
-        body: poseAt([0.05 + coil * 0.12 + lunge * 0.3, -shake * 0.3, -shake * 0.05], [0, BODY_Y - coil * 0.03 + lunge * 0.01, lunge * 0.06]),
+        body: poseAt([0.05 + coil * 0.08 + lunge * 0.18, -shake * 0.3, -shake * 0.05], [0, BODY_Y - coil * 0.03 + lunge * 0.01, lunge * 0.06]),
         withers: [0.02 + coil * 0.1 + lunge * 0.06, 0, 0],
         neck: [0.28 + coil * 0.2 + lunge * 0.55, shake * 0.35, 0],
         head: [-0.2 + coil * 0.12 - lunge * 0.35, shake, 0],
         jaw: [Math.max(0, windup * 0.85 * (1 - strike * 1.3)), 0, 0],
         ...foldedWings(0.05 + coil * 0.05),
         ...freeTail(t, 3.2, 0.16, -shake * 0.7),
-        ...allLegs(0.2 + lunge * 0.16, 0.3 + lunge * 0.12, 0.05),
+        ...allLegs(-0.04 - lunge * 0.23, 0.1 + lunge * 0.04, 0.02),
     }, Math.max(coil, lunge))
 }
 
@@ -527,14 +527,14 @@ const doubleClaw = (segment: AttackSegment, t: number): JointEulers => {
     const slam = strike * (1 - recover)
     const shake = Math.sin(phase.progress * TAU * 4) * phase.recovery * (1 - phase.recovery)
     const pose: WingPose = {
-        base: [-0.1 - coil * 0.3 + slam * 0.05, 0, 0.02 + coil * 0.4 - slam * 0.02],
-        elbow: [0.05 + coil * 0.05 - slam * 0.15, 0, 0],
-        wrist: [0.1 - coil * 0.5 + slam * 1.45, 0, 0],
-        claw: [0.1 + slam * 0.8, 0, 0],
+        base: [-0.1 - coil * 0.3 - slam * 0.09, 0, 0.02 + coil * 0.4 - slam * 0.02],
+        elbow: [0.05 + coil * 0.05 - slam * 0.09, 0, 0],
+        wrist: [0.1 + coil * 0.54 + slam * 0.37, 0, 0],
+        claw: [-0.08 - coil * 0.12 - slam * 0.38, 0, 0],
         finger: [-slam * 0.08, 0, 0],
     }
     return blendPoseFromIdle({
-        body: poseAt([-0.02 - coil * 0.25 + slam * 0.32, -shake * 0.2, 0], [0, BODY_Y - coil * 0.01 - slam * 0.05, slam * 0.04]),
+        body: poseAt([-0.02 - coil * 0.25 + slam * 0.096, -shake * 0.2, 0], [0, BODY_Y - coil * 0.01 - slam * 0.064, slam * 0.04]),
         withers: [-0.05 - coil * 0.12 + slam * 0.18, 0, 0],
         neck: [0.28 + coil * 0.15 - slam * 0.05, 0, 0],
         head: [-0.2 - coil * 0.12 + slam * 0.12, shake, 0],
@@ -542,7 +542,7 @@ const doubleClaw = (segment: AttackSegment, t: number): JointEulers => {
         ...wingOf(-1, pose),
         ...wingOf(1, pose),
         ...freeTail(t, 3.8, 0.18, -slam * 0.2),
-        ...allLegs(0.2 + coil * 0.2 + slam * 0.1, 0.3 + slam * 0.12, 0.05),
+        ...allLegs(-0.05 + coil * 0.15 - slam * 0.08, 0.1 + slam * 0.06, 0.02),
     }, Math.max(coil, slam))
 }
 

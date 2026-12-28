@@ -52,7 +52,7 @@ const legs: CreatureArmorSlotBuild = ctx => {
     const rear = ctx.jointId.startsWith('r')
     if (ctx.jointId.endsWith('Knee')) {
         const angle = rear ? 0.73 : 0.14
-        kit.cuff(kit.main, 0.062, 0.049, 0.113, -0.043, rear ? -0.042 : -0.01, angle)
+        kit.cuff(kit.main, 0.06, 0.047, 0.099, -0.051, rear ? -0.049 : -0.01, angle)
         kit.cuff(kit.accent, 0.055, 0.053, 0.02, -0.083, rear ? -0.081 : -0.016, angle)
         return
     }
