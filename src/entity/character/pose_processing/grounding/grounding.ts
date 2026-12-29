@@ -11,12 +11,19 @@ import {
     SWING_HEIGHT, SWING_LOOKAHEAD, STATIC_RECHECK_STEPS, STATIC_REUSE_DISTANCE,
 } from '../constants.ts'
 
+/** 步态足端目标：水平坐标为世界空间位置，lift 为相对地面的抬高量。 */
+export interface GaitFootPath {
+    x: number
+    z: number
+    lift: number
+}
+
 const clamp = (value: number, limit: number): number => Math.max(-limit, Math.min(limit, value))
 
 /** 锚点以支撑刚体局部坐标保存。逻辑采样只依赖基础姿态，不读取视觉锁定。 */
 export const createGrounding = (
     entity: CharacterEntity, model: CreatureModel, shared: SharedWorld, chains: readonly RuntimeLimbChain[],
-    definitions: readonly SupportDefinition[] = [],
+    definitions: readonly SupportDefinition[] = [], reachMargin = 0.006,
 ) => {
     const state = entity.state.support
     const scale = entity.state.config.scale
@@ -51,7 +58,7 @@ export const createGrounding = (
         return clearance
     }
     let tick = 0
-    const updateBody = (dt: number, weights: Float32Array, groundedAttack = false, swing?: Float32Array): void => {
+    const updateBody = (dt: number, weights: Float32Array, groundedAttack = false, swing?: Float32Array, paths?: readonly GaitFootPath[], strikes?: Uint8Array): void => {
         tick++
         model.group.getWorldPosition(root)
         model.group.getWorldQuaternion(inverse).invert()
@@ -61,16 +68,17 @@ export const createGrounding = (
         for (let i = 0; i < chains.length; i++) {
             const chain = chains[i], sample = samples[i]
             // 攻击肢下方地形只补充躯干坡度，不能成为承重锚点或限制抬腿。
-            const striking = groundedAttack && weights[i] === 0 && !!sample.sole
+            const striking = groundedAttack && (strikes ? !!strikes[i] : weights[i] === 0) && !!sample.sole
             const w = striking ? 1 : weights[i]
             sample.solved = false
             sample.lift = 0
-            if (!(w > 0)) {
+            if (!(w > 0) && !paths) {
                 sample.valid = false
                 sample.clearance = 0
                 continue
             }
-            chain.end.localToWorld(point.copy(chain.contactOffset))
+            if (paths && !striking) point.set(paths[i].x, root.y, paths[i].z)
+            else chain.end.localToWorld(point.copy(chain.contactOffset))
             if (striking) point.y = root.y
             // 仅复用默认静态地面。可破坏建筑、箱子、地形与平台逐步复检。
             const reuse = sample.valid && sample.handle === shared.groundBody.handle
@@ -89,6 +97,16 @@ export const createGrounding = (
                 sample.normal.set(hit.normalX, hit.normalY, hit.normalZ)
                 sample.handle = hit.bodyHandle
             }
+            if (paths && !striking) {
+                // 在落脚前按骨长预留支撑高度。只平滑回升，向下延迟会使直腿够不到地面。
+                chain.joints[0].getWorldPosition(local)
+                offset.copy(chain.contactOffset).multiplyScalar(scale).applyQuaternion(model.group.quaternion)
+                const horizontal = (local.x - point.x + offset.x) ** 2 + (local.z - point.z + offset.z) ** 2
+                const reach = Math.sqrt(Math.max(0, chain.reachableLength ** 2 - horizontal))
+                const clearance = sample.position.y + paths[i].lift - offset.y + reach - local.y
+                limit = Math.min(limit, clearance / scale - reachMargin)
+            }
+            if (!(w > 0)) continue
             local.subVectors(sample.position, root).applyQuaternion(inverse).divideScalar(scale)
             const dx = local.x, dz = local.z, dy = local.y
             if (groundedAttack && sample.sole) {
@@ -110,6 +128,7 @@ export const createGrounding = (
                 continue
             }
             supports++
+            if (paths) continue
             chain.joints[0].getWorldPosition(local)
             const horizontal = (local.x - point.x) ** 2 + (local.z - point.z) ** 2
             const reach = Math.sqrt(Math.max(0, chain.reachableLength ** 2 - horizontal))
@@ -137,6 +156,7 @@ export const createGrounding = (
         const response = 1 - Math.exp(-dt * BODY_RESPONSE)
         const shift = supports > 0 ? Math.min((y - x * Math.tan(roll) + z * Math.tan(pitch)) / sum, limit) : 0
         state.bodyHeight += (clamp(shift, MAX_BODY_SHIFT) - state.bodyHeight) * response
+        if (paths) state.bodyHeight = Math.min(state.bodyHeight, Math.max(-MAX_BODY_SHIFT, limit))
         state.bodyPitch += (clamp(pitch, MAX_TILT) - state.bodyPitch) * response
         state.bodyRoll += (clamp(roll, MAX_TILT) - state.bodyRoll) * response
         if (body) {
@@ -151,6 +171,25 @@ export const createGrounding = (
         // 地形支撑参与受击检定，平台锚点和视觉分级不反向影响判定。
         for (let i = 0; i < chains.length; i++) {
             const chain = chains[i], sample = samples[i]
+            if (paths && sample.valid) {
+                // 支撑和摆动全程使用同一条足迹，避免松锁时瞬间切回原动画的足端。
+                target.copy(sample.position)
+                sample.clearance = 0
+                sample.lift = soleClearance(i, target, sample.normal)
+                target.y += sample.lift + paths[i].lift
+                if (swing && swing[i] > 0) {
+                    const velocity = entity.body.linvel()
+                    local.set(target.x + velocity.x * SWING_LOOKAHEAD, target.y, target.z + velocity.z * SWING_LOOKAHEAD)
+                    const ahead = probe(local)
+                    if (ahead && ahead.normalY >= MIN_NORMAL) {
+                        const rise = ahead.pointY - sample.position.y
+                        if (rise > 0 && rise < SWING_HEIGHT * scale) target.y += rise * swing[i]
+                    }
+                }
+                chain.solve(target, sample.normal, 1, true)
+                sample.solved = true
+                continue
+            }
             if (!sample.sole) continue
             if (weights[i] === 1 && sample.valid) {
                 sample.clearance = 0

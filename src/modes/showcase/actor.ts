@@ -124,8 +124,6 @@ export interface ShowcaseActorInit {
     readonly bodyFormId?: string
 }
 
-/** 刀尖世界坐标复用向量（逐角色顺序调用，无并发） */
-const _tipVec = new Vector3()
 /** 聚焦变暗前的材质状态快照（恢复时精确还原） */
 interface MaterialSnapshot {
     readonly material: Material
@@ -460,14 +458,12 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         system.update(dt, model, mode === 'idle' ? 'idle' : 'attacking', ctx)
 
         const tip = model.weaponTip
-        if (tip !== null) {
-            tip.getWorldPosition(_tipVec)
-            const trailActive = inAttacking
-                && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
-            trail.update(dt, _tipVec, trailActive)
-        } else {
-            trail.update(dt, _tipVec, false)
-        }
+        const trailActive = inAttacking
+            && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
+        const off = inAttacking && holdMode === 'dual_wield'
+            && (activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand'))
+        trail.update(dt, trailActive ? tip : null, off ? model.offhandWeaponTip : undefined)
+
     }
 
     const update = (dt: number): void => {

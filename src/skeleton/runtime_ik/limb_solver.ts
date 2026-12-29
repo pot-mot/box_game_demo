@@ -25,6 +25,24 @@ export const createRuntimeLimbChain = (
     const alignLast = (): boolean => {
         const [a, b, c] = lengths
         from.copy(end.position).normalize().applyQuaternion(foot)
+        // 短末节伸展接近极限时逐渐顺着整条腿展开，避免球节固定朝下导致膝盖突然翻到另一侧。
+        if (b > a) {
+            // 长前臂收拢时，腕部逐渐向肘的外侧让开，避免两段距离小于骨长差后切换求解分支。
+            const distance = base.distanceTo(target)
+            const fold = Math.max(0, Math.min(1, (b - a + 1.6 * c - distance) / (1.6 * c)))
+            pole.subVectors(points[1], base)
+            pole.addScaledVector(axis, -pole.dot(axis)).normalize()
+            from.lerp(pole.negate(), fold * fold * (3 - 2 * fold)).normalize()
+        } else {
+            const distance = base.distanceTo(target)
+            const cosine = (distance * distance + c * c - (a + b) ** 2) / (2 * distance * c)
+            if (cosine > 0) {
+                const tilt = 1 - from.dot(axis)
+                const margin = Math.max(0, 1 - cosine)
+                const factor = Math.sqrt(margin / (margin + tilt + IK_EPSILON))
+                from.lerp(axis, 1 - factor).normalize()
+            }
+        }
         to.copy(target).addScaledVector(from, -c)
         const d = base.distanceTo(to)
         if (d < Math.abs(a - b) + IK_EPSILON || d > a + b) return false

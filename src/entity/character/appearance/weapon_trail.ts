@@ -1,10 +1,21 @@
 import {
     BufferGeometry, BufferAttribute, Mesh, MeshBasicMaterial,
-    AdditiveBlending, DoubleSide, type Scene, type Vector3,
+    AdditiveBlending, DoubleSide, type Scene, Vector3, type Object3D,
 } from 'three'
 
 /** 轨迹采样点数（环形缓冲容量） */
 const TRAIL_POINTS = 16
+const SUBSTEPS = 3
+const STRIP_POINTS = (TRAIL_POINTS - 1) * SUBSTEPS + 1
+
+// Catmull-Rom 保留实测刀尖位置，额外顶点仅用于细分高速挥击的圆弧。
+const curve = (v: number[], i: number, u: number): number => {
+    const a = v[Math.max(0, i - 1)]
+    const b = v[i]
+    const c = v[i + 1]
+    const d = v[Math.min(v.length - 1, i + 2)]
+    return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)))
+}
 
 /** 轨迹半宽（m，随点龄线性收窄至 0） */
 const TRAIL_HALF_WIDTH = 0.035
@@ -23,8 +34,8 @@ const TRAIL_MIN_POINTS = 2
 
 export interface WeaponTrail {
     readonly shiftOrigin: (dx: number, dz: number) => void
-    /** 每帧调用：active 时记录刀尖世界坐标并显示拖尾，非 active 时随点龄衰减消隐 */
-    update: (dt: number, tipWorld: Vector3, active: boolean) => void
+    /** 每帧调用：传入正在挥击的刀尖，未传入的手按点龄消隐 */
+    update: (dt: number, tip?: Object3D | null, offhandTip?: Object3D | null) => void
     /**
      * 设置不透明度全局缩放系数（1 = 正常）。供外部场景（如展示页聚焦变暗）同步压暗：
      * 材质 opacity 每帧由 update 覆写，直接改材质会被冲掉，必须经此系数下发。
@@ -35,16 +46,16 @@ export interface WeaponTrail {
 }
 
 /**
- * 刀光拖尾：刀尖世界坐标的时序环形缓冲 → 水平展开的三角带 ribbon。
+ * 刀光拖尾：刀尖世界坐标的时序环形缓冲 → 沿刃展开的三角带 ribbon。
  * 宽度按点龄收窄（新粗旧细），加法混合半透明，未激活时随最旧点消隐。
  */
 export const createWeaponTrail = (scene: Scene): WeaponTrail => {
-    const positions = new Float32Array(TRAIL_POINTS * 2 * 3)
+    const positions = new Float32Array(STRIP_POINTS * 2 * 3)
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(positions, 3))
 
     const indices: number[] = []
-    for (let i = 0; i < TRAIL_POINTS - 1; i++) {
+    for (let i = 0; i < STRIP_POINTS - 1; i++) {
         const a = i * 2
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
     }
@@ -64,9 +75,17 @@ export const createWeaponTrail = (scene: Scene): WeaponTrail => {
     scene.add(mesh)
 
     /* 不透明度全局缩放系数（默认 1，行为与生产一致；由 setOpacityScale 下发） */
+    // 副手可能晚于主手出招，首次挥动才分配独立的几何缓冲。
+    let offhand: WeaponTrail | undefined
+    const tipWorld = new Vector3()
+    const axis = new Vector3()
+    const direction = new Vector3()
+    const axes = Array.from({length: TRAIL_POINTS}, () => new Vector3())
+    let drawing = false
     let opacityScale = 1
     const setOpacityScale = (scale: number): void => {
         opacityScale = scale
+        offhand?.setOpacityScale(scale)
     }
 
     /* 环形缓冲：oldest → newest */
@@ -75,10 +94,26 @@ export const createWeaponTrail = (scene: Scene): WeaponTrail => {
     const zs: number[] = []
     const ages: number[] = []
 
-    const update = (dt: number, tipWorld: Vector3, active: boolean): void => {
+    const update = (dt: number, tip?: Object3D | null, offhandTip?: Object3D | null): void => {
+        if (offhandTip) {
+            if (!offhand) {
+                offhand = createWeaponTrail(scene)
+                offhand.setOpacityScale(opacityScale)
+            }
+        }
+        offhand?.update(dt, offhandTip)
+        const active = !!tip
+        // 新的一刀不应连接上一刀尚未消隐的末点。
+        if (active && !drawing) xs.length = ys.length = zs.length = ages.length = 0
+        drawing = active
         for (let i = 0; i < ages.length; i++) ages[i] += dt
 
         if (active) {
+            tip.getWorldPosition(tipWorld)
+            // 武器网格沿局部 Y 轴建模，竖劈时也保持刃面宽度。
+            const next = axes.pop()!
+            next.setFromMatrixColumn(tip.matrixWorld, 1).normalize()
+            axes.unshift(next)
             xs.push(tipWorld.x)
             ys.push(tipWorld.y)
             zs.push(tipWorld.z)
@@ -105,46 +140,46 @@ export const createWeaponTrail = (scene: Scene): WeaponTrail => {
             ? TRAIL_MAX_OPACITY
             : TRAIL_MAX_OPACITY * Math.max(0, 1 - ages[n - 1] / TRAIL_LIFETIME))
 
-        /* 重建 ribbon：每点取水平垂直侧向（dir × up），宽度随点龄收窄 */
-        for (let i = 0; i < TRAIL_POINTS; i++) {
-            const j = Math.min(i, n - 1)
-            const px = xs[j]
-            const py = ys[j]
-            const pz = zs[j]
-            const prevJ = Math.max(0, j - 1)
-            const nextJ = Math.min(n - 1, j + 1)
-            let dx = xs[nextJ] - xs[prevJ]
-            let dz = zs[nextJ] - zs[prevJ]
-            const dl = Math.hypot(dx, dz)
-            /* 侧向 = normalize(dir × up) = normalize(-dz, 0, dx)；竖直挥砍退化时取 (1,0,0) */
-            let sx = 1
-            let sz = 0
-            if (dl > 1e-5) {
-                sx = -dz / dl
-                sz = dx / dl
-            } else {
-                dx = 1
+        const count = (n - 1) * SUBSTEPS + 1
+        geometry.setDrawRange(0, (count - 1) * 6)
+        for (let i = 0; i < count; i++) {
+            const j = Math.min(Math.floor(i / SUBSTEPS), n - 2)
+            const u = i / SUBSTEPS - j
+            const px = curve(xs, j, u)
+            const py = curve(ys, j, u)
+            const pz = curve(zs, j, u)
+            const age = ages[j] + u * (ages[j + 1] - ages[j])
+            const width = TRAIL_HALF_WIDTH * 2 * Math.max(0, 1 - age / TRAIL_LIFETIME)
+            // 轴向缓冲最新在前，刀尖队列最新在后。外沿严格贴刀尖。
+            axis.lerpVectors(axes[n - j - 1], axes[n - j - 2], u).setLength(width)
+            // 直刺时刃轴几乎平行于轨迹，逐渐转为垂直于刺入方向的窄带。
+            direction.set(xs[j + 1] - xs[j], ys[j + 1] - ys[j], zs[j + 1] - zs[j]).normalize()
+            const alignment = Math.abs(axis.dot(direction))
+            if (alignment > width * 0.88) {
+                if (Math.abs(direction.y) > 0.95) direction.set(1, 0, 0)
+                else direction.set(-direction.z, 0, direction.x)
+                axis.lerp(direction.setLength(width * 0.6), (alignment / width - 0.88) / 0.12)
             }
-            void dx
-            const w = TRAIL_HALF_WIDTH * Math.max(0, 1 - ages[j] / TRAIL_LIFETIME)
             const base = i * 6
-            positions[base] = px + sx * w
+            positions[base] = px
             positions[base + 1] = py
-            positions[base + 2] = pz + sz * w
-            positions[base + 3] = px - sx * w
-            positions[base + 4] = py
-            positions[base + 5] = pz - sz * w
+            positions[base + 2] = pz
+            positions[base + 3] = px - axis.x
+            positions[base + 4] = py - axis.y
+            positions[base + 5] = pz - axis.z
         }
         geometry.attributes.position.needsUpdate = true
     }
 
     const dispose = (): void => {
+        offhand?.dispose()
         scene.remove(mesh)
         geometry.dispose()
         material.dispose()
     }
 
     const shiftOrigin = (dx: number, dz: number): void => {
+        offhand?.shiftOrigin(dx, dz)
         for (let i = 0; i < xs.length; i++) {
             xs[i] += dx
             zs[i] += dz

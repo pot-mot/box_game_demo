@@ -39,3 +39,7 @@
 - 体形计划与切换：[`body_form.md`](../body_form/body_form.md)
 - 人形分包：[`body_form/humanoid/humanoid.md`](../body_form/humanoid/humanoid.md)
 - 姿态处理：[`pose_processing.md`](../pose_processing/pose_processing.md)
+
+人型手持武器保留网格创建时的握点平移。挂背的局部摆放只在收起期间生效，取回和切换惯用手后恢复相应槽位的握点。长枪、战锤、战斧的副握距从主握点沿柄轴正向计算。
+
+双持副手首次挥击时独立分配刀光，按副手刀尖世界坐标采样。刀光沿刃轴展开，直刺时横向收窄，采样点间以 Catmull-Rom 曲线细分。两条轨迹独立消隐，新一击从新采样点开始。剑类副握点沿柄向后，长柄武器沿杆向前。

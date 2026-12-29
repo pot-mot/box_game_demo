@@ -5,9 +5,19 @@ import {createRuntimeLimbChain} from '../../../skeleton/runtime_ik/limb_solver.t
 import type {SharedWorld} from '../../../physics/world.ts'
 import type {CreatureModel} from '../appearance/types.ts'
 import {bodyFormOf} from '../body_form/index.ts'
-import {createGrounding} from './grounding/grounding.ts'
+import {createGrounding, type GaitFootPath} from './grounding/grounding.ts'
 import {compilePoseTasks} from './tasks.ts'
-import {LEVEL_DISTANCE, LOD_BLEND_STEPS, LOD_HYSTERESIS, VISUAL_CHAIN_BUDGET} from './constants.ts'
+import {
+    GAIT_FOOT_CURL_OFFSET, GAIT_HUMANOID_LIFT_BASE, GAIT_HUMANOID_LIFT_SLOPE,
+    GAIT_HUMANOID_PITCH_OFFSET, GAIT_HUMANOID_PITCH_SPRINT, GAIT_HUMANOID_PITCH_WALK,
+    GAIT_PELVIS_DEPTH_BOB, GAIT_PELVIS_SPRINT_DROP_BASE, GAIT_PELVIS_SPRINT_DROP_SWING,
+    GAIT_PELVIS_SPRINT_SWAY, GAIT_PELVIS_WALK_DROP_BASE, GAIT_PELVIS_WALK_DROP_SWING,
+    GAIT_PELVIS_WALK_SWAY, GAIT_RELEASE_DURATION, GAIT_SWING_ADVANCE_WEIGHT,
+    GAIT_SWING_LIFT_BASE, GAIT_SWING_LIFT_SWING_SCALE, GAIT_TRANSITION_DURATION,
+    GAIT_WALK_PROFILE_INTENSITY, LEVEL_DISTANCE, LOD_BLEND_STEPS, LOD_HYSTERESIS,
+    VISUAL_CHAIN_BUDGET,
+} from './constants.ts'
+import {groundStride} from '../body_form/common/skeleton_animation/locomotion_progress.ts'
 import {sampleSupport} from './support_curve.ts'
 
 const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: SharedWorld) => {
@@ -46,8 +56,34 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
     const support = createCharacterSupportState(chains.length)
     entity.state.support = support
     const swing = new Float32Array(chains.length)
-    const ground = createGrounding(entity, model, shared, chains, tasks.map(task => task.def))
+    const striking = new Uint8Array(chains.length)
+    const releaseTime = new Float32Array(chains.length)
+    const footPitch = new Float32Array(chains.length)
+    // 以骨架原始站距为基准，避免把上一帧的锁足修正带入下一步。
+    const centers = chains.map(chain => {
+        const center = model.group.worldToLocal(chain.joints[0].getWorldPosition(new Vector3()))
+        for (let i = 1; i < chain.joints.length; i++) center.add(chain.joints[i].position)
+        center.add(chain.contactOffset)
+        center.y = 0
+        return center
+    })
+    const paths: GaitFootPath[] = chains.map(() => ({x: 0, z: 0, lift: 0}))
+    const pathWork = chains.map(() => new Vector3())
+    const lastStep = chains.map(() => new Vector3())
+    const stepDelta = chains.map(() => new Vector3())
+    let previousGait: 'walking' | 'sprinting' | undefined
+    let transition = 0
+    const travel = new Vector3()
+    const pelvis = [model.jointGroups.get('spine'), ...chains.map(chain => chain.joints[0])]
+    const shift = new Vector3()
+    const ground = createGrounding(entity, model, shared, chains, tasks.map(task => task.def), form.skeleton.gait?.reachMargin)
     const nodes = new Set([...chains.flatMap(chain => chain.joints), ...branches.flatMap(entry => entry.children)])
+    const inertia = (form.skeleton.visualInertia ?? []).map(({joint, drive, landing}) => {
+        const node = model.jointGroups.get(joint)
+        if (!node) throw new Error(`${form.id} 视觉惯性缺少关节 ${joint}`)
+        nodes.add(node)
+        return {node, drive, landing}
+    })
     for (const id of ['body', 'spine']) {
         const joint = model.jointGroups.get(id)
         if (joint) nodes.add(joint)
@@ -78,14 +114,63 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
             || state === 'sprinting' || state === 'attacking' || state === 'blocking' || state === 'guard_broken'
             || state === 'flinching' || state === 'interacting' || state === 'getting_up')
         const mounts = state === 'attacking' ? entity.state.combat.activeSegment?.hitMountJointIds : undefined
+        const sprint = state === 'sprinting'
+        const gait = active && progress !== undefined && !support.preview && (state === 'walking' || sprint || state === 'attacking')
+            ? form.skeleton.gait : undefined
+        const nextGait = gait ? (sprint ? 'sprinting' : 'walking') : undefined
+        const switching = nextGait !== previousGait
+        if (switching) {
+            transition = previousGait && nextGait ? 1 : 0
+            previousGait = nextGait
+        }
+        let lift = 0
+        if (gait) {
+            const velocity = entity.body.linvel()
+            const speed = Math.hypot(velocity.x, velocity.z)
+            const scale = entity.state.config.scale
+            const stride = groundStride(gait, sprint, speed, scale)
+            const reverse = form.editor.handedness && (entity.state.animation.params.forwardSpeed ?? 0) < 0
+            travel.set(velocity.x, 0, velocity.z).normalize().multiplyScalar(reverse ? -stride : stride)
+            const step = sprint ? gait.sprinting : gait.walking
+            lift = step.lift * stride / step.stride
+        }
         const mirror = form.editor.handedness && entity.state.animation.params.handedness === 'left'
+        if (gait?.pelvis && progress !== undefined) {
+            // 单脚承重时重心移向支撑侧。行走经过支撑脚时升高，跑步承重时下沉。
+            const angle = (progress + (mirror ? 0.5 : 0)) * Math.PI * 2
+            const support = Math.cos(angle)
+            const extension = travel.length() / (entity.state.config.scale * (sprint ? gait.sprinting : gait.walking).stride)
+            const drop = sprint
+                ? GAIT_PELVIS_SPRINT_DROP_BASE + GAIT_PELVIS_SPRINT_DROP_SWING * support ** 2
+                : GAIT_PELVIS_WALK_DROP_BASE + GAIT_PELVIS_WALK_DROP_SWING * (1 - support ** 2)
+            shift.set(
+                -support * (sprint ? GAIT_PELVIS_SPRINT_SWAY : GAIT_PELVIS_WALK_SWAY),
+                -drop * extension,
+                -Math.sin(2 * angle) * GAIT_PELVIS_DEPTH_BOB,
+            )
+            for (const node of pelvis) if (node) node.position.add(shift)
+        }
         for (let i = 0; i < tasks.length; i++) {
             const def = tasks[i].def
             swing[i] = 0
+            footPitch[i] = 0
             let weight = active ? 1 : 0
             if (mounts) for (const id of mounts) if (def.joints.includes(id)) weight = 0
+            // 攻击占用支撑肢时，从刚刚解算过的姿态卸力，避免直接跳回未贴地的抬手帧。
+            if (active && !weight) {
+                if (!striking[i] && captured) releaseTime[i] = GAIT_RELEASE_DURATION
+                striking[i] = 1
+            } else {
+                if (striking[i] && gait) {
+                    chains[i].end.localToWorld(lastStep[i].copy(chains[i].contactOffset))
+                    model.group.localToWorld(pathWork[i].copy(centers[i]))
+                    lastStep[i].sub(pathWork[i])
+                    stepDelta[i].copy(lastStep[i])
+                    releaseTime[i] = GAIT_RELEASE_DURATION
+                }
+                striking[i] = 0
+            }
             if (weight && progress !== undefined) {
-                const sprint = state === 'sprinting'
                 const preview = support.preview?.index === i ? support.preview : undefined
                 const stance = preview?.stance ?? (sprint ? def.sprintStance ?? def.stance : def.stance)
                 const offset = preview?.phase ?? (sprint ? def.run : def.walk)
@@ -94,11 +179,60 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                     weight = 0
                     swing[i] = Math.sin(Math.PI * (phase - stance) / (1 - stance)) ** 2
                 } else weight = sampleSupport(phase, stance)
+                if (gait) {
+                    // 支撑时抵消根位移。摆动用三次曲线前送，起落点世界速度均为零。
+                    const u = Math.max(0, (phase - stance) / (1 - stance))
+                    const profile = def.swingProfile
+                    const intensity = sprint ? 1 : GAIT_WALK_PROFILE_INTENSITY
+                    const recovery = profile ? swing[i] * intensity * (profile.advance + GAIT_SWING_ADVANCE_WEIGHT * (1 - 2 * u)) : 0
+                    const advance = recovery + stance / 2 - phase + u * u * (3 - 2 * u)
+                    const path = pathWork[i].copy(travel).multiplyScalar(advance)
+                    // 摆动前半段先收腿，后半段再放下，脚尖在落地前回正。
+                    path.y = lift * swing[i]
+                    if (profile) {
+                        // 收腿先抬高，向前探出时逐渐展平。起落点的附加位移及速度均为零。
+                        path.y *= profile.height * (1 + profile.bias * (1 - 2 * u)) * (GAIT_SWING_LIFT_BASE - GAIT_SWING_LIFT_SWING_SCALE * swing[i])
+                        footPitch[i] = profile.curl * intensity * swing[i] * (GAIT_FOOT_CURL_OFFSET + Math.cos(Math.PI * u))
+                    } else if (gait.pelvis) {
+                        path.y *= GAIT_HUMANOID_LIFT_BASE - GAIT_HUMANOID_LIFT_SLOPE * u
+                        // 蹬离时提踵，落脚前脚尖微抬。角度随净空收敛，承重期由地形法线定向。
+                        footPitch[i] = swing[i] * (sprint ? GAIT_HUMANOID_PITCH_SPRINT : GAIT_HUMANOID_PITCH_WALK) * (GAIT_HUMANOID_PITCH_OFFSET + Math.cos(Math.PI * u))
+                    }
+                    // 走跑换拍时保留上一帧的足端偏移，再逐步交给新相位。
+                    if (transition > 0) {
+                        if (switching) stepDelta[i].subVectors(lastStep[i], path)
+                        path.addScaledVector(stepDelta[i], transition * transition * (3 - 2 * transition))
+                    }
+                    if (releaseTime[i] > 0) {
+                        const amount = Math.min(1, releaseTime[i] / GAIT_RELEASE_DURATION)
+                        path.lerp(stepDelta[i], amount * amount * (3 - 2 * amount))
+                    }
+                    lastStep[i].copy(path)
+                    const footLift = Math.max(0, path.y)
+                    model.group.localToWorld(path.copy(centers[i])).add(lastStep[i])
+                    paths[i].x = path.x
+                    paths[i].z = path.z
+                    paths[i].lift = footLift
+                }
             }
             support.weights[i] = weight
         }
+        for (let i = 0; i < releaseTime.length; i++) {
+            if (releaseTime[i] <= 0) continue
+            if (striking[i]) {
+                const keep = Math.max(0, 1 - dt / releaseTime[i])
+                for (const p of poses) if (p.limb === i) p.node.quaternion.slerp(p.gameRotation, keep)
+            }
+            releaseTime[i] = Math.max(0, releaseTime[i] - dt)
+        }
+        transition = Math.max(0, transition - dt / GAIT_TRANSITION_DURATION)
         captureBranches()
-        ground.updateBody(dt, support.weights, active && state === 'attacking', active ? swing : undefined)
+        ground.updateBody(dt, support.weights, active && state === 'attacking', active ? swing : undefined, gait ? paths : undefined, striking)
+        if (gait) {
+            for (let i = 0; i < chains.length; i++) {
+                if (footPitch[i]) chains[i].end.rotateX(footPitch[i])
+            }
+        }
         restoreBranches()
         for (const p of poses) {
             p.game.copy(p.node.position)
@@ -121,12 +255,18 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         if (distance > LEVEL_DISTANCE[0] + (previousLevel >= 1 ? -margin : margin)) return 1
         return 0
     }
-    const finish = (quality: 0 | 1 | 2 | 3): void => {
+    const finish = (quality: 0 | 1 | 2 | 3, visualInertia: boolean): void => {
         if (captured && (quality === 3) !== (previousLevel === 3)) blendSteps = LOD_BLEND_STEPS
         previousLevel = quality
         captureBranches()
         ground.updateVisual(support.weights, swing, quality)
         restoreBranches()
+        const state = entity.stateMachine.currentState
+        if (visualInertia && inertia.length && (state === 'idle' || state === 'walking'
+            || state === 'sprinting' || state === 'attacking' || state === 'blocking')) {
+            const {drive = 0, landing = 0} = entity.state.animation.params
+            for (const joint of inertia) joint.node.rotateX(drive * joint.drive + landing * joint.landing)
+        }
         for (const p of poses) {
             p.prev.copy(captured ? p.current : p.node.position)
             p.from.copy(captured ? p.to : p.node.quaternion)
@@ -163,6 +303,8 @@ export const createPoseProcessing = (shared: SharedWorld) => {
         }
         processor.restore()
     }
+    let visualInertia = true
+    const setVisualInertiaEnabled = (enabled: boolean): void => { visualInertia = enabled }
     let cursor = 0
     const finish = (characters: readonly CharacterEntity[], player: CharacterEntity | undefined): void => {
         let budget = VISUAL_CHAIN_BUDGET - (player ? processors.get(player)?.cost ?? 0 : 0)
@@ -176,7 +318,7 @@ export const createPoseProcessing = (shared: SharedWorld) => {
             const distance = player ? player.mesh.position.distanceTo(entity.mesh.position) : 0
             const quality = entity === player ? 0 : budget < processor.cost ? 3 : processor.levelFor(distance)
             if (quality < 3 && entity !== player) budget -= processor.cost
-            processor.finish(quality)
+            processor.finish(quality, visualInertia)
         }
     }
     const reset = (entity: CharacterEntity): void => {
@@ -184,5 +326,5 @@ export const createPoseProcessing = (shared: SharedWorld) => {
         processors.delete(entity)
         entity.state.support = createCharacterSupportState(0)
     }
-    return {prepare, finish, reset, get: (entity: CharacterEntity) => processors.get(entity)}
+    return {prepare, finish, reset, setVisualInertiaEnabled, get: (entity: CharacterEntity) => processors.get(entity)}
 }

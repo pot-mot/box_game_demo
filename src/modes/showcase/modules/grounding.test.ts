@@ -1,3 +1,4 @@
+import {bodyFormOf} from '../../../entity/character/body_form/index.ts'
 import {expect, it, vi} from 'vitest'
 import {nextTick, ref} from 'vue'
 import {mountVue} from '../../../ui/mount.ts'
@@ -25,7 +26,7 @@ it('展示面板切换体形、坡度与单肢体支撑曲线，退出后释放�
         stance.value = '0.7'
         stance.dispatchEvent(new Event('input'))
         await nextTick()
-        expect(preview).toHaveBeenLastCalledWith(0, 0.7, 0.25)
+        expect(preview).toHaveBeenLastCalledWith(0, 0.7, bodyFormOf('horse').skeleton.support![0].walk)
         expect(curve.getAttribute('points')).not.toBe(original)
         hud.host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click()
         await nextTick()

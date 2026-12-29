@@ -27,3 +27,7 @@
 - 全局动作设计规范：[`docs/bone_animation/动作设计规范.md`](../../docs/bone_animation/动作设计规范.md)
 - 动画组合权威规范：[`docs/design/animation_composition.md`](../../docs/design/animation_composition.md)
 - 姿态处理：[`src/entity/character/pose_processing/pose_processing.md`](../entity/character/pose_processing/pose_processing.md)
+
+短末节的三段支撑链在接近最大伸展时，逐渐将末节朝向转至根到目标的方向，减少固定蹄朝向与迭代回退交替造成的膝关节跳变。
+
+三段贴地链的中段长于近端时，目标靠近翼根会使腕部逐渐向肘外侧展开，给翼肘保留折叠空间，减少在解析解与迭代解之间的突跳。

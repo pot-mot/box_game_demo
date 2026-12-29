@@ -29,10 +29,10 @@ const GRIP_NEUTRAL: WeaponGripPose = {x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0}
 export const WEAPON_MESH_GRIPS: Record<WeaponMeshId, WeaponGripPose> = {
     sword:        {x: 0, y: 0, z: 0, rx: -0.1, ry: 0, rz: 0},
     heavy_sword:  {x: 0, y: 0, z: 0, rx: -0.12, ry: 0, rz: 0},
-    spear:        {x: 0, y: 0, z: 0, rx: 0.05, ry: 0, rz: -0.12},
+    spear:        GRIP_NEUTRAL,
     staff:        {x: 0, y: 0, z: 0, rx: 0.05, ry: 0, rz: 0.1},
-    dual_axe:     {x: 0, y: 0, z: 0, rx: -0.2, ry: 0, rz: 0},
-    war_hammer:   {x: 0, y: 0, z: 0, rx: -0.3, ry: Math.PI / 4, rz: 0},
+    dual_axe:     GRIP_NEUTRAL,
+    war_hammer:   GRIP_NEUTRAL,
     /* 盾面立于武器本地 X-Z 平面（法线沿 +Y，握把在原点、盾面在 +Y 前方）：握持角保持中性，
      * 盾的朝向由武器骨骼动画（格挡 / 盾击姿态）控制 */
     shield_small:  GRIP_NEUTRAL,
@@ -150,7 +150,8 @@ const genSword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'sword' }): Weap
     const bw = 0.055; const bh = cfg.bladeLen * 0.7; const bd = 0.02
     const gm = b.materialById('leather', cfg.gripColor)
     const bm = b.materialById('metal', cfg.color)
-    const gLen = cfg.bladeLen * 0.35; const gR = 0.019
+    // 人型双手剑在主手后方保留剑柄，兽形臂刃及口衔剑沿用自身尺寸。
+    const gLen = cfg.supportGripOffset !== undefined ? Math.max(0.19, cfg.bladeLen * 0.35) : cfg.bladeLen * 0.35; const gR = 0.019
 
     /* 刃面立在本地 Y-Z 平面（宽沿本地 Z = 世界上下，薄沿本地 X），护手与刃共面；
      * 八棱握把 + 切面剑首 + 横档护手 + 带中脊的收尖刃 */
@@ -176,7 +177,7 @@ const genSword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'sword' }): Weap
     // 保持既有攻击范围，刃宽和护手装饰仅影响外观。
     const hitHalfX = 0.03 + hitMargin
     const hitHalfZ = 0.05 + hitMargin
-    return finish(b, 0, gripTop + bh * 0.35, 0, 0, gripTop + bh, 0, gripTop - gLen / 2,
+    return finish(b, 0, gripTop + bh * 0.35, 0, 0, gripTop + bh, 0, gripTop - (cfg.supportGripOffset !== undefined ? 0.052 : gLen / 2),
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalfX, (hitHighY - hitLowY) / 2 + hitMargin, hitHalfZ)
 }
@@ -201,7 +202,7 @@ const genHeavySword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'heavy_swor
     const hitHighY = gripTop + bh
     const hitHalfX = 0.035 + hitMargin
     const hitHalfZ = 0.09 + hitMargin
-    return finish(b, 0, gripTop + bh * 0.3, 0, 0, gripTop + bh, 0, gripTop - gLen / 2,
+    return finish(b, 0, gripTop + bh * 0.3, 0, 0, gripTop + bh, 0, gripTop - (cfg.supportGripOffset !== undefined ? 0.052 : gLen / 2),
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalfX, (hitHighY - hitLowY) / 2 + hitMargin, hitHalfZ)
 }
@@ -216,7 +217,7 @@ const genSpear = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'spear' }): Weap
     b.add(b.cylinder(pR * 1.5, pR * 1.5, cfg.headLen * 0.28, 8), hm, 0, cfg.poleLen + cfg.headLen * 0.12, 0)
     b.add(b.facet('blade', 0.078, cfg.headLen, 0.032), hm, 0, cfg.poleLen + cfg.headLen / 2, 0)
     const wrap = b.materialById('leather')
-    for (const at of [0.04, 0.48, 0.95]) b.add(b.cylinder(pR * 1.17, pR * 1.17, cfg.poleLen * 0.078), wrap, 0, cfg.poleLen * at, 0)
+    for (const at of [0.04, 0.34, 0.48, 0.95]) b.add(b.cylinder(pR * 1.17, pR * 1.17, cfg.poleLen * 0.078), wrap, 0, cfg.poleLen * at, 0)
     b.add(b.cylinder(pR, pR * 1.3, pR * 2), hm, 0, pR, 0)
     /* 命中箱：单盒沿杆贯穿整把武器（杆 — 枪头），杆相交同样造成伤害 */
     const hitMargin = 0.05
@@ -224,7 +225,7 @@ const genSpear = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'spear' }): Weap
     const hitHighY = cfg.poleLen + cfg.headLen
     const hitHalfX = Math.max(pR, 0.05 / 2) + hitMargin
     const hitHalfZ = Math.max(pR, 0.04 / 2) + hitMargin
-    return finish(b, 0, cfg.poleLen * 0.6, 0, 0, cfg.poleLen + cfg.headLen, 0, cfg.poleLen * 0.5,
+    return finish(b, 0, cfg.poleLen * 0.6, 0, 0, cfg.poleLen + cfg.headLen, 0, cfg.poleLen * 0.34,
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalfX, (hitHighY - hitLowY) / 2 + hitMargin, hitHalfZ)
 }
@@ -258,7 +259,7 @@ const genDualAxe = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'dual_axe' }):
     const hitHalfX = bladeD / 2 + hitMargin
     /* 刀尖采样点 = 刃外上角 */
     return finish(b, 0, bladeY, bladeZ, 0, bladeY + bladeH / 2, bladeZ + bladeW / 2,
-        -(sz * 0.15 + gLen / 2),
+        handleTop - gLen * 0.78,
         0, bladeY, bladeZ,
         hitHalfX, bladeHy + hitMargin, bladeHz + hitMargin)
 }
@@ -285,7 +286,7 @@ const genWarHammer = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'war_hammer'
     const hitLowY = Math.min(handleTop - gLen, headY - headH / 2)
     const hitHighY = Math.max(handleTop, headY + headH / 2)
     const hitHalf = Math.max(gR, hsz * 0.35) + hitMargin
-    return finish(b, 0, headY, 0, 0, headY + headH / 2, 0, -(hsz * 0.2 + (hsz * 1.5) / 2),
+    return finish(b, 0, headY, 0, 0, headY + headH / 2, 0, handleTop - gLen * 0.78,
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalf, (hitHighY - hitLowY) / 2 + hitMargin, hitHalf)
 }

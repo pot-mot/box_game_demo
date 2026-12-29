@@ -186,8 +186,6 @@ export interface AnimationContext {
     /** 水平速度（m/s）：行走播放变速（步频随速度）、falling 腿张开随速度 */
     readonly horizontalSpeed: number
     readonly strideProgress?: number
-    readonly drive?: number
-    readonly landing?: number
     /** 垂直速度（m/s，向上为正）：falling / 跳跃参数化 */
     readonly verticalSpeed?: number
     /** 朝向角速度（rad/s）：转向侧倾参数 */

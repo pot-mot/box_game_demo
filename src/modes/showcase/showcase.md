@@ -58,3 +58,5 @@
 - [interactable.md](../../entity/interactable/interactable.md) — 交互物与移动支撑携带
 - [inventory.md](../../inventory/inventory.md) — 背包与物品目录
 - [ui.md](../../ui/ui.md) — 共享侧栏与组件规范
+
+双持预览按副手攻击窗口单独采样刀尖，与主手分开显示和消隐。
