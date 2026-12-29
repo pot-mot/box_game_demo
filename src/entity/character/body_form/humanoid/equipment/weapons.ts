@@ -82,7 +82,7 @@ const attackBoxesOfMeshBounds = (mesh: WeaponModelConfig['mesh']): readonly impo
 const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     short_sword: meleeClass({
         id: 'short_sword', type: 'melee',
-        timeScale: 0.84,
+        timeScale: 0.72,
         footwork: {response: 12, control: 2},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
@@ -98,7 +98,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
     long_sword: meleeClass({
         id: 'long_sword', type: 'melee',
-        timeScale: 0.94,
+        timeScale: 1,
         footwork: {response: 12, control: 2},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
@@ -115,6 +115,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     /* 巨剑：双手链轻型链加长为三段（轻 1 → 轻 2 → 轻 3 循环），重链保持两段 */
     heavy_sword: meleeClass({
         id: 'heavy_sword', type: 'melee',
+        timeScale: 1.38,
         footwork: {response: 2.4, control: 0.8},
         impulses: {
             light_1: [{at: MELEE_LIGHT_WINDUP, direction: {x: 0, y: 0, z: 1}, speed: 1.35, relativeToFacing: true}],
@@ -149,9 +150,9 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         /* 空中：单段下刺（姿势基底取重 1 突刺），几乎保持惯性 */
         airAttack: {steps: ['air_1'], loop: false, momentum: 0.95, airControl: 0.3, poseKeys: ['heavy_1']},
     }, {
-        one_handed: {},
-        two_handed: {},
-        dual_wield: {},
+        one_handed: {chains: {light: {steps: ['light_1', 'light_2', 'light_3'], loop: true}}},
+        two_handed: {chains: {light: {steps: ['light_1', 'light_2', 'light_3'], loop: true}}},
+        dual_wield: {chains: {light: {steps: ['light_1', 'light_2', 'light_3'], loop: true}}},
     }),
     /* 战斧：同为单刃斧（斧刃几何关于矢状面对称），双持时左右手各一把同类武器，副手相位错开半程（交替挥砍） */
     dual_axe: meleeClass({
