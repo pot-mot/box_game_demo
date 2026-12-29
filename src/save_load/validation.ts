@@ -1,3 +1,4 @@
+import {movementDefaults} from '../character/movement.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../character/combat/constants.ts'
 import {z} from 'zod'
 import {simulationSaveSchema} from './simulation.ts'
@@ -279,7 +280,8 @@ const StaminaConfigSchema = z.object({
 const CHARACTER_SAVE_TENDENCY_DEFAULT = {tendencyId: 'hostileExceptSelf' as const}
 
 const CharacterConfigInner = z.object({
-    speed: z.number().positive().default(CHARACTER_CONFIG_DEFAULTS.speed),
+    speed: z.number().positive().optional(),
+    sprintSpeed: z.number().positive().optional().catch(undefined),
     jumpHeight: z.number().positive().default(CHARACTER_CONFIG_DEFAULTS.jumpHeight),
     scale: z.number().positive().default(CHARACTER_CONFIG_DEFAULTS.scale),
     peaceStrategy: z.enum(['patrol', 'build']).optional(),
@@ -323,11 +325,15 @@ const CharacterConfigInner = z.object({
         count: z.number().int().positive().default(1),
         chance: z.number().min(0).max(1).optional().catch(undefined),
     })).optional().catch(undefined),
+}).transform(config => {
+    const defaults = movementDefaults(config.bodyFormId)
+    return {...config, speed: config.speed ?? defaults.speed, sprintSpeed: config.sprintSpeed ?? defaults.sprintSpeed}
 })
 
 /** character config 默认值（供外层 .default() 使用） */
 const CHARACTER_SAVE_CONFIG_DEFAULTS = {
     speed: CHARACTER_CONFIG_DEFAULTS.speed,
+    sprintSpeed: CHARACTER_CONFIG_DEFAULTS.sprintSpeed,
     jumpHeight: CHARACTER_CONFIG_DEFAULTS.jumpHeight,
     scale: CHARACTER_CONFIG_DEFAULTS.scale,
     tendency: CHARACTER_SAVE_TENDENCY_DEFAULT,

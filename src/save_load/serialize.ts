@@ -1,3 +1,6 @@
+import {movementDefaults} from '../character/movement.ts'
+import type {CharacterEntity} from '../character/types.ts'
+import {inventoryForEditedPlayer} from '../inventory/index.ts'
 import type {EntityInfoSource} from '../entity/common/types/entity_info.ts'
 import type {FragmentData} from '../entity/common/destruction/types'
 import type {TerrainContext} from '../entity/terrain/base/types'
@@ -229,6 +232,7 @@ export const collectWorldState = (
                 spawnId: spawnIds?.get(e.state.identity.id),
                 config: {
                     speed: e.state.config.speed,
+                    sprintSpeed: e.state.config.sprintSpeed ?? movementDefaults(form.id).sprintSpeed,
                     jumpHeight: e.state.config.jumpHeight,
                     scale: e.state.config.scale,
                     /* 体形计划（基础模组）：写出解析后的 id，旧档缺省值也会落为 humanoid */
@@ -340,4 +344,17 @@ export const saveWorldToFile = (data: SaveData): void => {
     a.download = `box-demo-save-${Date.now()}.json`
     a.click()
     URL.revokeObjectURL(url)
+}
+
+/** 背包只跟随原玩家，避免换人后在游玩初始化时覆盖编辑器的装备配置。 */
+export const editedModeInfo = (
+    info: ModeInfoJSON | undefined,
+    owner: CharacterEntity | undefined,
+    player: CharacterEntity | undefined,
+): ModeInfoJSON | undefined => {
+    if (!info?.play?.inventory) return info
+    const inventory = inventoryForEditedPlayer(info.play.inventory,
+        player === owner ? player?.state.combat.equipment : undefined,
+        {bodyFormId: player?.state.config.bodyFormId})
+    return {...info, play: {...info.play, inventory}}
 }

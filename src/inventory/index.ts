@@ -29,6 +29,7 @@ export {
     equipStack,
     equipItemIdOf,
     seedInventoryEquipment,
+    inventoryForEditedPlayer,
     inventoryEquipment,
     tryUnequipSlot,
     unequipSlot,

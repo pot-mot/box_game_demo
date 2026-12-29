@@ -482,3 +482,22 @@ export const inventoryFromSave = (data: InventorySaveData | undefined, context: 
     }
     return inv
 }
+
+/** 编辑器以角色配置为准。替换玩家不继承背包，同一玩家卸下的物品回到背包。 */
+export const inventoryForEditedPlayer = (
+    saved: InventorySaveData,
+    equipment: EquipmentState | undefined,
+    context: EquipContext,
+): InventorySaveData | undefined => {
+    if (!equipment) return undefined
+    const wanted = new Map(equipmentEntriesOf(equipment).map(entry => [entry.key, entry.itemId]))
+    const kept = {...saved.equipment}
+    for (const slot of Object.keys(kept) as EquipSlot[]) {
+        const stack = saved.items.find(item => item.instanceId === kept[slot])
+        const def = stack && findItemDef(stack.defId)
+        if (!def || !wanted.has(slot) || equipItemIdOf(def) !== wanted.get(slot)) delete kept[slot]
+    }
+    const inv = inventoryFromSave({...saved, equipment: kept}, context)
+    seedInventoryEquipment(inv, equipment, context)
+    return inventoryToSave(inv)
+}

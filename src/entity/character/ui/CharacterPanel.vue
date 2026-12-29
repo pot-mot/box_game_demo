@@ -52,6 +52,7 @@ import {
     DEFAULT_STAMINA_REGEN_PER_SEC,
 } from '../../../character/stamina/constants.ts'
 import type {StaminaConfig, StaminaDrainState, StaminaEntryAction} from '../../../character/stamina/types.ts'
+import {movementDefaults} from '../../../character/movement.ts'
 import {BODY_FORM_IDS, BODY_FORMS, bodyFormOf, type BodyForm} from '../body_form/index.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
@@ -126,7 +127,8 @@ const baseAtkPhys = ref('0')
 const baseAtkMagic = ref('0')
 const baseDefPhys = ref('0')
 const baseDefMagic = ref('0')
-const speed = ref('6')
+const speed = ref(String(movementDefaults().speed))
+const sprintSpeed = ref(String(movementDefaults().sprintSpeed))
 const jumpH = ref(String(DEFAULT_JUMP_HEIGHT))
 const scale = ref('1')
 
@@ -389,6 +391,9 @@ const onOffhandWeaponChange = (): void => {
 
 const onBodyFormChange = (): void => {
     const form = currentForm.value
+    const defaults = movementDefaults(form.id)
+    speed.value = String(defaults.speed)
+    sprintSpeed.value = String(defaults.sprintSpeed)
     const pSlot = primarySlotOf(form)
     mainWeaponId.value = (pSlot !== undefined ? form.defaultWeaponLoadout[pSlot] : undefined) ?? ''
     offhandWeaponId.value = form.defaultWeaponLoadout.off_hand ?? ''
@@ -456,6 +461,7 @@ const refreshFullConfig = (): void => {
     facingDeg.value = String(Math.round(props.ctx.getFacing?.(sel.state.identity.id) ?? 0))
 
     speed.value = String(sel.state.config.speed)
+    sprintSpeed.value = String(sel.state.config.sprintSpeed ?? movementDefaults(sel.state.config.bodyFormId).sprintSpeed)
     jumpH.value = String(sel.state.config.jumpHeight)
     scale.value = String(sel.state.config.scale)
     const form = bodyFormOf(sel.state.config.bodyFormId)
@@ -655,6 +661,8 @@ const handleApply = (): void => {
         },
     }
 
+    // 切换体形可能同步刷新面板，先保留用户在预览后手调的两个速度。
+    const movement = {speed: parseFloat(speed.value), sprintSpeed: parseFloat(sprintSpeed.value)}
     props.ctx.setBodyForm?.(id, bodyFormId.value)
     const pSlot = primarySlotOf(targetForm) ?? 'main_hand'
     const weaponLoadout: Record<string, string> = {
@@ -678,7 +686,7 @@ const handleApply = (): void => {
     }
 
     props.ctx.updateCharacterConfig?.(id, {
-        speed: parseFloat(speed.value),
+        ...movement,
         jumpHeight: parseFloat(jumpH.value),
         scale: parseFloat(scale.value),
         ...(isHandedness(handedness.value) ? {bodyState: {...cur.state.bodyState, handedness: handedness.value}} : {}),
@@ -910,7 +918,8 @@ const handleDelete = (): void => {
             <StatFormulaRow v-model:base-value="baseAtkMagic" base-label-key="character.base_atk_magic" base-min="0" base-step="1" :addends="atkMagicAddends" />
             <StatFormulaRow v-model:base-value="baseDefPhys" base-label-key="character.base_def_phys" base-min="0" base-step="1" :addends="defPhysAddends" />
             <StatFormulaRow v-model:base-value="baseDefMagic" base-label-key="character.base_def_magic" base-min="0" base-step="1" :addends="defMagicAddends" />
-            <StatFormulaRow v-model:base-value="speed" base-label-key="character.base_move_speed" base-min="0.1" base-step="0.1" :multipliers="moveSpeedMultipliers" />
+            <StatFormulaRow data-stat="walk-speed" v-model:base-value="speed" base-label-key="character.base_move_speed" base-min="0.1" base-step="0.1" :multipliers="moveSpeedMultipliers" />
+            <StatFormulaRow data-stat="sprint-speed" v-model:base-value="sprintSpeed" base-label-key="character.base_sprint_speed" base-min="0.1" base-step="0.1" :multipliers="moveSpeedMultipliers" />
             <StatFormulaRow v-model:base-value="jumpH" base-label-key="character.base_jump_height" base-min="0.1" base-step="0.05" />
             <StatFormulaRow v-model:base-value="scale" base-label-key="character.base_scale" base-min="0.1" base-step="0.1" />
 

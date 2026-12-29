@@ -1,6 +1,6 @@
 import {describe, it, expect, vi} from 'vitest'
 import {pieceWeight} from '../character/equipment/load.ts'
-import {addItem, canEquipStack, inventoryLoad, createInventory, equipStack, unequipSlot, tryUnequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
+import {addItem, canEquipStack, inventoryLoad, createInventory, equipStack, unequipSlot, tryUnequipSlot, removeAt, inventoryToSave, inventoryFromSave, createInstanceId, transferStack, inventoryForEditedPlayer, seedInventoryEquipment, inventoryEquipment} from './inventory.ts'
 import type {EquipSlotDef} from '../character/equipment/types.ts'
 
 it('快速换装和卸装只在掉落成功后移除放不下的旧装备', () => {
@@ -297,6 +297,23 @@ describe('seedInventoryEquipment 初始装备同步', () => {
         {kind: 'armor', bodyPart: 'arms', mountJointIds: []},
         {kind: 'armor', bodyPart: 'legs', mountJointIds: []},
     ]
+
+    it('编辑后新玩家不继承旧背包，原玩家卸装后旧装备留在背包，指定装备不重复', () => {
+        const inv = createInventory()
+        const context = {bodyFormId: 'humanoid'}
+        const equipped = {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {head: 'iron_helmet'}}
+        seedInventoryEquipment(inv, equipped, context)
+        const saved = inventoryToSave(inv)
+        expect(saved.items).toHaveLength(2)
+        expect(inventoryForEditedPlayer(saved, undefined, context)).toBeUndefined()
+        const empty = {limb: {}, weapon: {}, armor: {}}
+        const edited = inventoryFromSave(inventoryForEditedPlayer(saved, empty, context))
+        expect(edited.equipment).toEqual({})
+        expect(edited.stacks.every(stack => stack.grid !== undefined)).toBe(true)
+        const kept = inventoryForEditedPlayer(saved, equipped, context)!
+        expect(kept.equipment).toEqual(saved.equipment)
+        expect(kept.items).toHaveLength(2)
+    })
 
     it('将角色出生预装同步进空背包装备槽，且不覆盖已有槽位', () => {
         const inv = createInventory()

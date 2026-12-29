@@ -65,3 +65,5 @@
 - 建筑生成器：[`src/entity/building_generator/building_generator.md`](../../entity/building_generator/building_generator.md)
 - 存档格式与归属字段：[`src/save_load/save_load.md`](../../save_load/save_load.md)
 - 无限世界设计：[`docs/design/infinite_world.md`](../../../docs/design/infinite_world.md)
+
+角色规则可分别配置基础走速与基础跑速，更换体形时同时载入该体形的默认速度。

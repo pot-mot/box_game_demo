@@ -52,7 +52,7 @@ import {setupShowcaseMode} from './modes/showcase'
 import type {ShowcaseModeController} from './modes/showcase'
 import {setupBoneEditMode} from './modes/bone_edit'
 import type {BoneEditModeController} from './modes/bone_edit'
-import {collectWorldState, saveWorldToFile} from './save_load/serialize.ts'
+import {editedModeInfo, collectWorldState, saveWorldToFile} from './save_load/serialize.ts'
 import {loadWorldFromData, clearAllEntities, type LoadWorldResult} from './save_load/deserialize.ts'
 import {cacheSaveData, loadCachedSaveData} from './save_load/cache.ts'
 import {promptLoadFile} from './save_load/actions.ts'
@@ -198,6 +198,12 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     let loadResult: LoadWorldResult | undefined
     /* play 模式的背包 / 传送点等数据存于 modeInfo.play */
     let savedPlay: PlaySaveData | undefined
+    let loadedInfo: SaveData['modeInfo']
+    let inventoryOwner: CharacterEntity | undefined
+    const rememberWorld = (data: SaveData): void => {
+        loadedInfo = data.modeInfo
+        inventoryOwner = characterSystem.getPlayerCharacter()
+    }
     /* 展示/骨骼动画模式为独立干净场景，不加载存档元素 */
     if (mode === 'edit' || mode === 'play') {
         /* 启动屏已解析的存档直接使用；否则（无导入）回退到缓存，缓存解析结果携带跳过明细。
@@ -213,6 +219,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
             const localData = worldOrigin ? preparePlaySave(dataToLoad, worldOrigin) : dataToLoad
             simulation?.reset(dataToLoad.modeInfo?.play?.simulation)
             loadResult = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership, simulation?.spawnIds ?? editSpawnIds)
+            rememberWorld(localData)
         }
     }
 
@@ -245,14 +252,16 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     /** 存档点、箱庭面板与手动导出使用同一套世界坐标转换。 */
     const collectSave = (): SaveData => {
         // 箱庭入口独立建图，预览导出不能混入其他地图的背包、传送点或死亡记录。
-        const cached = mode === 'diorama_play' ? undefined : loadCachedSaveData()
+        const info = mode === 'edit'
+            ? editedModeInfo(loadedInfo, inventoryOwner, characterSystem.getPlayerCharacter())
+            : mode === 'diorama_play' ? undefined : loadedInfo
         const state = collectWorldState(
             systemsByType,
             allTerrainSources,
             mode,
             camera.position,
             camera.rotation,
-            cached?.data.modeInfo,
+            info,
             ownership,
             simulation?.spawnIds ?? editSpawnIds,
         )
@@ -364,11 +373,13 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     /* ── 编辑模式：执行 / 步进状态 ── */
     let executing = false
     let snapshot: SaveData | undefined
+    let snapshotOwnsInventory = false
     let aiActive = false
     /** 自最近一次基线记录以来世界是否已被步进：步进后当前状态就不再是「编辑基线」 */
     let steppedSinceBaseline = false
 
     const saveSnapshot = (): void => {
+        snapshotOwnsInventory = inventoryOwner === characterSystem.getPlayerCharacter()
         snapshot = collectWorldState(
             systemsByType,
             allTerrainSources,
@@ -387,6 +398,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         /* Reset 还原整个世界：实体由快照重建，执行期子弹一并清除 */
         clearWorld()
         loadWorldFromData(snapshot, systemsByType, allTerrainSources, ownership, editSpawnIds)
+        if (snapshotOwnsInventory) inventoryOwner = characterSystem.getPlayerCharacter()
         saveSnapshot()
     }
 
@@ -463,6 +475,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 ? preparePlaySave(data, worldOrigin) : data
             simulation?.reset(data.modeInfo?.play?.simulation)
             const result = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership, simulation?.spawnIds ?? editSpawnIds)
+            rememberWorld(localData)
             if (mode === 'edit') {
                 if (result.editCameraPos) camera.position.set(result.editCameraPos.x, result.editCameraPos.y, result.editCameraPos.z)
                 if (result.editCameraRot) camera.rotation.set(result.editCameraRot.x, result.editCameraRot.y, result.editCameraRot.z)

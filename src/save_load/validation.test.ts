@@ -1,3 +1,4 @@
+import {movementDefaults} from '../character/movement.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../character/combat/constants.ts'
 import {describe, it, expect} from 'vitest'
 import {validateSaveData, parseSaveData} from './validation.ts'
@@ -192,13 +193,25 @@ describe('validateSaveData', () => {
         }
     })
 
+    it('各体形旧档补全缺少的走跑速度，保留已指定的基础走速', () => {
+        for (const bodyFormId of ['humanoid', 'horse', 'wolf', 'wyvern']) {
+            const defaults = movementDefaults(bodyFormId)
+            const result = validateSaveData({entities: [
+                {type: 'character', config: {bodyFormId}},
+                {type: 'character', config: {bodyFormId, speed: 2.1}},
+            ]})
+            expect(result.entities[0]).toMatchObject({config: defaults})
+            expect(result.entities[1]).toMatchObject({config: {speed: 2.1, sprintSpeed: defaults.sprintSpeed}})
+        }
+    })
+
     it('最小合法存档 — character 各字段取默认值', () => {
         const data = {entities: [{type: 'character'}]}
         const result = validateSaveData(data)
         expect(result.entities).toHaveLength(1)
         expect(result.entities[0].type).toBe('character')
         if (result.entities[0].type === 'character') {
-            expect(result.entities[0].config.speed).toBe(3)
+            expect(result.entities[0].config.speed).toBe(movementDefaults().speed)
             expect(result.entities[0].config.scale).toBe(1)
             expect(result.entities[0].config.faction).toBe(0)
             expect(result.entities[0].config.maxHealth).toBe(DEFAULT_CHARACTER_MAX_HEALTH)

@@ -180,6 +180,8 @@ export type SavableEntity = SavableBox | SavableArea | SavableTerrain
 
 export interface CharacterSaveConfig {
     speed: number
+    /** 基础跑速，旧配置缺省时按体形补齐。 */
+    sprintSpeed?: number
     jumpHeight: number
     scale: number
     /** 体形计划 id（基础模组）：缺省 / 未知 id 加载时安全回退 humanoid */

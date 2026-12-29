@@ -195,6 +195,7 @@ export type CharacterLocale = {
     'character.section.build': string
     'character.facing': string
     'character.base_move_speed': string
+    'character.base_sprint_speed': string
     'character.base_jump_height': string
     'character.base_scale': string
     'character.handedness': string
@@ -509,7 +510,8 @@ export const characterZh: CharacterLocale = {
     'character.section.ai': 'AI 策略',
     'character.section.build': '建造配置',
     'character.facing': '朝向°',
-    'character.base_move_speed': '基础移速',
+    'character.base_move_speed': '基础走速',
+    'character.base_sprint_speed': '基础跑速',
     'character.base_jump_height': '基础跳跃高',
     'character.base_scale': '基础体型',
     'character.handedness': '惯用手',
@@ -821,7 +823,8 @@ export const characterEn: CharacterLocale = {
     'character.section.ai': 'AI Strategy',
     'character.section.build': 'Build Config',
     'character.facing': 'Facing°',
-    'character.base_move_speed': 'Base Spd',
+    'character.base_move_speed': 'Base Walk Speed',
+    'character.base_sprint_speed': 'Base Sprint Speed',
     'character.base_jump_height': 'Base JumpH',
     'character.base_scale': 'Base Scale',
     'character.handedness': 'Handed',

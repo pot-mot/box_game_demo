@@ -1,5 +1,6 @@
+import {movementDefaults} from '../../../character/movement.ts'
 import {pieceWeight} from '../../../character/equipment/load.ts'
-import {jumpHeightOf, type CharacterEntity} from '../../../character/types.ts'
+import {jumpHeightOf, sprintSpeedOf, walkSpeedOf, type CharacterEntity} from '../../../character/types.ts'
 import {collectWorldState} from '../../../save_load/serialize.ts'
 import {validateSaveData} from '../../../save_load/validation.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
@@ -66,6 +67,24 @@ describe('角色 panelInfo 同步', () => {
         const scene = new Scene()
         const shared = createSharedWorld()
         system = setupCharacterEntities(scene, shared)
+    })
+
+    it('体形切换重设两项基础速度，编辑走速不影响跑速，存档分别保留', () => {
+        const {id} = system.add(meleeSaveConfig({speed: 2.4, sprintSpeed: 5.5}), 0, 0, 0)
+        const actor = system.getAll()[0]
+        for (const form of ['wolf', 'horse', 'humanoid', 'wyvern']) {
+            expect(system.setBodyForm(id, form)).toBe(true)
+            expect(actor.state.config).toMatchObject(movementDefaults(form))
+        }
+        system.updateCharacterConfig(id, {sprintSpeed: 7.3})
+        system.updateCharacterConfig(id, {speed: 2.2})
+        expect(system.setBodyForm(id, 'wyvern')).toBe(false)
+        actor.state.combat.moveSpeedMultiplier = 0.8
+        expect(walkSpeedOf(actor)).toBeCloseTo(2.2 * 0.8 * actor.state.combat.load.tier.walk)
+        expect(sprintSpeedOf(actor)).toBeCloseTo(7.3 * 0.8 * actor.state.combat.load.tier.sprint)
+        const saved = collectWorldState(new Map([['character', system]]), [], 'edit')
+        const restored = validateSaveData(saved).entities[0]
+        expect(restored).toMatchObject({config: {bodyFormId: 'wyvern', speed: 2.2, sprintSpeed: 7.3}})
     })
 
     it('角色换装按最终组合拦截超重，存档保留上限并从装备重算负重', () => {

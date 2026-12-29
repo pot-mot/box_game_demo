@@ -45,3 +45,5 @@
 - 掉落物实体：[`src/entity/item/item.md`](../entity/item/item.md)
 - 存档格式与兼容：[`src/save_load/save_load.md`](../save_load/save_load.md)
 - 游玩模式装配：[`src/modes/play/play.md`](../modes/play/play.md)
+
+编辑器保存时仅继承当前世界原玩家的背包。替换或新建玩家后，由游玩模式依据新角色明确配置的装备初始化。原玩家修改装备时保留匹配的实例，移除的装备按空位重新放入背包。

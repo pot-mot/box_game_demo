@@ -1,3 +1,4 @@
+import {movementDefaults} from '../../../character/movement.ts'
 import {DEFAULT_JUMP_HEIGHT} from '../../../character/state_machine/constants.ts'
 import {DEFAULT_CHARACTER_MAX_HEALTH} from '../../../character/combat/constants.ts'
 import type {PanelContext} from '../../../entity/common/ui/index.ts'
@@ -215,7 +216,7 @@ const defaultId = (prefix: string, existing: ReadonlySet<string>): string => {
 }
 
 const defaultCharacterConfig = () => ({
-    speed: 3,
+    ...movementDefaults(),
     jumpHeight: DEFAULT_JUMP_HEIGHT,
     scale: 1,
     tendency: {tendencyId: 'hostileExceptSelf' as const},
@@ -1002,7 +1003,12 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
             }
             case 'character': {
                 detail.appendChild(createSection('diorama.rule.character'))
-                addRow(detail, 'entity.speed', numberInput(rule.config.speed, value => {
+                addRow(detail, 'character.base_sprint_speed', numberInput(rule.config.sprintSpeed ?? movementDefaults(rule.config.bodyFormId).sprintSpeed, value => {
+                    patchRule(index, current => current.kind === 'character'
+                        ? {...current, config: {...current.config, sprintSpeed: Math.max(0.1, value)}}
+                        : current)
+                }, {min: '0.1', step: '0.1'}))
+                addRow(detail, 'character.base_move_speed', numberInput(rule.config.speed, value => {
                     patchRule(index, current => current.kind === 'character'
                         ? {...current, config: {...current.config, speed: Math.max(0.1, value)}}
                         : current)
@@ -1019,7 +1025,7 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
                 }, {min: '0.1', step: '0.1'}))
                 addRow(detail, 'diorama.panel.body_form', textInput(rule.config.bodyFormId ?? 'humanoid', value => {
                     patchRule(index, current => current.kind === 'character'
-                        ? {...current, config: {...current.config, bodyFormId: value === '' ? undefined : value}}
+                        ? {...current, config: {...current.config, ...movementDefaults(value), bodyFormId: value === '' ? undefined : value}}
                         : current)
                 }))
                 addRow(detail, 'panel.faction', numberInput(rule.config.faction, value => {
