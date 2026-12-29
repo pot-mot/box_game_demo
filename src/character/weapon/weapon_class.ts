@@ -2,6 +2,7 @@ import type {WeaponAttackBoxSpec, WeaponMeshConfig} from './mesh_config.ts'
 import type {EquipmentColliderSpec, EquipmentHurtBoxSpec, EquipmentMountSpec} from '../equipment/types.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import type {ChargeTuning} from './charge_tuning.ts'
+import type {AttackEffectConfig} from './attack_effect.ts'
 
 /**
  * 武器类 / 武器模型分层：
@@ -50,4 +51,6 @@ export interface WeaponModelConfig {
      * 未声明的字段沿用模板默认。
      */
     readonly charge?: Partial<ChargeTuning>
+    /** 武器实例级攻击特效参数（可选；可指定类型、颜色、宽度、寿命等） */
+    readonly attackEffect?: AttackEffectConfig
 }

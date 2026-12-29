@@ -35,6 +35,8 @@ export interface ShowcaseActorHandle {
     readonly setDebugVisible?: (kind: ShowcaseDebugKind, on: boolean) => void
     /** 清空该角色生成的在飞弹丸（Tab 切换 / 离开展示时调用；缺省不支持） */
     readonly clearProjectiles?: () => void
+    /** 立即清除全部刀光与攻击特效（Tab 切换隐藏角色时调用，避免特效悬空残留） */
+    readonly clearEffects?: () => void
     /** 逐帧同步调试箱（在动画写完之后调用；缺省不支持） */
     readonly debugTick?: () => void
     /** 挂载头顶名称标签（label 资源句柄由本驱动器持有，随 dispose 统一回收） */

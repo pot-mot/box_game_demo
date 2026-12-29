@@ -7,6 +7,7 @@ import type {AIContext} from '../ai/types.ts'
 import type {CharacterDebugView as CharacterDebugViewKind} from '../../../character/debug_views.ts'
 import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
 import type {WeaponTrail} from '../appearance/weapon_trail.ts'
+import type {AttackVfx} from '../appearance/attack_vfx.ts'
 import type {createMaterialEffects} from '../combat_vfx/material_effects.ts'
 import type {CharacterDebugView} from '../render/debug_view.ts'
 import type {EntityPanelInfo} from '../../common/types/entity_info.ts'
@@ -28,6 +29,7 @@ export const createCharacterRegistry = (scene: Scene, shared: SharedWorld) => {
     const appearanceModels = new Map<number, CreatureModel>()
     const appearanceSystems = new Map<number, AppearanceSystem>()
     const weaponTrails = new Map<number, WeaponTrail>()
+    const attackVfx = new Map<number, AttackVfx>()
     const facingAngles = new Map<number, number>()
     const previousFacingAngles = new Map<number, number>()
     const smoothedTurnRates = new Map<number, number>()
@@ -58,7 +60,7 @@ export const createCharacterRegistry = (scene: Scene, shared: SharedWorld) => {
     return {
         processing: createPoseProcessing(shared),
         scene, shared, world, characters, aiMap, bodyCharMap, charById, meshBodyHandle, aiTargetDirs,
-        appearanceModels, appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates, swimPitchAngles,
+        appearanceModels, appearanceSystems, weaponTrails, attackVfx, facingAngles, previousFacingAngles, smoothedTurnRates, swimPitchAngles,
         shields, debugViews, equipmentColliderSpecs, debugVisibility, events, panelInfos, contactTracker,
         materialEffects,
     }

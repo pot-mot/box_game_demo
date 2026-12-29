@@ -1,4 +1,6 @@
 import {alignAirStrike, breathPitch, forwardTarget} from './attack_alignment.ts'
+import {resolveAttackEffect} from '../../../character/weapon/attack_effect.ts'
+import {collectTrailSlots} from '../appearance/trail_slots.ts'
 import {yawDelta} from '../../../character/yaw.ts'
 import {Quaternion, Vector3} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
@@ -31,6 +33,8 @@ import type {createPlayerInput} from './player_input.ts'
 
 /** 远程枪口世界坐标采样复用对象（武器骨骼世界位置） */
 const _muzzlePos = new Vector3()
+const _vfxBurstPos = new Vector3()
+const _vfxBurstQuat = new Quaternion()
 
 /** 远程 AI 弹道瞄准方向复用对象（目标方向 + 移动提前量） */
 const _aiAimDir = {x: 0, z: 1}
@@ -135,16 +139,20 @@ const applyRootPose = (
 /** 推进动画与根姿态，再同步碰撞、挂点和调试图形。 */
 export const createPoseStep = (
     registry: Pick<CharacterRegistry,
-        'processing' | 'charById' | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails'
+        'processing' | 'charById' | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails' | 'attackVfx'
         | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates' | 'swimPitchAngles'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
     player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ' | 'lockYaw'>,
     getSight: () => LineOfSightChecker | null,
-    offhandActive: (entity: CharacterEntity) => boolean,
+    hitWindows: {
+        readonly offhandActive: (entity: CharacterEntity) => boolean
+        readonly mainhandActive: (entity: CharacterEntity) => boolean
+        readonly anyHitWindow: (entity: CharacterEntity) => boolean
+    },
 ) => {
     const {
-        charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, facingAngles,
+        charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, attackVfx, facingAngles,
         previousFacingAngles, smoothedTurnRates, swimPitchAngles,
     } = registry
 
@@ -176,7 +184,7 @@ export const createPoseStep = (
     const advanceAnimation = (
         entity: CharacterEntity, dt: number, model: CreatureModel, sys: AppearanceSystem,
         activeSegment: AttackSegment | undefined,
-    ): boolean => {
+    ) => {
         const linvel = entity.body.linvel()
         const hSpeed = Math.hypot(linvel.x, linvel.z)
         /* 计算阶段动画上下文（仅 attacking 状态注入当前段信息） */
@@ -302,6 +310,7 @@ export const createPoseStep = (
         animParams.attackModule = entity.state.combat.attackModule
         animParams.weaponSwitchProgress = weaponSwitchProgress
         animParams.weaponSwitchKind = weaponSwitchKind
+        const attackPhaseProgress = phaseDuration > 0 ? entity.state.combat.phaseTimer / phaseDuration : 0
         sys.update(dt, model, animState, {
             deferDeform: true,
             stateTime: animStateTime,
@@ -322,7 +331,7 @@ export const createPoseStep = (
                 : {}),
             attackSegment: inAttacking ? activeSegment : undefined,
             attackPhase: ctxPhaseName,
-            attackPhaseProgress: phaseDuration > 0 ? entity.state.combat.phaseTimer / phaseDuration : 0,
+            attackPhaseProgress,
             attackTotalProgress,
             attackPhaseIndex: entity.state.combat.phaseIndex,
             attackCharge: entity.state.combat.attackCharge,
@@ -332,7 +341,12 @@ export const createPoseStep = (
             ...(weaponSwitchProgress !== undefined ? {weaponSwitchProgress} : {}),
             ...(weaponSwitchKind !== undefined ? {weaponSwitchKind} : {}),
         })
-        return inAttacking && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
+        return {
+            trailActive: inAttacking && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin'),
+            phaseName: ctxPhaseName,
+            phaseProgress: attackPhaseProgress,
+            phaseIndex: entity.state.combat.phaseIndex,
+        }
     }
 
     const updateFacingAndMounts = (entity: CharacterEntity, dt: number, model: CreatureModel, aiCtx: AIContext | undefined, inAttacking: boolean): void => {
@@ -480,7 +494,9 @@ export const createPoseStep = (
                 mouth.getWorldPosition(_muzzlePos)
                 const distance = Math.hypot(point.x - _muzzlePos.x, point.z - _muzzlePos.z)
                 const pitch = breathPitch(point.y - _muzzlePos.y, distance, attackWeapon.projectileSpeed, attackWeapon.projectileGravityScale ?? 0)
-                const progress = combat.attackTimer / (segment.duration + segment.recovery)
+                const total = segment.duration + segment.recovery
+                if (total <= 0) return
+                const progress = combat.attackTimer / total
                 const weight = Math.max(0, Math.min(1, progress * 3, (1 - progress) * 3))
                 head.rotateX(-pitch * weight * 0.65)
                 mouth.getWorldPosition(_muzzlePos)
@@ -516,6 +532,12 @@ export const createPoseStep = (
         }
     }
 
+    const lastBurstKeys = new WeakMap<CharacterEntity, string>()
+    const prevDualWindows = new WeakMap<CharacterEntity, {main: boolean; off: boolean}>()
+    const forget = (entity: CharacterEntity): void => {
+        lastBurstKeys.delete(entity)
+        prevDualWindows.delete(entity)
+    }
     const updatePose = (entity: CharacterEntity, dt: number, aiCtx: AIContext | undefined): void => {
         const model = appearanceModels.get(entity.state.identity.id)
         const sys = appearanceSystems.get(entity.state.identity.id)
@@ -523,16 +545,86 @@ export const createPoseStep = (
         const state = entity.stateMachine.currentState
         const segment = isAttackState(state) ? entity.state.combat.activeSegment : undefined
         registry.processing.prepare(entity, model)
-        const trailActive = advanceAnimation(entity, dt, model, sys, segment)
+        const animResult = advanceAnimation(entity, dt, model, sys, segment)
         updateFacingAndMounts(entity, dt, model, aiCtx, segment !== undefined)
 
-        /* 刀光轨迹：attacking 状态的打击/释放/旋转阶段激活，采样刀尖世界坐标 */
+        /* 刀光/打击/施法特效：按武器实例与招式配置解析，支持任意多槽位（双持/龙爪/翼刃/狼爪等） */
         const trail = weaponTrails.get(entity.state.identity.id)
+        const vfx = attackVfx.get(entity.state.identity.id)
+        const combat = entity.state.combat
+        const activeWeapon = combat.activeWeapon ?? combat.weapon
+        const effect = resolveAttackEffect(activeWeapon, segment?.attackEffect)
         if (trail) {
-            const tip = model.weaponTip
-            const off = segment && holdModeOf(entity) === 'dual_wield' && offhandActive(entity)
-                ? model.offhandWeaponTip : undefined
-            trail.update(dt, trailActive ? tip : null, off)
+            const dualWield = segment !== undefined && holdModeOf(entity) === 'dual_wield' && activeWeapon.type === 'melee'
+            if (dualWield) {
+                // 双持按各自 hitbox 窗口独立驱动主/副手刀光，彻底消除错位抢跑或提前熄灭。
+                const mainWin = hitWindows.mainhandActive(entity)
+                const offWin = hitWindows.offhandActive(entity)
+                trail.updateSlots(dt, collectTrailSlots(model, segment, hitWindows.anyHitWindow(entity), offWin, effect, mainWin))
+            } else {
+                const offActive = segment !== undefined && hitWindows.offhandActive(entity)
+                trail.updateSlots(dt, collectTrailSlots(model, segment, animResult.trailActive, offActive, effect))
+            }
+        }
+        if (vfx) {
+            const phaseName = animResult.phaseName
+            const charging = segment !== undefined && (
+                combat.attackHolding
+                || ((effect.kind === 'cast' || effect.kind === 'breath') && (phaseName === 'draw' || phaseName === 'aim' || phaseName === 'windup'))
+            )
+            const bodyAnchor = model.jointGroups.get('spine') ?? model.jointGroups.get('body') ?? model.group
+            const castAnchor = effect.kind === 'breath' && activeWeapon.type === 'ranged' && activeWeapon.mountJointId
+                ? (model.jointGroups.get(activeWeapon.mountJointId) ?? bodyAnchor)
+                : bodyAnchor
+            const progress = combat.attackCharge > 0 ? combat.attackCharge : animResult.phaseProgress
+            vfx.updateCharge(dt, castAnchor, charging, progress, effect)
+
+            // 钝器/气浪在打击末尾爆发；双持按主/副手各自的 hitbox_off 边沿分别触发，确保副手也有冲击波。
+            const dualWieldVfx = segment !== undefined && holdModeOf(entity) === 'dual_wield' && activeWeapon.type === 'melee'
+            if (dualWieldVfx && (effect.kind === 'blunt' || effect.kind === 'shock')) {
+                const mainWin = hitWindows.mainhandActive(entity)
+                const offWin = hitWindows.offhandActive(entity)
+                const prev = prevDualWindows.get(entity) ?? {main: false, off: false}
+                if (prev.main && !mainWin) {
+                    const anchor = model.weaponTip ?? model.jointGroups.get('rightHandPivot') ?? model.group
+                    anchor.getWorldPosition(_vfxBurstPos)
+                    vfx.emitBurst(_vfxBurstPos, effect, effect.kind === 'blunt')
+                }
+                if (prev.off && !offWin) {
+                    const anchor = model.offhandWeaponTip ?? model.jointGroups.get('leftHandPivot') ?? model.group
+                    anchor.getWorldPosition(_vfxBurstPos)
+                    vfx.emitBurst(_vfxBurstPos, effect, effect.kind === 'blunt')
+                }
+                prev.main = mainWin
+                prev.off = offWin
+                prevDualWindows.set(entity, prev)
+                lastBurstKeys.delete(entity)
+            } else {
+                prevDualWindows.delete(entity)
+                const triggerKey = segment && (
+                    phaseName === 'release'
+                    || ((effect.kind === 'blunt' || effect.kind === 'shock') && phaseName === 'recovery')
+                ) ? `${segment.id}:${phaseName}:${animResult.phaseIndex}` : ''
+                if (triggerKey && lastBurstKeys.get(entity) !== triggerKey) {
+                    lastBurstKeys.set(entity, triggerKey)
+                    const burstAnchor = (effect.kind === 'cast' || effect.kind === 'breath')
+                        ? castAnchor
+                        : (model.weaponTip ?? model.jointGroups.get('rightHandPivot') ?? model.group)
+                    if (burstAnchor) {
+                        burstAnchor.getWorldPosition(_vfxBurstPos)
+                        const isShield = activeWeapon.mesh.id.startsWith('shield_')
+                        if (isShield && model.weaponGroup) {
+                            model.weaponGroup.getWorldQuaternion(_vfxBurstQuat)
+                            vfx.emitBurst(_vfxBurstPos, effect, false, 1, _vfxBurstQuat)
+                        } else {
+                            vfx.emitBurst(_vfxBurstPos, effect, effect.kind === 'blunt')
+                        }
+                    }
+                } else if (!segment) {
+                    lastBurstKeys.delete(entity)
+                }
+            }
+            vfx.updateBursts(dt)
         }
 
         /* 角色调试可视化：各分类开关由角色调试视图内部门控，
@@ -544,5 +636,6 @@ export const createPoseStep = (
 
     return {
         updatePose,
+        forget,
     }
 }

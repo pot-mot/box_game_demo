@@ -267,6 +267,7 @@ export interface MeleeExecutor extends SkillExecutor {
     /** 开关命中窗口；slotKey 缺省 = 同时作用于全部已装备武器槽 */
     setHitWindow: (combat: CombatComponent, active: boolean, slotKey?: string) => void
     slotActive: (combat: CombatComponent, slot: string) => boolean
+    anyWindowActive: (combat: CombatComponent) => boolean
 }
 
 export const createMeleeExecutor = (
@@ -295,7 +296,14 @@ export const createMeleeExecutor = (
         else state.slots.delete(slot)
     }
 
-    const slotActive = (combat: CombatComponent, slot: string): boolean => windows.get(combat)?.slots.has(slot) ?? false
+    const slotActive = (combat: CombatComponent, slot: string): boolean => {
+        const state = windows.get(combat)
+        return state ? state.all || state.slots.has(slot) : false
+    }
+    const anyWindowActive = (combat: CombatComponent): boolean => {
+        const state = windows.get(combat)
+        return state ? state.all || state.slots.size > 0 : false
+    }
 
     const start = (
         _combat: CombatComponent,
@@ -500,5 +508,5 @@ export const createMeleeExecutor = (
         windows.delete(_combat)
     }
 
-    return {type: 'melee', start, update, end, setHitWindow, slotActive}
+    return {type: 'melee', start, update, end, setHitWindow, slotActive, anyWindowActive}
 }

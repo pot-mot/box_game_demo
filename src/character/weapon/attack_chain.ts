@@ -1,5 +1,6 @@
 import {isWindupStrike, phaseDurationOf, resolvePhases, type AttackPhase} from '../combat/attack_phases.ts'
 import type {ImpactLevel} from '../combat/impact.ts'
+import type {AttackEffectConfig} from './attack_effect.ts'
 import {HOLD_MODES} from './hold_mode.ts'
 import type {AttackModuleId} from './attack_module.ts'
 import {chargeDamageBonusOf, type ChargeTuning} from './charge_tuning.ts'
@@ -118,6 +119,8 @@ export interface AttackSegment {
     readonly attackSlotKey?: string
     /** 冷却（秒，0 = 无冷却；非 0 时从段触发时刻开始计时，只挡起手） */
     readonly cooldown: number
+    /** 招式级攻击特效覆盖（可选；未填字段回退至武器实例或默认推导） */
+    readonly attackEffect?: AttackEffectConfig
     /**
      * 蓄力满值所需按住时长（秒，可选）：声明后本段支持「按住蓄力」
      * （玩家按住攻击键 → 冻结在 `chargeable` 阶段起始帧并累积蓄力，松开才出手）。

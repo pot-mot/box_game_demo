@@ -28,6 +28,7 @@ import {notifyAIKill} from '../ai/origin.ts'
 import {DEFAULT_AI_BLOCK_COOLDOWN, DEFAULT_AI_BLOCK_DURATION, DEFAULT_CHASE_LEASH_RADIUS} from '../ai/constants.ts'
 import {createCharacterMesh} from '../render/index.ts'
 import {createWeaponTrail} from '../appearance/weapon_trail.ts'
+import {createAttackVfx} from '../appearance/attack_vfx.ts'
 import {DEFAULT_CHARACTER_CONFIG} from '../validation.ts'
 import {CHARACTER_LINEAR_DAMPING} from './constants.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
@@ -53,17 +54,18 @@ type SpawnOptions = Readonly<Pick<CharacterSaveConfig,
 /** 角色创建、读档、场景挂载及逆向释放。 */
 export const createCharacterLifecycle = (
     registry: Pick<CharacterRegistry,
-        'scene' | 'world' | 'characters' | 'aiMap' | 'bodyCharMap' | 'charById' | 'meshBodyHandle'
-        | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails' | 'facingAngles'
+        'scene' | 'world' | 'processing' | 'characters' | 'aiMap' | 'bodyCharMap' | 'charById' | 'meshBodyHandle'
+        | 'aiTargetDirs' | 'appearanceModels' | 'appearanceSystems' | 'weaponTrails' | 'attackVfx' | 'facingAngles'
         | 'previousFacingAngles' | 'smoothedTurnRates' | 'swimPitchAngles' | 'shields' | 'debugViews' | 'equipmentColliderSpecs'
         | 'events' | 'panelInfos' | 'materialEffects'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'getSelectedId' | 'forgetSelection' | 'select' | 'refreshPlayerLabel' | 'placeDebugBoxes' | 'applyDebugVisibility'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'rebuildEquipmentPhysics' | 'syncCollidersFromNodes'>,
     attacks: Pick<ReturnType<typeof createCombatStep>, 'onAttackEvent' | 'endAttack'>,
+    onForgetPose?: (entity: CharacterEntity) => void,
 ) => {
     const {
         scene, world, characters, aiMap, bodyCharMap, charById, meshBodyHandle, aiTargetDirs, appearanceModels,
-        appearanceSystems, weaponTrails, facingAngles, previousFacingAngles, smoothedTurnRates, swimPitchAngles, shields,
+        appearanceSystems, weaponTrails, attackVfx, facingAngles, previousFacingAngles, smoothedTurnRates, swimPitchAngles, shields,
         debugViews, equipmentColliderSpecs, events, panelInfos, materialEffects,
     } = registry
 
@@ -254,6 +256,7 @@ export const createCharacterLifecycle = (
         /* 体形专属动画系统（每个体形分包自带 base_clips/pose_fns 与调度实现） */
         appearanceSystems.set(entity.state.identity.id, plan.animation.createSystem({onAttackEvent: record => attacks.onAttackEvent(entity, record)}))
         weaponTrails.set(entity.state.identity.id, createWeaponTrail(scene))
+        attackVfx.set(entity.state.identity.id, createAttackVfx(scene))
         const debugView = createCharacterDebugView(scene, model)
         debugViews.set(entity.state.identity.id, debugView)
         view.applyDebugVisibility(entity)
@@ -370,6 +373,10 @@ export const createCharacterLifecycle = (
         appearanceSystems.delete(entity.state.identity.id)
         weaponTrails.get(entity.state.identity.id)?.dispose()
         weaponTrails.delete(entity.state.identity.id)
+        attackVfx.get(entity.state.identity.id)?.dispose()
+        attackVfx.delete(entity.state.identity.id)
+        registry.processing.reset(entity)
+        onForgetPose?.(entity)
         debugViews.get(entity.state.identity.id)?.dispose()
         debugViews.delete(entity.state.identity.id)
         facingAngles.delete(entity.state.identity.id)

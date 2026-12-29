@@ -13,6 +13,7 @@ import type { ChargeTuning } from './charge_tuning.ts'
 import type { WeaponAttackBoxSpec } from './mesh_config.ts'
 import type { EquipmentColliderSpec, EquipmentHurtBoxSpec, EquipmentMountSpec } from '../equipment/types.ts'
 import type { StaminaModifierSet } from '../stamina/types.ts'
+import type { AttackEffectConfig } from './attack_effect.ts'
 
 /** 吐息机制类型（龙专属装备） */
 export const BREATH_KINDS = ['fireball', 'lightning', 'laser'] as const
@@ -155,6 +156,8 @@ export interface RangedWeaponConfig extends RangedWeaponClassConfig {
     readonly colliders?: readonly EquipmentColliderSpec[]
     /** 装备扩展受击箱（现有武器为空数组） */
     readonly hurtBoxes?: readonly EquipmentHurtBoxSpec[]
+    /** 武器实例级攻击特效参数（可选） */
+    readonly attackEffect?: AttackEffectConfig
 }
 
 /**
@@ -193,6 +196,7 @@ export const resolveRangedWeapon = (weaponClass: RangedWeaponClassConfig, model:
         weight: model.weight,
         formId: model.formId,
         name: model.name,
+        ...(model.attackEffect !== undefined ? {attackEffect: model.attackEffect} : {}),
         nameKey: model.nameKey,
         equipBodyParts: model.equipBodyParts,
         mesh: model.mesh,

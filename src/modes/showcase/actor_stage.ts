@@ -132,6 +132,7 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
         clearDebug(tabDatas[activeTab]?.actors ?? [])
         for (const actor of tabDatas[activeTab]?.actors ?? []) {
             actor.clearProjectiles?.()
+            actor.clearEffects?.()
             actor.anchor.visible = false
         }
         activeTab = index

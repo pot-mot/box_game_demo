@@ -11,6 +11,7 @@ import type { EquipmentColliderSpec, EquipmentHurtBoxSpec, EquipmentMountSpec } 
 import type { WeaponModelConfig } from './weapon_class.ts'
 import type { ShieldBlockConfig } from './constants.ts'
 import type { StaminaModifierSet } from '../stamina/types.ts'
+import type { AttackEffectConfig } from './attack_effect.ts'
 
 /**
  * 攻击检测箱（AI 出招触发判定专用，与红色伤害判定箱解耦）：
@@ -114,6 +115,8 @@ export interface MeleeWeaponConfig extends MeleeWeaponClassConfig {
     readonly colliders?: readonly EquipmentColliderSpec[]
     /** 装备扩展受击箱（现有武器为空数组） */
     readonly hurtBoxes?: readonly EquipmentHurtBoxSpec[]
+    /** 武器实例级攻击特效参数（可选） */
+    readonly attackEffect?: AttackEffectConfig
 }
 
 /** 近战武器类的各攻击模组链编排（未声明的模组不注入攻击链） */
@@ -171,5 +174,6 @@ export const resolveMeleeWeapon = (weaponClass: MeleeWeaponClassConfig, model: W
         attackBoxes: model.attackBoxes ?? [],
         colliders: model.colliders ?? [],
         hurtBoxes: model.hurtBoxes ?? [],
+        ...(model.attackEffect !== undefined ? {attackEffect: model.attackEffect} : {}),
     }
 }

@@ -7,6 +7,9 @@ import {createActorDebug} from './actor_debug.ts'
 import type {ShowcaseActorHandle} from './actor_handle.ts'
 import type {WeaponTrail} from '../../entity/character/appearance/weapon_trail.ts'
 import {createWeaponTrail} from '../../entity/character/appearance/weapon_trail.ts'
+import {createAttackVfx, type AttackVfx} from '../../entity/character/appearance/attack_vfx.ts'
+import {collectTrailSlots} from '../../entity/character/appearance/trail_slots.ts'
+import {resolveAttackEffect} from '../../character/weapon/attack_effect.ts'
 import type {NameLabel} from './label.ts'
 import {resolvePhases, phaseDurationOf, isWindupStrike} from '../../character/combat/attack_phases.ts'
 import type {AttackPhaseName} from '../../character/combat/attack_phases.ts'
@@ -236,6 +239,12 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /* 远程角色同样创建刀光 —— 对齐生产 world.ts：远程 release 阶段的拖尾同样存在，
      * 激活门控已在 applyAnimation 中按 strike/release/spin 阶段判断 */
     const trail: WeaponTrail = createWeaponTrail(scene)
+    const vfx: AttackVfx = createAttackVfx(scene)
+    const burstPos = new Vector3()
+    const burstQuat = new Quaternion()
+    let lastBurstKey = ''
+    let prevMainWin = false
+    let prevOffWin = false
 
     /* —— 驱动状态（字段语义与生产 CombatComponent 同名一一对应） —— */
     let mode: 'idle' | 'charging' | 'attacking' = 'idle'
@@ -457,12 +466,73 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         }
         system.update(dt, model, mode === 'idle' ? 'idle' : 'attacking', ctx)
 
-        const tip = model.weaponTip
+        const effect = resolveAttackEffect(init.weapon, segment.attackEffect)
         const trailActive = inAttacking
             && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
-        const off = inAttacking && holdMode === 'dual_wield'
-            && (activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand'))
-        trail.update(dt, trailActive ? tip : null, off ? model.offhandWeaponTip : undefined)
+        const dualWield = inAttacking && holdMode === 'dual_wield' && init.weapon.type === 'melee'
+        if (dualWield) {
+            const mainWin = activeAttackSlots.has('weapon:main_hand') || activeAttackSlots.has('main_hand')
+            const offWin = activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand')
+            trail.updateSlots(dt, collectTrailSlots(model, segment, mainWin || offWin, offWin, effect, mainWin))
+        } else {
+            const off = inAttacking && (activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand'))
+            trail.updateSlots(dt, collectTrailSlots(model, segment, trailActive, off, effect))
+        }
+
+        const charging = inCharging || (inAttacking && (
+            (effect.kind === 'cast' || effect.kind === 'breath')
+            && (ctxPhaseName === 'draw' || ctxPhaseName === 'aim' || ctxPhaseName === 'windup')
+        ))
+        const bodyAnchor = model.jointGroups.get('spine') ?? model.jointGroups.get('body') ?? model.group
+        const castAnchor = effect.kind === 'breath' && init.weapon.type === 'ranged' && init.weapon.mountJointId
+            ? (model.jointGroups.get(init.weapon.mountJointId) ?? bodyAnchor)
+            : bodyAnchor
+        const chargePct = inCharging ? chargeProgress() : (phaseDuration > 0 ? phaseTimer / phaseDuration : 0)
+        vfx.updateCharge(dt, castAnchor, charging, chargePct, effect)
+
+        // 钝器/气浪在打击末尾爆发；双持按主/副手各自的 hitbox_off 边沿分别触发，确保副手也有冲击波。
+        if (dualWield && (effect.kind === 'blunt' || effect.kind === 'shock')) {
+            const mainWin = activeAttackSlots.has('weapon:main_hand') || activeAttackSlots.has('main_hand')
+            const offWin = activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand')
+            if (prevMainWin && !mainWin) {
+                const anchorObj = model.weaponTip ?? model.jointGroups.get('rightHandPivot') ?? model.group
+                anchorObj.getWorldPosition(burstPos)
+                vfx.emitBurst(burstPos, effect, effect.kind === 'blunt')
+            }
+            if (prevOffWin && !offWin) {
+                const anchorObj = model.offhandWeaponTip ?? model.jointGroups.get('leftHandPivot') ?? model.group
+                anchorObj.getWorldPosition(burstPos)
+                vfx.emitBurst(burstPos, effect, effect.kind === 'blunt')
+            }
+            prevMainWin = mainWin
+            prevOffWin = offWin
+            lastBurstKey = ''
+        } else {
+            prevMainWin = false
+            prevOffWin = false
+            const triggerKey = inAttacking && (
+                ctxPhaseName === 'release'
+                || ((effect.kind === 'blunt' || effect.kind === 'shock') && ctxPhaseName === 'recovery')
+            ) ? `${segment.id}:${ctxPhaseName}:${phaseIndex}` : ''
+            if (triggerKey && lastBurstKey !== triggerKey) {
+                lastBurstKey = triggerKey
+                const anchorObj = (effect.kind === 'cast' || effect.kind === 'breath')
+                    ? castAnchor
+                    : (model.weaponTip ?? model.jointGroups.get('rightHandPivot') ?? model.group)
+                if (anchorObj) {
+                    anchorObj.getWorldPosition(burstPos)
+                    if (isShield && model.weaponGroup) {
+                        model.weaponGroup.getWorldQuaternion(burstQuat)
+                        vfx.emitBurst(burstPos, effect, false, 1, burstQuat)
+                    } else {
+                        vfx.emitBurst(burstPos, effect, effect.kind === 'blunt')
+                    }
+                }
+            } else if (!inAttacking) {
+                lastBurstKey = ''
+            }
+        }
+        vfx.updateBursts(dt)
 
     }
 
@@ -541,6 +611,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         /* 刀光 Mesh 挂在 scene 根（不在 anchor 子树内），单独下发压暗系数；
          * 其材质 opacity 每帧由 update 覆写，须用缩放系数而非直接改材质 */
         trail.setOpacityScale(on ? DIMMED_OPACITY : 1)
+        vfx.setOpacityScale(on ? DIMMED_OPACITY : 1)
         if (on) {
             anchor.traverse(obj => {
                 if (!(obj instanceof Mesh || obj instanceof Sprite)) return
@@ -564,7 +635,10 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         setDimmed(false)
         debug.dispose()
         projectiles.dispose()
+        trail.clear()
         trail.dispose()
+        vfx.clear()
+        vfx.dispose()
         labelDispose?.()
         model.dispose()
         scene.remove(anchor)
@@ -572,6 +646,13 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
 
     return {id, anchor, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
         clearProjectiles: () => projectiles.clear(),
+        clearEffects: () => {
+            prevMainWin = false
+            prevOffWin = false
+            lastBurstKey = ''
+            trail.clear()
+            vfx.clear()
+        },
         setDebugVisible: (kind, on) => {
             debug.setVisible(kind, on)
             if (kind === 'attack') projectiles.setAttackDebugVisible(on)

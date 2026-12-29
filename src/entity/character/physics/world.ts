@@ -172,9 +172,13 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const ai = createAIBridge(registry)
     const view = createRenderSync(registry, collision, player)
     const attacks = createCombatStep(registry)
-    const life = createCharacterLifecycle(registry, view, collision, attacks)
+    const pose = createPoseStep(registry, view, collision, player, ai.getLineOfSight, {
+        offhandActive: attacks.offhandActive,
+        mainhandActive: attacks.mainhandActive,
+        anyHitWindow: attacks.anyHitWindow,
+    })
+    const life = createCharacterLifecycle(registry, view, collision, attacks, pose.forget)
     const config = createCharacterConfiguration(registry, view, collision, attacks)
-    const pose = createPoseStep(registry, view, collision, player, ai.getLineOfSight, attacks.offhandActive)
     let onCharacterDeath: ((entity: CharacterEntity) => void) | null = null
 
     const setOnCharacterDeath = (listener: ((entity: CharacterEntity) => void) | null): void => {
@@ -398,6 +402,8 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             entity.appearanceGroup.visible = !dormant
             if (dormant) {
                 entity.mesh.visible = false
+                registry.weaponTrails.get(id)?.clear()
+                registry.attackVfx.get(id)?.clear()
                 shields.destroy(id)
             } else {
                 entity.body.wakeUp()
@@ -411,6 +417,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
                 const id = entity.state.identity.id
                 shiftCharacterOrigin(entity, aiMap.get(id), shared.groundBody.handle, dx, dz)
                 registry.weaponTrails.get(id)?.shiftOrigin(dx, dz)
+                registry.attackVfx.get(id)?.shiftOrigin(dx, dz)
             }
             player.shiftOrigin(dx, dz)
             attacks.shiftOrigin(dx, dz)

@@ -142,10 +142,14 @@ const bodyPitch = (state: CharacterStateName, ctx: AnimationContext, progress: n
         case 'attacking':
         case 'swim_attacking':
         case 'air_attacking': {
-            if (ctx.attackPhase === 'windup') return -phase * MOTION.recoil
+            // 满蓄力保持时不僵住，叠加持续呼吸起伏（不改变 attackProgress，松开仍无缝接续）。
+            const holdBreath = ctx.attackHolding && ctx.attackCharge >= 0.999
+                ? Math.sin(ctx.stateTime * Math.PI * 2 * 1.3) * MOTION.breath * 2.2
+                : 0
+            if (ctx.attackPhase === 'windup') return -phase * MOTION.recoil + holdBreath
             if (ctx.attackPhase === 'strike') return phase * MOTION.force
             if (ctx.attackPhase === 'recovery') return -phase * MOTION.release
-            return 0
+            return holdBreath
         }
         default: return 0
     }

@@ -94,7 +94,10 @@ export const createCombatStep = (
      * 缺省 = 全部已装备武器槽同时开关（如状态切换的合成关闭事件） */
     const onAttackEvent = (entity: CharacterEntity, record: BoneEventRecord): void => {
         const slotKey = typeof record.params?.slotKey === 'string' ? record.params.slotKey : undefined
-        if (record.eventName === 'hitbox_on') meleeExecutor.setHitWindow(entity.state.combat, true, slotKey)
+        if (record.eventName === 'hitbox_on') {
+            if (!entity.state.combat.attackActive) return
+            meleeExecutor.setHitWindow(entity.state.combat, true, slotKey)
+        }
         if (record.eventName === 'hitbox_off') meleeExecutor.setHitWindow(entity.state.combat, false, slotKey)
     }
     /** 记录实际接收 start 的执行器，结束或删除时与之配对。 */
@@ -148,9 +151,10 @@ export const createCombatStep = (
     const endAttack = (entity: CharacterEntity): void => {
         const id = entity.state.identity.id
         const executor = activatedAttacks.get(id)
-        if (!executor) return
         activatedAttacks.delete(id)
-        executor.end(entity.state.combat, entity, noopExecCtx)
+        // 无条件清空近战命中窗口，防止未登记 activatedAttacks 的 hitbox_on 残留。
+        meleeExecutor.setHitWindow(entity.state.combat, false)
+        if (executor) executor.end(entity.state.combat, entity, noopExecCtx)
     }
 
     const updateAttack = (entity: CharacterEntity, dt: number): void => {
@@ -183,6 +187,8 @@ export const createCombatStep = (
         setOnMeleeImpact, registerWorldDamageTargets, clearBullets, advanceTime, tickTimers, applyRollDamage,
         updateAttack, endAttack, updateBullets, onAttackEvent,
         offhandActive: (entity: CharacterEntity) => meleeExecutor.slotActive(entity.state.combat, 'off_hand'),
+        mainhandActive: (entity: CharacterEntity) => meleeExecutor.slotActive(entity.state.combat, 'main_hand'),
+        anyHitWindow: (entity: CharacterEntity) => meleeExecutor.anyWindowActive(entity.state.combat),
         shiftOrigin: rangedExecutor.shiftOrigin,
         visitFlights: rangedExecutor.visitFlights,
     }
