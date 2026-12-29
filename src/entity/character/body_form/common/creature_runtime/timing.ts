@@ -91,3 +91,10 @@ export const attackPhaseProgress = (t: number, segment: AttackSegment): AttackPh
         recovery: clamp01((progress - strikeEnd) / Math.max(1 - strikeEnd, 0.0001)),
     }
 }
+
+// 前半程迅速拉开轮廓，后半程减速到可保持的满蓄姿态。
+export const gatherAttack = (u: number): number => u * (2 - u)
+
+// 首次制动后仍向前跟进少许，再沿短弧回摆。首尾均归零，保持命中事件时间。
+export const attackFollowThrough = (recovery: number): number =>
+    Math.sin(recovery * Math.PI * 3) * (1 - recovery) ** 3

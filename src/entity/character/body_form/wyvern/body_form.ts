@@ -1,4 +1,4 @@
-import {SUPPORT_CHAINS} from './skeleton/support.ts'
+import {GAIT, SUPPORT_CHAINS} from './skeleton/support.ts'
 import type {Group} from 'three'
 import type {BodyAppearance, BodyForm} from '../../body_form/common/types.ts'
 import {createCreatureAppearance, createCreatureModel} from '../common/creature_runtime/model.ts'
@@ -29,6 +29,7 @@ export const WYVERN_BODY_FORM: BodyForm = {
     createState: createWyvernState,
     skeleton: {
         support: SUPPORT_CHAINS,
+        gait: GAIT,
         build: buildWyvernSkeleton,
         colliderLayout: WYVERN_COLLIDER_LAYOUT,
         hurtProfile: WYVERN_HURT_BLOCKS,

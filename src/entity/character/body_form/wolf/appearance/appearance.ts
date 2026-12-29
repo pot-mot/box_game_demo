@@ -10,10 +10,10 @@ const NOSE = 0x171512
 
 /** 掌 + 三趾 + 三爪（掌底落在地面 y=0） */
 const paw = (foot: string): CreaturePartSpec[] => [
-    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.062, ry: 0.038, rz: 0.079, widthSegments: 10, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [0, 0.038, 0.035]},
-    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.022, ry: 0.026, rz: 0.045, widthSegments: 8, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [-0.038, 0.03, 0.095]},
-    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.022, ry: 0.026, rz: 0.045, widthSegments: 8, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [0.038, 0.03, 0.095]},
-    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.022, ry: 0.026, rz: 0.045, widthSegments: 8, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [0, 0.03, 0.11]},
+    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.072, ry: 0.043, rz: 0.085, widthSegments: 10, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [0, 0.043, 0.035]},
+    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.025, ry: 0.028, rz: 0.045, widthSegments: 8, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [-0.038, 0.03, 0.095]},
+    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.025, ry: 0.028, rz: 0.045, widthSegments: 8, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [0.038, 0.03, 0.095]},
+    {jointId: foot, shape: {kind: 'ellipsoid', rx: 0.025, ry: 0.028, rz: 0.045, widthSegments: 8, heightSegments: 6}, material: 'fur', color: FUR_DARK, offset: [0, 0.03, 0.11]},
     {jointId: foot, shape: {kind: 'cone', r: 0.014, h: 0.055, segments: 6}, material: 'claw', color: CLAW, offset: [-0.038, 0.03, 0.14], rot: [1.75, 0, 0]},
     {jointId: foot, shape: {kind: 'cone', r: 0.014, h: 0.055, segments: 6}, material: 'claw', color: CLAW, offset: [0.038, 0.03, 0.14], rot: [1.75, 0, 0]},
     {jointId: foot, shape: {kind: 'cone', r: 0.014, h: 0.055, segments: 6}, material: 'claw', color: CLAW, offset: [0, 0.03, 0.15], rot: [1.75, 0, 0]},
@@ -24,16 +24,16 @@ const leg = (hip: string, knee: string, foot: string, side: number, rear: boolea
     const bend = rear ? -0.114 : -0.018
     return [
         {jointId: hip, material: 'fur', color: FUR, shape: {kind: 'sweep', openEnd: true, paths: [[
-            [-side * 0.047, 0.16, rear ? -0.052 : -0.076, 0.051, 0.075],
-            [-side * 0.022, 0.065, rear ? -0.036 : -0.021, 0.081, rear ? 0.124 : 0.09],
-            [0, -0.036, rear ? 0.02 : 0.011, 0.071, rear ? 0.109 : 0.075],
-            [0, -0.127, rear ? 0.059 : -0.018, 0.049, rear ? 0.072 : 0.05],
-            [0, 0, 0, 0.043, rear ? 0.054 : 0.041, knee],
-            [0, -0.069, bend * 0.65, 0.034, 0.037, knee],
-            [0, -0.116, bend, 0.03, 0.033, knee],
-            [0, -0.139, bend, 0.032, 0.031, knee],
-            [0, 0.065, -0.015, 0.025, 0.029, foot],
-            [0, 0.029, 0.008, 0.038, 0.042, foot],
+            [-side * 0.047, 0.16, rear ? -0.052 : -0.076, 0.064, 0.088],
+            [-side * 0.022, 0.065, rear ? -0.036 : -0.021, 0.098, rear ? 0.148 : 0.119],
+            [0, -0.036, rear ? 0.02 : 0.011, 0.089, rear ? 0.132 : 0.097],
+            [0, -0.127, rear ? 0.059 : -0.018, 0.062, rear ? 0.09 : 0.066],
+            [0, 0, 0, 0.053, rear ? 0.065 : 0.052, knee],
+            [0, -0.069, bend * 0.65, 0.043, 0.046, knee],
+            [0, -0.116, bend, 0.038, 0.041, knee],
+            [0, -0.139, bend, 0.039, 0.039, knee],
+            [0, 0.065, -0.015, 0.033, 0.037, foot],
+            [0, 0.029, 0.008, 0.046, 0.05, foot],
         ]]}},
         ...paw(foot),
     ]
@@ -42,11 +42,11 @@ const leg = (hip: string, knee: string, foot: string, side: number, rear: boolea
 export const WOLF_PARTS: readonly CreaturePartSpec[] = [
     /* 腰窝、胸底与颈背用一条轮廓连接，肩胛和后臀由活动腿根补足。 */
     {jointId: 'body', material: 'fur', color: FUR, shape: {kind: 'sweep', paths: [[
-        [0, 0.04, -0.424, 0.057, 0.075], [0, 0.03, -0.342, 0.132, 0.146],
-        [0, 0.038, -0.233, 0.148, 0.156], [0, 0.05, -0.096, 0.123, 0.122],
-        [0, 0.017, 0.04, 0.142, 0.157], [0, -0.006, 0.19, 0.163, 0.196],
-        [0, 0.014, 0.295, 0.151, 0.188], [0, -0.019, 0.042, 0.144, 0.16, 'neck'],
-        [0, 0.036, 0.11, 0.117, 0.131, 'neck'], [0, 0.034, 0.064, 0.098, 0.096, 'head'],
+        [0, 0.04, -0.424, 0.057, 0.075], [0, 0.03, -0.342, 0.155, 0.166],
+        [0, 0.038, -0.233, 0.173, 0.176], [0, 0.05, -0.096, 0.147, 0.145],
+        [0, 0.017, 0.04, 0.169, 0.177], [0, -0.006, 0.19, 0.192, 0.218],
+        [0, 0.014, 0.295, 0.178, 0.21], [0, -0.019, 0.042, 0.163, 0.179, 'neck'],
+        [0, 0.036, 0.11, 0.131, 0.142, 'neck'], [0, 0.034, 0.064, 0.098, 0.096, 'head'],
     ]]}},
     {jointId: 'neck', material: 'mane', color: FUR_LIGHT, shape: {kind: 'sweep', paths: [[
         [0, 0.066, 0.112, 0.098, 0.064], [0, -0.048, 0.089, 0.128, 0.088],

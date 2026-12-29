@@ -1,4 +1,4 @@
-import {SUPPORT_CHAINS} from './skeleton/support.ts'
+import {GAIT, SUPPORT_CHAINS} from './skeleton/support.ts'
 import type {Group} from 'three'
 import type {BodyAppearance, BodyForm} from '../../body_form/common/types.ts'
 import {createCreatureAppearance, createCreatureModel} from '../common/creature_runtime/model.ts'
@@ -28,6 +28,7 @@ export const WOLF_BODY_FORM: BodyForm = {
     createState: createWolfState,
     skeleton: {
         support: SUPPORT_CHAINS,
+        gait: GAIT,
         build: buildWolfSkeleton,
         colliderLayout: WOLF_COLLIDER_LAYOUT,
         hurtProfile: WOLF_HURT_BLOCKS,

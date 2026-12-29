@@ -8,7 +8,8 @@ import {buildWolfSkeleton} from '../../wolf/skeleton/skeleton.ts'
 import {wolfAttackClip, wolfBaseClip} from '../../wolf/skeleton_animation/clips.ts'
 import type {JointPose} from '../creature_runtime/pose.ts'
 import {sampleClip} from '../../../../../skeleton/anim/sampling.ts'
-import {createLocomotionProgress} from './locomotion_progress.ts'
+import {GAIT} from '../../wolf/skeleton/support.ts'
+import {createLocomotionProgress, groundStride} from './locomotion_progress.ts'
 import {evaluateProgressComposition} from './progress_composition.ts'
 import {createCreatureProgressSystem, resolveCreatureFrame, type CreatureProgressConfig} from './progress_creature.ts'
 
@@ -74,6 +75,21 @@ describe('resolveCreatureFrame', () => {
             .toBeCloseTo(normal === 'swimming' ? 0.25 : 0.1)
         expect(advance(normal, ctx({horizontalSpeed: WALK_BASE_SPEED}), duration * 0.15))
             .toBeCloseTo(normal === 'swimming' ? 0.4 : 0.25)
+    })
+
+    it('慢行缩步，提速时步幅和步频同增，等比例缩放保留步相', () => {
+        const advance = createLocomotionProgress(wolfBaseClip, undefined, GAIT)
+        expect(advance('walking', ctx({horizontalSpeed: 0}), 1, 1)).toBe(0)
+        for (const sprint of [false, true]) {
+            const slow = groundStride(GAIT, sprint, 1, 1)
+            const fast = groundStride(GAIT, sprint, 3, 1)
+            expect(fast).toBeGreaterThan(slow)
+            expect(3 / fast).toBeGreaterThan(1 / slow)
+            expect(groundStride(GAIT, sprint, 6, 2)).toBeCloseTo(2 * fast)
+        }
+        const step = 0.1 / groundStride(GAIT, false, 1, 1)
+        expect(advance('walking', ctx({horizontalSpeed: 1}), 0.1, 1)).toBeCloseTo(step)
+        expect(advance('walking', ctx({horizontalSpeed: 2}), 0.1, 2)).toBeCloseTo(step * 2)
     })
 
     it('狼在不同时长的走跑动作之间来回切换时保留步态相位', () => {

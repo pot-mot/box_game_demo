@@ -7,8 +7,8 @@ export const WOLF_COLLIDER_LAYOUT: readonly ColliderSpec[] = [
     /* 前后足组分别参与接地；躯干 / 头使用贴合体形的横胶囊与盒 */
     {nodeId: 'groundCollider', kind: 'capsule', radius: 0.12, halfHeight: 0.02, offsetY: 0},
     {nodeId: 'rearGroundCollider', groundSupport: true, kind: 'capsule', radius: 0.12, halfHeight: 0.02, offsetY: 0},
-    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.166, halfHeight: 0.268, offsetY: 0},
-    {nodeId: 'torsoCollider', kind: 'capsule', radius: 0.167, halfHeight: 0.051, offsetY: 0},
+    {nodeId: 'bodyCollider', kind: 'capsule', radius: 0.185, halfHeight: 0.268, offsetY: 0},
+    {nodeId: 'torsoCollider', kind: 'capsule', radius: 0.192, halfHeight: 0.051, offsetY: 0},
     {nodeId: 'neckCollider', kind: 'capsule', radius: 0.118, halfHeight: 0.071, offsetY: 0},
     {nodeId: 'headCollider', kind: 'box', half: {x: 0.115, y: 0.102, z: 0.204}, offsetY: 0},
 ]

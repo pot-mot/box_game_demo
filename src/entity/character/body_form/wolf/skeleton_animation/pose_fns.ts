@@ -1,10 +1,11 @@
+import {SUPPORT_CHAINS} from '../skeleton/support.ts'
 import {drinkGesture} from '../../common/creature_runtime/drinking.ts'
 import {quadrupedWaterPose} from '../../common/creature_runtime/water_pose.ts'
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import type {CharacterStateName} from '../../../../../character/state_machine/types.ts'
-import {attackPhaseProgress} from '../../common/creature_runtime/timing.ts'
+import {attackFollowThrough, attackPhaseProgress, gatherAttack} from '../../common/creature_runtime/timing.ts'
 import {poseAt, type JointEulers, type PoseFunction} from '../../common/creature_runtime/pose.ts'
-import {clamp01, cyclePhase, easeInCubic, easeInOutCubic, easeOutCubic, footSwing, loopBreath, loopSin, phaseOffset, smoothstep, TAU, type FootCycle} from '../../common/creature_runtime/gait.ts'
+import {clamp01, cyclePhase, footSwing, loopBreath, loopSin, phaseOffset, smoothstep, TAU, type FootCycle} from '../../common/creature_runtime/gait.ts'
 
 /**
  * 狼姿态函数（四足）：对角小跑 + 躯干起伏 + 颈头反向稳定 + 三节尾跟随。
@@ -70,8 +71,9 @@ const trotPose = (phase: number, amplitude: number, liftScale = 1): JointEulers 
     return out
 }
 
-/** 奔跑（bound）：左右腿同相，前后肢交替；避免高速时仍用对角小跑导致左右交错 */
-const boundPose = (phase: number, amplitude: number, liftScale = 1): JointEulers => {
+/** 地面行走对角交替，奔跑时同侧前后爪分别在各自的承重阶段错拍。 */
+const groundLegs = (phase: number, amplitude: number, sprint: boolean): JointEulers => {
+    const liftScale = sprint ? 1.25 : 1
     const out: Record<string, readonly [number, number, number]> = {}
     const stride = (key: keyof typeof LEGS, foot: FootCycle): void => {
         const hip = -foot.forward * amplitude
@@ -80,12 +82,10 @@ const boundPose = (phase: number, amplitude: number, liftScale = 1): JointEulers
         const ankle = -foot.lift * 0.5 * liftScale + Math.max(0, foot.forward) * 0.1
         putLeg(out, LEGS[key], hip, knee, ankle)
     }
-    const front = footSwing(phase, 0.58)
-    const rear = footSwing(phaseOffset(phase, 0.5), 0.58)
-    stride('fl', front)
-    stride('fr', front)
-    stride('rl', rear)
-    stride('rr', rear)
+    for (const [i, key] of (['fl', 'fr', 'rl', 'rr'] as const).entries()) {
+        const leg = SUPPORT_CHAINS[i]
+        stride(key, footSwing(phaseOffset(phase, sprint ? leg.run : leg.walk), sprint ? leg.sprintStance : leg.stance))
+    }
     return out
 }
 
@@ -158,16 +158,16 @@ const IDLE_BASE: JointEulers = idle(0, 1)
 
 const walking: PoseFunction = (t, total) => {
     const phase = cyclePhase(t, total)
-    const bob = loopSin(phase, 2) * 0.02
+    const bob = -0.009 * Math.cos(2 * TAU * (phase - 0.24))
     const roll = loopSin(phase, 1) * 0.028
     return {
         body: poseAt(
-            [0.018 + loopSin(phase, 2, 0.45) * 0.014, loopSin(phase, 1) * 0.024, roll],
-            [loopSin(phase, 1) * 0.008, BODY_Y + bob, BODY_Z],
+            [0.008 * loopSin(phase, 2), loopSin(phase, 1) * 0.024, roll],
+            [-loopSin(phase, 1) * 0.008, BODY_Y - 0.056 + bob, BODY_Z],
         ),
         neck: [0.075 - bob * 0.65, loopSin(phase, 1, 0.3) * 0.035, -roll * 0.4],
         head: [-0.06 + bob * 0.35, -loopSin(phase, 1, 0.3) * 0.05, -roll * 0.6],
-        ...trotPose(phase, 0.56),
+        ...groundLegs(phase, 0.56, false),
         ...loopTail(phase, 0.14, -loopSin(phase, 1) * 0.07, 1),
         ...earWave(phase, 1),
     }
@@ -176,17 +176,17 @@ const walking: PoseFunction = (t, total) => {
 /** 跑步（bound）：左右腿同相、身体更低、尾巴拉平 */
 const sprinting: PoseFunction = (t, total) => {
     const phase = cyclePhase(t, total)
-    const bob = loopSin(phase, 2) * 0.035
-    const roll = loopSin(phase, 1) * 0.04
+    const bob = -0.018 * Math.cos(2 * TAU * (phase - 0.19))
+    const roll = loopSin(phase, 2) * 0.015
     return {
         body: poseAt(
-            [0.035 + loopSin(phase, 2, 0.45) * 0.018, loopSin(phase, 1) * 0.03, roll],
-            [loopSin(phase, 1) * 0.01, BODY_Y - 0.01 + bob, BODY_Z],
+            [0.04 * Math.cos(TAU * (phase - 0.18)), loopSin(phase, 1) * 0.014, roll],
+            [loopSin(phase, 1) * 0.006, BODY_Y - 0.061 + bob, BODY_Z],
         ),
         neck: [0.12 - bob * 0.8, loopSin(phase, 1, 0.3) * 0.04, -roll * 0.5],
         head: [-0.08 + bob * 0.4, -loopSin(phase, 1, 0.3) * 0.06, -roll * 0.7],
         jaw: [0.095 + loopSin(phase, 2, -0.6) * 0.04, 0, 0],
-        ...boundPose(phase, 0.8, 1.25),
+        ...groundLegs(phase, 0.8, true),
         ...loopTail(phase, 0.1, -loopSin(phase, 1) * 0.05, 1),
         ...earWave(phase, 1, 0.12),
     }
@@ -400,15 +400,17 @@ export const wolfPose = (state: CharacterStateName): PoseFunction => POSES[state
 const bitePose = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
     const heavy = segment.step === 1 && segment.key === 'heavy'
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
-    const recover = smoothstep(phase.recovery)
-    const open = Math.max(0, windup * (heavy ? 1.05 : 0.72) * (1 - strike * 1.35))
+    const windup = gatherAttack(phase.windup)
+    const strike = smoothstep(clamp01((phase.strike - 0.1) / 0.61))
+    const recover = smoothstep(clamp01(phase.recovery * 1.09))
+    // 蹬地先抬胸，咬合时头颈才向前压，避免下颌贴地掠过近身目标。
+    const close = smoothstep(clamp01((phase.strike - (heavy ? 0.16 : 0.26)) / 0.4))
+    const open = windup * (heavy ? 0.9 : 0.76) * (1 - close)
     if (segment.key === 'air') {
         const thrust = strike * (1 - recover)
         return {
-            body: poseAt([-0.22 + windup * 0.08 + thrust * 0.45, 0, 0], [0, BODY_Y + thrust * 0.03, BODY_Z + thrust * 0.12]),
-            neck: [0.16 + windup * 0.12 + thrust * 0.55, 0, 0],
+            body: poseAt([-0.17 - windup * 0.15 + thrust * 0.56, 0, 0], [0, BODY_Y + thrust * 0.03, BODY_Z + thrust * 0.12]),
+            neck: [0.16 + windup * 0.05 + thrust * 0.47, 0, 0],
             head: [0.06 - windup * 0.05 - thrust * 0.35, 0, 0],
             jaw: [Math.max(0, open), 0, 0],
             ...freeTail(t, 3.4, 0.18, 0.08),
@@ -416,16 +418,19 @@ const bitePose = (segment: AttackSegment, t: number): JointEulers => {
             ...freeEar(t, 0.2 + thrust * 0.15),
         }
     }
-    const lunge = strike * (1 - recover)
-    const crouch = windup * (1 - strike)
-    const shake = Math.sin(phase.progress * TAU * 7) * phase.recovery * (1 - phase.recovery) * (heavy ? 1.5 : 1)
+    const recoil = attackFollowThrough(phase.recovery)
+    const lunge = smoothstep(clamp01(phase.strike / 0.63)) * (1 - recover) + recoil * 0.16
+    const crouch = windup * (1 - smoothstep(clamp01(phase.strike / 0.44)))
+    const reverse = segment.step === 2
+    const wrench = recoil * 1.36
+    const shake = (reverse ? -0.38 : heavy ? 0.26 : 0.14) * (crouch - lunge) + wrench * (heavy ? 0.48 : 0.16)
     return {
         body: poseAt(
-            [0.04 + crouch * (heavy ? 0.28 : 0.18) + lunge * (heavy ? 0.3 : 0.2), -shake * 0.35, -shake * 0.08],
-            [0, BODY_Y - crouch * (heavy ? 0.06 : 0.04) + lunge * 0.015, BODY_Z + lunge * (heavy ? 0.18 : 0.11)],
+            [0.04 + crouch * (heavy ? 0.2 : 0.115) - lunge * (heavy ? 0.03 : 0.016), -shake * 0.35, -shake * 0.08],
+            [0, BODY_Y - crouch * (heavy ? 0.06 : 0.04) + lunge * 0.03, BODY_Z - crouch * 0.085 + lunge * (heavy ? 0.26 : 0.17)],
         ),
-        neck: [0.07 - windup * (heavy ? 0.22 : 0.15) + lunge * (heavy ? 0.72 : 0.52), shake * 0.4, 0],
-        head: [-0.06 + windup * (heavy ? 0.16 : 0.1) - lunge * (heavy ? 0.38 : 0.26), shake, 0],
+        neck: [0.07 - crouch * (heavy ? 0.22 : 0.15) + lunge * (heavy ? 0.24 : reverse ? 0.075 : 0.175), shake * 0.4, 0],
+        head: [-0.06 + crouch * (heavy ? 0.16 : 0.1) - lunge * (heavy ? 0.28 : reverse ? 0.24 : 0.16), shake, 0],
         jaw: [open, 0, 0],
         ...allLegs(0.02 + lunge * 0.3, 0.08 + lunge * 0.2, -0.02 + lunge * 0.05),
         ...freeTail(t, 2.4 + segment.step * 0.4, 0.16, -shake * 0.8 - lunge * 0.12),
@@ -438,47 +443,50 @@ const swordPose = (segment: AttackSegment, t: number): JointEulers => {
     const heavy = segment.key === 'heavy'
     const step = segment.step
     const air = segment.key === 'air'
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
-    const recover = smoothstep(phase.recovery)
-    const follow = strike * (1 - recover)
+    const windup = gatherAttack(phase.windup)
+    const strike = smoothstep(clamp01((phase.strike - 0.1) / 0.61))
+    const recover = smoothstep(clamp01(phase.recovery * 1.09))
+    const recoil = attackFollowThrough(phase.recovery)
+    const follow = strike * (1 - recover) + recoil * (segment.id.includes('long_sword') ? 0.23 : 0.11)
+    const shoulder = smoothstep(clamp01(phase.strike / 0.52)) * (1 - recover)
     /* 蓄势量在恢复段内归零：避免攻击结束后仍残留扭头 / 侧倾 / 抬腿姿态 */
-    const coil = windup * (1 - recover)
+    const coil = windup * (1 - strike)
+    const long = segment.id.includes('long_sword')
     if (heavy) {
-        const spin = TAU * easeInOutCubic(phase.strike)
-        /* 身体完成整周旋转；颈 / 头只做「拧入」偏移，不能叠加整周分量（否则收招残 72° 扭头） */
-        const turn = -coil * 0.55
+        // 含剑重击由后腿送胯、胸颈接力，避免四足着地时原地整周自转。
+        const drive = smoothstep(clamp01(phase.strike / 0.58)) * (1 - recover)
+        const turn = (-coil * 0.82 + follow * 0.97) * (long ? 1 : 0.74)
         return {
             body: poseAt(
-                [0.04 + coil * 0.064 - follow * 0.09, turn - spin, -coil * 0.06],
-                [0, BODY_Y - coil * 0.024 + follow * 0.012, BODY_Z],
+                [0.04 + coil * 0.16 - drive * 0.08, -coil * 0.25 + drive * 0.32, -turn * 0.11],
+                [0, BODY_Y - coil * 0.066, BODY_Z - coil * 0.092 + drive * (long ? 0.13 : 0.19)],
             ),
-            neck: [0.02 + coil * 0.15 - follow * 0.1, turn * 0.15, 0],
-            head: [-0.08, turn * 0.2, 0],
-            jaw: [0.06 + coil * 0.1, 0, 0],
+            neck: [0.05 + coil * 0.19 - follow * 0.17, turn * 0.84, -turn * 0.24],
+            head: [-0.08 + follow * 0.14, turn * 0.43, turn * 0.14],
+            jaw: [0.055, 0, 0],
             ...allLegs(0.05 + coil * 0.08, 0.12 + coil * 0.08, 0.04),
-            ...freeTail(t, 5.5, 0.22, follow * 1.1),
+            ...freeTail(t, 4.2, 0.2, -turn * 0.78),
             ...freeEar(t, 0.2 + follow * 0.25),
         }
     }
     const side = step === 1 ? 1 : step === 2 ? -1 : 0
     const chop = step === 3
-    const yaw = coil * -side * 0.5 + follow * side * 1.2
-    const bodyYaw = chop ? -coil * 0.12 + follow * 0.15 : -yaw * 0.38
+    const yaw = side * (-coil * 0.72 + follow * 0.92) * (long ? 1 : 0.71)
+    const bodyYaw = chop ? -coil * 0.12 + follow * 0.15 : side * (-coil * 0.24 + shoulder * 0.38)
     const bodyPitch = chop
-        ? 0.02 + coil * 0.08 + follow * 0.24
-        : 0.04 + coil * 0.05 - follow * 0.04
+        ? 0.02 - coil * 0.28 + follow * (long ? 0.1 : 0.17)
+        : 0.04 + coil * 0.08 + side * (coil - follow) * 0.105
     return {
         body: poseAt(
             [bodyPitch + (air ? -0.08 : 0), bodyYaw, chop ? 0 : -side * follow * 0.14],
-            [0, BODY_Y + Math.sin(follow * Math.PI) * 0.018, BODY_Z + (air ? follow * 0.04 : 0)],
+            [0, BODY_Y + Math.sin(follow * Math.PI) * 0.018, BODY_Z - coil * 0.07 + follow * (long ? 0.11 : 0.18)],
         ),
         neck: chop
-            ? [0.04 - coil * 0.18 + follow * 0.5, yaw * 0.2, side * follow * 0.05]
+            ? [0.04 - coil * 0.34 + follow * 0.18, yaw * 0.2, side * follow * 0.05]
             : [0.02 + coil * 0.08 - follow * 0.06, yaw * 0.9, -side * follow * 0.08],
         head: chop
-            ? [-0.04 + coil * 0.12 + follow * 0.18, yaw * 0.3, 0]
-            : [-0.03, yaw * 0.55, side * follow * 0.18],
+            ? [-0.04 + coil * 0.02 + follow * 0.045, yaw * 0.3, 0]
+            : [-0.03, yaw * 0.56 + side * recoil * 0.15, side * follow * 0.18],
         jaw: [chop ? 0.08 + follow * 0.12 : 0.06, 0, 0],
         ...(air ? airborneLegs(follow) : trotPose(phase.progress * 0.75, 0.18 + coil * 0.04)),
         ...freeTail(t, 4.2, 0.2, -yaw * 0.6 + (chop ? follow * 0.2 : 0)),
@@ -487,30 +495,35 @@ const swordPose = (segment: AttackSegment, t: number): JointEulers => {
 }
 
 
-/** 天然爪击：前 / 后爪交替挥抓，身体配合前扑；不含武器网格 */
+/** 天然爪击与爪刃：前 / 后爪交替挥抓，身体配合前扑；不含武器网格 */
 const clawPose = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
-    const recover = smoothstep(phase.recovery)
+    const windup = gatherAttack(phase.windup)
+    const strike = smoothstep(clamp01((phase.strike - 0.1) / 0.61))
+    const recover = smoothstep(clamp01(phase.recovery * 1.09))
     const thrust = strike * (1 - recover)
+    const push = smoothstep(clamp01(phase.strike / 0.49)) * (1 - recover)
+    const trail = attackFollowThrough(phase.recovery)
     const front = segment.key !== 'light' || segment.step === 1
-    const legs: readonly LegKey[] = front ? [LEGS.fl, LEGS.fr] : [LEGS.rl, LEGS.rr]
+    const coil = windup * (1 - strike)
+    const blade = segment.id.includes('claw_blade')
+    const direction = front ? 1 : -1
+    const legs = front ? [LEGS.fl, LEGS.fr] : [LEGS.rl, LEGS.rr]
     const out: Record<string, readonly [number, number, number]> = {}
+    // 收肘蓄势，肩带动前伸，腕部回正；后踢反向，另一对足留给支撑解算。
+    const pitch = 0.02 - direction * (0.24 * coil + 0.085 * thrust)
     for (const [index, leg] of legs.entries()) {
-        const side = index === 0 ? 1 : -1
-        putLeg(
-            out,
-            leg,
-            -windup * 0.55 + thrust * (front ? 0.9 : 0.45),
-            0.1 + windup * 0.35 + thrust * 0.2,
-            -0.02 + thrust * 0.25 + side * thrust * 0.12,
-        )
+        const reach = (segment.key === 'heavy' ? 1.34 : segment.key === 'air' ? 1.22 : 1.06) - index * 0.16
+        const swipe = index === 0 ? thrust : smoothstep(clamp01((phase.strike - 0.22) / 0.65)) * (1 - recover)
+        const hip = direction * (coil * 0.44 - swipe * reach)
+        const knee = -direction * (coil * 1.4 + thrust * 0.12)
+        putLeg(out, leg, hip, knee, -hip - knee - pitch + direction * (0.12 * coil - (blade ? 0.43 : 0.18) * (swipe + trail * 0.43)))
+        out[leg[0]] = [hip, 0, (index ? 1 : -1) * (blade ? 0.36 : 0.19) * (coil + thrust * 0.35)]
     }
     return {
         body: poseAt(
-            [0.04 + windup * 0.1 + thrust * (front ? 0.22 : 0.1), thrust * 0.12, thrust * 0.08],
-            [0, BODY_Y - windup * 0.025 + thrust * 0.02, BODY_Z + thrust * 0.14],
+            [pitch + (segment.key === 'air' ? thrust * 0.21 : 0), -coil * 0.19 + push * 0.21, thrust * 0.045],
+            [0, BODY_Y + thrust * 0.028, BODY_Z + direction * (-coil * 0.084 + push * 0.19)],
         ),
         neck: [0.06 + windup * 0.08 - thrust * 0.16, thrust * 0.18, -thrust * 0.08],
         head: [-0.04 - windup * 0.04 + thrust * 0.1, thrust * 0.22, -thrust * 0.1],
@@ -523,7 +536,7 @@ const clawPose = (segment: AttackSegment, t: number): JointEulers => {
 
 /** 攻击姿态：按段 id 区分撕咬 / 天然爪 / 口含剑或爪刃 */
 export const wolfAttackPose = (segment: AttackSegment): PoseFunction => (t) => {
-    if (segment.id.includes('claw_blade') || segment.id.includes('sword')) return swordPose(segment, t)
+    if (segment.id.includes('sword')) return swordPose(segment, t)
     if (segment.id.includes('_claw_')) return clawPose(segment, t)
     return bitePose(segment, t)
 }

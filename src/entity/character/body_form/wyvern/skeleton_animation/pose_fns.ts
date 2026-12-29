@@ -1,9 +1,9 @@
 import {drinkGesture} from '../../common/creature_runtime/drinking.ts'
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import type {CharacterStateName} from '../../../../../character/state_machine/types.ts'
-import {attackPhaseProgress} from '../../common/creature_runtime/timing.ts'
+import {attackFollowThrough, attackPhaseProgress, gatherAttack} from '../../common/creature_runtime/timing.ts'
 import {isPoseWithPosition, poseAt, type JointEulers, type JointPose, type PoseFunction} from '../../common/creature_runtime/pose.ts'
-import {clamp01, cyclePhase, easeInCubic, easeInOutCubic, easeOutCubic, footSwing, loopBreath, loopSin, phaseOffset, smoothstep, TAU, type FootCycle} from '../../common/creature_runtime/gait.ts'
+import {clamp01, cyclePhase, footSwing, loopBreath, loopSin, phaseOffset, smoothstep, TAU, type FootCycle} from '../../common/creature_runtime/gait.ts'
 
 /** wyvern 姿态函数（双足 + 双翼）：翼折叠撑地 / 振翅、四足式行走（翼作前肢）、四节尾与翼指层次。 */
 
@@ -27,9 +27,9 @@ const allLegs = (hip: number, knee: number, hock: number): JointEulers => {
 }
 
 const walkLeg = (side: 'l' | 'r', s: FootCycle): JointEulers => ({
-    [`${side}Hip`]: [-s.forward * 0.52, 0, 0],
+    [`${side}Hip`]: [-Math.asin(s.forward * 0.49) - s.lift * 0.39, 0, 0],
     [`${side}Knee`]: [0.04 + s.lift * 0.82, 0, 0],
-    [`${side}Hock`]: [-0.04 - s.lift * 0.32 + Math.max(0, -s.forward) * 0.05, 0, 0],
+    [`${side}Hock`]: [Math.asin(s.forward * 0.49) - 0.04 - s.lift * 0.54, 0, 0],
 })
 
 type WingPose = {
@@ -80,24 +80,36 @@ const wings = (spread: number, flap: number): JointEulers => {
 
 const foldedWings = (sway: number): JointEulers => wings(FOLDED_SPREAD + sway, 0)
 
-/**
- * 飞行振翅：一个完整上下挥翼循环。
- * `flap = -1` 为最高点（翼上收、翅膜面积最小），`flap = 1` 为最低点（翼下压、翅膜完全展开）。
- * 肩 / 肘只做小幅支撑摆动；主要振翅由翼腕 → 翼指绕 X 轴的 ZY 面旋转完成，
- * 翼指 Z 同步控制翅膜扇开面积，避免整条手臂向下前方“伸长”。
- */
-const flappingWings = (flap: number, wrist: number, tip: number): JointEulers => {
-    const down = clamp01((flap + 1) / 2)
-    const pose: WingPose = {
-        /* 肩关节同时做 XY 面（Z 轴、翼上下摆）与小幅度 ZY 面（X 轴、前后划弧，总幅 0.3 rad）转动 */
-        base: [-0.1 - flap * 0.15, 0, -0.95 - flap * 0.45],
-        elbow: [0.05, 0, 1.45 + 0.1 * (down - 0.5)],
-        /* 翼腕 / 翼爪 / 翼指绕 X 轴摆动；最外侧翼指的扇开量收小，避免翼尖过度外翻 */
-        wrist: [-wrist * 0.35, 0, 0],
-        claw: [-flap * 0.2, 0, 0],
-        finger: [-tip * 0.3, 0, -(0.05 + 0.35 * down)],
+/** 翼根带动整翼绕前后轴拍动。下拍先伸肘、展开指骨，回拍屈肘并让翼尖滞后。 */
+const flappingWings = (phase: number, fast: boolean): JointEulers => {
+    const angle = phase * TAU
+    const stroke = (lag: number) => {
+        const t = angle - lag
+        return Math.cos(t + 0.19 * Math.sin(t))
     }
-    return {...wingOf(-1, pose), ...wingOf(1, pose)}
+    const lift = stroke(0), forearm = stroke(0.48), tip = stroke(0.94)
+    const fold = (1 - Math.sin(angle - 0.32)) * 0.5
+    // 下拍行程短于上举，低空回翼时给翼尖留出净空。
+    const downstroke = (value: number) => value * (0.56 + 0.44 * value)
+    const shoulderZ = -0.79 + downstroke(lift) * (fast ? 0.67 : 0.57)
+    const armZ = 1.65 + downstroke(forearm) * (fast ? 0.78 : 0.68) - fold * 0.075
+    const fingerZ = -1.31 + downstroke(tip) * 0.72 - fold * 0.11
+    const out: Record<string, readonly [number, number, number]> = {}
+    for (const side of [-1, 1]) {
+        const prefix = side < 0 ? 'wingL' : 'wingR'
+        out[prefix + 'Base'] = [-0.04 + lift * 0.09, side * (fold * 0.33 - 0.12), side * shoulderZ]
+        out[prefix + 'Elbow'] = [0.05, side * fold * 0.13, side * (armZ - shoulderZ)]
+        // 腕与翼指分担回折角，避免翼尖在换向时穿过身体中线。
+        out[prefix + 'Wrist'] = [0.04, 0, -side * 1.37]
+        out[prefix + 'Claw'] = [0.16, 0, -side * 0.22]
+        for (const [i, name] of ['A', 'B', 'C', 'D'].entries()) {
+            out[prefix + 'Finger' + name] = [
+                -0.07 + 0.12 * tip, side * (0.08 + i * 0.14 + fold * 0.18),
+                side * (fingerZ - armZ + 1.37 + i * 0.095),
+            ]
+        }
+    }
+    return out
 }
 
 /**
@@ -109,10 +121,10 @@ const walkWings = (left: FootCycle, right: FootCycle, amplitude: number): JointE
     const elbowZ = FOLDED_SPREAD * WING_ELBOW_SPREAD_Z
     const fingerZ = -FOLDED_SPREAD * WING_FINGER_SPREAD_Z
     const poseOf = (foot: FootCycle): WingPose => ({
-        base: [-0.1 - foot.forward * amplitude, 0, baseZ],
+        base: [-0.1 - Math.asin(foot.forward * amplitude), 0, baseZ],
         elbow: [0.05 + foot.lift * 0.18, 0, elbowZ],
         wrist: [0.1 - foot.lift * 0.06, 0, 0],
-        claw: [0.1, 0, 0],
+        claw: [-0.05 + Math.asin(foot.forward * amplitude), 0, 0],
         finger: [0, 0, fingerZ],
     })
     return {...wingOf(-1, poseOf(left)), ...wingOf(1, poseOf(right))}
@@ -219,20 +231,20 @@ const blendPoseFromIdle = (target: JointEulers, k: number, skip: readonly string
 
 const walking: PoseFunction = (t, total) => {
     const phase = cyclePhase(t, total)
-    const bob = loopSin(phase, 2) * 0.02
+    const bob = 0.017 * Math.cos(2 * TAU * (phase - 0.3))
     const roll = loopSin(phase, 1) * 0.022
     const left = footSwing(phase, 0.6)
     const right = footSwing(phaseOffset(phase, 0.5), 0.6)
     return {
         body: poseAt(
             [0.04 + loopSin(phase, 2, 0.35) * 0.014, loopSin(phase, 1) * 0.02, roll],
-            [loopSin(phase, 1) * 0.007, BODY_Y + bob, 0],
+            [-loopSin(phase, 1) * 0.023, BODY_Y + bob, 0],
         ),
         withers: [0.02 - bob * 0.4, loopSin(phase, 1) * 0.03, -roll * 0.3],
         neck: [0.28 - bob * 0.55, loopSin(phase, 1, 0.2) * 0.04, -roll * 0.3],
         head: [-0.22 + bob * 0.3, -loopSin(phase, 1, 0.2) * 0.05, -roll * 0.5],
         ...loopTail(phase, 0.13, -loopSin(phase, 1) * 0.07, 1),
-        ...walkWings(right, left, 0.32),
+        ...walkWings(right, left, 0.425),
         ...walkLeg('l', left),
         ...walkLeg('r', right),
     }
@@ -241,20 +253,20 @@ const walking: PoseFunction = (t, total) => {
 /** 跑步：更快的双足步态、身体前倾、翅膀后掠 */
 const sprinting: PoseFunction = (t, total) => {
     const phase = cyclePhase(t, total)
-    const bob = loopSin(phase, 2) * 0.032
+    const bob = -0.024 * Math.cos(2 * TAU * (phase - 0.21))
     const roll = loopSin(phase, 1) * 0.03
-    const left = footSwing(phase, 0.78)
-    const right = footSwing(phaseOffset(phase, 0.5), 0.78)
+    const left = footSwing(phase, 0.44)
+    const right = footSwing(phaseOffset(phase, 0.5), 0.44)
     return {
         body: poseAt(
-            [0.1 + loopSin(phase, 2, 0.35) * 0.018, loopSin(phase, 1) * 0.024, roll],
-            [loopSin(phase, 1) * 0.009, BODY_Y + bob, 0],
+            [0.065 + loopSin(phase, 2, 0.35) * 0.014, loopSin(phase, 1) * 0.024, roll],
+            [-loopSin(phase, 1) * 0.016, BODY_Y - 0.038 + bob, 0],
         ),
         withers: [0.07 - bob * 0.5, loopSin(phase, 1) * 0.04, -roll * 0.35],
         neck: [0.34 - bob * 0.6, loopSin(phase, 1, 0.2) * 0.05, -roll * 0.35],
         head: [-0.26 + bob * 0.35, -loopSin(phase, 1, 0.2) * 0.06, -roll * 0.55],
         ...loopTail(phase, 0.14, -loopSin(phase, 1) * 0.08, 1),
-        ...walkWings(right, left, 0.45),
+        ...walkWings(right, left, 0.438),
         ...walkLeg('l', left),
         ...walkLeg('r', right),
     }
@@ -270,7 +282,7 @@ const flying: PoseFunction = (t, total) => {
         neck: [0.24 - flap * 0.02, 0, 0],
         head: [-0.2 + flap * 0.015, 0, 0],
         // 翼腕、翼指先后滞后于肩部，换向时仍保留翼尖惯性。
-        ...flappingWings(flap, loopSin(phase, 1, -0.32), loopSin(phase, 1, -0.61)),
+        ...flappingWings(phase, false),
         ...loopTail(phase, 0.13, loopSin(phase, 1) * 0.04, 1),
         ...allLegs(0.55, 0.72, 0.22),
     }
@@ -283,7 +295,7 @@ const fastFlying: PoseFunction = (t, total) => {
     return {
         ...flying(t, total),
         body: poseAt([-0.22 + flap * 0.06, 0, 0], [0, BODY_Y + loopSin(phase, 1, 0.4) * 0.032, 0]),
-        ...flappingWings(flap * 1.38, loopSin(phase, 1, -0.32) * 1.3, loopSin(phase, 1, -0.61) * 1.2),
+        ...flappingWings(phase, true),
         ...loopTail(phase, 0.21, flap * 0.09, 1),
         ...allLegs(0.72, 0.92, 0.26),
     }
@@ -442,25 +454,28 @@ export const wyvernPose = (state: CharacterStateName): PoseFunction => POSES[sta
 
 const rightWingStrike = (segment: AttackSegment, t: number, sign: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
+    const windup = gatherAttack(phase.windup)
+    const strike = smoothstep(clamp01((phase.strike - 0.12) / 0.63))
     const recover = smoothstep(phase.recovery)
-    const coil = windup * (1 - phase.strike)
-    const sweep = strike * (1 - recover)
-    const settle = strike * (1 - recover)
-    const shake = Math.sin(phase.progress * TAU * 5) * phase.recovery * (1 - phase.recovery)
-    /* 前摇只做小幅抬翼，肘关节不越过待机角过多（原先 +0.5rad 会把前臂反折进躯干） */
+    const coil = windup * (1 - strike)
+    const blade = segment.id.includes('wing_blade')
+    const sweep = smoothstep(clamp01(phase.strike / 0.48)) * (1 - recover)
+    const lag = attackFollowThrough(phase.recovery)
+    const settle = strike * (1 - recover) + lag * (blade ? 0.24 : 0.13)
+    const arc = Math.sin(Math.PI * strike) * (blade ? 0.44 : 0.25)
+    const shake = lag
+    /* 肩先提翼，躯干反向拧转后带翼扫出，避免肘部向内反折 */
     const pose: WingPose = {
-        base: [-0.1 - coil * 0.3 - settle * 0.084, 0, 0.02 + coil * 0.4 - settle * 0.02],
+        base: [-0.1 - coil * (sign > 0 ? 0.78 : 0.52) - settle * 0.33, sign * arc, 0.02 + coil * (blade ? 0.83 : 0.61) + settle * 0.09],
         elbow: [0.05 + coil * 0.05 - settle * 0.15, 0, 0],
-        wrist: [0.1 + coil * 0.43 + settle * 0.22, 0, 0],
-        claw: [-0.08 - coil * 0.13 - settle * 0.25, 0, 0],
-        finger: [-settle * 0.08, 0, 0],
+        wrist: [0.1 + coil * 0.48 + settle * (blade ? 0.23 : 0.38), 0, 0],
+        claw: [-0.08 - coil * 0.17 - settle * (blade ? 0.38 : 0.19), 0, 0],
+        finger: [-settle * 0.08 - lag * 0.21, 0, 0],
     }
     return blendPoseFromIdle({
         body: poseAt(
-            [0.03 - coil * 0.2 + settle * 0.091, -sign * (coil * 0.45 + sweep * 0.55), sign * (coil * 0.1 - settle * 0.065)],
-            [0, BODY_Y + settle * 0.012, 0],
+            [0.03 - coil * 0.2 + settle * 0.091, -sign * (-coil * 0.43 + sweep * (blade ? 0.76 : 0.61)), sign * (coil * 0.1 - settle * 0.065)],
+            [-sign * 0.066 * coil, BODY_Y - coil * 0.049 + settle * 0.012, -coil * 0.11 + sweep * 0.17],
         ),
         withers: [0.02 - coil * 0.06 + settle * 0.08, -sign * settle * 0.22, 0],
         neck: [0.28 + coil * 0.08 + settle * 0.14, sign * (coil * 0.3 + sweep * 0.25), 0],
@@ -470,40 +485,40 @@ const rightWingStrike = (segment: AttackSegment, t: number, sign: number): Joint
         ...braceWing(-sign, settle),
         ...freeTail(t, 3.6, 0.17, -sign * settle * 0.35),
         ...allLegs(0.02 + coil * 0.11 - settle * 0.1, 0.12 + settle * 0.08, 0.02),
-    }, Math.max(coil, settle))
+    }, coil + settle)
 }
 
 const biteStrike = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
+    const windup = gatherAttack(phase.windup)
+    const strike = smoothstep(clamp01((phase.strike - 0.12) / 0.63))
     const recover = smoothstep(phase.recovery)
-    const coil = windup * (1 - phase.strike)
+    const coil = windup * (1 - strike)
     const lunge = strike * (1 - recover)
-    const shake = Math.sin(phase.progress * TAU * 6) * phase.recovery * (1 - phase.recovery)
+    const shake = 0.32 * Math.sin(phase.recovery * TAU) * (1 - phase.recovery)
     return blendPoseFromIdle({
-        body: poseAt([0.05 + coil * 0.08 + lunge * 0.18, -shake * 0.3, -shake * 0.05], [0, BODY_Y - coil * 0.03 + lunge * 0.01, lunge * 0.06]),
+        body: poseAt([0.05 - coil * 0.24 + lunge * 0.19, -shake * 0.3, -shake * 0.05], [0, BODY_Y - coil * 0.03 + lunge * 0.01, -coil * 0.13 + lunge * 0.26]),
         withers: [0.02 + coil * 0.1 + lunge * 0.06, 0, 0],
         neck: [0.28 + coil * 0.2 + lunge * 0.55, shake * 0.35, 0],
         head: [-0.2 + coil * 0.12 - lunge * 0.35, shake, 0],
-        jaw: [Math.max(0, windup * 0.85 * (1 - strike * 1.3)), 0, 0],
+        jaw: [Math.max(0, windup * 0.92 * (1 - smoothstep(clamp01((phase.strike - 0.37) / 0.48)))), 0, 0],
         ...foldedWings(0.05 + coil * 0.05),
         ...freeTail(t, 3.2, 0.16, -shake * 0.7),
         ...allLegs(-0.04 - lunge * 0.23, 0.1 + lunge * 0.04, 0.02),
-    }, Math.max(coil, lunge))
+    }, coil + lunge)
 }
 
 const tailSpin = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const windup = easeOutCubic(phase.windup)
+    const windup = gatherAttack(phase.windup)
     const recover = smoothstep(phase.recovery)
     const coil = windup * (1 - phase.strike)
-    const spin = -TAU * easeInOutCubic(phase.strike)
+    const spin = -TAU * smoothstep(phase.strike) - attackFollowThrough(phase.recovery) * 0.32
     /* 恢复段把甩尾滞后和扭头一起收回，避免收招后尾巴仍保持 60° 侧偏 */
     const settle = 1 - recover
-    const lag = (coil * 0.5 + phase.strike) * settle
+    const lag = (coil * 0.42 + Math.sin(phase.strike * Math.PI) * 0.7 - phase.strike * 0.26) * settle
     /* 身体 yaw 含整周旋转，不能按包络回插（会在恢复段倒转一圈）；其余关节从 idle 平滑进入 */
-    const active = Math.max(coil, phase.strike * settle)
+    const active = coil + phase.strike * settle
     return blendPoseFromIdle({
         body: poseAt([0.02 + (coil * 0.12 - phase.strike * 0.04) * settle, coil * 0.35 * settle + spin, coil * 0.08 * settle], [0, BODY_Y - phase.strike * 0.02 * settle, 0]),
         withers: [0.02, 0, 0],
@@ -512,29 +527,32 @@ const tailSpin = (segment: AttackSegment, t: number): JointEulers => {
         ...wings(0.4 + coil * 0.15 * settle, 0.05),
         tailA: [0.02, lag * 0.55, 0],
         tailB: [0.02, lag * 0.75, 0],
-        tailC: [0.01, lag * 0.95, 0],
-        tailD: [0, lag * 1.15, 0],
+        tailC: [0.01, lag * 0.8, 0],
+        tailD: [0, lag * 0.86, 0],
         ...allLegs(0.3 + coil * 0.15 * settle, 0.35 + coil * 0.1 * settle, 0.08),
     }, active, ['body'])
 }
 
 const doubleClaw = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
+    const windup = gatherAttack(phase.windup)
+    const strike = smoothstep(clamp01((phase.strike - 0.12) / 0.63))
     const recover = smoothstep(phase.recovery)
-    const coil = windup * (1 - phase.strike)
-    const slam = strike * (1 - recover)
-    const shake = Math.sin(phase.progress * TAU * 4) * phase.recovery * (1 - phase.recovery)
+    const coil = windup * (1 - strike)
+    const heavy = segment.key === 'heavy'
+    const blade = segment.id.includes('wing_blade')
+    const slam = strike * (1 - recover) + attackFollowThrough(phase.recovery) * 0.21
+    const drive = smoothstep(clamp01(phase.strike / 0.54)) * (1 - recover)
+    const shake = attackFollowThrough(phase.recovery) * 0.29
     const pose: WingPose = {
-        base: [-0.1 - coil * 0.3 - slam * 0.09, 0, 0.02 + coil * 0.4 - slam * 0.02],
+        base: [-0.1 - coil * (heavy ? 0.87 : 0.65) - slam * 0.29, 0, 0.02 + coil * (blade ? 0.9 : 0.7) + slam * 0.085],
         elbow: [0.05 + coil * 0.05 - slam * 0.09, 0, 0],
         wrist: [0.1 + coil * 0.54 + slam * 0.37, 0, 0],
-        claw: [-0.08 - coil * 0.12 - slam * 0.38, 0, 0],
+        claw: [-0.08 - coil * 0.12 - slam * (blade ? 0.53 : 0.32), 0, 0],
         finger: [-slam * 0.08, 0, 0],
     }
     return blendPoseFromIdle({
-        body: poseAt([-0.02 - coil * 0.25 + slam * 0.096, -shake * 0.2, 0], [0, BODY_Y - coil * 0.01 - slam * 0.064, slam * 0.04]),
+        body: poseAt([-0.02 - coil * (heavy ? 0.5 : 0.33) + drive * 0.14, -shake * 0.2, 0], [0, BODY_Y + coil * 0.045 - drive * 0.06 - slam * 0.024, -coil * 0.12 + drive * 0.21]),
         withers: [-0.05 - coil * 0.12 + slam * 0.18, 0, 0],
         neck: [0.28 + coil * 0.15 - slam * 0.05, 0, 0],
         head: [-0.2 - coil * 0.12 + slam * 0.12, shake, 0],
@@ -543,28 +561,33 @@ const doubleClaw = (segment: AttackSegment, t: number): JointEulers => {
         ...wingOf(1, pose),
         ...freeTail(t, 3.8, 0.18, -slam * 0.2),
         ...allLegs(-0.05 + coil * 0.15 - slam * 0.08, 0.1 + slam * 0.06, 0.02),
-    }, Math.max(coil, slam))
+    }, coil + slam)
 }
 
 const breathPose = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const windup = easeOutCubic(phase.windup)
-    const strike = easeInCubic(phase.strike)
+    const windup = gatherAttack(phase.windup)
+    // release 起始帧已经出弹，颈部须在蓄力末尾对准目标。
+    const beam = segment.id.includes('laser')
+    const lightning = segment.id.includes('lightning')
+    const recoil = beam ? 0.018 : lightning ? 0.065 : segment.id.includes('fireball') ? 0.115 : 0.084
     const recover = smoothstep(phase.recovery)
-    const inhale = windup * (1 - phase.strike)
-    const blast = strike * (1 - recover)
+    const inhale = Math.sin(Math.PI * windup)
+    const blast = smoothstep(clamp01((phase.windup - 0.56) / 0.44)) * (1 - recover)
+    // 脉冲吐息先后坐再回正，持续光束保持瞄准。
+    const pulse = Math.sin(Math.PI * (beam ? phase.strike : gatherAttack(phase.strike))) * recoil
     /* 吐息结束后收翼、合颚，回到可自然衔接待机的姿态 */
     const settle = 1 - recover
     return blendPoseFromIdle({
         body: poseAt(
-            [-0.1 * settle - inhale * 0.2 + blast * 0.18, 0, 0],
-            [0, BODY_Y - inhale * 0.025 + blast * 0.01, -blast * 0.045],
+            [-0.1 * settle - inhale * 0.18 + blast * 0.18 - pulse, 0, 0],
+            [0, BODY_Y - inhale * 0.025 + blast * 0.01, -pulse + blast * 0.027],
         ),
         withers: [-0.05 * settle - inhale * 0.12 + blast * 0.1, 0, 0],
         neck: [0.3 * settle + inhale * 0.15 + blast * 0.08, 0, 0],
-        head: [-0.2 * settle - inhale * 0.12 + blast * 0.35, 0, 0],
-        jaw: [Math.max(0.2 * settle, inhale * 1.0 + blast * 0.95), 0, 0],
-        ...wings((0.8 + inhale * 0.12 - blast * 0.08) * settle, blast * 0.2),
+        head: [-0.2 * settle - inhale * 0.12 + blast * 0.25 + pulse, 0, 0],
+        jaw: [Math.max(0.2 * settle, inhale * 0.64 + blast * (beam ? 0.6 : 0.9)), 0, 0],
+        ...wings((0.8 + inhale * 0.12 - blast * 0.08) * settle, blast * (lightning ? 0.38 : 0.2)),
         ...freeTail(t, 2.6, 0.14, -blast * 0.12),
         ...allLegs(0.2 + inhale * 0.15 + blast * 0.05, 0.3 + inhale * 0.1, 0.05),
     }, Math.max(inhale, blast))
@@ -573,18 +596,18 @@ const breathPose = (segment: AttackSegment, t: number): JointEulers => {
 /** 腾空时由另一侧翼保持平衡，双爪段则同时向前下方探出。 */
 const airClaw = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
-    const sweep = smoothstep(phase.strike) * (1 - smoothstep(phase.recovery))
-    const gather = smoothstep(phase.windup) * (1 - phase.strike)
+    const sweep = smoothstep(clamp01(phase.strike / 0.69)) * (1 - smoothstep(phase.recovery))
+    const gather = gatherAttack(phase.windup) * (1 - phase.strike)
     const both = segment.step === 2
     const strike: WingPose = {
-        base: [-0.17 - gather * 0.18, 0, -0.56 + sweep * 0.31],
-        elbow: [-0.08 - sweep * 0.42, 0, 0.95 - sweep * 0.52],
+        base: [-0.17 - gather * 0.59, 0, -0.56 + sweep * (both ? 0.5 : 0.36)],
+        elbow: [-0.08 - sweep * 0.42, 0, 0.95 - sweep * 1.24],
         wrist: [0.34 + sweep * 0.42, 0, 0],
-        claw: [-0.15 + sweep * 0.14, 0, 0],
+        claw: [-0.15 + sweep * (segment.id.includes('wing_blade') ? -0.23 : 0.14), 0, 0],
         finger: [0, 0, -0.18],
     }
     return {
-        body: poseAt([0.06 + sweep * 0.12, 0, both ? 0 : -0.08 * sweep], [0, BODY_Y, 0]),
+        body: poseAt([0.06 - gather * 0.19 + sweep * (both ? 0.32 : 0.19), both ? 0 : 0.24 * (gather - sweep), both ? 0 : -0.16 * sweep], [0, BODY_Y, 0]),
         withers: [-0.04, 0, 0], neck: [0.23, 0, 0], head: [-0.22, 0, 0],
         jaw: [0.12 + sweep * 0.26, 0, 0],
         ...wingOf(1, strike),

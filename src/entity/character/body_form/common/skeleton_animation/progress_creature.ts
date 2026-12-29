@@ -1,3 +1,4 @@
+import type {GroundGait} from '../support.ts'
 import {yawDelta} from '../../../../../character/yaw.ts'
 import {Euler, Quaternion, Vector3} from 'three'
 import type {AppearanceSystem, AppearanceSystemOptions, AnimationContext, CreatureModel} from '../../../appearance/types.ts'
@@ -39,6 +40,8 @@ export interface CreatureProgressConfig {
     /** 由装备控制的挂点（如 mouthMount）：动画不得覆盖其装备旋转；碰撞节点不在此列 */
     readonly preservedJoints?: readonly string[]
     /** 受速度驱动的步态状态；缺省包含走跑、水平游泳与主动升降 */
+    /** 走跑循环按实际位移推进，支持慢行和缩放。 */
+    readonly gait?: GroundGait
     readonly walkStates?: readonly BaseClipState[]
     /** 攻击模组切换过渡层（纯 progress 驱动，无时间字段） */
     readonly weaponSwitch?: {
@@ -411,7 +414,7 @@ export const createCreatureProgressSystem = (
     let lastProgress = 0
     let lastHolding = false
     let supportProgress: number | undefined
-    const advanceLocomotion = createLocomotionProgress(config.baseClip, config.walkStates)
+    const advanceLocomotion = createLocomotionProgress(config.baseClip, config.walkStates, config.gait)
     let climbProgress = 0
 
     return {
@@ -429,10 +432,12 @@ export const createCreatureProgressSystem = (
                 currentKey = undefined
                 blendFrom = null
             }
-            const locomotion = advanceLocomotion(state, ctx, dt)
+            // 地面攻击保留脚步相位，攻击骨链仍由招式控制。
+            const stepping = state === 'attacking' && config.gait !== undefined && ctx.horizontalSpeed > 0.08
+            const locomotion = advanceLocomotion(stepping ? 'walking' : state, ctx, dt, config.gait ? model.group.scale.x : undefined)
             const frame = resolveCreatureFrame(state, ctx, config, locomotion, state === 'ladder_climb' ? climbProgress : undefined)
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
-                : undefined
+                : stepping ? locomotion : undefined
             if (frame.key !== currentKey) {
                 blendFrom = currentKey === undefined ? null : snapshotJoints(model)
                 blendT = 0

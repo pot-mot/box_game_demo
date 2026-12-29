@@ -1,3 +1,4 @@
+import {GAIT} from '../skeleton/support.ts'
 import {defineCreatureProgressAnimation, type CreatureProgressConfig} from '../../common/skeleton_animation/progress_creature.ts'
 import {buildWolfSkeleton} from '../skeleton/skeleton.ts'
 import {createWolfPreviewClip} from './preview.ts'
@@ -11,6 +12,7 @@ const wolfRot = (rest: Parameters<NonNullable<CreatureProgressConfig['weaponSwit
 
 /** 狼动画定义：运行时统一走进度组合树；previewClip 采样同一棵树供骨骼编辑器使用。 */
 const config: CreatureProgressConfig = {
+    gait: GAIT,
     skeleton: buildWolfSkeleton,
     baseClip: wolfBaseClip,
     attackClip: wolfAttackClip,

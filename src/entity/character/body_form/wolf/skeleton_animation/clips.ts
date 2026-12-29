@@ -1,3 +1,4 @@
+import {GAIT_SAMPLES} from '../../common/support.ts'
 import type {BaseClipState} from '../../../../../character/state_machine/types.ts'
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import type {BoneAnimationClip} from '../../../../../skeleton/anim/types.ts'
@@ -30,6 +31,7 @@ export const wolfBaseClip = (state: BaseClipState): BoneAnimationClip => {
         SKELETON,
         wolfPose(state),
         WOLF_PRESERVED_JOINTS,
+        state === 'walking' || state === 'sprinting' ? GAIT_SAMPLES / meta.duration : undefined,
     )
     stateCache.set(state, clip)
     return clip
@@ -66,6 +68,7 @@ export const wolfAttackClip = (segment: AttackSegment): BoneAnimationClip => {
             SKELETON,
             wolfAttackPose(segment),
             WOLF_PRESERVED_JOINTS,
+            60,
         )
         : compileAuthoredAttackClip(`wolf_attack_${segment.id}`, authored, SKELETON)
     const clip = withHitboxEvents(base, segment)

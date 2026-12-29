@@ -1,4 +1,4 @@
-import type {SupportDefinition} from './support.ts'
+import type {GroundGait, SupportDefinition} from './support.ts'
 import type {Group, Mesh} from 'three'
 import type {StringLocaleKey} from '../../../../i18n/index.ts'
 import type {SkeletonDefinition} from '../../../../skeleton/anim/serialization.ts'
@@ -49,7 +49,10 @@ export interface BodySize {
 
 /** 体形骨架定义：关节层级 / 骨骼段 / 碰撞布局 / 受击块的唯一来源 */
 export interface BodySkeletonDefinition {
+    readonly gait?: GroundGait
     readonly support?: readonly SupportDefinition[]
+    /** 地面动作的视觉余势：局部 X 轴偏移（弧度），不参与游戏姿态。 */
+    readonly visualInertia?: readonly {joint: string; drive: number; landing: number}[]
     /** 骨架工厂（含物理碰撞节点；避免共享可变状态） */
     readonly build: () => SkeletonDefinition
     /** 关节 id → 本地化名键（缺省回退关节原始名） */

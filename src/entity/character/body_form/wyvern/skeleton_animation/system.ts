@@ -1,3 +1,4 @@
+import {GAIT} from '../skeleton/support.ts'
 import {defineCreatureProgressAnimation, type CreatureProgressConfig} from '../../common/skeleton_animation/progress_creature.ts'
 import {buildWyvernSkeleton} from '../skeleton/skeleton.ts'
 import {createWyvernPreviewClip} from './preview.ts'
@@ -11,6 +12,7 @@ const wyvernRot = (rest: Parameters<NonNullable<CreatureProgressConfig['weaponSw
 
 /** 双足飞龙动画定义：运行时统一走进度组合树；previewClip 采样同一棵树供骨骼编辑器使用。 */
 const config: CreatureProgressConfig = {
+    gait: GAIT,
     skeleton: buildWyvernSkeleton,
     baseClip: wyvernBaseClip,
     attackClip: wyvernAttackClip,

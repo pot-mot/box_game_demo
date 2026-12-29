@@ -24,7 +24,8 @@ export interface AuthoredAttackClip {
     readonly events?: readonly AuthoredAttackEvent[]
 }
 
-const AUTHORED_ATTACK_INTERPOLATION = {type: 'bezier_quad', strategy: 'strike_peak'} as const
+// 速度变化已写进作者轨道，逐段重新缓动会在每个采样点产生停顿。
+const AUTHORED_ATTACK_INTERPOLATION = {type: 'linear'} as const
 
 const quatOf = (euler: AuthoredEuler): Quaternion =>
     new Quaternion().setFromEuler(new Euler(euler[0], euler[1], euler[2], 'XYZ'))

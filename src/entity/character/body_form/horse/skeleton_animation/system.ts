@@ -1,3 +1,4 @@
+import {GAIT} from '../skeleton/support.ts'
 import {defineCreatureProgressAnimation, type CreatureProgressConfig} from '../../common/skeleton_animation/progress_creature.ts'
 import {buildHorseSkeleton} from '../skeleton/skeleton.ts'
 import {createHorsePreviewClip} from './preview.ts'
@@ -11,6 +12,7 @@ const horseRot = (rest: Parameters<NonNullable<CreatureProgressConfig['weaponSwi
 
 /** 马动画定义：运行时统一走进度组合树；previewClip 采样同一棵树供骨骼编辑器使用。 */
 const config: CreatureProgressConfig = {
+    gait: GAIT,
     skeleton: buildHorseSkeleton,
     baseClip: horseBaseClip,
     attackClip: horseAttackClip,

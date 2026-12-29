@@ -32,15 +32,15 @@ const torso: CreatureArmorSlotBuild = ctx => {
     const trim = kit.builder.material(bone ? 0x925e41 : 0xe1ab52, 0.41, 0.25)
     for (const side of [-1, 1]) {
         kit.shell(kit.main, [0, 1, 2].map(i => [
-            [side * 0.052, 0.167, 0.297 - i * 0.125, 0.029, 0.074],
-            [side * 0.152, 0.136, 0.263 - i * 0.123, 0.051, 0.102],
-            [side * (0.204 - i * 0.012), 0.053, 0.244 - i * 0.122, 0.04, 0.104],
-            [side * (0.198 - i * 0.015), -0.053, 0.145 - i * 0.128, 0.008, 0.019],
+            [side * 0.052, 0.191, 0.297 - i * 0.125, 0.029, 0.074],
+            [side * 0.168, 0.155, 0.263 - i * 0.123, 0.051, 0.102],
+            [side * (0.228 - i * 0.012), 0.053, 0.244 - i * 0.122, 0.04, 0.104],
+            [side * (0.22 - i * 0.015), -0.053, 0.145 - i * 0.128, 0.008, 0.019],
         ]))
         kit.shell(trim, [
-            [[side * 0.174, 0.123, 0.344, 0.022, 0.023], [side * 0.157, 0.005, 0.401, 0.023, 0.025],
+            [[side * 0.194, 0.139, 0.344, 0.022, 0.023], [side * 0.176, 0.005, 0.401, 0.023, 0.025],
                 [side * 0.087, -0.11, 0.389, 0.019, 0.02], [0, -0.153, 0.359, 0.022, 0.023]],
-            [[side * 0.171, 0.084, 0.281, 0.029, 0.03], [side * 0.201, 0.123, 0.187, 0.036, 0.031],
+            [[side * 0.191, 0.102, 0.281, 0.029, 0.03], [side * 0.22, 0.14, 0.187, 0.036, 0.031],
                 [side * 0.224, bone ? 0.252 : 0.16, 0.029, 0.003, 0.003]],
         ])
     }
@@ -52,12 +52,12 @@ const legs: CreatureArmorSlotBuild = ctx => {
     const rear = ctx.jointId.startsWith('r')
     if (ctx.jointId.endsWith('Knee')) {
         const angle = rear ? 0.73 : 0.14
-        kit.cuff(kit.main, 0.06, 0.047, 0.099, -0.051, rear ? -0.049 : -0.01, angle)
-        kit.cuff(kit.accent, 0.055, 0.053, 0.02, -0.083, rear ? -0.081 : -0.016, angle)
+        kit.cuff(kit.main, 0.071, 0.056, 0.099, -0.051, rear ? -0.049 : -0.01, angle)
+        kit.cuff(kit.accent, 0.065, 0.063, 0.02, -0.083, rear ? -0.081 : -0.016, angle)
         return
     }
-    kit.cuff(kit.main, 0.095, 0.063, 0.13, -0.096, rear ? 0.043 : -0.008, rear ? -0.34 : 0.19)
-    kit.cuff(kit.accent, 0.074, 0.069, 0.022, -0.148, rear ? 0.062 : -0.019, rear ? -0.34 : 0.19)
+    kit.cuff(kit.main, 0.115, 0.081, 0.13, -0.096, rear ? 0.043 : -0.008, rear ? -0.34 : 0.19)
+    kit.cuff(kit.accent, 0.091, 0.085, 0.022, -0.148, rear ? 0.062 : -0.019, rear ? -0.34 : 0.19)
     if (ctx.pieceId.includes('bone')) kit.spike(kit.accent, 0.026, 0.095, 0, -0.14, 0.102, Math.PI / 2, 0, 0, 5)
 }
 
@@ -65,8 +65,8 @@ const legs: CreatureArmorSlotBuild = ctx => {
 const claw: CreatureArmorSlotBuild = ctx => {
     const kit = kitOf(ctx)
     const bone = ctx.pieceId.includes('bone')
-    kit.shell(kit.main, [[[0, 0.05, -0.032, 0.044, 0.033], [0, 0.048, 0.032, 0.079, 0.048],
-        [0, 0.035, 0.106, 0.078, 0.038], [0, 0.032, 0.154, 0.06, 0.026]]])
+    kit.shell(kit.main, [[[0, 0.05, -0.032, 0.044, 0.033], [0, 0.057, 0.032, 0.087, 0.048],
+        [0, 0.044, 0.106, 0.082, 0.036], [0, 0.032, 0.154, 0.06, 0.026]]])
     kit.cuff(kit.accent, 0.052, 0.072, 0.043, 0.087, 0.007)
     const length = bone ? 0.13 : 0.10
     for (const x of [-0.045, 0, 0.045]) {
