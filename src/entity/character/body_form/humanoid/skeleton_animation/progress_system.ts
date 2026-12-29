@@ -1,3 +1,4 @@
+import {GAIT} from '../skeleton/support.ts'
 import {ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 import type {BoneEventRecord} from '../../../../../skeleton/anim/types.ts'
 import {isAttackState} from '../../../../../character/state_machine/types.ts'
@@ -49,7 +50,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
     let lastHolding = false
     let supportProgress: number | undefined
     let climbProgress = 0
-    const advanceLocomotion = createLocomotionProgress(state => BASE_CLIP_META[state])
+    const advanceLocomotion = createLocomotionProgress(state => BASE_CLIP_META[state], undefined, GAIT)
 
     return {
         get supportProgress() { return supportProgress },
@@ -67,10 +68,11 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 currentKey = undefined
                 blendFrom = null
             }
-            const locomotion = advanceLocomotion(state, ctx, dt)
+            const locomotion = (state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined
+                ? ctx.strideProgress : advanceLocomotion(state, ctx, dt, model.group.scale.x)
             const frame = resolveHumanoidFrame(state, ctx, state === 'ladder_climb' ? climbProgress : locomotion)
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
-                : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= ENGAGED_WALK_MIN_SPEED
+                : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= (state === 'attacking' ? 0.08 : ENGAGED_WALK_MIN_SPEED)
                     && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined
             if (frame.key !== currentKey) {
                 blendFrom = currentKey === undefined ? null : snapshotJoints(model)

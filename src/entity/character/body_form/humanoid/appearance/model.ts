@@ -1,4 +1,4 @@
-import {Euler, type Group, type Mesh} from 'three'
+import {Euler, Vector3, type Group, type Mesh} from 'three'
 import {createMeshBuilder} from '../../../../common/render/mesh_builder.ts'
 import type {CharacterConfig} from '../../../../../character/types.ts'
 import type {Handedness} from '../../../../../character/handedness.ts'
@@ -30,6 +30,7 @@ interface WeaponSlot {
     attackBoxes: readonly WeaponAttackBoxSpec[]
     cleanup: (() => void) | null
     /** 原始几何中的主握把 Y 坐标（供骨骼编辑器校验主握点） */
+    heldPosition: Vector3
     gripY: number
     supportGripOffset: number
     /** 当前装配的网格配置引用（同引用时跳过重建，只做挂背/回手换父节点） */
@@ -111,7 +112,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     const backWeaponMount = requireGroup(groups, 'backWeaponMount')
 
     const createSlot = (mountJoint: Group): WeaponSlot => ({
-        mountJoint, group: null, hitCenter: null, tip: null, attackBoxes: [], cleanup: null, gripY: 0, supportGripOffset: 0, meshConfig: undefined,
+        mountJoint, heldPosition: new Vector3(), group: null, hitCenter: null, tip: null, attackBoxes: [], cleanup: null, gripY: 0, supportGripOffset: 0, meshConfig: undefined,
     })
     const rightSlot = createSlot(rightWeaponMount)
     const leftSlot = createSlot(leftWeaponMount)
@@ -155,6 +156,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         /* 武器模型已自带固有握持（握把中心在模型原点）；直接挂到武器骨骼下，朝向完全由骨骼动画控制 */
         const result = createWeaponMesh(meshConfig)
         slot.group = result.group
+        slot.heldPosition.copy(result.group.position)
         slot.hitCenter = result.hitCenter
         slot.tip = result.tip
         slot.attackBoxes = resolveAttackBoxes(result, slot.mountJoint.name, resolveHumanoidAttackBoxJoints(attackBoxes, slot.mountJoint.name))
@@ -199,7 +201,9 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
                 group.quaternion.setFromEuler(new Euler(grip?.rx ?? 0, grip?.ry ?? 0, (grip?.rz ?? 0) + 0.92))
             }
         } else {
-            group.position.set(0, 0, 0)
+            // 回手时还原构建器对握点的平移，否则掌心会落在几何原点。
+            if (stowed) group.position.set(0, 0, 0)
+            else group.position.copy(slot.heldPosition)
             group.quaternion.setFromEuler(new Euler((grip?.rx ?? 0) + tilt, grip?.ry ?? 0, grip?.rz ?? 0))
         }
     }
@@ -366,6 +370,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         const t = a.tip; a.tip = b.tip; b.tip = t
         const ab = a.attackBoxes; a.attackBoxes = b.attackBoxes; b.attackBoxes = ab
         const c = a.cleanup; a.cleanup = b.cleanup; b.cleanup = c
+        const held = a.heldPosition; a.heldPosition = b.heldPosition; b.heldPosition = held
         const gy = a.gripY; a.gripY = b.gripY; b.gripY = gy
         const s = a.supportGripOffset; a.supportGripOffset = b.supportGripOffset; b.supportGripOffset = s
         const mc = a.meshConfig; a.meshConfig = b.meshConfig; b.meshConfig = mc
@@ -387,6 +392,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
             slot.group.scale.x = mirrorScale()
         }
         for (const part of [...mountedArmor, ...mountedLimbs]) part.group.scale.x *= -1
+        setMainStowed(mainStowedFlag)
         setOffhandStowed(offStowed)
     }
 

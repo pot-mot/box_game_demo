@@ -121,13 +121,12 @@ const switchKindCodeOf = (kind: WeaponSwitchKind | undefined): number =>
 const bodyPitch = (state: CharacterStateName, ctx: AnimationContext, progress: number): number => {
     const pulse = Math.sin(progress * Math.PI)
     const wave = Math.sin(progress * 2 * Math.PI)
-    const weight = (ctx.drive ?? 0) * MOTION.lean + (ctx.landing ?? 0) * MOTION.compress
     const phase = Math.sin(clamp01(ctx.attackPhaseProgress) * Math.PI)
     switch (state) {
-        case 'idle': return weight + wave * MOTION.breath
+        case 'idle': return wave * MOTION.breath
         case 'walking':
-        case 'sprinting': return weight
-        case 'blocking': return weight + MOTION.brace + wave * MOTION.breath
+        case 'sprinting': return 0
+        case 'blocking': return MOTION.brace + wave * MOTION.breath
         case 'swimming':
         case 'floating': return wave * MOTION.stroke
         case 'flying': return wave * MOTION.breath
@@ -143,11 +142,10 @@ const bodyPitch = (state: CharacterStateName, ctx: AnimationContext, progress: n
         case 'attacking':
         case 'swim_attacking':
         case 'air_attacking': {
-            const base = state === 'attacking' ? weight : 0
-            if (ctx.attackPhase === 'windup') return base - phase * MOTION.recoil
-            if (ctx.attackPhase === 'strike') return base + phase * MOTION.force
-            if (ctx.attackPhase === 'recovery') return base - phase * MOTION.release
-            return base
+            if (ctx.attackPhase === 'windup') return -phase * MOTION.recoil
+            if (ctx.attackPhase === 'strike') return phase * MOTION.force
+            if (ctx.attackPhase === 'recovery') return -phase * MOTION.release
+            return 0
         }
         default: return 0
     }
@@ -346,7 +344,7 @@ const baseGraph = (
     const blockArm = state === 'blocking'
         ? (shieldArms.includes('right') ? 'right' : shieldArms.includes('left') ? 'left' : undefined)
         : undefined
-    const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, variant.weaponClassId, false, blockArm)
+    const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, variant.weaponClassId, false, blockArm, holdMode === 'two_handed')
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`humanoid:body:${key}`, bodyClip),
         from: 0,

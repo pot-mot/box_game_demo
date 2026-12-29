@@ -116,6 +116,31 @@ describe('角色模型桥接（createCharacterSkeletonBridge）', () => {
         model.dispose()
     })
 
+    it('装备、换手和从背部取回后，主副武器的柄部握点仍贴合各自挂点', () => {
+        const model = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
+        model.equipWeapon({
+            main: {id: 'war_hammer', headSize: 0.35, color: 0x777777, gripColor: 0x443311},
+            offhand: {id: 'dual_axe', bladeSize: 0.3, color: 0x888888, gripColor: 0x553322},
+        })
+        const checkGrip = () => {
+            for (const [mesh, y] of [[model.weaponGroup!, model.weaponGripY], [model.offhandWeaponGroup!, model.offhandWeaponGripY]] as const) {
+                const grip = mesh.localToWorld(new Vector3(0, y, 0))
+                expect(grip.distanceTo(mesh.parent!.getWorldPosition(new Vector3()))).toBeLessThan(1e-6)
+            }
+        }
+        checkGrip()
+        model.setMainStowed!(true)
+        model.setOffhandStowed(true)
+        model.setHandedness('left')
+        expect(model.weaponGroup!.parent).toBe(model.backWeaponMount)
+        model.setMainStowed!(false)
+        model.setOffhandStowed(false)
+        checkGrip()
+        model.setHandedness('right')
+        checkGrip()
+        model.dispose()
+    })
+
     it('副手挂背 / 回手：setOffhandStowed 只换父节点，不重建几何（双手共持用）', () => {
         const model = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
         model.equipWeapon({

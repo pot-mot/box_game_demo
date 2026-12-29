@@ -30,7 +30,7 @@ const SUPPORT_END_CANDIDATES = ['leftWeaponMount', 'leftWristPivot', 'leftHandPi
 const MAIN_MOUNT_ID = 'rightWeaponMount'
 
 /** 烘焙采样精度与 CCD 参数（算法变更时递增版本，使指纹失效） */
-const SUPPORT_HAND_BAKE_VERSION = 1
+const SUPPORT_HAND_BAKE_VERSION = 2
 const SUPPORT_BAKE_MAX_ITERATIONS = Math.max(DEFAULT_IK_MAX_ITERATIONS, 16)
 const SUPPORT_BAKE_TOLERANCE = 0.002
 
@@ -65,9 +65,8 @@ export const supportGripLocalOf = (weapon: WeaponConfig): Vector3 | undefined =>
     const cached = supportGripLocalCache.get(weapon.classId)
     if (cached !== undefined) return cached.clone()
     const result = createWeaponMesh(weapon.mesh)
-    /* 长枪的副握点按「相对主握点的距离」解析（主握点已改到枪杆中点）；
-     * 其余武器沿用既有配置语义，避免改变已验收的双手握距。 */
-    const axisOffset = weapon.classId === 'spear'
+    // 长柄武器沿柄从主手朝武器头部量取副握距。
+    const axisOffset = weapon.type === 'melee'
         ? result.gripY + result.supportGripOffset
         : result.supportGripOffset
     const local = new Vector3(0, axisOffset, 0)
@@ -198,7 +197,14 @@ export const bakeSupportHandToGrip = (
     if (includeOriginalTimes) {
         for (const jointId of [SUPPORT_SHOULDER_ID, SUPPORT_ELBOW_ID]) {
             const track = clip.jointTracks.find(candidate => candidate.targetId === jointId)
-            for (const record of track?.records ?? []) addTime(record.time)
+            // 快速挥击时主臂的角插值会让握点走弧线，在相邻作者键间补采样支撑手。
+            if (!track) continue
+            for (const [i, record] of track.records.entries()) {
+                addTime(record.time)
+                if (i === 0) continue
+                const start = track.records[i - 1].time
+                for (let j = 1; j < 4; j++) addTime(start + (record.time - start) * j / 4)
+            }
         }
     }
     const sortedTimes = [...sampleTimes].sort((a, b) => a - b)
@@ -286,7 +292,7 @@ export const computeSupportHandFingerprint = (): string => {
             const meta = BASE_CLIP_META[state]
             parts.push(state, String(meta.duration), String(meta.loop))
             for (const ratio of [0, 0.25, 0.5, 0.75, 1]) {
-                const pose = BASE_POSE_SAMPLERS[state](meta.duration * ratio, {weaponHeld: true, weaponClassId: weapon.classId, horizontalSpeed: 0})
+                const pose = BASE_POSE_SAMPLERS[state](meta.duration * ratio, {weaponHeld: true, twoHanded: true, weaponClassId: weapon.classId, horizontalSpeed: 0})
                 parts.push(ratio.toFixed(2), JSON.stringify(pose))
             }
         }

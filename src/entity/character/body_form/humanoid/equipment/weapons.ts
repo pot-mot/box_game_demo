@@ -82,6 +82,7 @@ const attackBoxesOfMeshBounds = (mesh: WeaponModelConfig['mesh']): readonly impo
 const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     short_sword: meleeClass({
         id: 'short_sword', type: 'melee',
+        timeScale: 0.84,
         footwork: {response: 12, control: 2},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
@@ -97,6 +98,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
     long_sword: meleeClass({
         id: 'long_sword', type: 'melee',
+        timeScale: 0.94,
         footwork: {response: 12, control: 2},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
@@ -136,6 +138,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     /* 长枪：轻击链为标准两段（蓄力统一由「重击蓄力」承担，见 melee_attacks.ts 的 heavyCharge） */
     spear: meleeClass({
         id: 'spear', type: 'melee',
+        timeScale: 0.91,
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
         damage: 5,
@@ -153,6 +156,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     /* 战斧：同为单刃斧（斧刃几何关于矢状面对称），双持时左右手各一把同类武器，副手相位错开半程（交替挥砍） */
     dual_axe: meleeClass({
         id: 'dual_axe', type: 'melee',
+        timeScale: 0.96,
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
         damage: 6,
@@ -192,7 +196,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         id: 'shield_small', type: 'melee',
         damageType: 'physical',
         /* 盾击 / 盾撞整体放慢：保留 2:1:2.5，下砸不再瞬跳 */
-        timeScale: 2,
+        timeScale: 1.18,
         attackModules: holdModules(['one_handed']),
         damage: 2,
         knockbackForce: 3, knockbackY: 1,
@@ -207,7 +211,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         id: 'shield_medium', type: 'melee',
         damageType: 'physical',
         /* 盾击 / 盾撞整体放慢：保留 2:1:2.5，下砸不再瞬跳 */
-        timeScale: 2,
+        timeScale: 1.35,
         attackModules: holdModules(['one_handed']),
         damage: 3,
         knockbackForce: 4, knockbackY: 2,
@@ -222,7 +226,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         id: 'shield_large', type: 'melee',
         damageType: 'physical',
         /* 盾击 / 盾撞整体放慢：保留 2:1:2.5，下砸不再瞬跳 */
-        timeScale: 2,
+        timeScale: 1.55,
         attackModules: holdModules(['one_handed']),
         damage: 4,
         knockbackForce: 5, knockbackY: 2,
@@ -234,10 +238,11 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         one_handed: {},
     }),
     /* 空手：天然武器类别（主手 / 副手默认）。无可视模型，攻击箱贴掌；
-     * 动作复用短剑单持 / 双持段关键帧（单拳直拳 / 双拳交替），外观由身体手部件表达。
+     * 独立拳击轨道（单拳直拳 / 双拳交替），外观由身体手部件表达。
      * 不支持双手共持：双拳 = 主手 + 副手各装备 `unarmed` 后切换 `dual_wield`。 */
     unarmed: meleeClass({
         id: 'unarmed', type: 'melee', natural: true,
+        timeScale: 0.82,
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'dual_wield']),
         damage: 1,
@@ -245,8 +250,8 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         detectionRange: 3,
         detectBoxes: detectBoxes({ x: 0.5, y: 1.15, z: 0.5 }, { x: 0, y: 0, z: 0.2 }),
     }, {
-        one_handed: {poseRef: (own: string) => own.replace(/^unarmed_/, 'short_sword_')},
-        dual_wield: {poseRef: (own: string) => own.replace(/^unarmed_/, 'short_sword_')},
+        one_handed: {},
+        dual_wield: {},
     }),
 }
 
@@ -255,17 +260,17 @@ const MELEE_MODELS: Record<string, WeaponModelConfig> = {
     short_sword: {
         id: 'short_sword', weight: 2, classId: 'short_sword', formId: FORM_ID, name: '短剑', nameKey: 'weapon.short_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'sword', bladeLen: 0.3, color: 0xcc5555, gripColor: 0x664422, supportGripOffset: 0 },
+        mesh: { id: 'sword', bladeLen: 0.3, color: 0xcc5555, gripColor: 0x664422, supportGripOffset: -0.086 },
     },
     long_sword: {
         id: 'long_sword', weight: 3, classId: 'long_sword', formId: FORM_ID, name: '长剑', nameKey: 'weapon.long_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'sword', bladeLen: 0.5, color: 0xcc6666, gripColor: 0x553322, supportGripOffset: 0.08 },
+        mesh: { id: 'sword', bladeLen: 0.5, color: 0xcc6666, gripColor: 0x553322, supportGripOffset: -0.086 },
     },
     heavy_sword: {
         id: 'heavy_sword', weight: 8, classId: 'heavy_sword', formId: FORM_ID, name: '巨剑', nameKey: 'weapon.heavy_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'heavy_sword', bladeLen: 0.65, color: 0x555566, gripColor: 0x332211, supportGripOffset: 0.065 },
+        mesh: { id: 'heavy_sword', bladeLen: 0.65, color: 0x555566, gripColor: 0x332211, supportGripOffset: -0.09 },
     },
     spear: {
         id: 'spear', weight: 5, classId: 'spear', formId: FORM_ID, name: '长枪', nameKey: 'weapon.spear',
@@ -275,12 +280,12 @@ const MELEE_MODELS: Record<string, WeaponModelConfig> = {
     dual_axe: {
         id: 'dual_axe', weight: 5, classId: 'dual_axe', formId: FORM_ID, name: '战斧', nameKey: 'weapon.dual_axe',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'dual_axe', bladeSize: 0.3, color: 0x888888, gripColor: 0x553322, supportGripOffset: -0.18 },
+        mesh: { id: 'dual_axe', bladeSize: 0.3, color: 0x888888, gripColor: 0x553322, supportGripOffset: 0.11 },
     },
     war_hammer: {
         id: 'war_hammer', weight: 8, classId: 'war_hammer', formId: FORM_ID, name: '战锤', nameKey: 'weapon.war_hammer',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'war_hammer', headSize: 0.35, color: 0x777777, gripColor: 0x443311, supportGripOffset: -0.0805 },
+        mesh: { id: 'war_hammer', headSize: 0.35, color: 0x777777, gripColor: 0x443311, supportGripOffset: 0.12 },
     },
     shield_small: {
         id: 'shield_small', weight: 3, classId: 'shield_small', formId: FORM_ID, name: '小盾', nameKey: 'weapon.shield_small',

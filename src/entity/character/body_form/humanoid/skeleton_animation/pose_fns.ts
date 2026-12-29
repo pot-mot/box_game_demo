@@ -88,6 +88,7 @@ const BOW_IDLE_MOUNT: JointEulerState = {rx: -2.747647, ry: -0.065046, rz: 0.445
 /** 生成器上下文（horizontalSpeed 用于 falling 腿张开随速度；行走步频由播放器 setSpeed 变速） */
 export interface PoseContext {
     readonly weaponHeld: boolean
+    readonly twoHanded?: boolean
     /** 当前武器 classId（用于弓等武器固有持握姿态；空手 / 未提供 = 通用握持） */
     readonly weaponClassId?: string
     readonly horizontalSpeed: number
@@ -102,6 +103,18 @@ export interface PoseContext {
 
 const clamp01 = (v: number): number => Math.min(Math.max(v, 0), 1)
 
+/** 长柄共持时主手收在躯干前方，给支撑手留出可达距离。 */
+const haftReady = (ctx: PoseContext, sway: number): Partial<PoseState> | undefined => {
+    if (!ctx.weaponHeld || !ctx.twoHanded) return
+    const spear = ctx.weaponClassId === 'spear'
+    if (!spear && !ctx.weaponClassId?.endsWith('_sword') && ctx.weaponClassId !== 'dual_axe' && ctx.weaponClassId !== 'war_hammer') return
+    return {
+        rightArmShoulder: {rx: 0.17 + sway, ry: spear ? 0.05 : 0.54, rz: spear ? -0.08 : 0.1},
+        rightArmElbow: {rx: -2.04, ry: 0, rz: 0},
+        rightWeaponMount: {rx: (spear ? 2.95 : 2.41) - sway, ry: 0, rz: spear ? -0.61 : 0.2},
+    }
+}
+
 const idlePose = (t: number, ctx: PoseContext): PoseState => {
     const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
     const idleShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER + Math.sin(t * 1.8) * WEAPON_READY_SWAY : Math.sin(t * 1.8) * 0.06
@@ -112,6 +125,7 @@ const idlePose = (t: number, ctx: PoseContext): PoseState => {
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
+        ...haftReady(ctx, Math.sin(t * 1.8) * 0.018),
         leftArmShoulder: {rx: -Math.sin(t * 1.8) * 0.06, ry: 0, rz: 0},
         leftArmElbow: {rx: -0.08, ry: 0, rz: 0},
         leftHandPivot: ZERO,
@@ -128,25 +142,26 @@ const idlePose = (t: number, ctx: PoseContext): PoseState => {
 }
 
 const walkingPose = (t: number, ctx: PoseContext): PoseState => {
-    const legSwing = Math.sin(t) * 0.5
+    const legSwing = Math.sin(t) * 0.42
     const stride = STRIDE.walk
     const transfer = Math.cos(t)
     const rightBend = STRIDE.supportBend + Math.max(0, -transfer) ** 2 * stride.knee
     const leftBend = STRIDE.supportBend + Math.max(0, transfer) ** 2 * stride.knee
     const twist = Math.sin(t) * stride.twist
-    const armSwing = -Math.sin(t - stride.armLag) * 0.35
-    const armBend = Math.max(0, Math.cos(t)) * 0.2
+    const armSwing = -Math.sin(t - stride.armLag) * 0.24
+    const elbowSwing = 0.07 * Math.sin(t - stride.armLag)
     const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
     const walkShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - Math.sin(t) * WEAPON_WALK_ARM_SWING : armSwing
-    const walkElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -(armBend + 0.05)
+    const walkElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -0.18 - elbowSwing
     return {
         rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: walkShoulder, ry: 0, rz: 0},
         rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : walkElbow, ry: 0, rz: 0},
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
+        ...haftReady(ctx, -Math.sin(t) * 0.045),
         leftArmShoulder: {rx: -armSwing, ry: 0, rz: 0},
-        leftArmElbow: {rx: -(armBend + 0.05), ry: 0, rz: 0},
+        leftArmElbow: {rx: -0.18 + elbowSwing, ry: 0, rz: 0},
         leftHandPivot: ZERO,
         leftWristPivot: ZERO,
         leftWeaponMount: ctx.weaponHeld ? GRIP_BONE_POSE : ZERO,
@@ -154,7 +169,7 @@ const walkingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
         leftLegHip: {rx: -legSwing - leftBend * STRIDE.hipFlex, ry: 0, rz: 0},
         leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
-        headNeck: {rx: Math.abs(Math.sin(t * 2)) * 0.04 - 0.02, ry: -twist, rz: transfer * stride.sway},
+        headNeck: {rx: -Math.cos(t * 2) * 0.012, ry: -twist, rz: transfer * stride.sway},
         spine: {rotation: {rx: 0.045, ry: twist, rz: -transfer * stride.sway}, position: [0, HIP_Y, 0]},
         root: {rotation: ZERO},
     }
@@ -162,7 +177,7 @@ const walkingPose = (t: number, ctx: PoseContext): PoseState => {
 
 /** 跑步：更大步幅与摆臂、躯干前倾；武器仍保持戒备握持 */
 const sprintingPose = (t: number, ctx: PoseContext): PoseState => {
-    const legSwing = Math.sin(t) * 0.78
+    const legSwing = Math.sin(t) * 0.64
     const stride = STRIDE.run
     const transfer = Math.cos(t)
     const rightBend = STRIDE.supportBend + Math.max(0, -transfer) ** 2 * stride.knee
@@ -170,17 +185,18 @@ const sprintingPose = (t: number, ctx: PoseContext): PoseState => {
     const twist = Math.sin(t) * stride.twist
     const armSwing = -Math.sin(t - stride.armLag) * 0.62
     const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
-    const armBend = Math.max(0, Math.cos(t)) * 0.35 + 0.15
+    const elbowSwing = 0.21 * Math.sin(t - stride.armLag)
     const runShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - Math.sin(t) * WEAPON_WALK_ARM_SWING * 1.5 : armSwing
-    const runElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -armBend
+    const runElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -0.92 - elbowSwing
     return {
         rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: runShoulder, ry: 0, rz: 0},
         rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : runElbow, ry: 0, rz: 0},
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
+        ...haftReady(ctx, -Math.sin(t) * 0.072),
         leftArmShoulder: {rx: -armSwing, ry: 0, rz: 0},
-        leftArmElbow: {rx: -armBend, ry: 0, rz: 0},
+        leftArmElbow: {rx: -0.92 + elbowSwing, ry: 0, rz: 0},
         leftHandPivot: ZERO,
         leftWristPivot: ZERO,
         leftWeaponMount: ctx.weaponHeld ? GRIP_BONE_POSE : ZERO,
@@ -188,7 +204,7 @@ const sprintingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
         leftLegHip: {rx: -legSwing - leftBend * STRIDE.hipFlex, ry: 0, rz: 0},
         leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
-        headNeck: {rx: -0.12 + Math.abs(Math.sin(t * 2)) * 0.03, ry: -twist, rz: transfer * stride.sway},
+        headNeck: {rx: -0.105 - Math.cos(t * 2) * 0.015, ry: -twist, rz: transfer * stride.sway},
         spine: {rotation: {rx: 0.19, ry: twist, rz: -transfer * stride.sway}, position: [0, HIP_Y, 0]},
         root: {rotation: ZERO},
     }
@@ -208,6 +224,7 @@ const flyingPose = (t: number, ctx: PoseContext): PoseState => {
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: grip,
+        ...haftReady(ctx, 0),
         leftArmShoulder: {rx: -0.35 - bob * 0.4, ry: 0, rz: armZ},
         leftArmElbow: {rx: -0.25, ry: 0, rz: 0},
         leftHandPivot: ZERO,
@@ -242,6 +259,14 @@ const fastFlyingPose = (t: number, ctx: PoseContext): PoseState => {
 
 const CROUCH_END = 0.1
 
+const airborneGrip = (ctx: PoseContext): Partial<PoseState> | undefined => {
+    if (!ctx.weaponHeld) return
+    return haftReady(ctx, 0) ?? {
+        rightArmShoulder: {rx: -0.42, ry: 0, rz: -0.18},
+        rightArmElbow: {rx: -0.83, ry: 0, rz: 0},
+    }
+}
+
 const jumpingPose = (t: number, ctx: PoseContext): PoseState => {
     let hip = 0
     let knee = 0
@@ -271,6 +296,7 @@ const jumpingPose = (t: number, ctx: PoseContext): PoseState => {
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: grip,
+        ...airborneGrip(ctx),
         leftArmShoulder: {rx: armUp, ry: 0, rz: 0},
         leftArmElbow: {rx: -elbow, ry: 0, rz: 0},
         leftHandPivot: ZERO,
@@ -300,6 +326,7 @@ const fallingPose = (t: number, ctx: PoseContext): PoseState => {
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: grip,
+        ...airborneGrip(ctx),
         leftArmShoulder: {rx: -1.2, ry: 0, rz: armZ},
         leftArmElbow: {rx: -0.3, ry: 0, rz: 0},
         leftHandPivot: ZERO,

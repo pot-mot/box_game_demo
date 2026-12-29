@@ -14,5 +14,5 @@ export const HUMANOID_EQUIP_SLOTS: readonly EquipSlotDef[] = [
     {kind: 'armor', bodyPart: 'head', mountJointIds: ['headNeck'], nameKey: 'armor_slot.head'},
     {kind: 'armor', bodyPart: 'chest', mountJointIds: ['spine'], nameKey: 'armor_slot.chest'},
     {kind: 'armor', bodyPart: 'arms', mountJointIds: ['rightArmShoulder', 'rightArmElbow', 'rightHandPivot', 'leftArmShoulder', 'leftArmElbow', 'leftHandPivot'], nameKey: 'armor_slot.arms'},
-    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['rightLegHip', 'rightLegKnee', 'leftLegHip', 'leftLegKnee'], nameKey: 'armor_slot.legs'},
+    {kind: 'armor', bodyPart: 'legs', mountJointIds: ['rightLegHip', 'rightLegKnee', 'leftLegHip', 'leftLegKnee', 'rightFoot', 'leftFoot'], nameKey: 'armor_slot.legs'},
 ]

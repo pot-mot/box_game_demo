@@ -1,3 +1,5 @@
+import {groundStride} from '../../common/skeleton_animation/locomotion_progress.ts'
+import {GAIT} from '../skeleton/support.ts'
 import {BASE_POSE_SAMPLERS, BASE_CLIP_META} from './pose_fns.ts'
 import {describe, it, expect} from 'vitest'
 import type {AnimationContext} from '../../../appearance/types.ts'
@@ -43,13 +45,13 @@ describe('人形动画运行时', () => {
         const dt = 1 / 60
         const walk = makeCtx({horizontalSpeed: WALK_SPEED})
         const run = makeCtx({horizontalSpeed: WALK_SPEED * 2})
-        const step = dt / BASE_CLIP_META.walking.duration
+        const step = WALK_SPEED * dt / groundStride(GAIT, false, WALK_SPEED, 1)
         for (let i = 0; i < 20; i++) sys.update(dt, model, 'walking', walk)
         sys.update(dt, model, 'sprinting', run)
-        const phase = 20 * step + 2 * dt / BASE_CLIP_META.sprinting.duration
+        const phase = (20 * step + 2 * WALK_SPEED * dt / groundStride(GAIT, true, WALK_SPEED * 2, 1)) % 1
         expect(sys.supportProgress).toBeCloseTo(phase)
         sys.update(dt, model, 'walking', walk)
-        expect(sys.supportProgress).toBeCloseTo(phase + step)
+        expect(sys.supportProgress).toBeCloseTo((phase + step) % 1)
         sys.update(dt, model, 'idle', makeCtx())
         sys.update(dt, model, 'walking', walk)
         expect(sys.supportProgress).toBeCloseTo(step)

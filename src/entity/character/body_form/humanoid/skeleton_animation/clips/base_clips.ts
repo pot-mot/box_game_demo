@@ -1,3 +1,4 @@
+import {GAIT_SAMPLES} from '../../../common/support.ts'
 ﻿import {Euler, Quaternion, Vector3} from 'three'
 import type {BoneAnimationClip, BoneJointKeyframeRecord} from '../../../../../../skeleton/anim/types.ts'
 import type {JointPose} from '../../../../../../skeleton/skeleton.ts'
@@ -59,6 +60,7 @@ const buildBaseClipWithJoints = (
     handedness: Handedness = DEFAULT_HANDEDNESS,
     blockArmOverride?: 'right' | 'left',
     weaponClassId?: string,
+    twoHanded = false,
 ): BoneAnimationClip => {
     const meta = BASE_CLIP_META[state]
     const sampler = BASE_POSE_SAMPLERS[state]
@@ -66,7 +68,7 @@ const buildBaseClipWithJoints = (
     const blockArm: 'right' | 'left' | undefined = state !== 'blocking'
         ? undefined
         : blockArmOverride ?? (shieldArms.includes('right') ? 'right' : shieldArms.includes('left') ? 'left' : undefined)
-    const frameCount = Math.max(2, Math.round(meta.duration * CLIP_SAMPLE_FPS) + 1)
+    const frameCount = state === 'walking' || state === 'sprinting' ? GAIT_SAMPLES + 1 : Math.max(2, Math.round(meta.duration * CLIP_SAMPLE_FPS) + 1)
     const tracks = jointIds.map(jointId => {
         const records: BoneJointKeyframeRecord[] = []
         for (let i = 0; i < frameCount; i++) {
@@ -74,6 +76,7 @@ const buildBaseClipWithJoints = (
             const sampled = sampler(t, {
                 weaponHeld,
                 horizontalSpeed,
+                twoHanded,
                 ...(weaponClassId !== undefined ? {weaponClassId} : {}),
                 ...(blockArm !== undefined ? {blockArm} : {}),
             })
@@ -109,7 +112,7 @@ export const buildBaseClip = (
     handedness: Handedness = DEFAULT_HANDEDNESS,
     weaponClassId?: string,
 ): BoneAnimationClip =>
-    buildBaseClipWithJoints(state, CHARACTER_JOINT_IDS, weaponHeld, horizontalSpeed, undefined, [], handedness, undefined, weaponClassId)
+    buildBaseClipWithJoints(state, CHARACTER_JOINT_IDS, weaponHeld, horizontalSpeed, undefined, [], handedness, undefined, weaponClassId, true)
 
 /** falling 腿张开速度档（legSpread = min(speed,4)×0.04，取整档避免频繁切 clip） */
 export const fallingSpeedTier = (horizontalSpeed: number): number =>
@@ -153,10 +156,11 @@ export const getCanonicalBaseClip = (
     weaponClassId?: string,
     includeSupport = true,
     blockArm?: 'right' | 'left',
+    twoHanded = includeSupport,
 ): BoneAnimationClip => {
     const speedKey = state === 'falling' ? `:${fallingSpeedTier(horizontalSpeed)}` : ''
     const weaponKey = weaponHeld && weaponClassId !== undefined ? `:w${weaponClassId}` : ''
-    const key = `${handedness}:${state}:${weaponHeld ? 'w' : 'n'}${speedKey}${weaponKey}:${includeSupport ? 's' : 'x'}:${blockArm ?? ''}`
+    const key = `${handedness}:${state}:${twoHanded}:${weaponHeld ? 'w' : 'n'}${speedKey}${weaponKey}:${includeSupport ? 's' : 'x'}:${blockArm ?? ''}`
     const cached = canonicalClipCache.get(key)
     if (cached !== undefined) return cached
     const canonical = buildBaseClipWithJoints(
@@ -169,6 +173,7 @@ export const getCanonicalBaseClip = (
         DEFAULT_HANDEDNESS,
         blockArm,
         weaponClassId,
+        twoHanded,
     )
     const support = includeSupport && weaponHeld && weaponClassId !== undefined
         ? SUPPORT_HAND_BASE[weaponClassId]?.[state]
@@ -267,7 +272,7 @@ export const getHoldShieldOverlayClip = (
     const blockArm: 'right' | 'left' | undefined = state !== 'blocking'
         ? undefined
         : shieldArms.includes('right') ? 'right' : shieldArms.includes('left') ? 'left' : undefined
-    const frameCount = Math.max(2, Math.round(meta.duration * CLIP_SAMPLE_FPS) + 1)
+    const frameCount = state === 'walking' || state === 'sprinting' ? GAIT_SAMPLES + 1 : Math.max(2, Math.round(meta.duration * CLIP_SAMPLE_FPS) + 1)
     const tracks = jointIds.map(jointId => {
         const records: BoneJointKeyframeRecord[] = []
         for (let i = 0; i < frameCount; i++) {

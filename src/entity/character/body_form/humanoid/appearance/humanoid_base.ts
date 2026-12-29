@@ -19,6 +19,7 @@ interface Segment {
     readonly widthScale: number
     readonly length: number
     readonly offset: number
+    readonly ankle?: string
     readonly chain?: readonly [HumanoidBaseJoint, HumanoidBaseJoint]
 }
 
@@ -33,6 +34,7 @@ const leg = (side: 'right' | 'left', upper: boolean): Segment => ({
     widthScale: sizes.legW / (2 * HUMANOID_BASE_LEG_RADIUS),
     length: upper ? sizes.thighH : sizes.shinH,
     offset: upper ? -sizes.thighH : 0,
+    ankle: `${side}Foot`,
     chain: [`${side}LegHip`, `${side}LegKnee`],
 })
 
@@ -55,7 +57,7 @@ const segments: Record<Section, Segment> = {
 /** 顶点相对挂载关节。肘、膝两侧共用同一权重函数，避免屈曲时裂开。 */
 const buildGeometry = (id: Section): BufferGeometry => {
     const {points, surfaces} = data[id]
-    const {widthScale, length, offset, chain} = segments[id]
+    const {widthScale, length, offset, chain, ankle} = segments[id]
     const positions: number[] = []
     const normals: number[] = []
     const colors: number[] = []
@@ -71,8 +73,10 @@ const buildGeometry = (id: Section): BufferGeometry => {
         }
         if (chain) {
             const upper = Math.max(0, Math.min(1, (1 + height / HUMANOID_BASE_JOINT_BLEND) / 2))
-            indices.push(0, 1, 0, 0)
-            weights.push(upper, 1 - upper, 0, 0)
+            // 脚底到靴面随脚骨，踝部向小腿渐变，膝部仍共用同一组权重。
+            const foot = ankle ? Math.max(0, Math.min(1, (-height - 0.63) / 0.18)) : 0
+            indices.push(0, 1, ankle ? 2 : 0, 0)
+            weights.push(upper, 1 - upper - foot, foot, 0)
         }
     }
     const geometry = new BufferGeometry()
@@ -124,7 +128,18 @@ export const createHumanoidBase = (groups: ReadonlyMap<string, Group>, palette: 
                 const distal = new Bone()
                 parent.add(proximal)
                 child.add(distal)
-                skeleton = new Skeleton([proximal, distal], [new Matrix4(), new Matrix4().makeTranslation(0, distance, 0)])
+                const bones = [proximal, distal]
+                const inverses = [new Matrix4(), new Matrix4().makeTranslation(0, distance, 0)]
+                const ankle = segments[chain[1]].ankle
+                if (ankle) {
+                    const foot = new Bone()
+                    const joint = groups.get(ankle)
+                    if (!joint) throw new Error('人型缺少脚骨 ' + ankle)
+                    joint.add(foot)
+                    bones.push(foot)
+                    inverses.push(new Matrix4().makeTranslation(0, distance + sizes.shinH, 0))
+                }
+                skeleton = new Skeleton(bones, inverses)
                 chains.set(chain[0], skeleton)
             }
             const skin = new SkinnedMesh(geometry, materials)

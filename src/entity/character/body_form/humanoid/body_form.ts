@@ -1,4 +1,5 @@
-import {SUPPORT_CHAINS} from './skeleton/support.ts'
+import {BODY_MOTION} from './state/constants.ts'
+import {GAIT, SUPPORT_CHAINS} from './skeleton/support.ts'
 import type {Group} from 'three'
 import type {BoxPartPalette} from '../../../../render/box_parts.ts'
 import {buildCharacterSkeletonDefinition, HUMANOID_COLLIDER_LAYOUT, HUMANOID_JOINT_NAME_KEYS} from './skeleton/skeleton.ts'
@@ -31,6 +32,11 @@ export const HUMANOID_BODY_FORM: BodyForm = {
     createState: createHumanoidState,
     skeleton: {
         support: SUPPORT_CHAINS,
+        gait: GAIT,
+        visualInertia: [
+            {joint: 'spine', drive: BODY_MOTION.lean, landing: BODY_MOTION.compress},
+            {joint: 'headNeck', drive: -BODY_MOTION.lean * BODY_MOTION.counter, landing: -BODY_MOTION.compress * BODY_MOTION.counter},
+        ],
         build: buildCharacterSkeletonDefinition,
         jointNameKeys: HUMANOID_JOINT_NAME_KEYS,
         colliderLayout: HUMANOID_COLLIDER_LAYOUT,

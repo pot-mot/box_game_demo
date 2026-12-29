@@ -249,21 +249,25 @@ const genLegwrap: ArmorGen = (b, p) => {
     b.add(b.facet('plate', w * 0.94, h * 0.11, d * 1.04), b.materialById(p.material, p.accentColor), 0, -h * 0.67, 0)
 }
 
-/* 靴：方形靴筒（仅包小腿 / 膝关节）+ 前伸脚尖；底面与小腿底端平齐，不超出模型腿底。 */
+/** 靴筒跟随小腿，靴底与包头跟随脚掌。踝部留出转动重叠。 */
 const genBoots: ArmorGen = (b, p) => {
     const t = armorThicknessOf(p.material)
     const w = p.base.w * t
     const d = p.base.d * t
-    const h = p.base.h * 0.72
-    const toeH = h * 0.26
-    const y = -p.base.h + h / 2
-    const toeY = -p.base.h + toeH / 2
     const m = b.materialById(p.material, p.color)
     const a = b.materialById(p.material, p.accentColor)
-    b.add(b.frustum(w, w, h, d / w), m, 0, y, 0)
-    b.add(b.frustum(w * 0.68, w * 0.9, toeH, 0.6), a, 0, toeY, p.base.d * 0.5)
-    b.add(b.box(w * 0.9, h * 0.14, d * 0.5), a, 0, y + h * 0.2, d * 0.34)
+    if (p.jointId.endsWith('Foot')) {
+        const h = p.base.h * 0.78
+        b.add(b.frustum(w, w, h, d / w), m, 0, h / 2, 0)
+        b.add(b.frustum(w * 0.68, w * 0.9, h * 0.72, 0.6), a, 0, h * 0.36, p.base.d * 0.5)
+        return
+    }
+    const h = p.base.h * 0.86
+    b.add(b.frustum(w, w, h, d / w), m, 0, -h / 2, 0)
+    b.add(b.box(w * 0.9, h * 0.14, d * 0.5), a, 0, -h * 0.43, d * 0.34)
 }
+
+const legJoints = ['leftLegHip', 'leftLegKnee', 'rightLegHip', 'rightLegKnee']
 
 // ── 形状注册表 ──
 
@@ -275,9 +279,9 @@ const ARMOR_SHAPES: Readonly<Record<ArmorMeshId, ArmorShape>> = {
     plate: {gen: genPlate},
     robe: {gen: genRobe},
     bracer: {gen: genBracer},
-    greaves: {gen: genGreaves},
-    legwrap: {gen: genLegwrap},
-    boots: {joints: ['leftLegKnee', 'rightLegKnee'], gen: genBoots},
+    greaves: {joints: legJoints, gen: genGreaves},
+    legwrap: {joints: legJoints, gen: genLegwrap},
+    boots: {joints: ['leftLegKnee', 'rightLegKnee', 'leftFoot', 'rightFoot'], gen: genBoots},
 }
 
 /** 空结果（未知关节 / 关节不在白名单）：骨架被编辑后安全跳过，不抛错 */
