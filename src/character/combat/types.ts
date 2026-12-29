@@ -133,6 +133,8 @@ export interface CombatComponent {
     attackDirZ: number
     /** 远程武器挂点世界坐标（world 每帧采样；零值 = 无数据，弹丸回退身体中心发射） */
     muzzleX: number
+    /** 当前吐息的口部弹道仰角（弧度）。 */
+    breathPitch: number
     muzzleY: number
     muzzleZ: number
     attackedTargets: Set<number>
@@ -459,6 +461,7 @@ export const createCombatComponent = (
         attackDirX: 0,
         attackDirZ: 1,
         muzzleX: 0,
+        breathPitch: 0,
         muzzleY: 0,
         muzzleZ: 0,
         attackedTargets: new Set(),

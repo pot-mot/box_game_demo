@@ -265,7 +265,8 @@ const hitHurtBlocksOf = (
 /** 近战命中窗口按武器槽（`kind:bodyPart` 或体形部位 id）独立开关 */
 export interface MeleeExecutor extends SkillExecutor {
     /** 开关命中窗口；slotKey 缺省 = 同时作用于全部已装备武器槽 */
-    setHitWindow: (active: boolean, slotKey?: string) => void
+    setHitWindow: (combat: CombatComponent, active: boolean, slotKey?: string) => void
+    slotActive: (combat: CombatComponent, slot: string) => boolean
 }
 
 export const createMeleeExecutor = (
@@ -275,21 +276,26 @@ export const createMeleeExecutor = (
     onHit?: MeleeHitCallback,
     getWorldTargets?: () => readonly WorldDamageTarget[],
 ): MeleeExecutor => {
-    /** 命中窗口状态：默认窗口（事件未指定槽位）+ 逐槽位独立窗口 */
-    let defaultWindowActive = false
-    const slotWindows = new Map<string, boolean>()
-
-    /** 槽位键归一化为武器表键（bodyPart；兼容 `weapon:main_hand` 形式） */
-    const bodyPartOfSlot = (slotKey: string): string => slotKey.startsWith('weapon:') ? slotKey.slice('weapon:'.length) : slotKey
-
-    const setHitWindow = (active: boolean, slotKey?: string): void => {
+    // 物理步先采样全部角色再结算攻击。每个角色必须独立保留自己的动画窗口。
+    const windows = new WeakMap<CombatComponent, {all: boolean; slots: Set<string>}>()
+    const setHitWindow = (combat: CombatComponent, active: boolean, slotKey?: string): void => {
+        let state = windows.get(combat)
+        if (!state) {
+            if (!active) return
+            state = {all: false, slots: new Set()}
+            windows.set(combat, state)
+        }
         if (slotKey === undefined) {
-            defaultWindowActive = active
-            slotWindows.clear()
+            state.all = active
+            state.slots.clear()
             return
         }
-        slotWindows.set(bodyPartOfSlot(slotKey), active)
+        const slot = slotKey.startsWith('weapon:') ? slotKey.slice('weapon:'.length) : slotKey
+        if (active) state.slots.add(slot)
+        else state.slots.delete(slot)
     }
+
+    const slotActive = (combat: CombatComponent, slot: string): boolean => windows.get(combat)?.slots.has(slot) ?? false
 
     const start = (
         _combat: CombatComponent,
@@ -312,7 +318,8 @@ export const createMeleeExecutor = (
             : combat.weapon
         if (weapon.type !== 'melee') return
         /* 命中窗口全部关闭（动画事件轨 hitbox_off 或攻击尚未进入打击阶段）时不检测 */
-        if (!defaultWindowActive && ![...slotWindows.values()].some(Boolean)) return
+        const window = windows.get(combat)
+        if (!window || (!window.all && !window.slots.size)) return
         const model = getModel(entity.state.identity.id)
         if (!model) return
 
@@ -450,7 +457,7 @@ export const createMeleeExecutor = (
         }
 
         /** 某槽位的命中窗口是否开启（默认窗口对所有已装备槽生效） */
-        const windowActiveOf = (slotKey: string): boolean => defaultWindowActive || slotWindows.get(slotKey) === true
+        const windowActiveOf = (slotKey: string): boolean => window.all || window.slots.has(slotKey)
 
         /** 解析槽位对应的武器运行时 / 攻击箱数组（无该槽位数据时回退主武器） */
         const strikeSlot = (slotKey: string): void => {
@@ -481,7 +488,7 @@ export const createMeleeExecutor = (
             }
         }
 
-        const slotKeys = new Set<string>(['main_hand', 'off_hand', ...combat.weapons.keys(), ...slotWindows.keys()])
+        const slotKeys = new Set<string>(['main_hand', 'off_hand', ...combat.weapons.keys(), ...window.slots])
         for (const slotKey of slotKeys) strikeSlot(slotKey)
     }
 
@@ -490,8 +497,8 @@ export const createMeleeExecutor = (
         _entity: CharacterEntity,
         _ctx: ExecutorContext,
     ): void => {
-        // 无需清理
+        windows.delete(_combat)
     }
 
-    return {type: 'melee', start, update, end, setHitWindow}
+    return {type: 'melee', start, update, end, setHitWindow, slotActive}
 }

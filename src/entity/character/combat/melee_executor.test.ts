@@ -186,10 +186,14 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         const entity = makeEntity()
         executor.update(0.016, entity.state.combat, entity, {} as ExecutorContext)
         expect(getModel).not.toHaveBeenCalled()
-        executor.setHitWindow(true)
+        executor.setHitWindow(entity.state.combat, true)
+        const other = makeEntity()
+        executor.update(0.016, other.state.combat, other, {} as ExecutorContext)
+        expect(getModel).not.toHaveBeenCalled()
+        executor.setHitWindow(other.state.combat, false)
         executor.update(0.016, entity.state.combat, entity, {} as ExecutorContext)
         expect(getModel).toHaveBeenCalled()
-        executor.setHitWindow(false)
+        executor.setHitWindow(entity.state.combat, false)
         getModel.mockClear()
         executor.update(0.016, entity.state.combat, entity, {} as ExecutorContext)
         expect(getModel).not.toHaveBeenCalled()
@@ -206,7 +210,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
             15,
         )
         const entity = makeEntity()
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, entity, {} as ExecutorContext)
         expect(getModel).not.toHaveBeenCalled()
     })
@@ -238,7 +242,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(combat.attackedTargets.has(2)).toBe(true)
         expect(targetCombat.health).toBeLessThan(15)
@@ -270,7 +274,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(combat.attackedTargets.size).toBe(0)
         expect(targetCombat.health).toBe(15)
@@ -299,7 +303,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         /* 战锤轻 1 段伤害 = 10 × 1，物理防御 4 → 实际扣 6 */
         expect(targetCombat.health).toBe(15 - 6)
@@ -329,7 +333,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
 
         const onHit = vi.fn()
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0, onHit)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
 
         /* 无敌：不扣血、不写 attackedTargets、不触发打击反馈 */
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
@@ -372,7 +376,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         /* 战锤物理轻 1 段：(10 + 物理加成 2) × 1；魔法加成 9 不参与 */
         expect(targetCombat.health).toBe(30 - 12)
@@ -399,10 +403,10 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true, 'off_hand')
+        executor.setHitWindow(combat, true, 'off_hand')
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(combat.attackedTargets.has(2)).toBe(false)
-        executor.setHitWindow(true, 'main_hand')
+        executor.setHitWindow(combat, true, 'main_hand')
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(combat.attackedTargets.has(2)).toBe(true)
     })
@@ -434,7 +438,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true, 'off_hand')
+        executor.setHitWindow(combat, true, 'off_hand')
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(targetCombat.health).toBe(200 - 99)
     })
@@ -465,7 +469,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         /* 战锤物理轻 1 段伤害 10 × 格挡系数 0.20 = 2 */
         const blockedDamage = 10 * block.blockDamageMultiplier
@@ -500,7 +504,7 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         } as unknown as CharacterModel
 
         const executor = createMeleeExecutor(() => [attacker, target], () => model, () => 0)
-        executor.setHitWindow(true)
+        executor.setHitWindow(combat, true)
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(targetCombat.health).toBe(15 - 10)
         expect(targetCombat.guard).toBe(block.guardMax)

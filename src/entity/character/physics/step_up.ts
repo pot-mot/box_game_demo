@@ -60,6 +60,10 @@ export const createStepUp = (world: RAPIER.World) => {
         const top = world.castRayAndGetNormal(ray, maxRise, true, flags, groups, undefined, entity.body)
         if (top === null || top.collider.handle !== face.collider.handle || top.normal.y < SLOPE_RECOVER_THRESHOLD) return false
         const lift = maxRise + 2 * STEP_CLEARANCE - top.timeOfImpact
+        // 落点始终需要完整站立净空，不能因迈步时屈膝压低身体而钻入低顶。
+        ray.origin.y = foot + lift
+        ray.dir.y = 1
+        if (world.castRay(ray, form.base.size.height * config.scale, true, flags, groups, undefined, entity.body)) return false
         if (lift > maxRise + STEP_CLEARANCE
             || !sweep(entity, up, lift, 0) || !sweep(entity, forward, travel, lift)) return false
 

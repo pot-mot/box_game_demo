@@ -9,7 +9,6 @@ import {createWeaponRuntime, type WeaponRuntime} from '../weapon/weapon_runtime.
 import {createCombatComponent} from '../combat/types.ts'
 import {ROLL_COOLDOWN} from '../combat/roll_skill.ts'
 import {createTestWeaponRuntime, TEST_WEAPON_CHARGE_HOLD} from '../../test_fixtures/test_weapon.ts'
-import {MELEE_HEAVY_WINDUP} from '../weapon/melee_attacks.ts'
 import {FLINCH_IMMUNITY_DURATION, phaseDurationOf, resolvePhases} from '../combat/attack_phases.ts'
 import {INTERACTION_DURATION} from '../interaction/types.ts'
 import type {CharacterEntity} from '../types.ts'
@@ -82,6 +81,10 @@ const run = (sm: CharacterStateMachine, e: CharacterEntity, frames: number): voi
 }
 
 describe('连段守卫（test_weapon 蓄力/方向组合键）', () => {
+    // 长剑有独立的段长倍率，蓄力释放应衔接当前武器实际前摇。
+    const heavy = createWeaponRuntime('long_sword').attacks.segments['long_sword_one_handed_heavy_1']!
+    const windup = phaseDurationOf(resolvePhases(heavy.phases)[0]!, heavy.duration, heavy.recovery)
+
     it('轻击键点按（hold=0）起手 = 点按兜底段（蓄力守卫未通过 → 兜底）', () => {
         const e = makeTest()
         e.stateMachine.setInput(0, 0, false, true, false, 'light', 0)
@@ -144,7 +147,7 @@ describe('连段守卫（test_weapon 蓄力/方向组合键）', () => {
         expect(e.state.combat.attackHolding).toBe(false)
         expect(e.state.combat.segmentCooldowns.get('long_sword_one_handed_heavy_1')).toBeGreaterThan(0)
         expect(e.state.combat.phaseIndex).toBe(0)
-        expect(e.state.combat.attackTimer).toBeCloseTo(chargeAtRelease * MELEE_HEAVY_WINDUP, 6)
+        expect(e.state.combat.attackTimer).toBeCloseTo(chargeAtRelease * windup, 6)
     })
 
     it('蓄力释放即结束蓄力：再次按住不再续蓄、不再冻结（chargeCommitted）', () => {
@@ -161,7 +164,7 @@ describe('连段守卫（test_weapon 蓄力/方向组合键）', () => {
         e.stateMachine.setInput(0, 0, false, false, false, 'heavy', 0, false)
         e.stateMachine.update(DT, e)
         expect(e.state.combat.chargeCommitted).toBe(true)
-        expect(e.state.combat.attackTimer).toBeCloseTo(chargeAtRelease * MELEE_HEAVY_WINDUP, 6)
+        expect(e.state.combat.attackTimer).toBeCloseTo(chargeAtRelease * windup, 6)
 
         /* 再次按住：不再冻结、蓄力值不变（不会「一段一段增长」），时间线照常推进 */
         const timerAfterRelease = e.state.combat.attackTimer
@@ -176,7 +179,7 @@ describe('连段守卫（test_weapon 蓄力/方向组合键）', () => {
 
     it('近战重击蓄力时长下限 = 抬手段（2:1:2.5 中的「2」）：配置更短也完整播完前摇', () => {
         const weapon = createWeaponRuntime('long_sword', {charge: {maxChargeTime: 0.2}})
-        expect(weapon.attacks.segments['long_sword_one_handed_heavy_1']!.chargeFullTime).toBeCloseTo(MELEE_HEAVY_WINDUP, 6)
+        expect(weapon.attacks.segments['long_sword_one_handed_heavy_1']!.chargeFullTime).toBeCloseTo(windup, 6)
 
         const e = makeMock(weapon)
         e.stateMachine.setInput(0, 0, false, true, false, 'heavy', 0, true)
@@ -196,7 +199,7 @@ describe('连段守卫（test_weapon 蓄力/方向组合键）', () => {
         }
         expect(strikeFrame).toBeGreaterThanOrEqual(0)
         /* 按 → 挥斩总时长不低于前摇（下限），即没有把前摇整段跳过 */
-        expect((12 + strikeFrame) * DT).toBeGreaterThanOrEqual(MELEE_HEAVY_WINDUP - 1e-6)
+        expect((12 + strikeFrame) * DT).toBeGreaterThanOrEqual(windup - 1e-6)
     })
 
     it('起手段全冷却时不进入 attacking', () => {
@@ -1053,6 +1056,24 @@ describe('体力 / 跑步 / 飞行', () => {
         e.stateMachine.setInput(1, 0, false, false, false, undefined, 0, false, false, false, 0, true)
         e.stateMachine.update(DT, e)
         expect(e.stateMachine.currentState).toBe('walking')
+    })
+
+    it('允许飞行时无需起飞即可免除坠落伤害，落地后关闭不会补扣', () => {
+        const e = makeMock()
+        const sm = createCharacterStateMachine(e.state.stateMachine)
+        const air = e.state.stateMachine.air
+        const health = e.state.combat.health
+        e.state.config.flightEnabled = true
+        air.landingDrop = 30
+        sm.update(DT, e)
+        expect(e.state.combat.health).toBe(health)
+        expect(air.landingDrop).toBe(0)
+        e.state.config.flightEnabled = false
+        sm.update(DT, e)
+        expect(e.state.combat.health).toBe(health)
+        air.landingDrop = 30
+        sm.update(DT, e)
+        expect(e.state.combat.health).toBeLessThan(health)
     })
 
     it('双击飞行的切换边沿进入 flying，Z / X 意图控制升降', () => {

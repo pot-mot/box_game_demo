@@ -89,3 +89,7 @@
 - 共享物理：[`src/physics/physics.md`](../../../physics/physics.md)
 - AI 与弹丸：[`src/entity/character/ai/ai.md`](../ai/ai.md)、[`src/entity/character/projectile/projectile.md`](../projectile/projectile.md)
 - 姿态处理与战斗：[`src/entity/character/pose_processing/pose_processing.md`](../pose_processing/pose_processing.md)、[`src/character/combat/combat.md`](../../../character/combat/combat.md)
+
+自动跨阶在台面采样点向上检查当前体形的完整站立高度，防止迈步屈膝暂时降低头部碰撞体时误过低顶。
+
+攻击命中窗按角色战斗组件和武器槽分别记录，避免多人同帧出招时互相开关判定。双持副手刀光跟随副手命中窗，可延续至主手收招阶段。

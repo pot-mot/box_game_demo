@@ -65,8 +65,6 @@ export const SWIM_KICK_HEIGHT_RATIO = 0.5
 export const SWIM_LIFT_SPEED = 1.75
 
 /* ── 跑步 / 飞行 ── */
-/** 跑步移速倍率（相对角色基础移速） */
-export const SPRINT_SPEED_MULTIPLIER = 1.36
 export const ATTACK_FOOTWORK = {
     settleSpeed: 0.15, response: 8, recoveryResponse: 10, control: 1, recoveryCancel: 0.55,
     assistRadius: 2.5, assistAngle: Math.PI / 3,

@@ -9,8 +9,8 @@ export const RANGED_DEFAULT_IMPACT: ImpactLevel = 'medium'
 /** 远程武器默认削韧值 */
 export const RANGED_DEFAULT_POISE_DAMAGE = 2
 
-/** 远程攻击动作整体速度 = 原速度的 25%（时长 ×4） */
-export const RANGED_ANIMATION_SPEED_SCALE = 0.25
+/** 远程攻击动作整体速度 = 原速度的 三分之一（时长 ×3） */
+export const RANGED_ANIMATION_SPEED_SCALE = 1 / 3
 /** 远程攻击动作三段时间比例：前摇 / 释放 / 后摇 = 2 : 1 : 2.5 */
 export const RANGED_PHASE_RATIO = {windup: 2, release: 1, recovery: 2.5} as const
 
@@ -18,7 +18,7 @@ export const RANGED_PHASE_RATIO = {windup: 2, release: 1, recovery: 2.5} as cons
  * 远程武器攻击段（武器模组固有数据）：
  * 每把远程武器拥有 1 个主干段（轻击键触发），只声明基础动作时长与是否可蓄力；
  * 阶段时序统一由 `RANGED_PHASE_RATIO` 生成（2:1:2.5），动画是段 id 对应的显式骨骼关键帧。
- * 远程动作整体速度取 `RANGED_ANIMATION_SPEED_SCALE`（当前 25%，即时长 ×4）。
+ * 远程动作整体速度取 `RANGED_ANIMATION_SPEED_SCALE`（时长 ×3）。
  */
 interface RangedAttackSpec {
     /** 段 id（= 原远程技能 id，动画键与清单键、骨骼动画数据键） */
@@ -88,7 +88,7 @@ export const buildRangedAttacks = (
     if (spec === undefined) {
         throw new Error(`远程武器攻击段未定义：${weaponId}`)
     }
-    /* 速度降到 25%（总时长 ×4），再按单武器速度倍率调整；最后按 2:1:2.5 拆分动作 / 后摇 */
+    /* 按基础速度的三分之一播放（总时长 ×3），再按单武器速度倍率调整；最后按 2:1:2.5 拆分动作 / 后摇 */
     const total = spec.duration / (RANGED_ANIMATION_SPEED_SCALE * (spec.speedMultiplier ?? 1))
     const actionUnits = RANGED_PHASE_RATIO.windup + RANGED_PHASE_RATIO.release
     const duration = total * actionUnits / (actionUnits + RANGED_PHASE_RATIO.recovery)

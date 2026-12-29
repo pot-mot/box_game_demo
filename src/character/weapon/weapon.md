@@ -19,7 +19,7 @@
   - 人形支撑手离线生成文件在 `clips/generated/`（`support_hand_attacks.ts` / `support_hand_base.ts`），带 fingerprint 校验，禁止手改。修改 `pose_fns` / 武器网格 / 基础状态时长后必须运行 `pnpm bake:support-hands`。
   - 段声明 `supportHand: 'authored'` 时由左臂关键帧直接驱动（如长弓拉弦），不生成支撑手双轨。
 - **命中窗口与攻击箱**：clip 事件轨 `hitbox_on` / `hitbox_off` 经 `params.slotKey` 分槽（如 `weapon:main_hand` / `weapon:off_hand`）。攻击箱与检测箱为数组，每项绑定 `jointId` + 局部坐标 + 旋转；`hitMountJointIds` 仅作关节子集过滤。
-- **动作节奏基线**：近战共用 `MELEE_ATTACK_SPEED`（1.5 倍），地面轻重击与空中段的前摇、挥击、后摇均以原时长除以该倍率。标准轻击和空中段约 0.733 秒，重击 0.88 秒。保留蓄力配置、独立冷却和各武器相对节奏。盾击/盾撞 `timeScale: 2`，前摇:挥击:后摇 = 2:1:2.5；远程/吐息前摇:释放:后摇 = 2:1:2.5，整体速度 25%（时长 ×4），飞斧/手雷/燃烧瓶额外 `speedMultiplier: 1.5`。远程段末腿部关键帧须回到待机姿态。
+- **动作节奏基线**：近战共用 `MELEE_ATTACK_SPEED`（1.5 倍），地面轻重击与空中段的前摇、挥击、后摇均以原时长除以该倍率。标准轻击和空中段约 0.733 秒，重击 0.88 秒。保留蓄力配置、独立冷却和各武器相对节奏。徒手、短剑、长剑、长枪、战斧的时长系数分别为 0.82、0.84、0.94、0.91、0.96。巨剑和战锤保持标准段长。小、中、大盾为 1.18、1.35、1.55，前摇:挥击:后摇 = 2:1:2.5；远程/吐息前摇:释放:后摇 = 2:1:2.5，基础时长乘 3 后再除以武器速度倍率，吐息倍率为 0.5，飞斧/手雷/燃烧瓶额外 `speedMultiplier: 1.5`。远程段末腿部关键帧须回到待机姿态。
 - **盾牌与体力**：盾牌为带 `block` 字段的近战武器类（判定见 [`../combat/combat.md`](../combat/combat.md)）。武器类可声明可选 `stamina: StaminaModifierSet`（乘区），装备/切换武器后经 `refreshStaminaProfile` 汇总进 `state.stamina`（规则见 [`../stamina/stamina.md`](../stamina/stamina.md)）。
 
 ## 陷阱

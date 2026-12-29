@@ -11,14 +11,14 @@
 - 倒地时按当前朝向到倒向的最短转角预估翻身时长，与姿态步共用 `yawDelta`。
 
 - 行走、持盾步行和空中操向使用负重行走倍率，奔跑、游泳与飞行分别使用各自倍率。跳跃和玩家蹬水使用有效跳高。翻滚与攻击段的独立移动不套用负重修正。
-- 地面近战保留切向动量，按武器响应率向阶段目标速度收敛。无输入的微小残速归零，避免沿坡漂移。近战前摇可翻滚取消，后摇达到 55% 后也可翻滚取消，挥击不允许。跑速为步速的 1.36 倍，翻滚速度为 1.55 倍。
+- 地面近战保留切向动量，按武器响应率向阶段目标速度收敛。无输入的微小残速归零，避免沿坡漂移。近战前摇可翻滚取消，后摇达到 55% 后也可翻滚取消，挥击不允许。翻滚速度为基础移速的 1.55 倍。
 
 - **单状态单文件**：每个状态位于 `states/`，导出 `StateHandler`（`enter` / `update` / `exit` / `transitions`）；`machine.ts` 统一检查转换守卫并派发 `onStateChange`。状态名唯一真源见 `state_names.ts` 的 `CHARACTER_STATES`。
 - **依赖方向**：`entity/character/` → `character/state_machine/` → `character/types.ts`；状态通过 `CharacterEntity` 直接操作 `body` / `mesh`。
 - **攻击连段与阶段**：`attacking` / `air_attacking` / `swim_attacking`（`ATTACK_STATES`）共用 `states/attacking/segment.ts` 的段调度；段定义与 `next` 转换归武器模组拥有（见 [`weapon.md`](../weapon/weapon.md)），禁止在角色侧重建槽位或连段索引。阶段子状态经 `states/attacking/index.ts` 的 `registerPhaseHandler` 注册，未注册走默认行为。
 - **蓄力与预输入**（`attacking` / `air_attacking` / `swim_attacking` 共用）：一旦「按住 → 松开」（`attackCharge > 0`）即置位 `combat.chargeCommitted`，动作阶段再次按住不会冻结或续蓄；`enterAttackSegment` 与状态 `exit` 清零。连段预输入只在后摇窗口（`combat/attack_runtime.ts` 的 `inRecoveryWindow`）写入缓冲，抬手 / 挥斩阶段忽略。
-- **跑步 `sprinting`**：`idle` / `walking` 在 `input.sprint`（长按翻滚键超过阈值）且移动时进入，移速乘 `SPRINT_SPEED_MULTIPLIER`；短按松开触发翻滚，长按本次不触发翻滚。
-- **飞行 `flying` / `fast_flying`**：`idle` / `walking` / `sprinting` / `jumping` / `falling` 在 `input.fly`（双击跳跃键边沿）且 `config.flightEnabled === true`、体力未耗尽时进入。水平沿用空中操控，`input.flyLift`（Z / X）控制升降；进入时关闭刚体重力、退出恢复；再次切换、体力耗尽或主动下降触地退出。长按加速并水平移动或升降时进入加速飞行，目标速度乘 1.5。换速保留起飞计时、重力设置与振翅相位，悬停恢复普通飞行。
+- **跑步 `sprinting`**：`idle` / `walking` 在 `input.sprint`（长按翻滚键超过阈值）且移动时进入，读取独立的 `sprintSpeed`，叠加装备移速和负重跑速系数；短按松开触发翻滚，长按本次不触发翻滚。
+- **飞行 `flying` / `fast_flying`**：`idle` / `walking` / `sprinting` / `jumping` / `falling` 在 `input.fly`（双击跳跃键边沿）且 `config.flightEnabled === true`、体力未耗尽时进入。允许飞行时免除坠落伤害，无需实际起飞或保有体力。水平沿用空中操控，`input.flyLift`（Z / X）控制升降；进入时关闭刚体重力、退出恢复；再次切换、体力耗尽或主动下降触地退出。长按加速并水平移动或升降时进入加速飞行，目标速度乘 1.5。换速保留起飞计时、重力设置与振翅相位，悬停恢复普通飞行。
 - **体力结算**：`machine.ts` 通常每物理步先调用 `updateStamina` 再检查转换。水中移动在高优先级转换检查后由 `resolveWaterMovement` 结算，避免转入攻击、漂浮或出水时多扣一次体力。进入 `attacking` / `air_attacking` / `rolling` / `jumping` 前守卫校验 `canAffordStaminaEntry` 并在进入时扣除（连段每进新段再扣一次）；一次性动作有剩余体力即可透支最后一次。地面探索跑步按行走恢复，战斗跑步 / 飞行按秒扣除。举盾默认按格挡命中扣除，另支持配置持续费用。战斗跑步 / 格挡耗尽后需恢复至上限 10% 方可重入。详见 [`stamina.md`](../stamina/stamina.md)。
 - **水体状态**由 `SWIM_ENTER_FLUID` / `SWIM_EXIT_FLUID` 滞回判定。转换目标 `water_movement` 仅表示按输入解析水中动作，不写入运行时状态。入水、攻击结束和水中切换均在同一步进入实际动作并应用速度。
   - 无输入为 `floating`。水平移动为 `swimming` / `fast_swimming`，斜向游动保留升降分量。仅竖直移动为 `ascending` / `fast_ascending` 或 `descending` / `fast_descending`，保持直立。

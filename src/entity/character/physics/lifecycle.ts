@@ -1,3 +1,4 @@
+import {movementDefaults} from '../../../character/movement.ts'
 import {installCharacterInstances} from '../render/instances.ts'
 import {DEFAULT_AI_MELEE_PAUSE, DEFAULT_AI_RESUME_RATIO} from '../../../character/ai_strategy/constants.ts'
 import {loadOf} from '../../../character/equipment/load.ts'
@@ -251,7 +252,7 @@ export const createCharacterLifecycle = (
         /* 装备碰撞 / 受击扩展（天然默认武器也可能带扩展；现有装备为空数组） */
         collision.rebuildEquipmentPhysics(entity)
         /* 体形专属动画系统（每个体形分包自带 base_clips/pose_fns 与调度实现） */
-        appearanceSystems.set(entity.state.identity.id, plan.animation.createSystem({onAttackEvent: attacks.onAttackEvent}))
+        appearanceSystems.set(entity.state.identity.id, plan.animation.createSystem({onAttackEvent: record => attacks.onAttackEvent(entity, record)}))
         weaponTrails.set(entity.state.identity.id, createWeaponTrail(scene))
         const debugView = createCharacterDebugView(scene, model)
         debugViews.set(entity.state.identity.id, debugView)
@@ -396,6 +397,7 @@ export const createCharacterLifecycle = (
         const plan = bodyFormOf(saveConfig.bodyFormId)
         const cfg: CharacterConfig = {
             speed: saveConfig.speed,
+            sprintSpeed: saveConfig.sprintSpeed ?? movementDefaults(plan.id).sprintSpeed,
             jumpHeight: saveConfig.jumpHeight,
             scale: saveConfig.scale,
             /* 体形计划：已知 id 才写入（未知 / 缺省安全回退 humanoid） */

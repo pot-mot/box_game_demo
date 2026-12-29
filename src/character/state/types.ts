@@ -53,6 +53,8 @@ export interface LadderClimbState {
 
 export interface CharacterConfig {
     speed: number
+    /** 基础跑速，旧配置缺省时按体形补齐。 */
+    sprintSpeed?: number
     jumpHeight: number
     /** 整体缩放（碰撞箱和模型等比缩放） */
     scale: number

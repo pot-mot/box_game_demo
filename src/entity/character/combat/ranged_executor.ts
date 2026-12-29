@@ -86,7 +86,7 @@ export const createRangedExecutor = (
         const fixedDx = dirLen < 0.001 ? 0 : ndx / dirLen
         const fixedDz = dirLen < 0.001 ? 1 : ndz / dirLen
 
-        const throwAngle = weapon.throwAngle ?? 0
+        const throwAngle = weapon.breathKind !== undefined ? combat.breathPitch : weapon.throwAngle ?? 0
         const spreadCount = weapon.spreadCount ?? 1
         /* 玩家蓄力：把蓄力值交给弹丸系统按武器 charge 曲线缩放速度/伤害/生命期；AI 不蓄力 */
         const chargeProp = entity.state.identity.isPlayer ? {charge: combat.attackCharge} : {}

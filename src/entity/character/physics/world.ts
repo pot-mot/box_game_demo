@@ -84,6 +84,8 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     applySupportCarry: (dt: number) => void
     /** 每帧在 area 场写入前清零全部角色的环境场（供 area 通道使用） */
     clearEnvironments: () => void
+    /** 仅控制渲染余势；不改变物理步、命中或输入。 */
+    setVisualInertiaEnabled: (enabled: boolean) => void
     setAIEnabled: (enabled: boolean) => void
     activateAI: () => void
     add: (config: CharacterSaveConfig, x: number, y: number, z: number, quat?: {x: number; y: number; z: number; w: number}, opts?: {health?: number}) => {id: number}
@@ -172,7 +174,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const attacks = createCombatStep(registry)
     const life = createCharacterLifecycle(registry, view, collision, attacks)
     const config = createCharacterConfiguration(registry, view, collision, attacks)
-    const pose = createPoseStep(registry, view, collision, player, ai.getLineOfSight)
+    const pose = createPoseStep(registry, view, collision, player, ai.getLineOfSight, attacks.offhandActive)
     let onCharacterDeath: ((entity: CharacterEntity) => void) | null = null
 
     const setOnCharacterDeath = (listener: ((entity: CharacterEntity) => void) | null): void => {
@@ -348,6 +350,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         update,
         applySupportCarry: ground.applySupportCarry,
         clearEnvironments: ground.clearEnvironments,
+        setVisualInertiaEnabled: registry.processing.setVisualInertiaEnabled,
         setAIEnabled: ai.setAIEnabled,
         activateAI: ai.activateAI,
         add: life.add,

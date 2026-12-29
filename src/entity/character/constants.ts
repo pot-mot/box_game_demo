@@ -1,7 +1,8 @@
+import {movementDefaults} from '../../character/movement.ts'
 import {DEFAULT_JUMP_HEIGHT} from '../../character/state_machine/constants.ts'
 /** 角色配置默认值（供 schema .default() 引用） */
 export const CHARACTER_CONFIG_DEFAULTS = {
-    speed: 3,
+    ...movementDefaults(),
     jumpHeight: DEFAULT_JUMP_HEIGHT,
     scale: 1,
 }

@@ -92,10 +92,10 @@ export const createCombatStep = (
     /* 攻击动画事件轨道 → 近战命中窗口（hitbox_on/off，与视觉动画同步）；
      * 事件 params.slotKey 指定槽位（双持 main_hand / off_hand，多槽 wing_claw / breath 等），
      * 缺省 = 全部已装备武器槽同时开关（如状态切换的合成关闭事件） */
-    const onAttackEvent = (record: BoneEventRecord): void => {
+    const onAttackEvent = (entity: CharacterEntity, record: BoneEventRecord): void => {
         const slotKey = typeof record.params?.slotKey === 'string' ? record.params.slotKey : undefined
-        if (record.eventName === 'hitbox_on') meleeExecutor.setHitWindow(true, slotKey)
-        if (record.eventName === 'hitbox_off') meleeExecutor.setHitWindow(false, slotKey)
+        if (record.eventName === 'hitbox_on') meleeExecutor.setHitWindow(entity.state.combat, true, slotKey)
+        if (record.eventName === 'hitbox_off') meleeExecutor.setHitWindow(entity.state.combat, false, slotKey)
     }
     /** 记录实际接收 start 的执行器，结束或删除时与之配对。 */
     const activatedAttacks = new Map<number, SkillExecutor>()
@@ -182,6 +182,7 @@ export const createCombatStep = (
     return {
         setOnMeleeImpact, registerWorldDamageTargets, clearBullets, advanceTime, tickTimers, applyRollDamage,
         updateAttack, endAttack, updateBullets, onAttackEvent,
+        offhandActive: (entity: CharacterEntity) => meleeExecutor.slotActive(entity.state.combat, 'off_hand'),
         shiftOrigin: rangedExecutor.shiftOrigin,
         visitFlights: rangedExecutor.visitFlights,
     }

@@ -40,7 +40,7 @@ const settleLanding = (entity: CharacterEntity, air: AirState, roll: boolean): v
     const {combat} = entity.state
     const drop = air.landingDrop
     air.landingDrop = 0
-    if (drop <= SAFE_FALL_HEIGHT || combat.health <= 0) return
+    if (entity.state.config.flightEnabled || drop <= SAFE_FALL_HEIGHT || combat.health <= 0) return
     const damage = (drop - SAFE_FALL_HEIGHT) * FALL_DAMAGE_PER_UNIT
         * combat.fallDamageMultiplier * (roll ? LANDING_ROLL_DAMAGE : 1)
     combat.health = Math.max(0, combat.health - damage)

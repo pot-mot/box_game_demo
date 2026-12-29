@@ -66,7 +66,8 @@ const applyAirAttackMotion = (input: CharacterInput, entity: CharacterEntity): v
         entity.body.setLinvel({x: vx, y: linvel.y, z: vz}, true)
         return
     }
-    const speed = moveSpeedOf(entity)
+    // 小幅修正方向时保留摇杆幅度，避免在挥击之前横移出目标。
+    const speed = moveSpeedOf(entity) * Math.sqrt(Math.min(1, len))
     const tx = (input.dx / len) * speed
     const tz = (input.dz / len) * speed
     entity.body.setLinvel({

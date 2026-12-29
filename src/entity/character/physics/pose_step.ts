@@ -1,9 +1,11 @@
+import {alignAirStrike, breathPitch, forwardTarget} from './attack_alignment.ts'
 import {yawDelta} from '../../../character/yaw.ts'
 import {Quaternion, Vector3} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import {jumpHeightOf, type CharacterEntity} from '../../../character/types.ts'
 import {BODY_MOTION as MOTION} from '../body_form/humanoid/state/constants.ts'
-import {HUMANOID_CLIP_STATE_META} from '../body_form/humanoid/state/form_base.ts'
+import {GAIT} from '../body_form/humanoid/skeleton/support.ts'
+import {groundStride} from '../body_form/common/skeleton_animation/locomotion_progress.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
 import {isHorizontalSwim} from '../../../character/state_machine/state_names.ts'
@@ -12,7 +14,7 @@ import {isAttackState} from '../../../character/state_machine/types.ts'
 import type {AIContext} from '../ai/types.ts'
 import {leadAimDirection} from '../ai/combat/aim.ts'
 import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
-import {walkSpeedScale, ROTATION_SPEED, SWIM_PITCH_SMOOTH_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
+import {ROTATION_SPEED, SWIM_PITCH_SMOOTH_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
 import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
 import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
@@ -26,9 +28,6 @@ import type {CharacterRegistry} from './character_registry.ts'
 import type {createRenderSync} from './render_sync.ts'
 import type {createColliderSync} from './collider_sync.ts'
 import type {createPlayerInput} from './player_input.ts'
-
-/** 刀光轨迹刀尖采样复用向量（避免每帧分配） */
-const _trailTipVec = new Vector3()
 
 /** 远程枪口世界坐标采样复用对象（武器骨骼世界位置） */
 const _muzzlePos = new Vector3()
@@ -142,6 +141,7 @@ export const createPoseStep = (
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
     player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ' | 'lockYaw'>,
     getSight: () => LineOfSightChecker | null,
+    offhandActive: (entity: CharacterEntity) => boolean,
 ) => {
     const {
         charById, aiTargetDirs, appearanceModels, appearanceSystems, weaponTrails, facingAngles,
@@ -279,9 +279,9 @@ export const createPoseStep = (
             animParams.landing = Math.max((animParams.landing ?? 0) * Math.exp(-MOTION.landingDecay * dt), Math.min(1, impact))
             /* 累积相位，不用总状态时长乘瞬时速度。换招及走跑切换保留支撑脚。 */
             if (animState === 'walking' || animState === 'sprinting' || animState === 'blocking' || animState === 'attacking') {
-                const cycle = animState === 'sprinting' ? HUMANOID_CLIP_STATE_META.sprinting : HUMANOID_CLIP_STATE_META.walking
-                const rate = hSpeed > VELOCITY_DIR_THRESHOLD ? walkSpeedScale(hSpeed) : 0
-                const phase = (animParams.strideProgress ?? 0) + (forward < 0 ? -1 : 1) * dt * rate / cycle.duration
+                const stride = groundStride(GAIT, animState === 'sprinting', hSpeed, entity.state.config.scale)
+                const rate = hSpeed > VELOCITY_DIR_THRESHOLD ? hSpeed / stride : 0
+                const phase = (animParams.strideProgress ?? 0) + (forward < 0 ? -1 : 1) * dt * rate
                 animParams.strideProgress = phase - Math.floor(phase)
             }
         }
@@ -308,8 +308,6 @@ export const createPoseStep = (
             ...(stateDuration !== undefined ? {stateDuration} : {}),
             horizontalSpeed: hSpeed,
             strideProgress: animParams.strideProgress,
-            drive: animParams.drive,
-            landing: animParams.landing,
             verticalSpeed: verticalSpeedForAnim,
             turnRate,
             facingYaw: facingYawForAnim,
@@ -460,6 +458,44 @@ export const createPoseStep = (
         applyRootPose(entity, model, newAngle, dt, swimPitchAngles)
         registry.processing.get(entity)?.updateBody(dt, appearanceSystems.get(entity.state.identity.id)?.supportProgress)
 
+        const combat = entity.state.combat
+        if (inAttacking && combat.activeSegment?.key === 'air' && combat.attackTimer === 0) {
+            const below = forwardTarget(entity, charById.values(), newAngle, ATTACK_FOOTWORK.assistRadius * entity.state.config.scale,
+                Math.PI / 5, getSight(), true)
+            if (below) alignAirStrike(entity, below)
+        }
+        combat.breathPitch = 0
+        const breath = inAttacking && attackWeapon.type === 'ranged' && attackWeapon.breathKind !== undefined
+        const aim = breath && attackWeapon.type === 'ranged'
+            ? entity.state.identity.isPlayer
+                ? forwardTarget(entity, charById.values(), targetAngle, attackWeapon.range, Math.PI / 10, getSight(), false)
+                : aiAimTarget
+            : undefined
+        if (aim && attackWeapon.type === 'ranged') {
+            const mouth = model.jointGroups.get(attackWeapon.mountJointId ?? '')
+            const head = model.jointGroups.get('head')
+            const segment = combat.activeSegment
+            if (mouth && head && segment) {
+                const point = aim.body.translation()
+                mouth.getWorldPosition(_muzzlePos)
+                const distance = Math.hypot(point.x - _muzzlePos.x, point.z - _muzzlePos.z)
+                const pitch = breathPitch(point.y - _muzzlePos.y, distance, attackWeapon.projectileSpeed, attackWeapon.projectileGravityScale ?? 0)
+                const progress = combat.attackTimer / (segment.duration + segment.recovery)
+                const weight = Math.max(0, Math.min(1, progress * 3, (1 - progress) * 3))
+                head.rotateX(-pitch * weight * 0.65)
+                mouth.getWorldPosition(_muzzlePos)
+                const dx = point.x - _muzzlePos.x, dz = point.z - _muzzlePos.z
+                const horizontal = Math.hypot(dx, dz)
+                if (dx * Math.sin(targetAngle) + dz * Math.cos(targetAngle) > 0.05) {
+                    combat.breathPitch = breathPitch(point.y - _muzzlePos.y, horizontal, attackWeapon.projectileSpeed, attackWeapon.projectileGravityScale ?? 0)
+                    if (entity.state.identity.isPlayer) {
+                        combat.attackDirX = dx / horizontal
+                        combat.attackDirZ = dz / horizontal
+                    }
+                }
+            }
+        }
+
         /* 受击子块世界化（动画 + 根姿态之后；命中检定读取 entity.hurtBlocks） */
         collision.refreshHurtBlocks(entity, model)
         /* 上半身/下半身半胶囊碰撞箱随骨骼（碰撞节点）同步 */
@@ -494,12 +530,9 @@ export const createPoseStep = (
         const trail = weaponTrails.get(entity.state.identity.id)
         if (trail) {
             const tip = model.weaponTip
-            if (tip) {
-                tip.getWorldPosition(_trailTipVec)
-                trail.update(dt, _trailTipVec, trailActive)
-            } else {
-                trail.update(dt, _trailTipVec, false)
-            }
+            const off = segment && holdModeOf(entity) === 'dual_wield' && offhandActive(entity)
+                ? model.offhandWeaponTip : undefined
+            trail.update(dt, trailActive ? tip : null, off)
         }
 
         /* 角色调试可视化：各分类开关由角色调试视图内部门控，

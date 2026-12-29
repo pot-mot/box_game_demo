@@ -1,3 +1,4 @@
+import {movementDefaults} from '../../../character/movement.ts'
 import {createAirState} from '../../../character/state/types.ts'
 import {Euler, Quaternion, Vector3} from 'three'
 import {canChangeLoad, equipmentWeight, loadOf} from '../../../character/equipment/load.ts'
@@ -293,7 +294,10 @@ export const createCharacterConfiguration = (
         if (changeMain) next = withEquipmentAt(next, 'weapon', primary, main.weapon.id)
         if (changeOff) next = withEquipmentAt(next, 'weapon', 'off_hand', off?.weapon.id)
         if (next !== combat.equipment && !canChangeLoad(combat.load, equipmentWeight(next))) return
-        if (charCfg.speed !== undefined) entity.state.config.speed = charCfg.speed
+        if (charCfg.speed !== undefined && Number.isFinite(charCfg.speed) && charCfg.speed > 0) entity.state.config.speed = charCfg.speed
+        if (charCfg.sprintSpeed !== undefined && Number.isFinite(charCfg.sprintSpeed) && charCfg.sprintSpeed > 0) {
+            entity.state.config.sprintSpeed = charCfg.sprintSpeed
+        }
         if (charCfg.jumpHeight !== undefined) entity.state.config.jumpHeight = charCfg.jumpHeight
         if (charCfg.scale !== undefined) {
             /* 脚底原点锚定：先记录旧原点 Y，scale 变更后物理中心按新半高重定位（脚底不动） */
@@ -463,6 +467,7 @@ export const createCharacterConfiguration = (
         /* 1) 记录体形 id（humanoid 用缺省表示，便于旧档兼容） */
         if (plan.id === HUMANOID_BODY_FORM.id) delete entity.state.config.bodyFormId
         else entity.state.config.bodyFormId = plan.id
+        Object.assign(entity.state.config, movementDefaults(plan.id))
 
         /* 2) 武器策略：武器只属于一种体形 → 切体形清空全部武器槽，由新体形天然默认回填。
          * 护甲 / 肢体按新体形槽位 + allowedBodyFormIds 过滤后保留（同名槽位的跨体形装备丢弃）。 */
@@ -510,7 +515,7 @@ export const createCharacterConfiguration = (
         debugViews.get(entity.state.identity.id)?.setModel(model)
         entity.appearanceGroup = model.group
         /* 动画系统亦按新体形重建：否则切体形后仍由旧体形的动作数据驱动（关节不匹配 → 冻结） */
-        appearanceSystems.set(entity.state.identity.id, plan.animation.createSystem({onAttackEvent: attacks.onAttackEvent}))
+        appearanceSystems.set(entity.state.identity.id, plan.animation.createSystem({onAttackEvent: record => attacks.onAttackEvent(entity, record)}))
 
         /* 5) 生命值档位：体形覆写（缺省沿用武器类型档位） */
         const maxHP = finalState.maxHealth
