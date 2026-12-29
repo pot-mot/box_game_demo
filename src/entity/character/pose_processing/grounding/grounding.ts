@@ -111,8 +111,14 @@ export const createGrounding = (
             const dx = local.x, dz = local.z, dy = local.y
             if (groundedAttack && sample.sole) {
                 local.copy(sample.normal).applyQuaternion(inverse)
-                slopeX -= local.x / local.y * w
-                slopeZ -= local.z / local.y * w
+                if (Math.abs(local.y) > MIN_NORMAL) {
+                    slopeX -= local.x / local.y * w
+                    slopeZ -= local.z / local.y * w
+                }
+            }
+            if (striking) {
+                sample.valid = false
+                continue
             }
             sum += w
             x += dx * w
@@ -123,10 +129,6 @@ export const createGrounding = (
             xz += dx * dz * w
             xy += dx * dy * w
             zy += dz * dy * w
-            if (striking) {
-                sample.valid = false
-                continue
-            }
             supports++
             if (paths) continue
             chain.joints[0].getWorldPosition(local)
@@ -220,8 +222,10 @@ export const createGrounding = (
                 }
                 target.y += phase * CONTACT_MARGIN * scale
                 const weight = target.y >= point.y ? 1 : weights[i]
-                if (weight > 0) chain.solve(target, normal, weight, true)
-                sample.solved = true
+                if (weight > 0) {
+                    chain.solve(target, normal, weight, true)
+                    sample.solved = true
+                }
             } else if (groundedAttack && weights[i] === 0) {
                 // 攻击肢体不锁脚，只在触地时消除下穿。深踏时从根部高度以上发射探针。
                 chain.end.localToWorld(point.copy(chain.contactOffset))

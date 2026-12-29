@@ -16,7 +16,13 @@ interface Source {
 
 const sources = new WeakMap<Mesh, Source>()
 
-/** 仅登记装配结束后拓扑固定的外观。位置由当前骨骼驱动，不纳入匹配键。 */
+/**
+ * 仅登记装配结束后拓扑、几何体与静态材质属性（`alphaTest` / `emissiveIntensity` / `roughness` / `metalness` /
+ * `side` / `flatShading` / `vertexColors` / `layers` / `renderOrder` 等）均固定的外观。
+ * 严禁对已登记的刚体网格原地替换 `geometry` 或修改上述材质属性（运行时仅允许修改 `visible` / `transparent` /
+ * `opacity` / `color` / `emissive`）；否则须重建网格并重新登记。
+ * 位置由当前骨骼驱动，不纳入匹配键。
+ */
 export const registerRigidPart = (mesh: Mesh): void => {
     const m = mesh.material
     if (!(m instanceof MeshStandardMaterial) || m.transparent || m.opacity !== 1 || m.alphaTest) return

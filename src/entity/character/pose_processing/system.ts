@@ -298,6 +298,7 @@ export const createPoseProcessing = (shared: SharedWorld) => {
     const prepare = (entity: CharacterEntity, model: CreatureModel): void => {
         let processor = processors.get(entity)
         if (processor?.model !== model || processor.scale !== entity.state.config.scale) {
+            processor?.restore()
             processor = createProcessor(entity, model, shared)
             processors.set(entity, processor)
         }

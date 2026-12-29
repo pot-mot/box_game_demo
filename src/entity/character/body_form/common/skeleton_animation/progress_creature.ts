@@ -130,6 +130,9 @@ const buildParams = (ctx: AnimationContext, stateProgress: number, swimProgress 
         attackTotalProgress: ctx.attackTotalProgress,
         stateProgress,
         swimProgress,
+        holdBreath: ctx.attackHolding && ctx.attackCharge >= 0.999
+            ? Math.sin(ctx.stateTime * Math.PI * 2 * 1.3) * 0.032
+            : 0,
         weaponSwitchProgress: ctx.weaponSwitchProgress ?? -1,
         weaponSwitchKindCode: switchKindCodeOf(ctx.weaponSwitchKind),
     }
@@ -199,10 +202,11 @@ const turnAimLeaf = (config: CreatureProgressConfig, rest: JointEulers): Progres
             const body = restRotation(rest, joints.body)
             const neck = restRotation(rest, joints.neck)
             const head = restRotation(rest, joints.head)
+            const breath = numberParam(params, 'holdBreath', 0)
             return {
-                [joints.body]: [body[0], body[1] + delta * 0.03, body[2] - turn * 0.012],
-                [joints.neck]: [neck[0], neck[1] + delta * 0.08, neck[2] + turn * 0.006],
-                [joints.head]: [head[0], head[1] + delta * 0.1, head[2] + turn * 0.004],
+                [joints.body]: [body[0] + breath, body[1] + delta * 0.03, body[2] - turn * 0.012],
+                [joints.neck]: [neck[0] - breath * 0.55, neck[1] + delta * 0.08, neck[2] + turn * 0.006],
+                [joints.head]: [head[0] - breath * 0.45, head[1] + delta * 0.1, head[2] + turn * 0.004],
             }
         },
     }
@@ -459,7 +463,8 @@ export const createCreatureProgressSystem = (
                 params: frame.params,
             })
             if (preserved) for (const mount of preserved) {
-                const joint = model.jointGroups.get(mount.id)!
+                const joint = model.jointGroups.get(mount.id)
+                if (joint === undefined) continue
                 mount.rotation.copy(joint.quaternion)
                 mount.position.copy(joint.position)
             }
@@ -469,7 +474,8 @@ export const createCreatureProgressSystem = (
                 if (blendT >= STATE_BLEND_DURATION) blendFrom = null
             }
             if (preserved) for (const mount of preserved) {
-                const joint = model.jointGroups.get(mount.id)!
+                const joint = model.jointGroups.get(mount.id)
+                if (joint === undefined) continue
                 joint.quaternion.copy(mount.rotation)
                 joint.position.copy(mount.position)
             }

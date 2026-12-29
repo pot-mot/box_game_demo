@@ -89,7 +89,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
                 light_4: ['tailC', 'tailD'],
                 light_5: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'],
                 heavy_1: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'],
-                air_1: ['wingLWrist', 'wingRWrist'],
+                air_1: ['wingRWrist', 'wingRClaw'],
                 air_2: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'],
             },
             impact: {
@@ -116,7 +116,7 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
                 light_3: ['mouthMount', 'jaw'],
                 light_4: ['tailC', 'tailD'],
                 light_5: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'],
-                air_1: ['wingLWrist', 'wingRWrist'],
+                air_1: ['wingRWrist', 'wingRClaw'],
                 air_2: ['wingLWrist', 'wingRWrist', 'wingLClaw', 'wingRClaw'],
             },
         },

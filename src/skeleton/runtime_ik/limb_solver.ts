@@ -31,7 +31,10 @@ export const createRuntimeLimbChain = (
             const distance = base.distanceTo(target)
             const fold = Math.max(0, Math.min(1, (b - a + 1.6 * c - distance) / (1.6 * c)))
             pole.subVectors(points[1], base)
-            pole.addScaledVector(axis, -pole.dot(axis)).normalize()
+            pole.addScaledVector(axis, -pole.dot(axis))
+            if (pole.lengthSq() < IK_EPSILON) pole.set(1, 0, 0).cross(axis)
+            if (pole.lengthSq() < IK_EPSILON) pole.crossVectors(axis, up)
+            pole.normalize()
             from.lerp(pole.negate(), fold * fold * (3 - 2 * fold)).normalize()
         } else {
             const distance = base.distanceTo(target)

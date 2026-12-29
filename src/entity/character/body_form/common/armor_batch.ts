@@ -9,13 +9,15 @@ export const batchArmor = (builder: MeshBuilder, parts: Object3D[]): Object3D[] 
     const result: Object3D[] = []
     for (const mesh of parts) {
         if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)
-            || mesh.children.length || mesh.material.transparent || mesh.material.vertexColors) {
+            || mesh.children.length || mesh.material.transparent || mesh.material.opacity !== 1
+            || mesh.material.alphaTest !== 0 || mesh.material.vertexColors) {
             result.push(mesh)
             continue
         }
         const m = mesh.material
         const key = [m.map?.uuid, m.metalness, m.roughness, m.side, m.flatShading,
-            m.emissive.getHex(), !!mesh.geometry.index, mesh.castShadow, mesh.receiveShadow].join(':')
+            m.emissive.getHex(), m.emissiveIntensity, !!mesh.geometry.index,
+            mesh.castShadow, mesh.receiveShadow, mesh.layers.mask, mesh.renderOrder].join(':')
         const batch = batches.get(key)
         if (batch) batch.push(mesh)
         else batches.set(key, [mesh])

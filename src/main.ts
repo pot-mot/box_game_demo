@@ -398,7 +398,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
         /* Reset 还原整个世界：实体由快照重建，执行期子弹一并清除 */
         clearWorld()
         loadWorldFromData(snapshot, systemsByType, allTerrainSources, ownership, editSpawnIds)
-        if (snapshotOwnsInventory) inventoryOwner = characterSystem.getPlayerCharacter()
+        inventoryOwner = snapshotOwnsInventory ? characterSystem.getPlayerCharacter() : undefined
         saveSnapshot()
     }
 

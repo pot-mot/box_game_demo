@@ -147,6 +147,23 @@ const CLASSES: Record<string, MeleeWeaponClassConfig> = {
 }
 
 const CLAW_BLADE = {id: 'sword', bladeLen: 0.3, color: 0x8a8f98, gripColor: 0x332211} as const
+const CLAW_BLADE_MOUNT = {offset: {x: 0, y: 0.092, z: 0.086}, rotation: {x: 1.48, y: 0, z: 0}} as const
+/** 参照飞龙翼刃，按爪刃挂载偏移、旋转与 bladeLen 推导前向攻击箱。 */
+const clawBladeBox = (jointId: string): WeaponAttackBoxSpec => {
+    const {offset, rotation} = CLAW_BLADE_MOUNT
+    const length = CLAW_BLADE.bladeLen * 0.7 * 1.09
+    return {
+        jointId,
+        rotation,
+        center: {
+            x: offset.x,
+            y: offset.y + Math.cos(rotation.x) * length / 2,
+            z: offset.z + Math.sin(rotation.x) * length / 2,
+        },
+        half: {x: 0.055, y: length / 2 + 0.02, z: 0.06},
+        reach: offset.z + length,
+    }
+}
 
 const MODELS: Record<string, WeaponModelConfig> = {
     wolf_bite: {
@@ -184,10 +201,14 @@ const MODELS: Record<string, WeaponModelConfig> = {
         equipBodyParts: ['claw'],
         mesh: CLAW_BLADE,
         mounts: ['flFoot', 'frFoot'].map(jointId => ({
-            jointId, mesh: CLAW_BLADE, offset: {x: 0, y: 0.092, z: 0.086},
-            rotation: {x: 1.48, y: 0, z: 0},
+            jointId, mesh: CLAW_BLADE, ...CLAW_BLADE_MOUNT,
         })),
-        attackBoxes: CLAW_BOXES,
+        attackBoxes: [
+            clawBladeBox('flFoot'),
+            clawBladeBox('frFoot'),
+            attackBox('rlFoot', {x: 0, y: 0.2, z: 0}, {x: 0.15, y: 0.15, z: 0.2}),
+            attackBox('rrFoot', {x: 0, y: 0.2, z: 0}, {x: 0.15, y: 0.15, z: 0.2}),
+        ],
         colliders: [],
         hurtBoxes: [],
     },

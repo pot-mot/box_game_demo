@@ -352,12 +352,13 @@ export const createCreatureAppearance = (
         if (spec.scale !== undefined) mesh.scale.set(spec.scale[0], spec.scale[1], spec.scale[2])
         mesh.userData.jointId = spec.jointId
         mesh.userData.materialId = spec.material
-        // 变形网格保留各自的顶点缓冲。静态几何仅合并同挂点、同材质与颜色的部件。
-        if (deforming) {
+        // 变形网格、透明/镂空材质或负缩放网格保留独立节点，避免异质合批或反转绕序。
+        const detScale = mesh.scale.x * mesh.scale.y * mesh.scale.z
+        if (deforming || material.transparent || material.alphaTest > 0 || detScale < 0) {
             partMeshes.push(mesh)
             continue
         }
-        if (geometry.index && !material.transparent && !material.alphaTest) rigid.set(spec, mesh)
+        if (geometry.index) rigid.set(spec, mesh)
         const key = [spec.jointId, spec.material, spec.color, !!geometry.index].join(':')
         const batch = batches.get(key)
         if (batch) batch.push(mesh)
@@ -595,7 +596,13 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         const nextIds = new Set<string>()
         for (const item of extraSlots ?? []) {
             nextIds.add(item.slotId)
-            const sig = `${item.mesh.id}:${item.mountJointId ?? ''}:${item.stowed ? 1 : 0}:${item.mountRotation?.join(',') ?? ''}:${item.mounts?.length ?? 0}`
+            const sig = [
+                JSON.stringify(item.mesh),
+                item.mountJointId ?? '',
+                item.stowed ? 1 : 0,
+                item.mountRotation?.join(',') ?? '',
+                item.mounts ? JSON.stringify(item.mounts) : '',
+            ].join('|')
             const existing = extraSlotEntries.get(item.slotId)
             if (existing !== undefined && existing.signature === sig) continue
             if (existing !== undefined) {
@@ -649,6 +656,27 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         if (slotGroup === null) return
         const target = stowed && backJoint !== undefined ? backJoint : mainSlot.mountJoint
         if (slotGroup.parent !== target) target.add(slotGroup)
+        // 同步收纳 / 展开多挂点主武器的其余侧刃（extraGroups），避免另一侧刃残留在原挂点。
+        const mounts = mainSlot.mountsConfig ?? []
+        let extraIndex = 0
+        for (const mount of mounts) {
+            if (mount.jointId === mainSlot.mountJointId) continue
+            const extra = mainSlot.extraGroups[extraIndex++]?.group
+            if (!extra) continue
+            if (stowed) {
+                if (backJoint !== undefined) {
+                    if (extra.parent !== backJoint) backJoint.add(extra)
+                } else {
+                    extra.visible = false
+                }
+            } else {
+                const joint = groups.get(mount.jointId)
+                if (joint && extra.parent !== joint) joint.add(extra)
+                extra.visible = true
+                extra.position.set(mount.offset?.x ?? 0, mount.offset?.y ?? 0, mount.offset?.z ?? 0)
+                extra.rotation.set(mount.rotation?.x ?? 0, mount.rotation?.y ?? 0, mount.rotation?.z ?? 0)
+            }
+        }
         // 逐关节装配已有独立朝向，不能用单手握柄角覆盖第一件。
         const primary = mainSlot.mountsConfig?.find(mount => mount.jointId === mainSlot.mountJointId)
         if (primary && target === mainSlot.mountJoint) {

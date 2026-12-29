@@ -593,12 +593,14 @@ const breathPose = (segment: AttackSegment, t: number): JointEulers => {
     }, Math.max(inhale, blast))
 }
 
-/** 腾空时由另一侧翼保持平衡，双爪段则同时向前下方探出。 */
+/** 腾空时按段交替左右翼出招，另一侧翼保持平衡；双爪段同时向前下方探出。 */
 const airClaw = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
     const sweep = smoothstep(clamp01(phase.strike / 0.69)) * (1 - smoothstep(phase.recovery))
     const gather = gatherAttack(phase.windup) * (1 - phase.strike)
     const both = segment.step === 2
+    const side: 1 | -1 = segment.step % 2 === 1 ? 1 : -1
+    const other: 1 | -1 = side === 1 ? -1 : 1
     const strike: WingPose = {
         base: [-0.17 - gather * 0.59, 0, -0.56 + sweep * (both ? 0.5 : 0.36)],
         elbow: [-0.08 - sweep * 0.42, 0, 0.95 - sweep * 1.24],
@@ -606,15 +608,20 @@ const airClaw = (segment: AttackSegment, t: number): JointEulers => {
         claw: [-0.15 + sweep * (segment.id.includes('wing_blade') ? -0.23 : 0.14), 0, 0],
         finger: [0, 0, -0.18],
     }
+    const guard: WingPose = {
+        base: [-0.12, 0, -0.96], elbow: [0.08, 0, 1.52], wrist: [0.1, 0, 0],
+        claw: [-0.1, 0, 0], finger: [0.1, 0, -0.23],
+    }
     return {
-        body: poseAt([0.06 - gather * 0.19 + sweep * (both ? 0.32 : 0.19), both ? 0 : 0.24 * (gather - sweep), both ? 0 : -0.16 * sweep], [0, BODY_Y, 0]),
+        body: poseAt([
+            0.06 - gather * 0.19 + sweep * (both ? 0.32 : 0.19),
+            both ? 0 : side * 0.24 * (gather - sweep),
+            both ? 0 : -side * 0.16 * sweep,
+        ], [0, BODY_Y, 0]),
         withers: [-0.04, 0, 0], neck: [0.23, 0, 0], head: [-0.22, 0, 0],
         jaw: [0.12 + sweep * 0.26, 0, 0],
-        ...wingOf(1, strike),
-        ...wingOf(-1, both ? strike : {
-            base: [-0.12, 0, -0.96], elbow: [0.08, 0, 1.52], wrist: [0.1, 0, 0],
-            claw: [-0.1, 0, 0], finger: [0.1, 0, -0.23],
-        }),
+        ...wingOf(side, strike),
+        ...wingOf(other, both ? strike : guard),
         ...allLegs(0.33, 0.64, -0.28),
         ...freeTail(t, 2.8, 0.1, 0),
     }
