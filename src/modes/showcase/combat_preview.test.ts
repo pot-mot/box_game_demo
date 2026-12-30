@@ -26,9 +26,12 @@ it('实战对照按实际距离结算，回退后恢复命中前状态', async (
                 expect(track.sample().damage).toBe(0)
                 track.seek(track.impacts[0] + 2, false)
                 expect(track.sample().damage).toBeGreaterThan(0)
-                expect(track.sample().stop).toBeGreaterThan(0)
-                expect(track.sample().targetStop).toBeGreaterThan(0)
-                expect(track.emptySample().stop).toBe(0)
+                for (let i = 0; i < track.count; i++) {
+                    track.seek(i, false)
+                    const real = track.sample(), empty = track.emptySample()
+                    expect([real.phase, real.segmentId, real.hit]).toEqual([empty.phase, empty.segmentId, empty.hit])
+                    expect([real.stop, real.targetStop, empty.stop]).toEqual([0, 0, 0])
+                }
             }
         } finally { track.dispose() }
         expect(scene.children).toHaveLength(0)

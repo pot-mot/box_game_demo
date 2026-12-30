@@ -26,7 +26,19 @@ export const createCombatStep = (
 
     const getAllCharacters = (): readonly CharacterEntity[] => characters
     const getModel = (id: number): CreatureModel | undefined => appearanceModels.get(id)
-    const contact = createContactQueue()
+    // 角色也会被标记为展示控制对象，只有游玩会话显式开启顿帧。
+    let contact: ReturnType<typeof createContactQueue> | undefined
+    const setPlayerHitstop = (enabled: boolean): void => {
+        if (enabled) {
+            contact ??= createContactQueue()
+        } else {
+            contact = undefined
+            for (const {state} of characters) {
+                state.combat.hitstopRemaining = 0
+                state.combat.hitstopDuration = 0
+            }
+        }
+    }
     /** 近战命中冲击监听器（相机震动等打击感系统注入） */
     let meleeImpactListener: ((x: number, y: number, z: number) => void) | null = null
     /** 世界受击目标提供者（可破坏场景道具等实体系统注入） */
@@ -62,11 +74,14 @@ export const createCombatStep = (
     const meleeExecutor = createMeleeExecutor(getAllCharacters, getModel, (id) => facingAngles.get(id) ?? 0, hit => {
         const {source, target, weapon, point, blocked} = hit
         const combat = source.state.combat
-        const duration = contactDuration(combat, weapon, blocked)
-        // 多目标横扫只制动攻击者一次，受击方独立响应。
-        if (combat.attackedTargets.size === 1) contact.queue(combat, duration)
-        if (target) contact.queue(target.state.combat, duration)
-        if (source.state.identity.isPlayer || target?.state.identity.isPlayer) {
+        const playerAttacks = source.state.identity.isPlayer
+        if (playerAttacks || target?.state.identity.isPlayer) {
+            if (contact) {
+                const duration = contactDuration(combat, weapon, blocked)
+                // 玩家横扫只制动自己一次。NPC 此前击中过其他 NPC 也不能漏掉首次命中玩家。
+                if (!playerAttacks || combat.attackedTargets.size === 1) contact.queue(combat, duration)
+                if (target) contact.queue(target.state.combat, duration)
+            }
             meleeImpactListener?.(point.x, point.y, point.z)
         }
         if (weapon.hitstop) {
@@ -124,7 +139,7 @@ export const createCombatStep = (
         fireProjectile: () => {},
     }
 
-    const advanceTime = contact.flush
+    const advanceTime = (): void => contact?.flush()
 
     const tickTimers = (entity: CharacterEntity, dt: number): void => {
         /* 段冷却逐帧递减（只挡起手，链推进不查冷却） */
@@ -197,7 +212,7 @@ export const createCombatStep = (
     const updateBullets = (dt: number): void => { rangedExecutor.updateBullets(dt, characters) }
 
     return {
-        setOnMeleeImpact, registerWorldDamageTargets, clearBullets, advanceTime, tickTimers, applyRollDamage,
+        setPlayerHitstop, setOnMeleeImpact, registerWorldDamageTargets, clearBullets, advanceTime, tickTimers, applyRollDamage,
         updateAttack, endAttack, updateBullets, onAttackEvent,
         offhandActive: (entity: CharacterEntity) => meleeExecutor.slotActive(entity.state.combat, 'off_hand'),
         mainhandActive: (entity: CharacterEntity) => meleeExecutor.slotActive(entity.state.combat, 'main_hand'),

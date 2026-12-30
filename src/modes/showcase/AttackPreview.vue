@@ -2,7 +2,7 @@
 import {computed, reactive, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from '../../i18n/vue.ts'
 import {segmentDisplayName} from '../../character/weapon/attack_chain.ts'
-import {createPreviewTrack, previewChains, type PreviewSource} from './preview_track.ts'
+import {previewChains, type PreviewSource} from './preview_track.ts'
 import {canPreviewCharge, type SegmentCharge} from './actor.ts'
 import AttackTreeSelect from './AttackTreeSelect.vue'
 import PreviewScrubber from './PreviewScrubber.vue'
@@ -21,9 +21,7 @@ const chain = computed(() => chains[chainIndex.value])
 const segment = ref('')
 const charges = reactive<Record<string, SegmentCharge>>({})
 for (const s of chains.flatMap(c => c.all)) charges[s.id] = {percent: 0, holdSeconds: 0}
-const view = ref<'front' | 'angle' | 'side'>('front')
-const compare = ref(false)
-const battle = ref(false)
+const view = ref<'front' | 'angle' | 'side'>('angle')
 const distance = ref(props.source.attackModule === 'breath' || props.source.weapon.type === 'ranged' ? 3
     : props.source.bodyFormId === 'wyvern' || props.source.bodyFormId === 'horse' ? 1.6
         : props.source.bodyFormId === 'wolf' ? 1.2 : 0.9)
@@ -41,7 +39,7 @@ const chargeId = ref('')
 const selectedCharge = computed(() => chargeable.value.find(s => s.id === chargeId.value) ?? chargeable.value[0])
 let stage: ReturnType<typeof createPreviewStage> | undefined
 let observer: ResizeObserver | undefined
-const draw = () => stage?.draw(view.value, zoom.value, compare.value || battle.value, battle.value ? distance.value : 0, chain.value.key === 'air')
+const draw = () => stage?.draw(view.value, zoom.value, distance.value, chain.value.key === 'air')
 const playback = createPreviewController(() => {
     feedback.value = combat.value?.sample()
     draw()
@@ -55,27 +53,21 @@ const rebuild = async () => {
     playback.pause()
     pending?.abort()
     const job = pending = new AbortController()
-    recording.value = battle.value || chain.value.key === 'air'
+    recording.value = true
     failed.value = false
-    if (segment.value || battle.value) compare.value = false
     const config = {...charges}
-    let single: ReturnType<typeof createPreviewTrack> | undefined
     try {
-        if (compare.value) single = createPreviewTrack(stage.single, props.source, [selection.value[0]], config, hz.value)
-        const duel = recording.value ? await createCombatTrack(stage.scene, battle.value ? stage.single : undefined, {
+        const duel = await createCombatTrack(stage.live, stage.empty, {
             source: props.source, segments: selection.value, charges: config, distance: distance.value, hz: hz.value,
-        }, job.signal) : undefined
+        }, job.signal)
         if (job.signal.aborted) {
-            duel?.dispose()
-            single?.dispose()
+            duel.dispose()
             return
         }
-        const main = duel ?? createPreviewTrack(stage.scene, props.source, selection.value, config, hz.value)
-        combat.value = battle.value ? duel : undefined
-        playback.replace(main, single)
+        combat.value = duel
+        playback.replace(duel)
         if (resumePlayback) toggle()
     } catch (error) {
-        single?.dispose()
         if (job.signal.aborted) return
         failed.value = true
         console.error(error)
@@ -83,15 +75,13 @@ const rebuild = async () => {
         if (job === pending) recording.value = false
     }
 }
-const toggleBattle = () => {
-    if (battle.value) view.value = 'side'
-    rebuild()
-}
 const setDistance = (event: Event) => {
     const input = event.target as HTMLInputElement
     const value = Math.min(Number(input.max), Math.max(Number(input.min), input.valueAsNumber || distance.value))
-    distance.value = Math.round(value * 100) / 100
-    input.value = String(distance.value)
+    const next = Math.round(value * 100) / 100
+    input.value = String(next)
+    if (next === distance.value) return
+    distance.value = next
     rebuild()
 }
 const switchRate = (event: Event) => {
@@ -144,7 +134,8 @@ const keydown = (event: KeyboardEvent) => {
         seek(frame.value + (event.shiftKey ? 5 : 1) * (event.key === 'ArrowLeft' ? -1 : 1))
     }
 }
-watch([zoom, view], draw)
+// 相机只重绘缓存中的当前姿态，不能重建轨道或改动播放时钟。
+watch([zoom, view], draw, {flush: 'post'})
 watch(debug, render)
 onMounted(() => {
     modal.value!.showModal()
@@ -175,16 +166,11 @@ onBeforeUnmount(() => {
             <strong>{{ title }}</strong>
             <button @click="emit('close')">{{ t('showcase.preview.close') }} ×</button>
         </header>
-        <p v-if="failed">{{ t('showcase.preview.failed') }}</p>
-        <nav>
+        <nav class="settings">
             <AttackTreeSelect :chains="chains" :index="chainIndex" :segment="segment" @choose="choose" />
-            <label><input v-model="battle" class="battle" type="checkbox" @change="toggleBattle">{{ t('showcase.preview.battle') }}</label>
-            <label v-if="battle">{{ t('showcase.preview.distance') }}
+            <label>{{ t('showcase.preview.distance') }}
                 <input type="number" min="0.3" max="30" step="0.05" :value="distance"
                     @keydown.enter="($event.target as HTMLInputElement).blur()" @change="setDistance"> m
-            </label>
-            <label v-if="!segment && !battle">
-                <input v-model="compare" type="checkbox" @change="rebuild">{{ t('showcase.preview.compare') }}
             </label>
             <label><input v-model="debug" type="checkbox">{{ t('showcase.debug.attack') }}</label>
             <select v-model="view" class="view-select" :aria-label="t('showcase.preview.view')">
@@ -197,34 +183,35 @@ onBeforeUnmount(() => {
                 <option v-for="z in [0.6, 0.8, 1, 1.25, 1.5]" :key="z" :value="z">{{ Math.round(z * 100) }}%</option>
             </select>
         </nav>
-        <div v-if="selectedCharge" class="charges">
-            <select v-if="chargeable.length > 1" v-model="chargeId" :aria-label="t('showcase.preview.chargeSegment')">
-                <option v-for="s in chargeable" :key="s.id" :value="s.id">{{ segmentDisplayName(s) }}</option>
-            </select>
-            <strong v-else>{{ segmentDisplayName(selectedCharge) }}</strong>
-            <span>{{ t('showcase.preview.charge') }}</span>
-            <div class="presets">
-                <button v-for="p in [0,25,50,75,100]" :key="p" :class="{selected: charges[selectedCharge.id].percent === p}"
-                    :aria-pressed="charges[selectedCharge.id].percent === p"
-                    @click="setCharge(selectedCharge.id, 'percent', p)">{{ p }}%</button>
-            </div>
-            <label v-if="charges[selectedCharge.id].percent === 100">{{ t('showcase.preview.hold') }}
-                <input type="number" min="0" max="30" step="0.01" :value="charges[selectedCharge.id].holdSeconds"
-                    @keydown.enter="($event.target as HTMLInputElement).blur()"
-                    @change="setHold(selectedCharge.id, $event)"> {{ t('showcase.preview.seconds') }}
-            </label>
+        <div class="charges">
+            <template v-if="selectedCharge">
+                <select v-if="chargeable.length > 1" v-model="chargeId" :aria-label="t('showcase.preview.chargeSegment')">
+                    <option v-for="s in chargeable" :key="s.id" :value="s.id">{{ segmentDisplayName(s) }}</option>
+                </select>
+                <strong v-else>{{ segmentDisplayName(selectedCharge) }}</strong>
+                <span>{{ t('showcase.preview.charge') }}</span>
+                <div class="presets">
+                    <button v-for="p in [0,25,50,75,100]" :key="p" :class="{selected: charges[selectedCharge.id].percent === p}"
+                        :aria-pressed="charges[selectedCharge.id].percent === p"
+                        @click="setCharge(selectedCharge.id, 'percent', p)">{{ p }}%</button>
+                </div>
+                <label v-if="charges[selectedCharge.id].percent === 100">{{ t('showcase.preview.hold') }}
+                    <input type="number" min="0" max="30" step="0.01" :value="charges[selectedCharge.id].holdSeconds"
+                        @keydown.enter="($event.target as HTMLInputElement).blur()"
+                        @change="setHold(selectedCharge.id, $event)"> {{ t('showcase.preview.seconds') }}
+                </label>
+            </template>
         </div>
         <div class="views">
             <canvas ref="canvas" />
-            <span>{{ battle ? t('showcase.preview.empty') : compare ? t('showcase.preview.single') : t(`showcase.preview.${view}`) }}</span>
-            <span>{{ battle ? t('showcase.preview.live') : compare ? t('showcase.preview.combo') : t(view === 'side' ? 'showcase.preview.front' : 'showcase.preview.side') }}</span>
+            <span>{{ t('showcase.preview.empty') }}</span>
+            <span>{{ t('showcase.preview.live') }}</span>
         </div>
-        <p v-if="recording" role="status">{{ t('showcase.preview.recording') }}</p>
-        <template v-else-if="!failed && track && span">
+        <p v-if="failed" role="alert">{{ t('showcase.preview.failed') }}</p>
+        <p v-else-if="recording" role="status">{{ t('showcase.preview.recording') }}</p>
+        <template v-else-if="track && span">
             <div v-if="combat && feedback" class="feedback">
                 <strong>{{ t('showcase.preview.damage') }} {{ Number(feedback.damage.toFixed(2)) }}</strong>
-                <span>{{ t('showcase.preview.stop') }} {{ Math.round(feedback.stop * 1000) }} ms</span>
-                <span>{{ t('showcase.preview.targetStop') }} {{ Math.round(feedback.targetStop * 1000) }} ms</span>
                 <strong v-if="feedback.flinch">{{ t('showcase.preview.flinch') }}</strong>
                 <span v-if="!combat.impacts.length">{{ t('showcase.preview.miss') }}</span>
                 <button v-for="index in combat.impacts" :key="index" @click="jumpToHit(index)">{{ t('showcase.preview.hit') }} F{{ index + 1 }}</button>
@@ -252,22 +239,40 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .preview { position: fixed; inset: 0; margin: auto; width: min(1080px, 95vw); max-height: 94vh; overflow: auto; padding: var(--dc-space-4); background: var(--dc-bg-1); color: var(--dc-text); border: 1px solid var(--dc-border-strong); pointer-events: auto; }
+/* 录制、换段和命中均不参与画布尺寸计算。空配置行留给满蓄设置。 */
+.preview[open] {
+    display: grid;
+    box-sizing: border-box;
+    height: min(94dvh, calc(min(44vh, 40vw) + 360px));
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40px 42px 42px minmax(160px, 1fr) 36px 26px 88px 44px;
+    scrollbar-gutter: stable both-edges;
+}
+.preview > p { margin: 0; align-self: center; }
+.settings > :first-child { flex: 0 0 240px; }
+.settings > :first-child :deep(.trigger) { max-width: 240px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+@media (max-width: 900px) {
+    .preview[open] { grid-template-rows: 40px 82px 48px minmax(160px, 1fr) 36px 26px 94px 80px; }
+    .settings > :first-child { flex-basis: 100%; }
+}
 .preview::backdrop { background: rgb(0 0 0 / 66%); }
-nav, header, .readout { display: flex; align-items: center; gap: var(--dc-space-2); flex-wrap: wrap; }
+nav, header, .readout { display: flex; align-items: center; gap: var(--dc-space-2); }
+nav { flex-wrap: wrap; }
+.settings { white-space: nowrap; }
 header, .readout { justify-content: space-between; margin-bottom: var(--dc-space-2); }
 strong { color: var(--dc-gold); }
 button, select, .views span { background: var(--dc-bg-2); border: 1px solid var(--dc-border-strong); border-radius: var(--dc-radius); padding: 6px 10px; font: inherit; color: inherit; cursor: pointer; }
 button:disabled { opacity: .45; }
 button:hover:not(:disabled), .selected { border-color: var(--dc-gold); color: var(--dc-gold); background: var(--dc-bg-3); }
-.views { position: relative; margin: var(--dc-space-3) 0; }
+.views { position: relative; min-height: 0; margin: var(--dc-space-2) 0; }
 .views span { cursor: default; position: absolute; left: 8px; top: 8px; opacity: .86; }
 .views span:last-child { left: calc(50% + 8px); cursor: default; }
 .views::after { content: ''; position: absolute; inset: 0 50% 0 auto; width: 1px; background: var(--dc-border); }
-canvas { display: block; width: 100%; height: min(44vh, 40vw); }
-.feedback { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: var(--dc-fs-13); margin-bottom: 6px; }
+canvas { display: block; width: 100%; height: 100%; }
+.feedback { display: flex; gap: 12px; align-items: center; overflow-x: auto; white-space: nowrap; font-size: var(--dc-fs-13); margin-bottom: 6px; }
 .feedback button { padding: 2px 6px; }
-.charges, .charges > div { display: flex; flex-wrap: wrap; gap: var(--dc-space-2); align-items: center; }
-.charges { margin-top: var(--dc-space-2); font-size: var(--dc-fs-13); }
+.charges, .charges > div { display: flex; white-space: nowrap; gap: var(--dc-space-2); align-items: center; }
+.charges { overflow-x: auto; font-size: var(--dc-fs-13); }
 .charges .presets { gap: 3px; }
 .presets button { min-width: 48px; padding: 5px; }
 input[type=number] { width: 64px; font: inherit; padding: 3px; color: var(--dc-text); background: var(--dc-bg-0); border: 1px solid var(--dc-border-strong); }

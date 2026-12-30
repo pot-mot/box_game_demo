@@ -221,6 +221,7 @@ export const setupPlayMode = (
     options.signal?.addEventListener('abort', onOuterAbort, {once: true})
 
     const controller = setupPlayPlayer(scene, camera, renderer, characterSystem, {signal: playAbort.signal, shared, occluders: options.occluders})
+    characterSystem.setPlayerHitstop(true)
     const cameraDir = new Vector3()
     const healthBars = setupHealthBars(characterSystem.getPlayerCharacter, characterSystem.getAll)
 
@@ -338,6 +339,7 @@ export const setupPlayMode = (
         disposed = true
         options.signal?.removeEventListener('abort', onOuterAbort)
         offDebugHud()
+        characterSystem.setPlayerHitstop(false)
         playAbort.abort()
         healthBars.dispose()
         debugHud.destroy()

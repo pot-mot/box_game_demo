@@ -7,12 +7,13 @@ import {mountVue} from '../../ui/mount.ts'
 import AttackPreview from './AttackPreview.vue'
 
 // 仅替换 WebGL 输出，保留弹窗、调度、物理世界与缓存。
+const {draw} = vi.hoisted(() => ({draw: vi.fn()}))
 vi.mock('./preview_stage.ts', () => ({
-    createPreviewStage: () => ({scene: new Scene(), single: new Scene(), draw() {}, resize() {}, dispose() {}}),
+    createPreviewStage: () => ({live: new Scene(), empty: new Scene(), draw, resize() {}, dispose() {}}),
 }))
 beforeAll(async () => { await RAPIER.init() })
 
-it('树状选择切换整段与单招，蓄力按招保存，空中攻击可切换实战', async () => {
+it('树状选择切换整段与单招，蓄力按招保存，空中攻击默认双侧实战对照', async () => {
     const source = {id: 0, weapon: findWeaponPreset('war_hammer')!, weaponName: '', faction: 1,
         bodyFormId: 'humanoid', x: 0, z: 0, attackModule: 'two_handed'}
     const {host, unmount} = mountVue(AttackPreview, {source, title: '战锤'})
@@ -49,10 +50,47 @@ it('树状选择切换整段与单招，蓄力按招保存，空中攻击可切�
     expect(host.querySelector('.presets .selected')?.textContent).toBe('50%')
     await pick(2, 0)
     await vi.waitFor(() => expect(host.querySelector('.scrub')).not.toBeNull(), {timeout: 5000})
-    expect(host.querySelector('.charges')).toBeNull()
+    expect(host.querySelector('.charges')).not.toBeNull()
+    expect(host.querySelector('.charges .presets')).toBeNull()
     const takeoff = host.querySelector('.phases button b')?.textContent
     expect(takeoff).toMatch(/起跳|Jump/)
-    await click('.battle')
+    expect(host.querySelector('.battle')).toBeNull()
     await vi.waitFor(() => expect(host.querySelector('.feedback')).not.toBeNull(), {timeout: 5000})
     expect(host.querySelector('.phases button b')?.textContent).toBe(takeoff)
 }, 15000)
+
+it('视角切换只重绘双视口，保留播放状态、暂停帧、阶段和反馈', async () => {
+    const source = {id: 0, weapon: findWeaponPreset('war_hammer')!, weaponName: '', faction: 1,
+        bodyFormId: 'humanoid', x: 0, z: 0, attackModule: 'two_handed'}
+    const {host, unmount} = mountVue(AttackPreview, {source, title: '战锤'})
+    onTestFinished(unmount)
+    await vi.waitFor(() => expect(host.querySelector('.feedback')).not.toBeNull(), {timeout: 5000})
+    const select = host.querySelector<HTMLSelectElement>('.view-select')!
+    const change = async (value: string) => {
+        draw.mockClear()
+        select.value = value
+        select.dispatchEvent(new Event('change', {bubbles: true}))
+        await nextTick()
+        expect(draw).toHaveBeenCalledWith(value, 1, 0.9, false)
+        expect(host.querySelector('[role=status]')).toBeNull()
+    }
+    const play = host.querySelector<HTMLButtonElement>('dialog nav:last-child button')!
+    expect(select.value).toBe('angle')
+    expect(draw).toHaveBeenCalledWith('angle', 1, 0.9, false)
+    expect(play.textContent).toMatch(/暂停|Pause/)
+    await change('front')
+    expect(play.textContent).toMatch(/暂停|Pause/)
+    play.click()
+    await nextTick()
+    host.querySelectorAll<HTMLButtonElement>('.phases button')[2].click()
+    await nextTick()
+    const readout = () => ['.readout', '.feedback', '.phases [aria-pressed=true]'].map(s => host.querySelector(s)?.textContent)
+    const before = readout()
+    expect(before[2]).toBeTruthy()
+    expect(before[0]).not.toMatch(/^F1 /)
+    for (const view of ['angle', 'side', 'front']) {
+        await change(view)
+        expect(readout()).toEqual(before)
+        expect(play.textContent).toMatch(/播放|Play/)
+    }
+}, 10000)

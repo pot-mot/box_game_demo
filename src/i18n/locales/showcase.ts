@@ -75,23 +75,18 @@ export type ShowcaseLocale = {
     'showcase.preview.zoom': string
     'showcase.preview.failed': string
     'showcase.preview.recording': string
-    'showcase.preview.compare': string
-    'showcase.preview.single': string
     'showcase.preview.repeat': string
     'showcase.preview.lightCombo': string
     'showcase.preview.heavyCombo': string
     'showcase.preview.hold': string
     'showcase.preview.seconds': string
     'showcase.preview.holding': string
-    'showcase.preview.battle': string
     'showcase.preview.distance': string
     'showcase.preview.view': string
     'showcase.preview.hz': string
     'showcase.preview.empty': string
     'showcase.preview.live': string
     'showcase.preview.damage': string
-    'showcase.preview.stop': string
-    'showcase.preview.targetStop': string
     'showcase.preview.flinch': string
     'showcase.preview.miss': string
     'showcase.preview.hit': string
@@ -325,23 +320,18 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.preview.zoom': '缩放',
     'showcase.preview.failed': '无法创建预览，请检查图形加速。',
     'showcase.preview.recording': '正在录制实战…',
-    'showcase.preview.compare': '单击对照',
-    'showcase.preview.single': '单击',
     'showcase.preview.repeat': '循环播放',
     'showcase.preview.lightCombo': '轻击完整连招',
     'showcase.preview.heavyCombo': '重击完整连招',
     'showcase.preview.hold': '满蓄保持',
     'showcase.preview.seconds': '秒',
     'showcase.preview.holding': '满蓄保持',
-    'showcase.preview.battle': '实战预览',
     'showcase.preview.distance': '目标间距',
     'showcase.preview.view': '视角',
     'showcase.preview.hz': '帧率',
     'showcase.preview.empty': '空击',
     'showcase.preview.live': '实战',
     'showcase.preview.damage': '累计伤害',
-    'showcase.preview.stop': '攻击者顿帧',
-    'showcase.preview.targetStop': '目标顿帧',
     'showcase.preview.flinch': '受击硬直',
     'showcase.preview.miss': '未命中',
     'showcase.preview.hit': '命中',
@@ -574,23 +564,18 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.preview.zoom': 'Zoom',
     'showcase.preview.failed': 'Cannot start preview. Check graphics acceleration.',
     'showcase.preview.recording': 'Recording combat…',
-    'showcase.preview.compare': 'Compare single hit',
-    'showcase.preview.single': 'Single',
     'showcase.preview.repeat': 'Repeat',
     'showcase.preview.lightCombo': 'Light combo',
     'showcase.preview.heavyCombo': 'Heavy combo',
     'showcase.preview.hold': 'Full hold',
     'showcase.preview.seconds': 's',
     'showcase.preview.holding': 'Hold',
-    'showcase.preview.battle': 'Combat preview',
     'showcase.preview.distance': 'Target distance',
     'showcase.preview.view': 'View',
     'showcase.preview.hz': 'Frame rate',
     'showcase.preview.empty': 'No target',
     'showcase.preview.live': 'Live contact',
     'showcase.preview.damage': 'Damage dealt',
-    'showcase.preview.stop': 'Attacker hitstop',
-    'showcase.preview.targetStop': 'Target hitstop',
     'showcase.preview.flinch': 'Flinching',
     'showcase.preview.miss': 'Miss',
     'showcase.preview.hit': 'Hit',

@@ -4,7 +4,6 @@ import type {PreviewRate, PreviewTrack} from './preview_timeline.ts'
 /** 时钟只操作轨道，视口、角色和 DOM 生命周期归弹窗所有。 */
 export const createPreviewController = (draw: () => void) => {
     const track = shallowRef<PreviewTrack>()
-    let single: PreviewTrack | undefined
     const hz = ref<PreviewRate>(60)
     const debug = ref(false)
     const isolated = ref<number>()
@@ -24,7 +23,6 @@ export const createPreviewController = (draw: () => void) => {
 
     const render = () => {
         track.value?.seek(frame.value, debug.value)
-        single?.seek(frame.value, debug.value)
         draw()
     }
     const pause = () => {
@@ -42,11 +40,9 @@ export const createPreviewController = (draw: () => void) => {
         seek(index === undefined ? frame.value : bounds.value.first)
         if (resume) toggle()
     }
-    const replace = (main: PreviewTrack, comparison?: PreviewTrack) => {
+    const replace = (main: PreviewTrack) => {
         pause()
         track.value?.dispose()
-        single?.dispose()
-        single = comparison
         hz.value = main.rate
         track.value = main
         isolated.value = undefined
@@ -59,7 +55,6 @@ export const createPreviewController = (draw: () => void) => {
         const id = isolated.value === undefined ? undefined : span.value?.id
         hz.value = rate
         track.value?.setRate(rate)
-        single?.setRate(rate)
         triggerRef(track)
         const index = track.value?.spans.findIndex(s => s.id === id) ?? -1
         isolated.value = index >= 0 ? index : undefined
@@ -98,9 +93,7 @@ export const createPreviewController = (draw: () => void) => {
     const dispose = () => {
         pause()
         track.value?.dispose()
-        single?.dispose()
         track.value = undefined
-        single = undefined
     }
     return {track, hz, frame, start, span, isolated, bounds, loop, speed, playing, debug,
         render, seek, selectPhase, jumpToHit: seekOutsidePhase, replace, setRate, toggle, pause, dispose}

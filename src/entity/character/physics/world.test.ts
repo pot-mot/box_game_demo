@@ -288,3 +288,44 @@ it('远近两档在同一斜面产生相同的战斗姿态及受击几何', () =
     }
     expect(replay(2)).toEqual(replay(80))
 })
+
+it.each([
+    ['展示控制角色', false, 'attacker', false],
+    ['玩家攻击', true, 'attacker', true],
+    ['玩家受击', true, 'victim', true],
+    ['NPC 互击', true, 'neither', false],
+] as const)('%s：仅游玩中玩家参与的近战会让双方顿帧', (_, enabled, role, expected) => {
+    const shared = createSharedWorld()
+    const system = setupCharacterEntities(new Scene(), shared)
+    onTestFinished(() => {
+        for (const {id} of [...system.getEntityList()]) system.remove(id)
+        shared.eventQueue.free()
+        shared.world.free()
+    })
+    system.setAIEnabled(false)
+    if (enabled) system.setPlayerHitstop(true)
+    const base = {speed: 0, jumpHeight: 1.25, scale: 1, maxHealth: 500, tendency: {tendencyId: 'hostileExceptSelf' as const}}
+    const attacker = system.add({...base, faction: 1, isPlayer: true,
+        equipment: {armor: {}, limb: {}, weapon: {main_hand: 'war_hammer'}}}, 0, 1, 0)
+    system.markPlayer(attacker.id)
+    system.setAttackModule(attacker.id, 'two_handed')
+    const victim = system.add({...base, faction: 2, isPlayer: false}, 0, 1, 0.9)
+    system.setFacing(victim.id, 180)
+    const [a, b] = system.getAll().map(entry => entry.state.combat)
+    const step = createFixedStepStepper(shared, [system])
+    let tick = 0
+    const advance = () => step(FIXED_TIME_STEP, tick++ * FIXED_TIME_STEP)
+    for (let i = 0; i < 60; i++) advance()
+    system.setPlayerAttack('heavy')
+    for (let i = 0; i < 30 && !a.attackActive; i++) advance()
+    expect(a.attackActive).toBe(true)
+    if (role !== 'attacker') system.unmarkPlayer()
+    if (role === 'victim') system.markPlayer(victim.id)
+    for (let i = 0; i < 90 && b.health === b.maxHealth; i++) advance()
+    expect(b.health).toBeLessThan(b.maxHealth)
+    advance()
+    expect(a.hitstopRemaining > 0).toBe(expected)
+    expect(b.hitstopRemaining > 0).toBe(expected)
+    system.setPlayerHitstop(false)
+    expect([a.hitstopRemaining, b.hitstopRemaining]).toEqual([0, 0])
+})

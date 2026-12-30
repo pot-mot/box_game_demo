@@ -144,6 +144,8 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     setNavEnabled: (id: number, enabled: boolean) => void
     /** 设置单角色 AI 开关（关闭后停止 AI 输入并保持静止） */
     setCharacterAIEnabled: (id: number, enabled: boolean) => void
+    /** 仅游玩会话开启玩家参与的近战顿帧，关闭时丢弃待处理和剩余顿帧。 */
+    setPlayerHitstop: (enabled: boolean) => void
     /** 设置近战命中冲击监听器（参数为命中点世界坐标，null 清除） */
     setOnMeleeImpact: (listener: ((x: number, y: number, z: number) => void) | null) => void
     /** 注册世界受击目标提供者（可破坏场景道具），近战 / 远程 / 爆炸 / 翻滚命中路径据此结算 */
@@ -388,6 +390,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         setupAI: ai.setupAI,
         setNavEnabled: ai.setNavEnabled,
         setCharacterAIEnabled: ai.setCharacterAIEnabled,
+        setPlayerHitstop: attacks.setPlayerHitstop,
         setOnMeleeImpact: attacks.setOnMeleeImpact,
         registerWorldDamageTargets: attacks.registerWorldDamageTargets,
         setOnCharacterDeath,
