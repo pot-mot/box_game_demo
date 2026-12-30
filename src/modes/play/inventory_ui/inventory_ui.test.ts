@@ -8,7 +8,7 @@ import {useInventoryItem} from './use_item.ts'
 import {itemDetailRows} from './detail.ts'
 import {bindInventoryTab, createInventoryPanel} from './panel.ts'
 import {translate} from '../../../i18n/index.ts'
-import {expect, it} from 'vitest'
+import {expect, it, vi} from 'vitest'
 import {createShowcaseInventory} from '../../showcase/modules/inventory.ts'
 import {BODY_FORMS, HUMANOID_BODY_FORM} from '../../../entity/character/body_form/index.ts'
 import {INVENTORY_CELL_PX as CELL, addItem, canEquipStack, createInventory, equipStack, findItemDef, inventoryEquipment, moveStack, shapeInfo, transferStack, tryUnequipSlot, removeAt} from '../../../inventory/index.ts'
@@ -364,6 +364,82 @@ it('双击装备进出槽位，恢复药只在饮用生效后从所选堆扣一�
         expect(activate).toBeDefined()
     } finally {
         panel.destroy()
+        input.destroy()
+    }
+})
+
+it('消耗品快捷槽支持拖放、详情携带与取消，HUD 仅显示对应按键', async () => {
+    const input = createInputRegistry()
+    const inv = createInventory()
+    const potion = addItem(inv, 'consumable_flask', 3).instanceId!
+    const other = addItem(inv, 'consumable_flask_small', 1).instanceId!
+    const stone = addItem(inv, 'material_stone', 1).instanceId!
+    const grid = inv.stacks.map(s => ({...s, grid: {...s.grid}}))
+    const hud = document.createElement('div')
+    document.body.append(hud)
+    const use = vi.fn(() => true)
+    const move = vi.fn(() => false)
+    const panel = createInventoryPanel({
+        consumableHost: hud, getInventory: () => inv, getSlots: () => HUMANOID_BODY_FORM.equipSlots,
+        canEquip: () => false, onMove: move, onEquip: () => false, onUnequip: () => 'full',
+        onEquipmentChanged: () => {}, onDrop: () => {}, onUse: use,
+    })
+    const item = (id: string) => document.querySelector<HTMLElement>(`[data-instance-id="${id}"]`)!
+    const slot = (index: number) => document.querySelector<HTMLElement>(`[data-consumable-slot="${index}"]`)!
+    const drag = async (id: string, index: number) => {
+        item(id).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0, pointerId: 4}))
+        const event = {bubbles: true, pointerId: 4, clientX: 700, clientY: 200}
+        slot(index).dispatchEvent(new PointerEvent('pointermove', event))
+        slot(index).dispatchEvent(new PointerEvent('pointerup', event))
+        await nextTick()
+    }
+    const detail = async (id: string) => {
+        item(id).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0}))
+        item(id).dispatchEvent(new PointerEvent('pointerup', {bubbles: true}))
+        await vi.waitFor(() => expect(document.querySelector('[data-action=carry]')).not.toBeNull(), {timeout: 2000})
+        return document.querySelector<HTMLButtonElement>('[data-action=carry]')!
+    }
+    try {
+        panel.setVisible(true)
+        await nextTick()
+        await drag(potion, 3)
+        expect(inv.consumableSlots?.[3]).toBe('consumable_flask')
+        await drag(stone, 3)
+        expect(inv.consumableSlots?.[3]).toBe('consumable_flask')
+        await drag(potion, 5)
+        expect(inv.consumableSlots?.[3]).toBe('')
+        expect(inv.consumableSlots?.[5]).toBe('consumable_flask')
+        const cancel = await detail(potion)
+        expect(cancel.textContent).toBe(translate('play.inventory.cancel_carry'))
+        cancel.click()
+        await nextTick()
+        expect(inv.consumableSlots?.[5]).toBe('')
+        const carry = await detail(potion)
+        expect(carry.textContent).toBe(translate('play.inventory.carry'))
+        carry.click()
+        await nextTick()
+        expect(inv.consumableSlots?.[5]).toBe('consumable_flask')
+        await drag(other, 6)
+        expect(inv.stacks).toEqual(grid)
+        expect(move).not.toHaveBeenCalled()
+        expect(use).not.toHaveBeenCalled()
+        expect(document.querySelectorAll('[data-consumable-slot]')).toHaveLength(8)
+        for (let i = 0; i < 8; i++) expect(slot(i).textContent?.trim()).toBe('')
+        panel.setVisible(false)
+        await nextTick()
+        expect(hud.querySelectorAll('.inv-consumables__slot')).toHaveLength(3)
+        expect(hud.querySelector('.inv-consumables__track')?.textContent?.trim()).toBe('')
+        expect(hud.querySelector('.prev-key')?.textContent).toBe('Q')
+        expect(hud.querySelector('.use-key')?.textContent).toBe('R')
+        expect(hud.querySelector('.next-key')?.textContent).toBe('E')
+        for (const code of ['KeyQ', 'KeyR']) {
+            window.dispatchEvent(new KeyboardEvent('keydown', {code}))
+            window.dispatchEvent(new KeyboardEvent('keyup', {code}))
+        }
+        expect(use).toHaveBeenCalledWith(potion)
+    } finally {
+        panel.destroy()
+        hud.remove()
         input.destroy()
     }
 })

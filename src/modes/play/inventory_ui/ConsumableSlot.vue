@@ -7,7 +7,6 @@ defineProps<{
         readonly index: number
         readonly def?: ItemDef
         readonly name: string
-        readonly count: number
     }
     readonly active: boolean
 }>()
@@ -17,7 +16,6 @@ defineProps<{
     <button type="button" class="dc-btn inv-consumables__slot" :class="{'dc-btn--primary': active}"
         :aria-label="slot.name" :aria-pressed="active" :title="slot.name">
         <ItemSilhouette v-if="slot.def" :def="slot.def" />
-        <span>{{ slot.def ? slot.count : slot.index + 1 }}</span>
     </button>
 </template>
 
@@ -34,12 +32,8 @@ defineProps<{
     justify-items: center;
 }
 
-.inv-consumables__slot canvas + span {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    padding-inline: var(--dc-space-1);
-    background: var(--dc-bg-0);
-    border-radius: var(--dc-radius);
+.inv-consumables__slot.is-accepting:hover {
+    border-color: var(--dc-gold);
+    outline: 2px solid var(--dc-gold);
 }
 </style>

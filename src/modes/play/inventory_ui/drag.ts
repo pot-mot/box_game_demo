@@ -40,6 +40,7 @@ export const useGridDrag = (visible: Ref<boolean>) => {
         targets: readonly GridTarget[],
         commit: (target: InventoryState, placement: Placement) => void,
         select?: () => void,
+        dropOutside?: (event: PointerEvent) => boolean,
     ): void => {
         if (ev.button !== 0 || source.inventory === undefined || source.host === null) return
         const stack = findStack(source.inventory, instanceId)
@@ -118,7 +119,7 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             const drop = update(e)
             endDrag()
             if (clicked && Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) < ITEM_DRAG_THRESHOLD) select?.()
-            else if (drop) commit(drop.inventory, drop.placement)
+            else if (!dropOutside?.(e) && drop) commit(drop.inventory, drop.placement)
         }, {signal})
         window.addEventListener('pointercancel', endDrag, {signal})
         window.addEventListener('blur', endDrag, {signal})

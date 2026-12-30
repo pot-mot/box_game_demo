@@ -56,6 +56,8 @@ export type PlayLocale = {
     'play.inventory.projectile': string
     'play.inventory.equip': string
     'play.inventory.use': string
+    'play.inventory.carry': string
+    'play.inventory.cancel_carry': string
     'play.inventory.assign_consumable': string
     'play.inventory.consumable_slots': string
     'play.inventory.empty_item_slot': string
@@ -139,7 +141,9 @@ export const playZh: PlayLocale = {
     'play.inventory.projectile': '弹速',
     'play.inventory.equip': '装备',
     'play.inventory.use': '使用',
-    'play.inventory.assign_consumable': '选择消耗品后点击道具槽绑定，右键清除',
+    'play.inventory.carry': '携带',
+    'play.inventory.cancel_carry': '取消',
+    'play.inventory.assign_consumable': '拖入或选中后点击槽位，右键清除',
     'play.inventory.consumable_slots': '消耗品槽',
     'play.inventory.empty_item_slot': '空道具槽',
     'play.inventory.restore_health': '恢复生命',
@@ -222,7 +226,9 @@ export const playEn: PlayLocale = {
     'play.inventory.projectile': 'Projectile speed',
     'play.inventory.equip': 'Equip',
     'play.inventory.use': 'Use',
-    'play.inventory.assign_consumable': 'Select a consumable and click a slot to assign it. Right-click to clear.',
+    'play.inventory.carry': 'Carry',
+    'play.inventory.cancel_carry': 'Remove from slots',
+    'play.inventory.assign_consumable': 'Drag here or select an item and click a slot. Right-click to clear.',
     'play.inventory.consumable_slots': 'Consumable slots',
     'play.inventory.empty_item_slot': 'Empty item slot',
     'play.inventory.restore_health': 'Health restored',
