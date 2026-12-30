@@ -101,12 +101,25 @@ export interface ActorStatus {
 
 /** 武器攻击展示驱动器：在通用展示角色接口之上额外提供攻击状态快照 */
 export interface ShowcaseActor extends ShowcaseActorHandle {
+    /** 仅供预览器预读脚本阶段，不生成模型动画和特效。 */
+    advanceClock: (dt: number) => void
+    rewind: () => void
     status: () => ActorStatus
     /** 展示弹丸在飞数量（测试 / 调试用） */
     projectileCount: () => number
 }
 
+export interface SegmentCharge {
+    readonly percent: number
+    readonly holdSeconds: number
+}
+
+export const canPreviewCharge = (segment: AttackSegment): boolean =>
+    segment.chargeFullTime !== undefined && resolvePhases(segment.phases)[0]?.chargeable === true
+
 export interface ShowcaseActorInit {
+    /** 详情预览指定一条攻击链或单段，直接挥击时跳过满蓄前置。 */
+    readonly preview?: {readonly segments: readonly AttackSegment[]; readonly charges: Readonly<Record<string, SegmentCharge>>}
     readonly id: number
     readonly scene: Scene
     /** 展示武器模组：攻击链（段/时长/阶段/冷却/倾斜角）+ 模型一并取自它 */
@@ -167,7 +180,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
      * 演示脚本 = 段展示顺序本身（下标 0..n-1 即播放顺序）：
      * 播放顺序、面板计时行顺序与清单顺序三者一致（统一枚举源，无需重排映射）。
      */
-    const segments: readonly AttackSegment[] = orderedSegments(init.attacks ?? weaponAttacksOf(init.weapon, attackModule))
+    const segments: readonly AttackSegment[] = init.preview?.segments ?? orderedSegments(init.attacks ?? weaponAttacksOf(init.weapon, attackModule))
     if (segments.length === 0) {
         throw new Error(`[showcase] actor ${id} 武器 ${init.weapon.id} 没有可展示的攻击段`)
     }
@@ -221,7 +234,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /** 当前生效的攻击箱槽位（hitbox_on/off 事件驱动）；非空 = 攻击箱 100%，空 = 30% */
     const activeAttackSlots = new Set<string>()
     const syncAttackWindow = (): void => debug.setAttackActive(activeAttackSlots.size > 0)
-    const system: AppearanceSystem = bodyFormOf(init.bodyFormId).animation.createSystem({
+    const newSystem = (): AppearanceSystem => bodyFormOf(init.bodyFormId).animation.createSystem({
         onAttackEvent: (record) => {
             if (record.eventName === 'hitbox_on') {
                 const slot = typeof record.params?.slotKey === 'string' ? record.params.slotKey : 'default'
@@ -238,6 +251,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     })
     /* 远程角色同样创建刀光 —— 对齐生产 world.ts：远程 release 阶段的拖尾同样存在，
      * 激活门控已在 applyAnimation 中按 strike/release/spin 阶段判断 */
+    let system = newSystem()
     const trail: WeaponTrail = createWeaponTrail(scene)
     const vfx: AttackVfx = createAttackVfx(scene)
     const burstPos = new Vector3()
@@ -249,7 +263,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /* —— 驱动状态（字段语义与生产 CombatComponent 同名一一对应） —— */
     let mode: 'idle' | 'charging' | 'attacking' = 'idle'
     let stateTime = 0
-    let idleDuration = IDLE_LEAD
+    let idleDuration = init.preview ? 0.15 : IDLE_LEAD
     let attackTimer = 0
     let phaseTimer = 0
     let phaseIndex = 0
@@ -271,8 +285,10 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     const currentSegment = (): AttackSegment => segments[scriptPos] ?? segments[0]
 
     /** 是否为「蓄力重击段」（近战：满蓄力时长 + 抬手→挥斩）→ 展示时先播缓慢蓄力前置 */
-    const isChargeHeavy = (segment: AttackSegment): boolean =>
-        segment.chargeFullTime !== undefined && isWindupStrike(resolvePhases(segment.phases))
+    const chargeRatio = (segment: AttackSegment): number => {
+        if (!init.preview) return segment.chargeFullTime !== undefined && isWindupStrike(resolvePhases(segment.phases)) ? 1 : 0
+        return canPreviewCharge(segment) ? (init.preview.charges[segment.id]?.percent ?? 0) / 100 : 0
+    }
 
     /** 蓄力重击段的**有效蓄力时长**（= 段声明的 `chargeFullTime`；缺省回退 `CHARGE_HOLD_DURATION`） */
     const chargeTimeOf = (segment: AttackSegment): number => segment.chargeFullTime ?? CHARGE_HOLD_DURATION
@@ -280,21 +296,21 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /** 蓄力前置进度 0→1（0 = 持械戒备起始帧，1 = 满蓄力位）：按有效蓄力时长线性推进，镜像生产蓄力过程 */
     const chargeProgress = (): number => {
         const hold = chargeTimeOf(currentSegment())
-        return hold > 0 ? Math.min(Math.max(chargeHoldTimer / hold, 0), 1) : 1
+        return hold > 0 ? Math.min(Math.max(chargeHoldTimer / hold, 0), chargeRatio(currentSegment())) : 1
     }
 
     /**
      * 正式进入 attacking（挂段冷却；stateTime 由调用方决定是否保留）。
      * `startTimer` = 从段内该时刻开始播（满蓄力前置结束后从抬手段末继续，不重播抬手）。
      */
-    const enterAttacking = (pos: number, nextLink: LinkLabel, startTimer = 0): void => {
+    const enterAttacking = (pos: number, nextLink: LinkLabel, startTimer = 0, skipWindup = false): void => {
         scriptPos = pos
         mode = 'attacking'
         activeAttackSlots.clear()
         syncAttackWindow()
         attackTimer = startTimer
-        phaseTimer = startTimer
-        phaseIndex = 0
+        phaseTimer = skipWindup ? 0 : startTimer
+        phaseIndex = skipWindup ? 1 : 0
         firedSegmentId = undefined
         link = nextLink
         /* 触发即挂自身冷却（镜像生产起手 enter） */
@@ -307,7 +323,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         syncAttackWindow()
         if (!preserveStateTime) stateTime = 0
         const segment = segments[pos] ?? segments[0]
-        if (isChargeHeavy(segment)) {
+        if (chargeRatio(segment) > 0) {
             scriptPos = pos
             mode = 'charging'
             chargeHoldTimer = 0
@@ -317,20 +333,19 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         enterAttacking(pos, nextLink)
     }
 
-    /**
-     * 满蓄力前置：按段有效蓄力时长从 0 缓慢蓄到满蓄力位（镜像生产「按住蓄力键缓慢完成抬手段」），
-     * 蓄满后从抬手段末续播正式出招（不重播抬手）。
-     */
+    /** 部分蓄力后从抬手对应位置继续，满蓄保持结束后直接挥击。 */
     const advanceCharging = (dt: number): void => {
         stateTime += dt
         chargeHoldTimer += dt
-        if (chargeHoldTimer >= chargeTimeOf(currentSegment())) {
-            const segment = currentSegment()
+        const segment = currentSegment()
+        const ratio = chargeRatio(segment)
+        const hold = ratio === 1 ? init.preview?.charges[segment.id]?.holdSeconds ?? 0 : 0
+        if (chargeHoldTimer + 1e-9 >= chargeTimeOf(segment) * ratio + hold) {
             const phases = resolvePhases(segment.phases)
             const windupDuration = phases.length > 0
                 ? phaseDurationOf(phases[0], segment.duration, segment.recovery)
                 : 0
-            enterAttacking(scriptPos, link, windupDuration)
+            enterAttacking(scriptPos, link, windupDuration * ratio, ratio === 1)
         }
     }
 
@@ -452,6 +467,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             },
             /* 蓄力前置同样携带 attackSegment（外观据此取该段攻击 clip 的抬手段） */
             attackSegment: (inAttacking || inCharging) ? segment : undefined,
+            queuedAttack: inAttacking && scriptPos !== pauseAfterPos ? segments[scriptPos + 1] : undefined,
             attackPhase: ctxPhaseName,
             attackPhaseProgress: inAttacking && phaseDuration > 0 ? phaseTimer / phaseDuration : 0,
             /* 总进度分母 = 动作时间 + 恢复时间（镜像 world.ts totalDuration） */
@@ -536,7 +552,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
 
     }
 
-    const update = (dt: number): void => {
+    const advanceClock = (dt: number): void => {
         /* 冷却递减（镜像 world.ts 段冷却循环） */
         for (const [segmentId, remaining] of cooldownTimers) {
             cooldownTimers.set(segmentId, Math.max(0, remaining - dt))
@@ -548,6 +564,10 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         } else {
             advanceIdle(dt)
         }
+    }
+
+    const update = (dt: number): void => {
+        advanceClock(dt)
         applyAnimation(dt)
         projectiles.update(dt)
     }
@@ -644,7 +664,26 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         scene.remove(anchor)
     }
 
-    return {id, anchor, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
+    // 从同一待机姿态重新推进，复用网格和材质，清除上一轮事件与骨骼混合历史。
+    const rewind = (): void => {
+        system = newSystem()
+        mode = 'idle'
+        idleDuration = init.preview ? 0.15 : IDLE_LEAD
+        stateTime = attackTimer = phaseTimer = phaseIndex = chargeHoldTimer = scriptPos = 0
+        link = LINK_NONE
+        pendingLink = isMelee ? LINK_FIRST : LINK_NONE
+        resetPending = prevMainWin = prevOffWin = false
+        firedSegmentId = undefined
+        lastBurstKey = ''
+        activeAttackSlots.clear()
+        syncAttackWindow()
+        cooldownTimers.clear()
+        projectiles.clear()
+        trail.clear()
+        vfx.clear()
+    }
+
+    return {id, anchor, advanceClock, rewind, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
         clearProjectiles: () => projectiles.clear(),
         clearEffects: () => {
             prevMainWin = false

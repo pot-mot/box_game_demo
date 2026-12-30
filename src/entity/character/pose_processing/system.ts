@@ -74,6 +74,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
     let previousGait: 'walking' | 'sprinting' | undefined
     let transition = 0
     const travel = new Vector3()
+    const step = {fixedHeight: 0, weight: 0, forward: 0, rear: 0, rearLift: 0, lift: 0, drop: 0, shift: 0, left: false}
     const pelvis = [model.jointGroups.get('spine'), ...chains.map(chain => chain.joints[0])]
     const shift = new Vector3()
     const ground = createGrounding(entity, model, shared, chains, tasks.map(task => task.def), form.skeleton.gait?.reachMargin)
@@ -114,6 +115,8 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
             || state === 'sprinting' || state === 'attacking' || state === 'blocking' || state === 'guard_broken'
             || state === 'flinching' || state === 'interacting' || state === 'getting_up')
         const mounts = state === 'attacking' ? entity.state.combat.activeSegment?.hitMountJointIds : undefined
+        const segment = active && state === 'attacking' && !support.preview ? entity.state.combat.activeSegment : undefined
+        const stepping = segment && form.skeleton.gait?.attackStep?.(segment.poseId, entity.state.animation.params.attackTotalProgress ?? 0, step)
         const sprint = state === 'sprinting'
         const gait = active && progress !== undefined && !support.preview && (state === 'walking' || sprint || state === 'attacking')
             ? form.skeleton.gait : undefined
@@ -145,7 +148,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                 : GAIT_PELVIS_WALK_DROP_BASE + GAIT_PELVIS_WALK_DROP_SWING * (1 - support ** 2)
             shift.set(
                 -support * (sprint ? GAIT_PELVIS_SPRINT_SWAY : GAIT_PELVIS_WALK_SWAY),
-                -drop * extension,
+                -drop * extension * (stepping ? 1 - step.fixedHeight : 1),
                 -Math.sin(2 * angle) * GAIT_PELVIS_DEPTH_BOB,
             )
             for (const node of pelvis) if (node) node.position.add(shift)
@@ -215,6 +218,26 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                     paths[i].lift = footLift
                 }
             }
+            if (stepping) {
+                // 在移动步态上叠加实际攻击的跨步，脚掌高度和地形仍由同一支撑链求解。
+                const front = (i === 1) === (step.left !== mirror)
+                const path = paths[i]
+                const point = pathWork[i].copy(centers[i])
+                point.z += front ? step.forward : step.rear
+                point.x += (i === 0 ? -0.032 : 0.032) * step.weight
+                model.group.localToWorld(point)
+                const blend = gait ? step.weight : 1
+                path.x += (point.x - path.x) * blend
+                path.z += (point.z - path.z) * blend
+                const height = front ? step.lift : step.rearLift
+                path.lift += (height * entity.state.config.scale - path.lift) * blend
+                footPitch[i] *= 1 - blend
+                swing[i] += (Math.min(1, height / 0.062) - swing[i]) * blend
+                weight += (1 - swing[i] - weight) * blend
+                const hip = chains[i].joints[0]
+                hip.position.y -= step.drop
+                hip.position.z += step.shift
+            }
             support.weights[i] = weight
         }
         for (let i = 0; i < releaseTime.length; i++) {
@@ -227,7 +250,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         }
         transition = Math.max(0, transition - dt / GAIT_TRANSITION_DURATION)
         captureBranches()
-        ground.updateBody(dt, support.weights, active && state === 'attacking', active ? swing : undefined, gait ? paths : undefined, striking)
+        ground.updateBody(dt, support.weights, active && state === 'attacking', active ? swing : undefined, gait || stepping ? paths : undefined, striking)
         if (gait) {
             for (let i = 0; i < chains.length; i++) {
                 if (footPitch[i]) chains[i].end.rotateX(footPitch[i])

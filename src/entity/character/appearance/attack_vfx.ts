@@ -28,6 +28,7 @@ export interface AttackVfx {
     /** 每帧更新施法/吐息蓄力球与纹章环（未激活时自动隐藏） */
     readonly updateCharge: (dt: number, anchor: Object3D | null | undefined, active: boolean, progress: number, effect: ResolvedAttackEffect) => void
     /** 触发一次短促冲击环/爆发脉冲（可选附带低多面体碎屑与自定义环面姿态，默认水平贴地） */
+    readonly emitContact: (pos: Vector3, effect: ResolvedAttackEffect, scale: number) => void
     readonly emitBurst: (pos: Vector3, effect: ResolvedAttackEffect, withShards?: boolean, scale?: number, ringQuat?: Quaternion) => void
     /** 每帧推进全部活跃爆发效果 */
     readonly updateBursts: (dt: number) => void
@@ -154,15 +155,15 @@ export const createAttackVfx = (scene: Scene): AttackVfx => {
         haloMat.opacity = opacityScale * (isFull ? 0.32 + pulse * 0.2 : 0.16 + p * 0.18)
     }
 
-    const emitBurst = (pos: Vector3, effect: ResolvedAttackEffect, withShards = false, scale = 1, ringQuat?: Quaternion): void => {
+    const emitBurst = (pos: Vector3, effect: ResolvedAttackEffect, withShards = false, scale = 1, ringQuat?: Quaternion, contact = false): void => {
         if (effect.kind === 'none') return
         const slot = bursts.find(b => !b.active) ?? bursts[0]
         slot.active = true
         slot.age = 0
-        slot.life = effect.kind === 'shock' ? 0.18 : 0.3
+        slot.life = contact ? 0.14 : effect.kind === 'shock' ? 0.18 : 0.3
         slot.maxScale = (effect.kind === 'blunt' ? 0.85 : effect.kind === 'breath' ? 0.7 : 0.5) * scale
 
-        slot.ring.visible = true
+        slot.ring.visible = !contact
         slot.ring.position.set(pos.x, pos.y + (withShards ? 0.04 : 0), pos.z)
         if (ringQuat) {
             // 武器网格（如盾牌）盾面在本地 X-Z 平面（法线 +Y），乘 FLAT_RING_QUAT 使 RingGeometry 与盾面共面。
@@ -269,5 +270,8 @@ export const createAttackVfx = (scene: Scene): AttackVfx => {
         }
     }
 
-    return {updateCharge, emitBurst, updateBursts, clear, shiftOrigin, setOpacityScale, dispose}
+    // 命中只在接触点散出短促碎屑，水平光环留给满蓄和盾击。
+    const emitContact = (pos: Vector3, effect: ResolvedAttackEffect, scale: number): void =>
+        emitBurst(pos, effect, true, scale, undefined, true)
+    return {updateCharge, emitContact, emitBurst, updateBursts, clear, shiftOrigin, setOpacityScale, dispose}
 }

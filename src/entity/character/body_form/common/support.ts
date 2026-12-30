@@ -18,8 +18,23 @@ export interface SupportDefinition {
     readonly bend: number
 }
 
+/** 人型攻击的局部落脚目标，距离以未缩放的米计。 */
+export interface AttackStep {
+    /** 落地招式由攻击姿态控制高度，按权重退出步态起伏。 */
+    fixedHeight: number
+    weight: number
+    forward: number
+    rear: number
+    rearLift: number
+    lift: number
+    drop: number
+    shift: number
+    left: boolean
+}
+
 /** 原始体形同一足两次触地之间的距离与摆动净空，单位为米。 */
 export interface GroundGait {
+    readonly attackStep?: (pose: string, progress: number, out: AttackStep) => boolean
     /** 腿接近伸直时预留的屈膝余量（米）。 */
     readonly reachMargin?: number
     /** 双足走跑时同步平移脊柱根与两侧髋关节。 */

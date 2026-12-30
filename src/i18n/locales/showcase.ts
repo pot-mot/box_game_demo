@@ -40,6 +40,61 @@ export type ShowcaseLocale = {
     /* ── 主面板 ── */
     'showcase.title': string
     'showcase.subtitle': string
+    'showcase.preview.open': string
+    'showcase.preview.close': string
+    'showcase.preview.light': string
+    'showcase.preview.heavy': string
+    'showcase.preview.air': string
+    'showcase.preview.combo': string
+    'showcase.preview.charge': string
+    'showcase.preview.chargeSegment': string
+    'showcase.preview.takeoff': string
+    'showcase.preview.fall': string
+    'showcase.preview.ready': string
+    'showcase.preview.return': string
+    'showcase.preview.windup': string
+    'showcase.preview.strike': string
+    'showcase.preview.recovery': string
+    'showcase.preview.spin': string
+    'showcase.preview.draw': string
+    'showcase.preview.aim': string
+    'showcase.preview.release': string
+    'showcase.preview.charging': string
+    'showcase.preview.done': string
+    'showcase.preview.front': string
+    'showcase.preview.side': string
+    'showcase.preview.angle': string
+    'showcase.preview.loop': string
+    'showcase.preview.prev': string
+    'showcase.preview.next': string
+    'showcase.preview.play': string
+    'showcase.preview.hint': string
+    'showcase.preview.timeline': string
+    'showcase.preview.rate': string
+    'showcase.preview.segment': string
+    'showcase.preview.zoom': string
+    'showcase.preview.failed': string
+    'showcase.preview.recording': string
+    'showcase.preview.compare': string
+    'showcase.preview.single': string
+    'showcase.preview.repeat': string
+    'showcase.preview.lightCombo': string
+    'showcase.preview.heavyCombo': string
+    'showcase.preview.hold': string
+    'showcase.preview.seconds': string
+    'showcase.preview.holding': string
+    'showcase.preview.battle': string
+    'showcase.preview.distance': string
+    'showcase.preview.view': string
+    'showcase.preview.hz': string
+    'showcase.preview.empty': string
+    'showcase.preview.live': string
+    'showcase.preview.damage': string
+    'showcase.preview.stop': string
+    'showcase.preview.targetStop': string
+    'showcase.preview.flinch': string
+    'showcase.preview.miss': string
+    'showcase.preview.hit': string
     'showcase.pause': string
     'showcase.resume': string
     'showcase.step': string
@@ -235,6 +290,61 @@ export const showcaseZh: ShowcaseLocale = {
     /* ── 主面板 ── */
     'showcase.title': '攻击动作展示台',
     'showcase.subtitle': '全武器攻击阶段动画 · 连段衔接时序复现',
+    'showcase.preview.open': '逐帧预览',
+    'showcase.preview.close': '关闭',
+    'showcase.preview.light': '轻击',
+    'showcase.preview.heavy': '重击',
+    'showcase.preview.air': '跳跃攻击',
+    'showcase.preview.combo': '完整连招',
+    'showcase.preview.charge': '蓄力',
+    'showcase.preview.chargeSegment': '选择要设置蓄力的招式',
+    'showcase.preview.takeoff': '起跳',
+    'showcase.preview.fall': '下落',
+    'showcase.preview.ready': '准备',
+    'showcase.preview.return': '回待机',
+    'showcase.preview.windup': '前摇',
+    'showcase.preview.strike': '挥击',
+    'showcase.preview.recovery': '后摇',
+    'showcase.preview.spin': '回旋',
+    'showcase.preview.draw': '起手',
+    'showcase.preview.aim': '瞄准',
+    'showcase.preview.release': '释放',
+    'showcase.preview.charging': '蓄力',
+    'showcase.preview.done': '收势',
+    'showcase.preview.front': '正面',
+    'showcase.preview.side': '侧面',
+    'showcase.preview.angle': '斜视',
+    'showcase.preview.loop': '循环当前阶段',
+    'showcase.preview.prev': '上一帧',
+    'showcase.preview.next': '下一帧',
+    'showcase.preview.play': '播放',
+    'showcase.preview.hint': '点击阶段单独播放，再点取消 · ← → 逐帧 · Shift 跳 5 帧 · 空格播放或暂停',
+    'showcase.preview.timeline': '动作进度',
+    'showcase.preview.rate': '播放速度',
+    'showcase.preview.segment': '攻击段',
+    'showcase.preview.zoom': '缩放',
+    'showcase.preview.failed': '无法创建预览，请检查图形加速。',
+    'showcase.preview.recording': '正在录制实战…',
+    'showcase.preview.compare': '单击对照',
+    'showcase.preview.single': '单击',
+    'showcase.preview.repeat': '循环播放',
+    'showcase.preview.lightCombo': '轻击完整连招',
+    'showcase.preview.heavyCombo': '重击完整连招',
+    'showcase.preview.hold': '满蓄保持',
+    'showcase.preview.seconds': '秒',
+    'showcase.preview.holding': '满蓄保持',
+    'showcase.preview.battle': '实战预览',
+    'showcase.preview.distance': '目标间距',
+    'showcase.preview.view': '视角',
+    'showcase.preview.hz': '帧率',
+    'showcase.preview.empty': '空击',
+    'showcase.preview.live': '实战',
+    'showcase.preview.damage': '累计伤害',
+    'showcase.preview.stop': '攻击者顿帧',
+    'showcase.preview.targetStop': '目标顿帧',
+    'showcase.preview.flinch': '受击硬直',
+    'showcase.preview.miss': '未命中',
+    'showcase.preview.hit': '命中',
     'showcase.pause': '暂停',
     'showcase.resume': '继续',
     'showcase.step': '⏭ 单步',
@@ -429,6 +539,61 @@ export const showcaseEn: ShowcaseLocale = {
     /* ── Main panel ── */
     'showcase.title': 'Attack Showcase',
     'showcase.subtitle': 'All-weapon attack phase animation · combo timing reproduction',
+    'showcase.preview.open': 'Frame preview',
+    'showcase.preview.close': 'Close',
+    'showcase.preview.light': 'Light',
+    'showcase.preview.heavy': 'Heavy',
+    'showcase.preview.air': 'Jump attack',
+    'showcase.preview.combo': 'Combo',
+    'showcase.preview.charge': 'Charge',
+    'showcase.preview.chargeSegment': 'Select strike to configure',
+    'showcase.preview.takeoff': 'Jump',
+    'showcase.preview.fall': 'Fall',
+    'showcase.preview.ready': 'Ready',
+    'showcase.preview.return': 'Reset',
+    'showcase.preview.windup': 'Windup',
+    'showcase.preview.strike': 'Strike',
+    'showcase.preview.recovery': 'Recovery',
+    'showcase.preview.spin': 'Spin',
+    'showcase.preview.draw': 'Prepare',
+    'showcase.preview.aim': 'Aim',
+    'showcase.preview.release': 'Release',
+    'showcase.preview.charging': 'Charge',
+    'showcase.preview.done': 'Finish',
+    'showcase.preview.front': 'Front',
+    'showcase.preview.side': 'Side',
+    'showcase.preview.angle': 'Oblique',
+    'showcase.preview.loop': 'Loop phase',
+    'showcase.preview.prev': 'Previous',
+    'showcase.preview.next': 'Next',
+    'showcase.preview.play': 'Play',
+    'showcase.preview.hint': 'Click a phase to isolate or release · ← → Step · Shift skips 5 frames · Space plays or pauses',
+    'showcase.preview.timeline': 'Timeline',
+    'showcase.preview.rate': 'Playback speed',
+    'showcase.preview.segment': 'Attack segment',
+    'showcase.preview.zoom': 'Zoom',
+    'showcase.preview.failed': 'Cannot start preview. Check graphics acceleration.',
+    'showcase.preview.recording': 'Recording combat…',
+    'showcase.preview.compare': 'Compare single hit',
+    'showcase.preview.single': 'Single',
+    'showcase.preview.repeat': 'Repeat',
+    'showcase.preview.lightCombo': 'Light combo',
+    'showcase.preview.heavyCombo': 'Heavy combo',
+    'showcase.preview.hold': 'Full hold',
+    'showcase.preview.seconds': 's',
+    'showcase.preview.holding': 'Hold',
+    'showcase.preview.battle': 'Combat preview',
+    'showcase.preview.distance': 'Target distance',
+    'showcase.preview.view': 'View',
+    'showcase.preview.hz': 'Frame rate',
+    'showcase.preview.empty': 'No target',
+    'showcase.preview.live': 'Live contact',
+    'showcase.preview.damage': 'Damage dealt',
+    'showcase.preview.stop': 'Attacker hitstop',
+    'showcase.preview.targetStop': 'Target hitstop',
+    'showcase.preview.flinch': 'Flinching',
+    'showcase.preview.miss': 'Miss',
+    'showcase.preview.hit': 'Hit',
     'showcase.pause': 'Pause',
     'showcase.resume': 'Resume',
     'showcase.step': '⏭ Step',

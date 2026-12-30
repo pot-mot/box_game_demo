@@ -44,3 +44,7 @@
 - 状态机与破防 / 倒地：[`../state_machine/state_machine.md`](../state_machine/state_machine.md)
 - 弹丸判定：[`../../entity/character/projectile/projectile.md`](../../entity/character/projectile/projectile.md)
 - 近战执行器：[`../../entity/character/combat/melee_executor.ts`](../../entity/character/combat/melee_executor.ts)
+
+## 命中顿帧
+
+战斗组件按角色保存 hitstopDuration 和 hitstopRemaining。攻击者每段首次命中触发一次，各受击者独立触发。同一步多次命中取最长时长，下一物理步统一生效。前 60% 以 5% 速度推进，后 40% 平滑恢复。时长见 [武器配置](../weapon/weapon.md)。

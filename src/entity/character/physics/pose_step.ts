@@ -330,6 +330,7 @@ export const createPoseStep = (
                 }}
                 : {}),
             attackSegment: inAttacking ? activeSegment : undefined,
+            queuedAttack: inAttacking ? entity.state.combat.bufferedSegment : undefined,
             attackPhase: ctxPhaseName,
             attackPhaseProgress,
             attackTotalProgress,
@@ -579,9 +580,10 @@ export const createPoseStep = (
             const progress = combat.attackCharge > 0 ? combat.attackCharge : animResult.phaseProgress
             vfx.updateCharge(dt, castAnchor, charging, progress, effect)
 
-            // 钝器/气浪在打击末尾爆发；双持按主/副手各自的 hitbox_off 边沿分别触发，确保副手也有冲击波。
+            // 配置命中反馈的武器只在实际接触时爆发，避免挥空、收招重复发射。
+            const contactOnly = activeWeapon.type === 'melee' && activeWeapon.hitstop !== undefined
             const dualWieldVfx = segment !== undefined && holdModeOf(entity) === 'dual_wield' && activeWeapon.type === 'melee'
-            if (dualWieldVfx && (effect.kind === 'blunt' || effect.kind === 'shock')) {
+            if (!contactOnly && dualWieldVfx && (effect.kind === 'blunt' || effect.kind === 'shock')) {
                 const mainWin = hitWindows.mainhandActive(entity)
                 const offWin = hitWindows.offhandActive(entity)
                 const prev = prevDualWindows.get(entity) ?? {main: false, off: false}
@@ -601,7 +603,7 @@ export const createPoseStep = (
                 lastBurstKeys.delete(entity)
             } else {
                 prevDualWindows.delete(entity)
-                const triggerKey = segment && (
+                const triggerKey = !contactOnly && segment && (
                     phaseName === 'release'
                     || ((effect.kind === 'blunt' || effect.kind === 'shock') && phaseName === 'recovery')
                 ) ? `${segment.id}:${phaseName}:${animResult.phaseIndex}` : ''

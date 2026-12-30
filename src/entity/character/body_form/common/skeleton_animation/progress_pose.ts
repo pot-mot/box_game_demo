@@ -9,7 +9,9 @@ export const createPoseWriter = () => {
     const jointPoses = new Map<string, SkeletonJointPose>()
     const result: SkeletonPose = {jointPoses, boneRolls: new Map()}
     const euler = new Euler()
-    return (pose: JointEulers, skeleton: Skeleton): void => {
+    const leadRotation = new Quaternion()
+    const leadPosition = new Vector3()
+    return (pose: JointEulers, skeleton: Skeleton, lead?: JointEulers, weight = 0): void => {
         jointPoses.clear()
         for (const id in pose) {
             if (!Object.hasOwn(pose, id)) continue
@@ -29,6 +31,14 @@ export const createPoseWriter = () => {
                 euler.set(...input)
             }
             output.rotation.setFromEuler(euler)
+            const next = lead?.[id]
+            if (next && id !== 'root' && weight > 0) {
+                if (isPoseWithPosition(next)) {
+                    output.position.lerp(leadPosition.fromArray(next.position), weight)
+                    euler.set(...next.rotation)
+                } else euler.set(...next)
+                output.rotation.slerp(leadRotation.setFromEuler(euler), weight)
+            }
             jointPoses.set(id, output)
         }
         skeleton.applyPose(result)

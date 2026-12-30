@@ -38,6 +38,12 @@ export const forwardTarget = (
 
 /** 起手时只修正一次竖直速度，按挥击中段反推自由落体。保留水平操控与已有的高速下落。 */
 export const alignAirStrike = (actor: CharacterEntity, target: CharacterEntity): void => {
+    const center = originToCenterY(target.state.config)
+    alignAirStrikeToGround(actor, target.body.translation().y - center, center)
+}
+
+/** 空击对照也可传入同一地面基准，无需创建虚拟敌人或碰撞体。 */
+export const alignAirStrikeToGround = (actor: CharacterEntity, targetFeet: number, targetCenter: number): void => {
     const segment = actor.state.combat.activeSegment
     if (!segment || segment.key !== 'air') return
     const phases = resolvePhases(segment.phases)
@@ -46,8 +52,7 @@ export const alignAirStrike = (actor: CharacterEntity, target: CharacterEntity):
     const windup = phaseDurationOf(first, segment.duration, segment.recovery)
     const time = Math.max(0.1, windup + (segment.duration - windup) * 0.53)
     const feet = actor.body.translation().y - originToCenterY(actor.state.config)
-    const targetFeet = target.body.translation().y - originToCenterY(target.state.config)
-    const clearance = Math.min(0.18 * actor.state.config.scale, originToCenterY(target.state.config) * 0.32)
+    const clearance = Math.min(0.18 * actor.state.config.scale, targetCenter * 0.32)
     const vy = (targetFeet + clearance - feet) / time - GRAVITY * AIR_GRAVITY_SCALE * time / 2
     const v = actor.body.linvel()
     if (vy < v.y) actor.body.setLinvel({x: v.x, y: Math.max(vy, Math.min(v.y, -10)), z: v.z}, true)

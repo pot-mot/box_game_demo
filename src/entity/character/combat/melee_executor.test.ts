@@ -346,11 +346,12 @@ describe('命中窗口（setHitWindow 事件轨道驱动）', () => {
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
         expect(targetCombat.health).toBeLessThan(15)
         expect(combat.attackedTargets.has(2)).toBe(true)
-        expect(onHit).toHaveBeenLastCalledWith(expect.any(Number), expect.any(Number), expect.any(Number), false)
+        expect(onHit).toHaveBeenLastCalledWith(expect.objectContaining({source: attacker, target, blocked: false}))
         target.state.identity.isPlayer = true
+        onHit.mockClear()
         combat.attackedTargets.clear()
         executor.update(0.016, combat, attacker, {} as ExecutorContext)
-        expect(onHit).toHaveBeenLastCalledWith(expect.any(Number), expect.any(Number), expect.any(Number), true)
+        expect(onHit).toHaveBeenLastCalledWith(expect.objectContaining({source: attacker, target, blocked: false}))
     })
 
     it('装备攻击加成计入近战伤害：仅与武器类别匹配时生效', () => {

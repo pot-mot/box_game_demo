@@ -31,6 +31,7 @@ import {createColliderSync} from './collider_sync.ts'
 import {createPlayerInput} from './player_input.ts'
 import {createAIBridge} from './ai_bridge.ts'
 import {createRenderSync} from './render_sync.ts'
+import {contactStep} from '../combat/hitstop.ts'
 import {createCombatStep} from './combat_step.ts'
 import {createCharacterLifecycle} from './lifecycle.ts'
 import {createCharacterConfiguration} from './configuration.ts'
@@ -247,7 +248,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
     const stepUp = createStepUp(world)
     const simulated: CharacterEntity[] = []
     const update = (rawDt: number): void => {
-        const dt = attacks.advanceTime(rawDt)
+        attacks.advanceTime()
 
         /* 清理失效接触对（销毁的实体不会产生 stopped 事件） */
         contactTracker.prune(world)
@@ -263,6 +264,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
 
         for (const entity of simulated) {
             if (entity.state.combat.isDead) continue
+            const dt = contactStep(entity.state.combat, rawDt)
             attacks.tickTimers(entity, dt)
             materialEffects.get(entity.state.identity.id)?.tick(dt)
             ground.checkGround(entity, dt)
@@ -309,7 +311,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
 
         ground.separateCharacters()
         player.finishStep()
-        attacks.updateBullets(dt)
+        attacks.updateBullets(rawDt)
         for (const entity of simulated) config.syncEngagement(entity, rawDt)
         registry.processing.finish(simulated, player.getPlayerCharacter())
         simulated.length = 0

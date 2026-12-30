@@ -197,6 +197,8 @@ export interface BuildMeleeAttacksOptions {
     readonly air?: MeleeAirAttackConfig
     /** 逐段自身冲击序列（键 = 模板键，地面与空中段共用命名空间；缺省 = 无冲击） */
     readonly impulses?: Partial<Record<MeleeSegmentKey | MeleeAirSegmentKey, readonly AttackImpulse[]>>
+    /** 直刺亮刃长度（米），按地面招式配置。 */
+    readonly thrustTrail?: Partial<Record<MeleeSegmentKey, number>>
     /** 逐段冲击力 / 削韧覆写（键 = 模板键，地面与空中段共用命名空间） */
     readonly impact?: Partial<Record<MeleeSegmentKey | MeleeAirSegmentKey, SegmentImpactOverride>>
     /** 逐段命中挂点（天然武器多肢体；键 = 模板键，地面/空中共用） */
@@ -272,6 +274,7 @@ export const buildMeleeAttacks = (
             damageMultiplier: heavy ? MELEE_HEAVY_DAMAGE_MULTIPLIER : 1,
             impact: impactOverride?.impact ?? (heavy ? MELEE_HEAVY_IMPACT : MELEE_LIGHT_IMPACT),
             poiseDamage: impactOverride?.poiseDamage ?? (heavy ? MELEE_HEAVY_POISE_DAMAGE : MELEE_LIGHT_POISE_DAMAGE),
+            ...(options.thrustTrail?.[segmentKey] !== undefined ? {thrustTrail: options.thrustTrail[segmentKey]} : {}),
             ...(options.impulses?.[segmentKey] !== undefined ? {impulses: options.impulses[segmentKey]} : {}),
             ...(options.hitMounts?.[segmentKey] !== undefined ? {hitMountJointIds: options.hitMounts[segmentKey]} : {}),
             ...(options.attackWeaponIds?.[segmentKey] !== undefined ? {attackWeaponId: options.attackWeaponIds[segmentKey]} : {}),

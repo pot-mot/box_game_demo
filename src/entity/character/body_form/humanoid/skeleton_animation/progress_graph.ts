@@ -87,7 +87,7 @@ const shieldArmsOf = (hands: Readonly<{main: boolean; off: boolean}>): readonly 
     return hands.off ? ['left'] : []
 }
 
-const chargeSeekScale = (segment: AttackSegment): number => {
+export const chargeSeekScale = (segment: AttackSegment): number => {
     const phases = resolvePhases(segment.phases)
     if (!isWindupStrike(phases)) return CHARGE_SEEK_FRACTION
     const total = segment.duration + segment.recovery

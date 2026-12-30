@@ -125,6 +125,9 @@ export interface CombatComponent {
     attackTimer: number
     /** 每段近战起手选定一次的辅助方向。 */
     assistedYaw?: number
+    /** 命中双方按真实时间独立释放顿帧。 */
+    hitstopRemaining: number
+    hitstopDuration: number
     /**
      * 当前段的**瞄准方向**（期望朝向，世界水平向量）：玩家 = 相机前方、AI = 战斗目标方向
      *（由 `world.ts` 每帧写入，含目标移动提前量）；远程攻击期间角色据此转向，弹道也取该方向发射。
@@ -467,6 +470,8 @@ export const createCombatComponent = (
         attackedTargets: new Set(),
         phaseIndex: 0,
         phaseTimer: 0,
+        hitstopRemaining: 0,
+        hitstopDuration: 0,
         attackCharge: 0,
         attackHolding: false,
         chargeCommitted: false,

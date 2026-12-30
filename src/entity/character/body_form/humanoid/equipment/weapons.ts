@@ -18,6 +18,7 @@ import {HUMANOID_SIZE} from '../state/form_base.ts'
  */
 
 const FORM_ID = 'humanoid'
+const HEAVY_SWORD_TIME_SCALE = 1.38
 
 /** 人形武器可装备部位：主手 / 副手（同一武器模型可装任一手） */
 const HUMANOID_WEAPON_SLOTS = ['main_hand', 'off_hand'] as const
@@ -98,6 +99,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
     long_sword: meleeClass({
         id: 'long_sword', type: 'melee',
+        hitstop: {light: 0.04, heavy: 0.07},
         timeScale: 1,
         footwork: {response: 12, control: 2},
         damageType: 'physical',
@@ -108,18 +110,18 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         /* 前缘 = (0.5 + reach 0.4875) × 0.8 = 0.79 */
         detectBoxes: detectBoxes({ x: 0.5, y: 1.15, z: 0.94 }, { x: 0, y: 0, z: 0.345 }),
     }, {
-        one_handed: {},
+        one_handed: {thrustTrail: {light_2: 0.49}},
         two_handed: {},
         dual_wield: {},
     }),
     /* 巨剑：双手链轻型链加长为三段（轻 1 → 轻 2 → 轻 3 循环），重链保持两段 */
     heavy_sword: meleeClass({
         id: 'heavy_sword', type: 'melee',
-        timeScale: 1.38,
+        timeScale: HEAVY_SWORD_TIME_SCALE,
         footwork: {response: 2.4, control: 0.8},
         impulses: {
-            light_1: [{at: MELEE_LIGHT_WINDUP, direction: {x: 0, y: 0, z: 1}, speed: 1.35, relativeToFacing: true}],
-            heavy_1: [{at: MELEE_HEAVY_WINDUP, direction: {x: 0, y: 0, z: 1}, speed: 1.9, relativeToFacing: true}],
+            light_1: [{at: MELEE_LIGHT_WINDUP * HEAVY_SWORD_TIME_SCALE, direction: {x: 0, y: 0, z: 1}, speed: 1.35, relativeToFacing: true}],
+            heavy_1: [{at: MELEE_HEAVY_WINDUP * HEAVY_SWORD_TIME_SCALE, direction: {x: 0, y: 0, z: 1}, speed: 1.9, relativeToFacing: true}],
         },
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
@@ -157,6 +159,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     /* 战斧：同为单刃斧（斧刃几何关于矢状面对称），双持时左右手各一把同类武器，副手相位错开半程（交替挥砍） */
     dual_axe: meleeClass({
         id: 'dual_axe', type: 'melee',
+        hitstop: {light: 0.06, heavy: 0.095},
         timeScale: 0.96,
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
@@ -173,6 +176,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }),
     war_hammer: meleeClass({
         id: 'war_hammer', type: 'melee',
+        hitstop: {light: 0.085, heavy: 0.13},
         damageType: 'physical',
         attackModules: holdModules(['one_handed', 'two_handed', 'dual_wield']),
         damage: 10,
@@ -286,7 +290,7 @@ const MELEE_MODELS: Record<string, WeaponModelConfig> = {
     war_hammer: {
         id: 'war_hammer', weight: 8, classId: 'war_hammer', formId: FORM_ID, name: '战锤', nameKey: 'weapon.war_hammer',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'war_hammer', headSize: 0.35, color: 0x777777, gripColor: 0x443311, supportGripOffset: 0.12 },
+        mesh: { id: 'war_hammer', headSize: 0.35, color: 0x777777, gripColor: 0x443311, supportGripOffset: 0.18 },
     },
     shield_small: {
         id: 'shield_small', weight: 3, classId: 'shield_small', formId: FORM_ID, name: '小盾', nameKey: 'weapon.shield_small',

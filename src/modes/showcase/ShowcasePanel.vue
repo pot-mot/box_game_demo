@@ -5,6 +5,7 @@ import {SHOWCASE_DEBUG_KINDS, type ShowcaseDebugKind} from './actor_debug.ts'
 import {SPEED_OPTIONS} from './constants.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
+import AttackPreview from './AttackPreview.vue'
 import Icon from '../../ui/icons/Icon.vue'
 import type {PanelCallbacks, PanelOptions, PanelRowInfo} from './panel.ts'
 
@@ -32,6 +33,11 @@ const props = defineProps<{
 
 const {locale, t} = useI18n()
 
+const preview = ref(false)
+const setPreview = (open: boolean): void => {
+    preview.value = open
+    props.callbacks.onPreview?.(open)
+}
 const selectedAction = ref(props.options?.actionSelect?.initialValue ?? '')
 
 const statusById = computed(() => new Map(props.state.value.statuses.map(st => [st.id, st])))
@@ -67,6 +73,8 @@ const focusedStatus = computed(() => {
     const id = props.state.value.focusedId
     return id === null ? undefined : statusById.value.get(id)
 })
+
+const previewSource = computed(() => infoById.value.get(props.state.value.focusedId ?? -1)?.preview?.())
 
 const detailTitle = computed(() => {
     void locale.value
@@ -261,6 +269,7 @@ const optionLabel = (info: PanelRowInfo): string => {
     <div v-show="focusedStatus !== undefined" class="dc-panel sch-detail">
         <template v-if="focusedStatus !== undefined">
             <div class="sch-title">{{ detailTitle }}</div>
+            <button v-if="previewSource" class="sch-btn sch-preview" type="button" @click="setPreview(true)">{{ t('showcase.preview.open') }}</button>
             <div>{{ detailHit }}</div>
             <div>{{ detailPhase }}</div>
             <div>{{ t('showcase.total_progress') }}</div>
@@ -298,6 +307,7 @@ const optionLabel = (info: PanelRowInfo): string => {
             </button>
         </template>
     </div>
+    <AttackPreview v-if="preview && previewSource" :source="previewSource" :title="detailTitle" @close="setPreview(false)" />
 </template>
 
 <style scoped>
@@ -354,6 +364,7 @@ const optionLabel = (info: PanelRowInfo): string => {
     font-family: var(--dc-font-mono); font-size: var(--dc-fs-13); line-height: 1.7;
     padding: var(--dc-space-3) var(--dc-space-4);
 }
+.sch-preview { width: 100%; margin-bottom: var(--dc-space-2); }
 .sch-detail .sch-title { margin-bottom: 4px; }
 .sch-totalbar { height: 6px; border-radius: var(--dc-radius-sm); background: var(--dc-bg-3); overflow: hidden; margin: 6px 0; }
 .sch-totalfill { height: 100%; background: var(--dc-gold); width: 0; }

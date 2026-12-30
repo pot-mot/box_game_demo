@@ -19,7 +19,7 @@
   - 人形支撑手离线生成文件在 `clips/generated/`（`support_hand_attacks.ts` / `support_hand_base.ts`），带 fingerprint 校验，禁止手改。修改 `pose_fns` / 武器网格 / 基础状态时长后必须运行 `pnpm bake:support-hands`。
   - 段声明 `supportHand: 'authored'` 时由左臂关键帧直接驱动（如长弓拉弦），不生成支撑手双轨。
 - **命中窗口与攻击箱**：clip 事件轨 `hitbox_on` / `hitbox_off` 经 `params.slotKey` 分槽（如 `weapon:main_hand` / `weapon:off_hand`）。攻击箱与检测箱为数组，每项绑定 `jointId` + 局部坐标 + 旋转；`hitMountJointIds` 仅作关节子集过滤。
-- **动作节奏基线**：近战共用 `MELEE_ATTACK_SPEED`（1.5 倍），地面轻重击与空中段的前摇、挥击、后摇均以原时长除以该倍率。标准轻击和空中段约 0.733 秒，重击 0.88 秒。保留蓄力配置、独立冷却和各武器相对节奏。徒手、短剑、长剑、长枪、战斧的时长系数分别为 0.82、0.84、0.94、0.91、0.96。巨剑和战锤保持标准段长。小、中、大盾为 1.18、1.35、1.55，前摇:挥击:后摇 = 2:1:2.5；远程/吐息前摇:释放:后摇 = 2:1:2.5，基础时长乘 3 后再除以武器速度倍率，吐息倍率为 0.5，飞斧/手雷/燃烧瓶额外 `speedMultiplier: 1.5`。远程段末腿部关键帧须回到待机姿态。
+- **动作节奏基线**：近战共用 `MELEE_ATTACK_SPEED`（1.5 倍），地面轻重击与空中段的前摇、挥击、后摇均以原时长除以该倍率。标准轻击和空中段约 0.733 秒，重击 0.88 秒。保留蓄力配置、独立冷却和各武器相对节奏。徒手、短剑、长剑、长枪、战斧、巨剑、战锤的时长系数分别为 0.82、0.72、1、0.91、0.96、1.38、1。巨剑首段前冲随抬手时长换算。小、中、大盾为 1.18、1.35、1.55，前摇:挥击:后摇 = 2:1:2.5；远程/吐息前摇:释放:后摇 = 2:1:2.5，基础时长乘 3 后再除以武器速度倍率，吐息倍率为 0.5，飞斧/手雷/燃烧瓶额外 `speedMultiplier: 1.5`。远程段末腿部关键帧须回到待机姿态。
 - **盾牌与体力**：盾牌为带 `block` 字段的近战武器类（判定见 [`../combat/combat.md`](../combat/combat.md)）。武器类可声明可选 `stamina: StaminaModifierSet`（乘区），装备/切换武器后经 `refreshStaminaProfile` 汇总进 `state.stamina`（规则见 [`../stamina/stamina.md`](../stamina/stamina.md)）。
 
 ## 陷阱
@@ -42,3 +42,17 @@
 - 体力修正：[`../stamina/stamina.md`](../stamina/stamina.md)
 - 外观、握点与支撑手烘焙：[`../../entity/character/appearance/appearance.md`](../../entity/character/appearance/appearance.md)
 - 动作设计规范：[`../../../docs/bone_animation/动作设计规范.md`](../../../docs/bone_animation/动作设计规范.md)
+
+## 人型近战命中反馈
+
+按实际命中的武器读取 hitstop（配置单位为秒）。下表为未蓄力、未格挡的局部减速总时长，含平滑释放。
+
+| 武器 | 轻击 | 重击 | 空中 |
+|---|---:|---:|---:|
+| 长剑 | 40 ms | 70 ms | 55 ms |
+| 战斧 | 60 ms | 95 ms | 77.5 ms |
+| 战锤 | 85 ms | 130 ms | 107.5 ms |
+
+空中取轻重均值，按蓄力比例最多增加 18%，格挡乘 0.75，最终上限 150 ms。未配置的近战武器沿用固定 70 ms。
+
+地面近战段可用 thrustTrail 指定直刺亮刃长度（米）。长剑单持轻二使用 0.49，沿武器挂点展开，不修改伤害时序。

@@ -42,6 +42,8 @@ export interface MeleeWeaponClassConfig {
      * 人形空手与其它武器一样进入骨骼编辑器动作库。
      */
     readonly natural?: boolean
+    /** 轻击、重击的局部顿帧时长（秒），空袭取两者中间值。 */
+    readonly hitstop?: {readonly light: number; readonly heavy: number}
     /** 地面出手时速度向输入收敛的响应率（每秒），越小越保留惯性。 */
     readonly footwork?: {readonly response: number; readonly control: number}
     /**

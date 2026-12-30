@@ -104,6 +104,7 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
     sceneCtx.scene.add(focusRing)
 
     /* 播放控制状态 */
+    let previewOpen = false
     let playing = true
     let speed: number = SPEED_OPTIONS[SPEED_OPTIONS.length - 1]
     let stepQueued = false
@@ -144,6 +145,7 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
     }
 
     const panel = createPanel(tabDatas[0]?.infos ?? [], {
+        onPreview: open => { previewOpen = open },
         onTogglePause: () => { playing = !playing },
         onStep: () => {
             if (playing) playing = false
@@ -226,6 +228,7 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
     }, {signal: events.signal})
 
     window.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (previewOpen) return
         if (isFocusInteractive(e.target) && e.code !== 'Escape') return
         if (e.code === 'Space') {
             e.preventDefault()
@@ -244,6 +247,7 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
 
     let elapsed = 0
     const updater = (dt: number): void => {
+        if (previewOpen) return
         elapsed += dt
         if (playing) {
             advance(dt * speed)

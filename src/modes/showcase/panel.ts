@@ -7,6 +7,7 @@ import ShowcasePanelView, {type ShowcaseRefreshState} from './ShowcasePanel.vue'
 
 /** 面板控件的回调（由模式装配注入实际控制逻辑） */
 export interface PanelCallbacks {
+    readonly onPreview?: (open: boolean) => void
     readonly onTogglePause: () => void
     readonly onStep: () => void
     readonly onSpeed: (speed: number) => void
@@ -18,6 +19,7 @@ export interface PanelCallbacks {
 
 /** 建行所需的静态信息 */
 export interface PanelRowInfo {
+    readonly preview?: () => Omit<import('./actor.ts').ShowcaseActorInit, 'scene'>
     readonly id: number
     readonly nameOf: () => string
     readonly subOf: () => string

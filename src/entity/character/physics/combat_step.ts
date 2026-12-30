@@ -9,7 +9,9 @@ import {createMeleeExecutor} from '../combat/melee_executor.ts'
 import type {WorldDamageTarget, WorldDamageTargetProvider} from '../../../character/combat/world_targets.ts'
 import {ROLL_WORLD_DAMAGE} from '../../../character/combat/constants.ts'
 import {createRangedExecutor} from '../combat/ranged_executor.ts'
-import {HITSTOP_DURATION, HITSTOP_TIMESCALE} from '../combat/constants.ts'
+import {Vector3} from 'three'
+import {resolveAttackEffect} from '../../../character/weapon/attack_effect.ts'
+import {contactDuration, createContactQueue} from '../combat/hitstop.ts'
 import {originToCenterY} from './collider_desc.ts'
 import type {CharacterRegistry} from './character_registry.ts'
 import {formEyeHeight} from '../body_form/common/geometry.ts'
@@ -18,14 +20,13 @@ import {formEyeHeight} from '../body_form/common/geometry.ts'
 export const createCombatStep = (
     registry: Pick<CharacterRegistry,
         'scene' | 'shared' | 'characters' | 'aiTargetDirs' | 'aiMap' | 'appearanceModels' | 'facingAngles'
-        | 'shields'>,
+        | 'shields' | 'attackVfx'>,
 ) => {
     const {scene, shared, characters, aiTargetDirs, aiMap, appearanceModels, facingAngles, shields} = registry
 
     const getAllCharacters = (): readonly CharacterEntity[] => characters
     const getModel = (id: number): CreatureModel | undefined => appearanceModels.get(id)
-    /** 命中顿帧计时器（真实时间递减，>0 时角色子系统 dt 缩放趋近冻结） */
-    let hitstopTimer = 0
+    const contact = createContactQueue()
     /** 近战命中冲击监听器（相机震动等打击感系统注入） */
     let meleeImpactListener: ((x: number, y: number, z: number) => void) | null = null
     /** 世界受击目标提供者（可破坏场景道具等实体系统注入） */
@@ -57,9 +58,25 @@ export const createCombatStep = (
         }
     }
 
-    const meleeExecutor = createMeleeExecutor(getAllCharacters, getModel, (id) => facingAngles.get(id) ?? 0, (x, y, z, involvesPlayer) => {
-        hitstopTimer = HITSTOP_DURATION
-        if (involvesPlayer) meleeImpactListener?.(x, y, z)
+    const contactPoint = new Vector3()
+    const meleeExecutor = createMeleeExecutor(getAllCharacters, getModel, (id) => facingAngles.get(id) ?? 0, hit => {
+        const {source, target, weapon, point, blocked} = hit
+        const combat = source.state.combat
+        const duration = contactDuration(combat, weapon, blocked)
+        // 多目标横扫只制动攻击者一次，受击方独立响应。
+        if (combat.attackedTargets.size === 1) contact.queue(combat, duration)
+        if (target) contact.queue(target.state.combat, duration)
+        if (source.state.identity.isPlayer || target?.state.identity.isPlayer) {
+            meleeImpactListener?.(point.x, point.y, point.z)
+        }
+        if (weapon.hitstop) {
+            const effect = resolveAttackEffect(weapon, combat.activeSegment?.attackEffect)
+            const size = effect.kind === 'blunt' ? 1 : 0.46
+            registry.attackVfx.get(source.state.identity.id)?.emitContact(
+                contactPoint.set(point.x, point.y, point.z), effect,
+                size * (combat.activeSegment?.key === 'heavy' ? 1.25 : 1),
+            )
+        }
     }, () => worldDamageTargets?.() ?? [])
     const rangedExecutor = createRangedExecutor(
         shared,
@@ -107,11 +124,7 @@ export const createCombatStep = (
         fireProjectile: () => {},
     }
 
-    const advanceTime = (rawDt: number): number => {
-        /* 命中顿帧：角色子系统（状态机/动画/执行器/AI）时间缩放，物理世界不受影响 */
-        hitstopTimer = Math.max(0, hitstopTimer - rawDt)
-        return hitstopTimer > 0 ? rawDt * HITSTOP_TIMESCALE : rawDt
-    }
+    const advanceTime = contact.flush
 
     const tickTimers = (entity: CharacterEntity, dt: number): void => {
         /* 段冷却逐帧递减（只挡起手，链推进不查冷却） */

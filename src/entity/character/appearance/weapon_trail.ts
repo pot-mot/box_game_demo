@@ -29,6 +29,7 @@ const curve = (v: number[], i: number, u: number): number => {
 
 /** 单条轨迹的视觉样式（由武器/招式实例配置推导） */
 export interface TrailStyle {
+    readonly thrust?: number
     readonly kind?: AttackEffectKind
     readonly color?: number
     readonly width?: number
@@ -104,6 +105,8 @@ const createSingleTrail = (scene: Scene, initialOpacityScale: number): SingleTra
     const axes = Array.from({length: TRAIL_POINTS}, () => new Vector3())
 
     let opacityScale = initialOpacityScale
+    let thrust = 0
+    let thrustScale = 1
     let currentColor = DEFAULT_COLOR
     let currentWidth = DEFAULT_HALF_WIDTH * 2
     let currentLifetime = DEFAULT_LIFETIME
@@ -129,7 +132,11 @@ const createSingleTrail = (scene: Scene, initialOpacityScale: number): SingleTra
     }
 
     const applyStyle = (style?: TrailStyle): void => {
-        if (!style) return
+        if (!style) {
+            thrust = 0
+            return
+        }
+        thrust = style.thrust ?? 0
         if (style.kind !== undefined) currentKind = style.kind
         if (style.color !== undefined && style.color !== currentColor) {
             currentColor = style.color
@@ -141,7 +148,7 @@ const createSingleTrail = (scene: Scene, initialOpacityScale: number): SingleTra
     }
 
     const update = (dt: number, tip: Object3D | null | undefined, active: boolean, style?: TrailStyle): boolean => {
-        applyStyle(style)
+        if (style || active) applyStyle(style)
         const shouldDraw = active && !!tip && currentKind !== 'none'
         // 挂点对象变更（换武器 / 切体形 / 重新挂载）立即清缓冲，避免把旧武器末点连到新武器或留在原地。
         if (tip && lastTip !== undefined && tip !== lastTip) resetBuffer()
@@ -154,6 +161,7 @@ const createSingleTrail = (scene: Scene, initialOpacityScale: number): SingleTra
 
         if (shouldDraw && tip) {
             tip.getWorldPosition(tipWorld)
+            if (thrust > 0) thrustScale = tip.getWorldScale(direction).y
             const next = axes.pop()!
             next.setFromMatrixColumn(tip.matrixWorld, 1)
             if (next.lengthSq() > 1e-8) next.normalize()
@@ -183,6 +191,30 @@ const createSingleTrail = (scene: Scene, initialOpacityScale: number): SingleTra
             ? currentMaxOpacity
             : currentMaxOpacity * Math.max(0, 1 - ages[n - 1] / currentLifetime))
 
+        if (thrust > 0) {
+            // 前刺时剑尖沿刃轴运动，普通扫掠带在侧面会退化为一条线。
+            // 复用同一缓冲，沿当前剑身绘制两端收尖的亮刃，停止采样后保留最后一帧淡出。
+            const forward = axes[0]
+            const length = thrust * thrustScale
+            direction.set(0, 1, 0)
+            if (Math.abs(forward.y) > 0.95) direction.set(1, 0, 0)
+            direction.addScaledVector(forward, -direction.dot(forward)).normalize()
+            for (let i = 0; i <= 8; i++) {
+                const t = i / 8
+                axis.copy(forward).multiplyScalar(-length * t)
+                const radius = 0.056 * thrustScale * Math.sin(Math.PI * t) ** 0.6
+                for (let side = 0; side < 2; side++) {
+                    const k = 6 * i + side * 3
+                    const offset = side ? radius : -radius
+                    positions[k] = xs[n - 1] + axis.x + offset * direction.x
+                    positions[k + 1] = ys[n - 1] + axis.y + offset * direction.y
+                    positions[k + 2] = zs[n - 1] + axis.z + offset * direction.z
+                }
+            }
+            geometry.setDrawRange(0, 48)
+            geometry.attributes.position.needsUpdate = true
+            return true
+        }
         const isCast = currentKind === 'cast'
         const isBlunt = currentKind === 'blunt'
         const isShock = currentKind === 'shock'

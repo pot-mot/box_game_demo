@@ -11,7 +11,8 @@ import {createPoseWriter} from '../../common/skeleton_animation/progress_pose.ts
 import {evaluateProgressComposition, type ProgressAnimationEvent} from '../../common/skeleton_animation/progress_composition.ts'
 import {createLocomotionProgress} from '../../common/skeleton_animation/locomotion_progress.ts'
 import {BASE_CLIP_META} from './pose_fns.ts'
-import {resolveHumanoidFrame} from './progress_graph.ts'
+import {createComboMotion} from './combo_motion.ts'
+import {chargeSeekScale, resolveHumanoidFrame} from './progress_graph.ts'
 import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
 
 const eventRecordOf = (event: ProgressAnimationEvent): BoneEventRecord => ({
@@ -41,6 +42,8 @@ const fireRange = (
 /** 人形进度式动画系统：每物理步求值单一组合树，不再使用 clip player */
 export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions): AppearanceSystem => {
     const writePose = createPoseWriter()
+    let combo = createComboMotion()
+    let blendDuration = STATE_BLEND_DURATION
     let bridge: SkeletonSceneBridge | undefined
     let currentModel: CreatureModel | undefined
     let currentKey: string | undefined
@@ -66,6 +69,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 bridge = createCharacterSkeletonBridge(model, buildCharacterSkeletonDefinition())
                 currentModel = model
                 currentKey = undefined
+                combo = createComboMotion()
                 blendFrom = null
             }
             const locomotion = (state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined
@@ -74,8 +78,11 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
                 : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= (state === 'attacking' ? 0.08 : ENGAGED_WALK_MIN_SPEED)
                     && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined
-            if (frame.key !== currentKey) {
-                blendFrom = currentKey === undefined ? null : snapshotJoints(model)
+            const changed = frame.key !== currentKey
+            const motion = combo(ctx, frame.progress, changed, dt)
+            if (changed) {
+                blendDuration = motion.continuation ? 0.065 : STATE_BLEND_DURATION
+                blendFrom = currentKey === undefined || motion.seamless ? null : snapshotJoints(model)
                 blendT = 0
                 currentKey = frame.key
                 lastProgress = frame.progress
@@ -90,14 +97,29 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 lastProgress = frame.progress
                 lastHolding = ctx.attackHolding
             }
-            const pose = evaluateProgressComposition(frame.graph, frame.progress, {
-                restPose: frame.restPose,
-                params: frame.params,
+            // 下一击的重心附加层与主轨同相，避免切段时胸口先弹回静止位。
+            const visual = motion.sample > frame.progress && ctx.attackSegment
+                ? resolveHumanoidFrame(state, {
+                    ...ctx, attackPhase: 'windup', attackTotalProgress: motion.sample,
+                    attackPhaseProgress: motion.sample / chargeSeekScale(ctx.attackSegment),
+                }, locomotion) : frame
+            const pose = evaluateProgressComposition(visual.graph, motion.sample, {
+                restPose: visual.restPose,
+                params: visual.params,
             })
-            writePose(pose, bridge)
+            const upcoming = motion.blend > 0 && ctx.queuedAttack
+                ? resolveHumanoidFrame(state, {
+                    ...ctx, attackSegment: ctx.queuedAttack, attackPhase: 'windup', attackPhaseIndex: 0,
+                    attackTotalProgress: motion.preview, attackPhaseProgress: motion.preview / chargeSeekScale(ctx.queuedAttack),
+                    attackCharge: 0, queuedAttack: undefined,
+                }, locomotion) : undefined
+            const lead = upcoming && evaluateProgressComposition(upcoming.graph, upcoming.progress, {
+                restPose: upcoming.restPose, params: upcoming.params,
+            })
+            writePose(pose, bridge, lead, motion.blend)
             if (blendFrom !== null) {
-                blendT = applyJointBlend(blendFrom, blendT, dt, STATE_BLEND_DURATION)
-                if (blendT >= STATE_BLEND_DURATION) blendFrom = null
+                blendT = applyJointBlend(blendFrom, blendT, dt, blendDuration)
+                if (blendT >= blendDuration) blendFrom = null
             }
             model.updateDeform?.()
         },

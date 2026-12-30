@@ -42,7 +42,7 @@ export const collectTrailSlots = (
 ): TrailSlotSample[] => {
     const style = effect.kind === 'none'
         ? undefined
-        : {kind: effect.kind, color: effect.color, width: effect.width, lifetime: effect.lifetime, opacity: effect.opacity}
+        : {thrust: segment?.thrustTrail, kind: effect.kind, color: effect.color, width: effect.width, lifetime: effect.lifetime, opacity: effect.opacity}
 
     if ((!active && !mainhandActive && !offhandActive) || !style) return []
 

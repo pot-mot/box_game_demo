@@ -1,6 +1,6 @@
 import type {ShowcaseModule} from '../module.ts'
 import {setupActorStage, type ActorStageTab} from '../actor_stage.ts'
-import {createShowcaseActor} from '../actor.ts'
+import {createShowcaseActor, type ShowcaseActorInit} from '../actor.ts'
 import {createNameLabel} from '../label.ts'
 import type {ShowcaseActorHandle} from '../actor_handle.ts'
 import type {PanelRowInfo} from '../panel.ts'
@@ -84,7 +84,8 @@ export const actionsModule: ShowcaseModule = {
             /* 吐息演示只播重击吐息段，不重复展示同一模组里的轻爪部分 */
             const breathOnly: WeaponAttacks | undefined = composed !== undefined
                 ? {
-                    segments: composed.attacks.segments,
+                    segments: Object.fromEntries(Object.entries(composed.attacks.segments)
+                        .filter(([id]) => composed.attackWeapons.has(id))),
                     chains: {
                         light: {key: 'light', entries: [], steps: []},
                         heavy: composed.attacks.chains.heavy,
@@ -92,9 +93,8 @@ export const actionsModule: ShowcaseModule = {
                     },
                 }
                 : undefined
-            const actor = createShowcaseActor({
+            const source: Omit<ShowcaseActorInit, 'scene'> = {
                 id,
-                scene,
                 weapon,
                 attackModule,
                 ...(breathOnly !== undefined ? {attacks: breathOnly, attackWeapons: composed?.attackWeapons} : {}),
@@ -104,7 +104,8 @@ export const actionsModule: ShowcaseModule = {
                 z,
                 weaponName: weaponDisplayName(weapon),
                 bodyFormId,
-            })
+            }
+            const actor = createShowcaseActor({...source, scene})
             const moduleDef = attackModuleDefOf(weapon, attackModule)
                 ?? attackModuleDefOf(weapon, defaultAttackModule(weapon))
             const moduleLabel = (): string => breathRuntime !== undefined
@@ -116,6 +117,7 @@ export const actionsModule: ShowcaseModule = {
             })))
             register(actor, {
                 id,
+                preview: () => source,
                 nameOf: () => weaponDisplayName(weapon),
                 subOf: moduleLabel,
                 colorHex: `#${factionColorOf(id).toString(16).padStart(6, '0')}`,

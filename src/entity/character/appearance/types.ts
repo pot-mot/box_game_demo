@@ -201,6 +201,8 @@ export interface AnimationContext {
      * id 作为动画键（段切换触发姿态混合）、时长/恢复/阶段/tilt 供攻击 clip 生成器使用。
      */
     readonly attackSegment: AttackSegment | undefined
+    /** 已确认的下一段，只供后摇姿态衔接，不提前派发事件。 */
+    readonly queuedAttack?: AttackSegment
     /** 当前攻击阶段名（仅在 attacking 状态有效，其他状态为 undefined） */
     readonly attackPhase: AttackPhaseName | undefined
     /** 当前阶段进度 0-1（phaseTimer / phaseDuration） */

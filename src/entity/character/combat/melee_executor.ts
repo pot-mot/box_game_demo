@@ -231,7 +231,13 @@ export const attackBoxOBB = (joint: Group, box: WeaponAttackBoxSpec): OBB => {
 }
 
 /** 命中回调：参数为命中点世界坐标（供顿帧/相机震动等打击感系统消费） */
-export type MeleeHitCallback = (x: number, y: number, z: number, involvesPlayer: boolean) => void
+export type MeleeHitCallback = (hit: {
+    point: RapVector3
+    source: CharacterEntity
+    weapon: MeleeWeaponConfig
+    target?: CharacterEntity
+    blocked: boolean
+}) => void
 
 /** 无受击子块时的兜底命中块 id */
 const FALLBACK_HURT_BLOCK: readonly string[] = ['body']
@@ -348,7 +354,6 @@ export const createMeleeExecutor = (
             const weaponOBB = attackBoxOBB(joint, box)
             const wPos = joint.getWorldPosition(_tmpVec3)
             const wx = wPos.x
-            const wy = wPos.y
             const wz = wPos.z
 
             for (const target of getAllCharacters()) {
@@ -399,7 +404,7 @@ export const createMeleeExecutor = (
                     })
                     target.state.combat.guard = Math.max(0, target.state.combat.guard - blockedDamage)
                     combat.attackedTargets.add(target.state.identity.id)
-                    onHit?.(wx, wy, wz, entity.state.identity.isPlayer || target.state.identity.isPlayer)
+                    onHit?.({point: weaponOBB.center, source: entity, weapon: slotWeapon, target, blocked: true})
                     if (hasDir) {
                         const kb = slotWeapon.knockbackForce * block.blockKnockbackMultiplier
                         target.body.applyImpulseAtPoint(
@@ -425,7 +430,7 @@ export const createMeleeExecutor = (
                     ...(hasDir ? {dirX, dirZ} : {}),
                 })
                 combat.attackedTargets.add(target.state.identity.id)
-                onHit?.(wx, wy, wz, entity.state.identity.isPlayer || target.state.identity.isPlayer)
+                onHit?.({point: weaponOBB.center, source: entity, weapon: slotWeapon, target, blocked: false})
 
                 if (hasDir) {
                     target.body.applyImpulseAtPoint(
@@ -458,7 +463,7 @@ export const createMeleeExecutor = (
                     const wdirZ = whasDir ? _tmpVec.z / wlen : 0
                     if (wt.onAttacked('melee', slotWeapon.damageType, damage, wdirX, wdirZ)) {
                         combat.attackedTargets.add(wt.key)
-                        onHit?.(wx, wy, wz, entity.state.identity.isPlayer)
+                        onHit?.({point: weaponOBB.center, source: entity, weapon: slotWeapon, blocked: false})
                     }
                 }
             }

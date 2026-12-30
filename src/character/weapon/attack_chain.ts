@@ -121,6 +121,8 @@ export interface AttackSegment {
     readonly cooldown: number
     /** 招式级攻击特效覆盖（可选；未填字段回退至武器实例或默认推导） */
     readonly attackEffect?: AttackEffectConfig
+    /** 直刺时沿武器轴线展开的亮刃长度（米）。 */
+    readonly thrustTrail?: number
     /**
      * 蓄力满值所需按住时长（秒，可选）：声明后本段支持「按住蓄力」
      * （玩家按住攻击键 → 冻结在 `chargeable` 阶段起始帧并累积蓄力，松开才出手）。
