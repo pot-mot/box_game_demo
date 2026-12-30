@@ -55,7 +55,7 @@
 
 - 视线规则（球形距离、后方 90° 圆锥盲区、失视调查快照与 `lostSightTimer`、远程释放前遮挡复核）遵循根 `AGENTS.md` 高危红线；实现见 `ai/line_of_sight.ts` 与 `ai/machine.ts`（`AI_PERCEPTION_INTERVAL`、`AI_LOST_SIGHT_MEMORY`、`AI_TARGET_RELEASE_RANGE_FACTOR`、`AI_VISION_HALF_ANGLE_COS`）。
 - 战斗期每 `COMBAT_RETARGET_INTERVAL` 做一次全向重选（跳过朝向门控，仍做距离与遮挡检查）；换目标时清理旧绕行方向。
-- 远程水平弹道方向统一取 `combat.attackDirX/Z`（玩家 = 相机前向；AI = `ai/combat/aim.ts` 的 `leadAimDirection` 目标方向 + 水平速度提前量，飞行时间受 `MAX_AIM_LEAD_TIME` 上限约束）；枪口世界坐标仅作弹丸生成位置。
+- 远程 AI 仅在目标可见时预测其水平位移。普通弹丸以实际发射挂点、目标高差、基础弹速和重力迭代计算预计相遇点，提前时间受 `MAX_AIM_LEAD_TIME` 限制。上身瞄准后重采挂点，释放时仍复核实际挂点至目标当前位置的遮挡与射程。吐息保留独立瞄准流程。失视时清除发射用预测点。
 - 远程 AI 默认面朝移动方向（逃跑 / 回撤不背身倒退），仅 `combatAimActive` 或 `attackActive` 期间由 `pose_step.ts` 锁向战斗目标。`aimAndFireAt` 在夹角 > `AIM_ALIGN_HALF_ANGLE` 时只站定转向不出手；开火受武器冷却与 `COMBAT_SHOT_INTERVAL` 双重节流。
 - 调试视图仅绘制水平侦测范围圆与 270° 两条边界，不发起绘图射线查询。
 

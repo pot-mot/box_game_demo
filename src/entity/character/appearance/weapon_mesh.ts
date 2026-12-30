@@ -415,7 +415,7 @@ const genShotgun = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'shotgun' }): 
     b.add(b.box(sz * 0.028, sz * 0.055, sz * 0.032), mm, 0, sz * 0.655, -sz * 0.083)
     for (const at of [0.21, 0.26, 0.31, 0.36]) b.add(b.box(sz * 0.116, sz * 0.016, sz * 0.118), mm, 0, sz * at, sz * 0.07)
     b.add(b.box(sz * 0.03, sz * 0.1, sz * 0.02), mm, 0, -sz * 0.1, sz * 0.08)
-    return finishVisual(b, 0, sz * 0.3, 0, 0, sz * 0.72, 0, -sz * 0.1, 0, sz * 0.08)
+    return finishVisual(b, 0, sz * 0.3, 0, 0, sz * 0.72, -sz * 0.03, -sz * 0.1, 0, sz * 0.08)
 }
 
 const genStaff = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'staff' }): WeaponMeshResult => {
@@ -431,7 +431,7 @@ const genStaff = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'staff' }): Weap
         b.add(b.facet('blade', r * 0.48, r * 2.1, r * 0.45), crown, side * r * 0.81, cfg.poleLen + r * 0.45, 0, 0, 0, -side * 0.42)
     }
     b.add(b.sphere(cfg.orbRadius), om, 0, cfg.poleLen + cfg.orbRadius * 0.5, 0)
-    return finishVisual(b, 0, cfg.poleLen * 0.5, 0, 0, cfg.poleLen * 0.5, 0, cfg.poleLen * 0.5)
+    return finishVisual(b, 0, cfg.poleLen * 0.5, 0, 0, cfg.poleLen + cfg.orbRadius * 0.5, 0, cfg.poleLen * 0.5)
 }
 
 const genMagicWand = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'magic_wand' }): WeaponMeshResult => {
@@ -444,7 +444,7 @@ const genMagicWand = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'magic_wand'
     b.add(b.cylinder(r * 1.65, r, r * 3), gold, 0, cfg.len - r, 0)
     b.add(b.cylinder(r, r * 1.26, cfg.len * 0.25), b.materialById('leather'), 0, cfg.len * 0.26, 0)
     b.add(b.facet('gem', 0.049, 0.083, 0.049), gm, 0, cfg.len + 0.015, 0)
-    return finishVisual(b, 0, cfg.len * 0.45, 0, 0, cfg.len * 0.45, 0, cfg.len * 0.3)
+    return finishVisual(b, 0, cfg.len * 0.45, 0, 0, cfg.len + 0.015, 0, cfg.len * 0.3)
 }
 
 const genThrowingAxe = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'throwing_axe' }): WeaponMeshResult => {

@@ -1,3 +1,5 @@
+import {impactLayer, isImpactState} from '../../common/skeleton_animation/impact.ts'
+import {humanoidImpact, IMPACT_JOINTS} from './impact.ts'
 import {suspensionLayer, suspensionStyle} from './suspended_motion.ts'
 import {attackMoveWeight} from '../../common/support.ts'
 import {yawDelta} from '../../../../../character/yaw.ts'
@@ -175,6 +177,8 @@ const buildParams = (state: CharacterStateName, ctx: AnimationContext, stateProg
         attackCharge: ctx.attackCharge,
         attackTotalProgress: ctx.attackTotalProgress,
         stateProgress,
+        impactSide: ctx.impact?.side ?? 0,
+        impactForward: ctx.impact?.forward ?? -1,
         walkProgress,
         weaponSwitchProgress: ctx.weaponSwitchProgress ?? -1,
         weaponSwitchKindCode: switchKindCodeOf(ctx.weaponSwitchKind),
@@ -327,7 +331,7 @@ const baseGraph = (
     const holdMode: HoldMode = variant.holdMode ?? 'one_handed'
     const handedness: Handedness = variant.handedness ?? DEFAULT_HANDEDNESS
     const shieldArms = shieldArmsOf(variant.shieldHands ?? {main: false, off: false})
-    const overlayClip = state === 'drinking' ? undefined
+    const overlayClip = isImpactState(state) || state === 'drinking' ? undefined
         : getHumanoidOverlayClip(state, weaponHeld, holdMode, shieldArms, handedness, variant.weaponClassId)
     const overlayJoints = overlayClip?.jointTracks.map(track => track.targetId) ?? []
     const fallingJoints = state === 'falling' ? WALK_LEG_JOINTS : []
@@ -356,6 +360,7 @@ const baseGraph = (
         ? (shieldArms.includes('right') ? 'right' : shieldArms.includes('left') ? 'left' : undefined)
         : undefined
     const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, variant.weaponClassId, false, blockArm, holdMode === 'two_handed')
+    const impact = impactLayer(state, IMPACT_JOINTS, humanoidImpact, bodyJointWeights)
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`humanoid:body:${key}`, bodyClip),
         from: 0,
@@ -399,7 +404,8 @@ const baseGraph = (
         mode: 'normal',
     })
     const isClimbState = state === 'ladder_mount' || state === 'ladder_climb' || state === 'ladder_dismount'
-    if (!isClimbState) layers.push(TURN_AIM_LAYER)
+    if (impact) layers.push(impact)
+    else if (!isClimbState) layers.push(TURN_AIM_LAYER)
     const graph: ProgressAnimationComposition = {id: `humanoid:${key}`, layers}
     baseGraphCache.set(key, graph)
     return {graph, key}

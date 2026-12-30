@@ -1,6 +1,6 @@
 import {describe, it, expect} from 'vitest'
-import {BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3} from 'three'
-import {createPlayerLockOn, selectLockOnTarget, type LockOnCamera, type LockOnCharacterSource, type LockOnCandidate} from './lock_on.ts'
+import {PerspectiveCamera, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3} from 'three'
+import {screenCenterDirection, createPlayerLockOn, selectLockOnTarget, type LockOnCamera, type LockOnCharacterSource, type LockOnCandidate} from './lock_on.ts'
 import type {LockPointConfig} from '../../character/lock_point.ts'
 import {LOCK_ON_RADIUS, LOCK_ON_RELEASE_RADIUS} from './constants.ts'
 import {createLineOfSightChecker, type LineOfSightChecker} from '../../entity/character/ai/line_of_sight.ts'
@@ -297,4 +297,15 @@ it('俯视近敌以镜头为圆锥顶点，距离仍按玩家身体计算', () =
     expect(selectLockOnTarget(player, view, [near])).toBeUndefined()
     expect(selectLockOnTarget(player, view, [near], eye)).toBe(near)
     expect(selectLockOnTarget(player, view, [far], eye)).toBeUndefined()
+})
+
+it('偏轴构图下，远程瞄准和锁定共用的射线投影回画面中心', () => {
+    const camera = new PerspectiveCamera(55, 1.6, 0.05, 100)
+    camera.setViewOffset(1600, 1000, 68, 41, 1600, 1000)
+    camera.position.set(2, 4, -3)
+    camera.lookAt(1, 1, 5)
+    const direction = screenCenterDirection(camera, new Vector3())
+    const screen = camera.position.clone().addScaledVector(direction, 6).project(camera)
+    expect(screen.x).toBeCloseTo(0, 6)
+    expect(screen.y).toBeCloseTo(0, 6)
 })

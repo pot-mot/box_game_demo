@@ -28,7 +28,7 @@
 
 ## 陷阱
 
-- **倒地 / 起身**（`states/knockdown.ts` / `states/getting_up.ts`）：`any → knockdown` 由 `machine.ts` 全局分支处理（`dying` 优先级更高）。`knockdown` 期间清水平速度、挂全程完全免疫 `hitImmunityTimer`，前 `KNOCKDOWN_FALL_RATIO` 完成 0→90° 倒下、后半段保持伏地静止；`getting_up` 分「前置翻身（按 `GET_UP_TURN_SPEED` 转至正伏地，首帧按实际朝向重算 `getUpTurnDuration`）」与「爬起」（阶段比例与 `pose_fns.ts` 共用 `GET_UP_PLANT_END` / `GET_UP_PUSH_END`）。倒地末帧与起身首帧同姿零跳变；倒地与爬起段锁朝向防躺地打转。`getting_up.exit` 清免疫并回满韧性。
+- **倒地 / 起身**（`states/knockdown.ts` / `states/getting_up.ts`）：`any → knockdown` 由 `machine.ts` 全局分支处理（`dying` 优先级更高）。`knockdown` 期间清水平速度、挂全程完全免疫 `hitImmunityTimer`，前 `KNOCKDOWN_FALL_RATIO` 完成 0→90° 倒下、后半段保持伏地静止；`getting_up` 分「前置翻身（按 `GET_UP_TURN_SPEED` 转至正伏地，首帧按实际朝向重算 `getUpTurnDuration`）」与「爬起」（阶段比例与 `pose_fns.ts` 共用 `GET_UP_PLANT_END` / `GET_UP_PUSH_END`）。受击方向按世界冲击向量投影到角色本地坐标，独立于惯用手。倒地沿锁定倒向分配躯干、头颈与四肢动作，起身翻转期间持续重算局部方向，撑起时混回起身片段。倒地末帧与起身首帧同姿零跳变；倒地与爬起段锁朝向防躺地打转。`getting_up.exit` 清免疫并回满韧性。
 - **格挡 / 破防**（`states/blocking.ts` / `states/guard_broken.ts`）：`input.block` 每帧由 `machine.ts` 同步到 `entity.state.combat.blockHeld`；`blocking` 按盾 `moveSpeedMultiplier` 限速移动，可被翻滚 / 受击 / 坠落中断。`any → guard_broken` 由 `machine.ts` 全局分支处理（优先级低于倒地 / 起身 / 死亡）；`guard_broken` 硬直锁位移，结束 `exit` 回满 `guard`。格挡移动时下半身叠加行走步态。
 - **攻击阶段移速**：有移动输入时按阶段 `moveSpeedMultiplier` 缩放速度；蓄力保持且阶段声明 `chargeMoveSpeedMultiplier` 时优先用后者。攻击移动时叠加下半身行走步态（不依赖蓄力保持）。
 - **`walking.ts` 转换顺序**：`to: 'attacking'` 必须排在 `to: 'idle'` 之前，否则远程 AI 站定攻击、移动清零当帧会先转 `idle` 而漏掉起手。

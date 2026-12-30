@@ -32,9 +32,9 @@ export interface InteractionProvider {
 }
 
 /** 交互动作总时长（秒），与 interacting 姿态 clip 时长一致 */
-export const INTERACTION_DURATION = 0.9
+export const INTERACTION_DURATION = 0.45
 /** 交互生效时刻（秒，动作进度 50%），在此触发实际效果 */
-export const INTERACTION_ACTIVATE_TIME = 0.45
+export const INTERACTION_ACTIVATE_TIME = INTERACTION_DURATION / 2
 /** 候选交互最大距离（米），超出不显示提示 */
 export const INTERACTION_MAX_DISTANCE = 2.4
 /** 默认优先选择镜头前方约 70° 内的目标，不限制列表。 */

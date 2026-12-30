@@ -44,6 +44,15 @@ export interface LockOnCharacterSource {
     readonly getLineOfSight?: () => LineOfSightChecker | null
 }
 
+export const screenCenterDirection = (camera: LockOnCamera, out: Vector3): Vector3 => {
+    camera.getWorldDirection(out)
+    // 偏轴构图的画面中心和相机光轴不重合。
+    if (camera instanceof PerspectiveCamera && camera.view?.enabled) {
+        out.set(0, 0, 0).applyMatrix4(camera.projectionMatrixInverse).transformDirection(camera.matrixWorld)
+    }
+    return out
+}
+
 /** 锁定所需的相机最小接口，返回世界空间的前向单位向量。 */
 export interface LockOnCamera {
     readonly getWorldPosition?: (target: Vector3) => Vector3
@@ -155,11 +164,7 @@ export const createPlayerLockOn = (
         const player = characterSystem.getPlayerCharacter()
         if (!player) return
         const playerPos = player.body.translation()
-        camera.getWorldDirection(viewDirection)
-        /* 偏轴投影的画面中心与环绕轴不同，使用屏幕中心射线为索敌基准。 */
-        if (camera instanceof PerspectiveCamera && camera.view?.enabled) {
-            viewDirection.set(0, 0, 0).applyMatrix4(camera.projectionMatrixInverse).transformDirection(camera.matrixWorld)
-        }
+        screenCenterDirection(camera, viewDirection)
         const los = characterSystem.getLineOfSight?.() ?? null
         los?.collectBlockers()
         const eyeY = playerPos.y + formEyeHeight(player.state.config)

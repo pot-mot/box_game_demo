@@ -52,6 +52,8 @@ export interface Projectile {
     knockbackForce: number
     lifetime: number
     homingStrength: number
+    /** AI 发射时锁定的目标；消失后保留已有速度，不隔墙切换到其他角色。 */
+    homingTargetId?: number
     explosionRadius: number
     explosionStyle: ExplosionStyle
     /** 爆炸冲击力（爆炸范围伤害用） */

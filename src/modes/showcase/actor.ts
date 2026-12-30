@@ -1,3 +1,5 @@
+import {launchAnchor} from '../../entity/character/appearance/launch_anchor.ts'
+import {launchPitch} from '../../entity/character/projectile/trajectory.ts'
 import {Group, Vector3, Mesh, Sprite, Quaternion} from 'three'
 import type {Material, Scene} from 'three'
 import {bodyFormOf} from '../../entity/character/body_form/index.ts'
@@ -423,16 +425,18 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     const fireIfNeeded = (segment: AttackSegment, fireWeapon: WeaponConfig): void => {
         if (firedSegmentId === segment.id || fireWeapon.type !== 'ranged') return
         firedSegmentId = segment.id
-        const mountId = fireWeapon.mountJointId
-        const joint = mountId !== undefined ? model.jointGroups.get(mountId) : undefined
-        const originSource = joint ?? model.weaponGroup ?? model.group
+        const originSource = launchAnchor(model, fireWeapon) ?? model.group
         originSource.updateWorldMatrix(true, false)
         const origin = originSource.getWorldPosition(new Vector3())
         const forward = new Vector3(0, 0, 1).applyQuaternion(model.group.getWorldQuaternion(new Quaternion()))
         forward.y = 0
         if (forward.lengthSq() < 1e-6) forward.set(0, 0, 1)
         forward.normalize()
-        projectiles.spawn(fireWeapon, origin, forward, fireWeapon.throwAngle ?? 0)
+        const charge = fireWeapon.projectile.kind === 'thrown_weapon' ? chargeRatio(segment) : undefined
+        const pitch = fireWeapon.projectile.kind === 'thrown_weapon'
+            ? launchPitch(fireWeapon, fireWeapon.idealRange, model.group.position.y - origin.y, charge)
+            : fireWeapon.throwAngle ?? 0
+        projectiles.spawn(fireWeapon, origin, forward, pitch, charge)
     }
 
     /**
@@ -507,8 +511,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             && (ctxPhaseName === 'draw' || ctxPhaseName === 'aim' || ctxPhaseName === 'windup')
         ))
         const bodyAnchor = model.jointGroups.get('spine') ?? model.jointGroups.get('body') ?? model.group
-        const castAnchor = effect.kind === 'breath' && init.weapon.type === 'ranged' && init.weapon.mountJointId
-            ? (model.jointGroups.get(init.weapon.mountJointId) ?? bodyAnchor)
+        const castAnchor = (effect.kind === 'breath' || effect.kind === 'cast') && init.weapon.type === 'ranged'
+            ? launchAnchor(model, init.weapon) ?? bodyAnchor
             : bodyAnchor
         const chargePct = inCharging ? chargeProgress() : (phaseDuration > 0 ? phaseTimer / phaseDuration : 0)
         vfx.updateCharge(dt, castAnchor, charging, chargePct, effect)

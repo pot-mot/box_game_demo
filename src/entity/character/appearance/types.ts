@@ -199,6 +199,8 @@ export interface AnimationContext {
     readonly aimDirection?: {readonly x: number; readonly y: number; readonly z: number}
     /** 当前朝向 yaw（rad）：计算瞄准相对偏置 */
     readonly facingYaw?: number
+    /** 冲击沿角色本地 X、Z 的分量，正 Z 指向角色前方。 */
+    readonly impact?: {readonly side: number, readonly forward: number}
     /** 人形专属上下文（非人形体形缺省） */
     readonly humanoid?: HumanoidAnimationContext
     /**

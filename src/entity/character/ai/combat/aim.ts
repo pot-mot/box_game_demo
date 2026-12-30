@@ -1,3 +1,5 @@
+import type {RangedWeaponConfig} from '../../../../character/weapon/ranged_weapon.ts'
+import {launchPitch} from '../../projectile/trajectory.ts'
 import {yawDelta} from '../../../../character/yaw.ts'
 import {inTargetVolume} from '../../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../../character/types.ts'
@@ -94,6 +96,28 @@ export const leadAimDirection = (
     }
     out.x = dx / len
     out.z = dz / len
+}
+
+/** 以实际挂点为起点，按弹道飞行时间迭代预测目标水平位移。AI 不使用玩家蓄力倍率。 */
+export const leadAimPoint = (
+    origin: {x: number, y: number, z: number}, target: CharacterEntity, weapon: RangedWeaponConfig,
+    out: {x: number, y: number, z: number},
+): void => {
+    const pos = target.body.translation()
+    const velocity = target.body.linvel()
+    out.x = pos.x
+    out.y = pos.y
+    out.z = pos.z
+    if (Math.hypot(velocity.x, velocity.z) < 0.001) return
+    for (let i = 0; i < 3; i++) {
+        const distance = Math.hypot(out.x - origin.x, out.z - origin.z)
+        const pitch = launchPitch(weapon, distance, pos.y - origin.y)
+        const speed = weapon.projectileSpeed * Math.cos(pitch)
+        if (speed < 0.001) break
+        const time = Math.min(distance / speed, MAX_AIM_LEAD_TIME)
+        out.x = pos.x + velocity.x * time
+        out.z = pos.z + velocity.z * time
+    }
 }
 
 /** 回身射击流程结果：`aiming` = 正在站定转身，`firing` = 已对准并开火 */

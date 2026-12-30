@@ -6,7 +6,7 @@ import {isAttackState} from '../../../../../character/state_machine/types.ts'
 import type {AppearanceSystem, AppearanceSystemOptions, CreatureModel} from '../../../appearance/types.ts'
 import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge.ts'
 import {applyJointBlend, snapshotJoints, type JointSnapshot} from '../../../appearance/joint_blend.ts'
-import {STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
+import {IMPACT_BLEND_DURATION, STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
 import type {SkeletonSceneBridge} from '../../../../skeleton/render/bridge.ts'
 import {createPoseWriter} from '../../common/skeleton_animation/progress_pose.ts'
 import {evaluateProgressComposition, type ProgressAnimationEvent} from '../../common/skeleton_animation/progress_composition.ts'
@@ -95,7 +95,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
             const motion = combo(ctx, frame.progress, changed, dt, state === 'swim_attacking')
             attackPoseProgress = isAttackState(state) ? motion.sample : undefined
             if (changed) {
-                blendDuration = motion.continuation ? COMBO_MOTION.blendDuration : STATE_BLEND_DURATION
+                blendDuration = state === 'flinching' ? IMPACT_BLEND_DURATION : motion.continuation ? COMBO_MOTION.blendDuration : STATE_BLEND_DURATION
                 blendFrom = currentKey === undefined || motion.seamless ? null : snapshotJoints(model)
                 blendT = 0
                 currentKey = frame.key

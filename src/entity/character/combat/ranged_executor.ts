@@ -1,3 +1,4 @@
+import {launchPitch} from '../projectile/trajectory.ts'
 import type {Scene} from 'three'
 import {v3Set, type RapVector3} from '../../../physics/rapier_utils.ts'
 import type {SharedWorld} from '../../../physics/world.ts'
@@ -16,11 +17,8 @@ import type {ProjectileSystem} from '../projectile/types.ts'
  * `entity/character/projectile` 分包（`createProjectileSystem`）。
  *
  * 开火时机 = `release` 阶段开始的那一帧（先拉弓 / 举枪，释放帧才出弹，每段只发射一次）；
- * 弹道水平方向统一取**瞄准方向** `combat.attackDirX/Z`：
- * 玩家 = 相机前方；AI = 战斗目标方向 + 移动提前量（`world.ts` 每帧写入）。
- * 不再按武器骨骼实际朝向发射——各武器释放帧的枪口 / 弓臂相对身体朝向有固定姿态偏差
- *（长弓实测约 6°），且转身未到位时会进一步放大，导致系统性打偏。
- * 无瞄准数据时回退到段起手记录的方向。
+ * 玩家从释放帧的实际挂点瞄向准星或锁定点，AI 保持提前量，吐息独立求解。
+ * 没有三维落点时按水平瞄准方向或段起手方向发射。
  */
 
 /** 当前段阶段名（无段/阶段用尽时 undefined；开火门控用） */
@@ -78,15 +76,14 @@ export const createRangedExecutor = (
 
         const dir = attackDirections.get(entity.state.identity.id)
         const aimReady = Math.hypot(combat.attackDirX, combat.attackDirZ) > 0.001
-        /* 弹道严格取瞄准方向：玩家 = 相机前方，AI = 目标方向 + 提前量。
-         * 不把武器骨骼姿态偏差与采样延迟带入弹道；无瞄准数据时回退到段起手记录的方向。 */
+        /* 无三维落点时沿用输入方向。 */
         const ndx = aimReady ? combat.attackDirX : (dir?.dx ?? 0)
         const ndz = aimReady ? combat.attackDirZ : (dir?.dz ?? 1)
         const dirLen = Math.hypot(ndx, ndz)
-        const fixedDx = dirLen < 0.001 ? 0 : ndx / dirLen
-        const fixedDz = dirLen < 0.001 ? 1 : ndz / dirLen
+        let fixedDx = dirLen < 0.001 ? 0 : ndx / dirLen
+        let fixedDz = dirLen < 0.001 ? 1 : ndz / dirLen
 
-        const throwAngle = weapon.breathKind !== undefined ? combat.breathPitch : weapon.throwAngle ?? 0
+        let throwAngle = weapon.breathKind !== undefined ? combat.breathPitch : weapon.throwAngle ?? 0
         const spreadCount = weapon.spreadCount ?? 1
         /* 玩家蓄力：把蓄力值交给弹丸系统按武器 charge 曲线缩放速度/伤害/生命期；AI 不蓄力 */
         const chargeProp = entity.state.identity.isPlayer ? {charge: combat.attackCharge} : {}
@@ -97,6 +94,16 @@ export const createRangedExecutor = (
         const muzzlePositioned = Math.abs(combat.muzzleX) + Math.abs(combat.muzzleY) + Math.abs(combat.muzzleZ) > 1e-6
         if (muzzlePositioned) v3Set(_origin, combat.muzzleX, combat.muzzleY, combat.muzzleZ)
         const origin = muzzlePositioned ? _origin : undefined
+        const target = combat.rangedTarget
+        if (target && origin && weapon.breathKind === undefined) {
+            const dx = target.x - origin.x, dz = target.z - origin.z
+            const distance = Math.hypot(dx, dz)
+            if (distance > 0) {
+                fixedDx = dx / distance
+                fixedDz = dz / distance
+            }
+            throwAngle = launchPitch(weapon, distance, target.y - origin.y, chargeProp.charge)
+        }
         if (canRelease !== undefined && !canRelease(entity, origin)) return
 
         if (spreadCount > 1) {

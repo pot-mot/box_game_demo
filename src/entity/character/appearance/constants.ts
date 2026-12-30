@@ -94,6 +94,8 @@ export const WEAPON_GRIP_FLEX = 1.7
 
 /** 状态过渡混合时长（秒）：新状态动画从切换前关节快照收敛，消除关节角突跳 */
 export const STATE_BLEND_DURATION = 0.15
+/** 轻硬直只有 0.1 秒，必须在冲击峰值前切入。 */
+export const IMPACT_BLEND_DURATION = 0.033
 
 /** 中盾与大盾的纯外观缩放，保留原有判定和挂点。 */
 export const MEDIUM_LARGE_SHIELD_SCALE = 0.75

@@ -381,7 +381,7 @@ const RANGED_CLASSES: Record<string, RangedWeaponClassConfig> = {
         knockbackForce: 5, projectileSpeed: 15, projectileLifetime: 3,
         detectionRange: 12, idealRange: 6, retreatRange: 3,
         throwAngle: Math.PI / 8,
-        projectile: {kind: 'thrown_weapon', spin: true}, projectileGravityScale: 0.45,
+        projectile: {kind: 'thrown_weapon', spin: true}, projectileGravityScale: 1.05,
         /* 蓄力：控制投掷远近 + 伤害 */
         charge: {maxChargeMultiplier: 140, maxChargeTime: 0.9, minSpeedScale: 0.45, maxSpeedScale: 1.7, minLifetimeScale: 0.8, maxLifetimeScale: 1.2},
     }),
@@ -412,10 +412,10 @@ const RANGED_CLASSES: Record<string, RangedWeaponClassConfig> = {
         damageType: 'physical',
         attackModules: holdModules(['one_handed']),
         damage: 1.5, range: 12,
-        knockbackForce: 1, projectileSpeed: 30, projectileLifetime: 2,
+        knockbackForce: 1, projectileSpeed: 38, projectileLifetime: 2,
         detectionRange: 16, idealRange: 8, retreatRange: 4,
         throwAngle: 0,
-        projectile: {kind: 'thrown_weapon'}, projectileGravityScale: 0.2,
+        projectile: {kind: 'thrown_weapon'}, projectileGravityScale: 0.06,
         charge: {maxChargeMultiplier: 140, maxChargeTime: 0.7, minSpeedScale: 0.5, maxSpeedScale: 1.6, minLifetimeScale: 0.8, maxLifetimeScale: 1.2},
     }),
 }

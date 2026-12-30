@@ -1,3 +1,5 @@
+import {GROUND_Y} from '../../../physics/constants.ts'
+import {flightLifetime, launchSpeed} from './trajectory.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {Quaternion, Vector3, type Scene} from 'three'
 import {v3Set, v3Length, type RapVector3, type RapQuaternion} from '../../../physics/rapier_utils.ts'
@@ -71,6 +73,8 @@ export const createProjectileSystem = (
     const visualPool = createProjectileVisualPool(scene)
     const effects = createImpactEffects(scene)
     const bulletShape = new RAPIER.Ball(PROJECTILE_RADIUS)
+    const groundHandle = shared.groundBody.collider(0).handle
+    const groundContact = GROUND_Y + PROJECTILE_RADIUS
     const active: Projectile[] = []
 
     const createProjectile = (): Projectile => {
@@ -138,10 +142,8 @@ export const createProjectileSystem = (
         const curve = weapon.charge
         const chargeT = charge !== undefined ? Math.max(0, Math.min(1, charge)) : 0
         const scaling = curve !== undefined && charge !== undefined
-        const speedScale = scaling ? curve.minSpeedScale + (curve.maxSpeedScale - curve.minSpeedScale) * chargeT : 1
         const damageScale = scaling ? chargeDamageScale(curve, chargeT) : 1
-        const lifetimeScale = scaling ? curve.minLifetimeScale + (curve.maxLifetimeScale - curve.minLifetimeScale) * chargeT : 1
-        const speed = weapon.projectileSpeed * speedScale
+        const speed = launchSpeed(weapon, charge)
 
         const spawnPos = owner.body.translation()
         const sx = origin !== undefined ? origin.x : spawnPos.x + direction.x * PROJECTILE_SPAWN_FORWARD
@@ -166,7 +168,7 @@ export const createProjectileSystem = (
             _quat.setFromUnitVectors(_upVec, _dirVec)
             p.body.setRotation({x: _quat.x, y: _quat.y, z: _quat.z, w: _quat.w}, true)
             if (spec.spin === true) {
-                _spinAxis.crossVectors(_dirVec, _upVec)
+                _spinAxis.crossVectors(_upVec, _dirVec)
                 if (_spinAxis.lengthSq() < 1e-6) _spinAxis.set(1, 0, 0)
                 _spinAxis.normalize().multiplyScalar(THROWN_SPIN_SPEED)
                 p.body.setAngvel({x: _spinAxis.x, y: _spinAxis.y, z: _spinAxis.z}, true)
@@ -188,8 +190,9 @@ export const createProjectileSystem = (
         p.impact = impact ?? RANGED_DEFAULT_IMPACT
         p.poiseDamage = poiseDamage ?? RANGED_DEFAULT_POISE_DAMAGE
         p.knockbackForce = weapon.knockbackForce
-        p.lifetime = weapon.projectileLifetime * lifetimeScale
+        p.lifetime = flightLifetime(weapon, charge)
         p.homingStrength = weapon.homingStrength ?? 0
+        p.homingTargetId = owner.state.combat.rangedTarget?.targetId
         p.explosionRadius = weapon.explosionRadius ?? 0
         p.explosionStyle = spec.explosionStyle ?? (weapon.damageType === 'magic' ? 'magic' : 'frag')
         p.explosionImpact = weapon.explosionImpact ?? EXPLOSION_DEFAULT_IMPACT
@@ -369,8 +372,7 @@ export const createProjectileSystem = (
 
             const bulletPos = p.body.translation()
 
-            if (p.lifetime <= 0 || bulletPos.y < PROJECTILE_KILL_Y
-                || (p.explosionRadius > 0 && bulletPos.y < PROJECTILE_GROUND_DETONATE_Y)) {
+            if (p.lifetime <= 0 || bulletPos.y < PROJECTILE_KILL_Y) {
                 detonateAt(p, bulletPos.x, bulletPos.y, bulletPos.z, allCharacters)
                 release(i)
                 continue
@@ -378,9 +380,9 @@ export const createProjectileSystem = (
 
             if (p.homingStrength > 0) {
                 let nearestDist = Infinity
-                let nearestDx = 0
-                let nearestDz = 0
+                let nearest: CharacterEntity | undefined
                 for (const target of allCharacters) {
+                    if (p.homingTargetId !== undefined && target.state.identity.id !== p.homingTargetId) continue
                     if (target.state.identity.id === p.ownerId || target.state.combat.isDead) continue
                     if (!p.ownerAttackTendency(p.ownerFaction, target.state.combat.faction)) continue
                     const tp = target.body.translation()
@@ -390,27 +392,25 @@ export const createProjectileSystem = (
                     const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
                     if (d < nearestDist) {
                         nearestDist = d
-                        nearestDx = dx
-                        nearestDz = dz
+                        nearest = target
                     }
                 }
-                if (nearestDist < 15) {
+                if (nearest && nearestDist < 15 && nearestDist > 0.0001) {
+                    // 持续追踪预计相遇点，避免制导把发射时的横向提前量拉回目标身后。
                     const lv = p.body.linvel()
-                    const speed = Math.sqrt(lv.x * lv.x + lv.z * lv.z)
-                    if (nearestDist > 0.0001 && speed > 0.1) {
-                        const invLen = 1 / nearestDist
-                        const targetDX = nearestDx * invLen
-                        const targetDZ = nearestDz * invLen
-                        const currentDX = lv.x / speed
-                        const currentDZ = lv.z / speed
-                        p.body.setLinvel(
-                            {
-                                x: lv.x + (targetDX - currentDX) * p.homingStrength * speed * dt * 4,
-                                y: lv.y,
-                                z: lv.z + (targetDZ - currentDZ) * p.homingStrength * speed * dt * 4,
-                            },
-                            true,
-                        )
+                    const speed = v3Length(lv)
+                    if (speed > 0.1) {
+                        const to = nearest.body.translation()
+                        const velocity = nearest.body.linvel()
+                        const time = nearestDist / speed
+                        _dirVec.set(to.x - bulletPos.x + velocity.x * time, to.y - bulletPos.y,
+                            to.z - bulletPos.z + velocity.z * time).normalize().multiplyScalar(speed)
+                        const steer = Math.min(1, p.homingStrength * dt * 4)
+                        p.body.setLinvel({
+                            x: lv.x + (_dirVec.x - lv.x) * steer,
+                            y: lv.y + (_dirVec.y - lv.y) * steer,
+                            z: lv.z + (_dirVec.z - lv.z) * steer,
+                        }, true)
                     }
                 }
             }
@@ -632,10 +632,13 @@ export const createProjectileSystem = (
                         _sweepOrigin, IDENTITY_ROTATION, _sweepVelocity, bulletShape,
                         0, 1, true,
                         undefined, undefined, p.collider, p.body,
-                        (collider) => blocksBullet(collider, p.passThroughMask),
+                        collider => (collider.handle !== groundHandle || Math.min(p.prevY, bulletPos.y) <= groundContact)
+                            && blocksBullet(collider, p.passThroughMask),
                     )
                     if (sweep) {
-                        const toi = sweep.time_of_impact
+                        // 大地面盒的球扫掠可能提前数厘米接触。仅在穿越其顶面时按球底精确求交。
+                        const toi = sweep.collider.handle === groundHandle && p.prevY > groundContact && bulletPos.y <= groundContact
+                            ? (groundContact - p.prevY) / dy : sweep.time_of_impact
                         const hx = p.prevX + dx * toi
                         const hy = p.prevY + dy * toi
                         const hz = p.prevZ + dz * toi
@@ -652,6 +655,12 @@ export const createProjectileSystem = (
 
             if (hit) continue
 
+            // 高速俯射先处理扫掠命中点，越过地面只作为无地形命中时的兜底。
+            if (p.explosionRadius > 0 && bulletPos.y < PROJECTILE_GROUND_DETONATE_Y) {
+                detonateAt(p, bulletPos.x, bulletPos.y, bulletPos.z, allCharacters)
+                release(i)
+                continue
+            }
             p.prevX = bulletPos.x
             p.prevY = bulletPos.y
             p.prevZ = bulletPos.z

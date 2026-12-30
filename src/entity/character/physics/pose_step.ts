@@ -1,3 +1,5 @@
+import {alignRangedPose} from './ranged_pose.ts'
+import {launchAnchor} from '../appearance/launch_anchor.ts'
 import {runningAttack} from '../body_form/common/support.ts'
 import {alignAirStrike, breathPitch, forwardTarget} from './attack_alignment.ts'
 import {resolveAttackEffect} from '../../../character/weapon/attack_effect.ts'
@@ -15,10 +17,10 @@ import {isHorizontalSwim} from '../../../character/state_machine/state_names.ts'
 import {swimKickDuration} from '../../../character/state_machine/fluid.ts'
 import {isAttackState} from '../../../character/state_machine/types.ts'
 import type {AIContext} from '../ai/types.ts'
-import {leadAimDirection} from '../ai/combat/aim.ts'
+import {leadAimDirection, leadAimPoint} from '../ai/combat/aim.ts'
 import type {AppearanceSystem, CreatureModel} from '../appearance/types.ts'
 import {ROTATION_SPEED, SWIM_PITCH_SMOOTH_SPEED, SWIM_PRONE_PITCH, VELOCITY_DIR_THRESHOLD} from '../appearance/constants.ts'
-import {GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
+import {DYING_FALL_DURATION, GET_UP_TURN_SPEED, FALLBACK_GUARD_BREAK_DURATION} from '../../../character/combat/constants.ts'
 import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {rollSpinProgress} from '../../../character/combat/roll_skill.ts'
 import {DRINK_DURATION} from '../../../character/state_machine/constants.ts'
@@ -75,27 +77,21 @@ const applyRootPose = (
     if (swimPitch > 1e-4) swimPitchAngles.set(id, swimPitch)
     else swimPitchAngles.delete(id)
 
-    if (entity.state.timers.isDying) {
-        /* 死亡倒下：仅竖直体形绕世界轴「上 × 倒向」旋转 dyingFallAngle；
-         * 俯卧体形本身已贴地，只保留 yaw，避免再向地面翻转 90° */
-        _deathFallAxis.set(entity.state.timers.dyingFallDirZ, 0, -entity.state.timers.dyingFallDirX)
+    const {timers} = entity.state
+    if (timers.isDying || state === 'knockdown' || state === 'getting_up') {
+        // 人型绕世界轴「上 × 倒向」倾倒；兽形由骨链收折完成倒地。
+        const dx = timers.isDying ? timers.dyingFallDirX : timers.knockdownFallDirX
+        const dz = timers.isDying ? timers.dyingFallDirZ : timers.knockdownFallDirZ
+        const angle = timers.isDying ? timers.dyingFallAngle : timers.knockdownFallAngle
+        _deathFallAxis.set(dz, 0, -dx)
         if (uprightRoot && _deathFallAxis.lengthSq() > 1e-8) {
             _deathFallAxis.normalize()
-            _deathFallQuat.setFromAxisAngle(_deathFallAxis, entity.state.timers.dyingFallAngle)
+            _deathFallQuat.setFromAxisAngle(_deathFallAxis, angle)
             _deathYawQuat.setFromAxisAngle(_upAxis, newAngle)
             model.group.quaternion.copy(_deathFallQuat).multiply(_deathYawQuat)
-        } else {
-            model.group.rotation.set(0, newAngle, 0)
-        }
-    } else if (state === 'knockdown' || state === 'getting_up') {
-        /* 倒地 / 起身：竖直体形绕世界轴「上 × 倒向」旋转 knockdownFallAngle；
-         * 俯卧体形只保留 yaw（方向 / 角度仍由状态推进） */
-        _deathFallAxis.set(entity.state.timers.knockdownFallDirZ, 0, -entity.state.timers.knockdownFallDirX)
-        if (uprightRoot && _deathFallAxis.lengthSq() > 1e-8) {
-            _deathFallAxis.normalize()
-            _deathFallQuat.setFromAxisAngle(_deathFallAxis, entity.state.timers.knockdownFallAngle)
-            _deathYawQuat.setFromAxisAngle(_upAxis, newAngle)
-            model.group.quaternion.copy(_deathFallQuat).multiply(_deathYawQuat)
+            // 根在脚底，贴地时为胸背与侧肩预留厚度。只补偿外观，不改变物理原点。
+            const lateral = Math.abs(dx * Math.cos(newAngle) - dz * Math.sin(newAngle))
+            model.group.position.y += (0.21 + 0.09 * lateral) * entity.state.config.scale * Math.sin(angle) ** 4
         } else {
             model.group.rotation.set(0, newAngle, 0)
         }
@@ -227,6 +223,7 @@ export const createPoseStep = (
 
         /* 倒地 / 起身时长可配置：动画层按同一状态时长定位 clip，与根旋转曲线同拍 */
         const stateDuration = animState === 'swim_jumping' ? swimKickDuration(jumpHeightOf(entity))
+            : animState === 'dying' ? DYING_FALL_DURATION
             : animState === 'knockdown'
                 ? entity.state.combat.knockdownDuration
                 : animState === 'getting_up'
@@ -257,18 +254,30 @@ export const createPoseStep = (
             ? Math.max(entity.stateMachine.stateTime - Math.max(entity.state.combat.getUpTurnDuration, 0), 0)
             : entity.stateMachine.stateTime
         const isHumanoid = bodyFormOf(entity.state.config.bodyFormId).id === HUMANOID_BODY_FORM.id
-        const facingYawForAnim = facingAngles.get(entity.state.identity.id) ?? 0
-        const previousFacing = previousFacingAngles.get(entity.state.identity.id) ?? facingYawForAnim
-        const turnDelta = yawDelta(facingYawForAnim, previousFacing)
+        // 倒地锁定世界倒向，翻身时随角色转向逐渐过渡到正伏地。
+        const {timers, combat} = entity.state
+        const down = animState === 'knockdown' || animState === 'getting_up'
+        let impact
+        if (down || animState === 'dying' || animState === 'flinching') {
+            const dx = down ? timers.knockdownFallDirX : animState === 'dying' ? timers.dyingFallDirX : combat.lastHitDirX
+            const dz = down ? timers.knockdownFallDirZ : animState === 'dying' ? timers.dyingFallDirZ : combat.lastHitDirZ
+            const length = Math.hypot(dx, dz)
+            if (length > 0) {
+                const sin = Math.sin(facingYaw), cos = Math.cos(facingYaw)
+                impact = {side: (dx * cos - dz * sin) / length, forward: (dx * sin + dz * cos) / length}
+            }
+        }
+        const previousFacing = previousFacingAngles.get(entity.state.identity.id) ?? facingYaw
+        const turnDelta = yawDelta(facingYaw, previousFacing)
         const targetTurnRate = dt > 0 ? Math.max(-8, Math.min(8, turnDelta / dt)) : 0
         const previousTurnRate = smoothedTurnRates.get(entity.state.identity.id) ?? 0
         const turnRate = previousTurnRate + (targetTurnRate - previousTurnRate) * Math.min(1, dt * 12)
         smoothedTurnRates.set(entity.state.identity.id, turnRate)
-        previousFacingAngles.set(entity.state.identity.id, facingYawForAnim)
+        previousFacingAngles.set(entity.state.identity.id, facingYaw)
         const aimDirection = {
-            x: Math.sin(facingYawForAnim),
+            x: Math.sin(facingYaw),
             y: 0,
-            z: Math.cos(facingYawForAnim),
+            z: Math.cos(facingYaw),
         }
         const stateProgress = stateDuration !== undefined && stateDuration > 0
             ? animStateTime / stateDuration
@@ -311,7 +320,7 @@ export const createPoseStep = (
         animParams.verticalSpeed = verticalSpeedForAnim
         animParams.turnRate = turnRate
         animParams.aimDirection = aimDirection
-        animParams.facingYaw = facingYawForAnim
+        animParams.facingYaw = facingYaw
         animParams.attackCharge = entity.state.combat.attackCharge
         animParams.stateProgress = stateProgress
         if (isHumanoid) {
@@ -333,7 +342,8 @@ export const createPoseStep = (
             attackGait,
             verticalSpeed: verticalSpeedForAnim,
             turnRate,
-            facingYaw: facingYawForAnim,
+            facingYaw,
+            impact,
             aimDirection,
             ...(isHumanoid
                 ? {humanoid: {
@@ -392,9 +402,10 @@ export const createPoseStep = (
             ? charById.get(aiCombatTargetId)
             : undefined
         const aiAimTarget = aiCombatTarget !== undefined && !aiCombatTarget.state.combat.isDead ? aiCombatTarget : undefined
-        /* 远程 AI 弹道瞄准方向：目标方向 + 移动提前量，每帧刷新（release 帧由 ranged_executor 取用）。
-         * 弹道不再跟随武器骨骼姿态（各武器释放帧存在固定偏差，长弓实测约 6°），
-         * 身体朝向仍按目标当前位置锁定，仅弹道使用提前量。 */
+        // 保留水平瞄准方向供朝向与吐息使用；普通远程攻击在贴地后从实际挂点预测落点。
+        const aiShot = inAttacking && attackWeapon.type === 'ranged' && attackWeapon.breathKind === undefined
+            ? aiAimTarget : undefined
+        if (!entity.state.identity.isPlayer && !aiShot) entity.state.combat.rangedTarget = undefined
         if (aiAimTarget !== undefined && attackWeapon.type === 'ranged') {
             leadAimDirection(entity, aiAimTarget, attackWeapon.projectileSpeed, attackWeapon.throwAngle ?? 0, _aiAimDir)
             entity.state.combat.attackDirX = _aiAimDir.x
@@ -534,13 +545,22 @@ export const createPoseStep = (
         collision.syncCollidersFromNodes(entity, model)
 
         /* 远程枪口世界坐标：在骨骼姿势与身体朝向写入后采样，供弹丸从枪口 / 口部生成
-         *（弹道方向由 `combat.attackDir` 决定，不再取武器骨骼朝向） */
+         *（地形和上身瞄准修正后再次采样，供释放帧计算弹道） */
         if (rangedWeapon && !entity.state.timers.isDying) {
-            const muzzleJointId = attackWeapon.mountJointId
-            const muzzleGroup = (muzzleJointId !== undefined ? model.jointGroups.get(muzzleJointId) : undefined) ?? model.weaponGroup
+            const muzzleGroup = launchAnchor(model, attackWeapon)
             if (muzzleGroup !== null && muzzleGroup !== undefined) {
-                muzzleGroup.updateWorldMatrix(true, false)
+                if (aiShot) {
+                    if (combat.rangedTarget?.targetId !== aiShot.state.identity.id) {
+                        combat.rangedTarget = {x: 0, y: 0, z: 0, targetId: aiShot.state.identity.id}
+                    }
+                    leadAimPoint(muzzleGroup.getWorldPosition(_muzzlePos), aiShot, attackWeapon, combat.rangedTarget)
+                }
+                if (inAttacking && combat.rangedTarget && attackWeapon.breathKind === undefined) {
+                    alignRangedPose(model, muzzleGroup, attackWeapon, combat.rangedTarget, aiShot ? undefined : combat.attackCharge,
+                        entity.state.animation.params.attackTotalProgress ?? 0, entity.state.animation.params.handedness === 'left')
+                }
                 muzzleGroup.getWorldPosition(_muzzlePos)
+                if (aiShot && combat.rangedTarget) leadAimPoint(_muzzlePos, aiShot, attackWeapon, combat.rangedTarget)
                 entity.state.combat.muzzleX = _muzzlePos.x
                 entity.state.combat.muzzleY = _muzzlePos.y
                 entity.state.combat.muzzleZ = _muzzlePos.z
@@ -590,8 +610,8 @@ export const createPoseStep = (
                 || ((effect.kind === 'cast' || effect.kind === 'breath') && (phaseName === 'draw' || phaseName === 'aim' || phaseName === 'windup'))
             )
             const bodyAnchor = model.jointGroups.get('spine') ?? model.jointGroups.get('body') ?? model.group
-            const castAnchor = effect.kind === 'breath' && activeWeapon.type === 'ranged' && activeWeapon.mountJointId
-                ? (model.jointGroups.get(activeWeapon.mountJointId) ?? bodyAnchor)
+            const castAnchor = (effect.kind === 'breath' || effect.kind === 'cast') && activeWeapon.type === 'ranged'
+                ? launchAnchor(model, activeWeapon) ?? bodyAnchor
                 : bodyAnchor
             const progress = combat.attackCharge > 0 ? combat.attackCharge : animResult.phaseProgress
             vfx.updateCharge(dt, castAnchor, charging, progress, effect)

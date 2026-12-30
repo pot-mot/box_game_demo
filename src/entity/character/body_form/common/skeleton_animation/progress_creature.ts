@@ -1,10 +1,12 @@
+import {impactLayer, isImpactState} from './impact.ts'
+import {creatureImpact} from './creature_impact.ts'
 import type {GroundGait} from '../support.ts'
 import {yawDelta} from '../../../../../character/yaw.ts'
 import {Euler, Quaternion, Vector3} from 'three'
 import type {AppearanceSystem, AppearanceSystemOptions, AnimationContext, CreatureModel} from '../../../appearance/types.ts'
 import {createCharacterSkeletonBridge} from '../../../appearance/skeleton_bridge.ts'
 import {applyJointBlend, snapshotJoints, type JointSnapshot} from '../../../appearance/joint_blend.ts'
-import {STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
+import {IMPACT_BLEND_DURATION, STATE_BLEND_DURATION} from '../../../appearance/constants.ts'
 import {isAttackState, type BaseClipState, type CharacterStateName} from '../../../../../character/state_machine/types.ts'
 import type {WeaponSwitchKind} from '../../../../../character/combat/types.ts'
 import {segmentTotalDuration, type AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
@@ -21,6 +23,7 @@ import {
     type ProgressAnimationEvent,
     type ProgressAnimationLeaf,
     type ProgressAnimationLayer,
+    type ProgressWeight,
     type ProgressAnimationParams,
 } from './progress_composition.ts'
 import {createLocomotionProgress, DEFAULT_WALK_STATES, locomotionScale} from './locomotion_progress.ts'
@@ -129,6 +132,8 @@ const buildParams = (ctx: AnimationContext, stateProgress: number, swimProgress 
         attackCharge: ctx.attackCharge,
         attackTotalProgress: ctx.attackTotalProgress,
         stateProgress,
+        impactSide: ctx.impact?.side ?? 0,
+        impactForward: ctx.impact?.forward ?? -1,
         swimProgress,
         holdBreath: ctx.attackHolding && ctx.attackCharge >= 0.999
             ? Math.sin(ctx.stateTime * Math.PI * 2 * 1.3) * 0.032
@@ -257,11 +262,13 @@ const baseGraph = (
     const cached = caches.base.get(key)
     if (cached !== undefined) return {graph: cached, key}
     const weaponSwitch = creatureWeaponSwitchLeaf(config, rest.eulers)
-    const bodyJointWeights: Record<string, (params: ProgressAnimationParams) => number> = {}
+    const bodyJointWeights: Record<string, ProgressWeight> = {}
     if (weaponSwitch !== undefined && config.weaponSwitch !== undefined) {
         const keep = (params: ProgressAnimationParams): number => 1 - creatureWeaponSwitchWeight(params)
         for (const jointId of config.weaponSwitch.joints) bodyJointWeights[jointId] = keep
     }
+    const reaction = isImpactState(state) ? creatureImpact(rest.eulers) : undefined
+    const impact = reaction && impactLayer(state, reaction.joints, reaction.sample, bodyJointWeights)
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`creature:body:${state}`, config.baseClip(state)),
         from: 0,
@@ -281,7 +288,8 @@ const baseGraph = (
         })
     }
     const isClimbState = state === 'ladder_mount' || state === 'ladder_climb' || state === 'ladder_dismount'
-    const turnAim = isClimbState ? undefined : turnAimLeaf(config, rest.eulers)
+    if (impact) layers.push(impact)
+    const turnAim = isClimbState || impact ? undefined : turnAimLeaf(config, rest.eulers)
     if (turnAim !== undefined) layers.push({source: turnAim, from: 0, to: 1, weight: 1, mode: 'additive'})
     if (state === 'falling') {
         const tuck = fallingTuckLeaf(config, rest.eulers)
@@ -470,8 +478,9 @@ export const createCreatureProgressSystem = (
             }
             writePose(pose, bridge)
             if (blendFrom !== null) {
-                blendT = applyJointBlend(blendFrom, blendT, dt, STATE_BLEND_DURATION)
-                if (blendT >= STATE_BLEND_DURATION) blendFrom = null
+                const duration = state === 'flinching' ? IMPACT_BLEND_DURATION : STATE_BLEND_DURATION
+                blendT = applyJointBlend(blendFrom, blendT, dt, duration)
+                if (blendT >= duration) blendFrom = null
             }
             if (preserved) for (const mount of preserved) {
                 const joint = model.jointGroups.get(mount.id)

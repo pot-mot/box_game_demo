@@ -1,3 +1,4 @@
+import {createRangedAim} from './ranged_aim.ts'
 import {MathUtils, Vector3, type Scene, type PerspectiveCamera, type WebGLRenderer} from 'three'
 import type {SharedWorld} from '../../physics/world.ts'
 import {cameraShakeEnabled} from '../../ui/camera_shake.ts'
@@ -125,6 +126,8 @@ export const setupPlayPlayer = (
     const lockMarker = setupLockMarker(scene)
     const hud = createPlayerHUD(options.hudBottomRight)
     options.signal?.addEventListener('abort', () => {
+        const player = characterSystem.getPlayerCharacter()
+        if (player) player.state.combat.rangedTarget = undefined
         fade?.dispose()
         characterSystem.setOnMeleeImpact(null)
         interaction.dispose()
@@ -148,10 +151,13 @@ export const setupPlayPlayer = (
         camera.position.z += (Math.random() * 2 - 1) * k
     }
 
-    /** 每渲染帧一次：采样输入（必须在物理步进之前）；交互边沿在此锁存 */
+    const rangedAim = options.shared && createRangedAim(camera, options.shared)
+    /** 每渲染帧一次，在物理步进前采样。 */
     const sampleInput = (): void => {
         playerControl.move()
         interaction.sampleInput()
+        const player = characterSystem.getPlayerCharacter()
+        if (player && rangedAim) player.state.combat.rangedTarget = rangedAim(player, aim)
     }
 
     /** 每物理步：交互计时与激活（边沿只在首个物理步消费一次） */

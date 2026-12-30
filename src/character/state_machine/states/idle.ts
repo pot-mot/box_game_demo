@@ -50,13 +50,7 @@ export const idleHandler: StateHandler = {
             to: 'flying',
             guard: (input, entity) => input.fly && canEnterFlight(entity),
         },
-        {
-            to: 'sprinting',
-            guard: (input, entity) => input.sprint
-                && (entity.state.combat.engagementRemaining === 0 || canEnterSustainedStamina(entity.state.stamina))
-                && Math.hypot(input.dx, input.dz) > 0.001,
-        },
-        { to: 'walking', guard: (input) => Math.hypot(input.dx, input.dz) > 0.001 },
+        // 同步按下移动和攻击时先消费单帧攻击输入。
         {
             to: 'attacking',
             /* 起手解析：攻击键的起手候选按守卫（蓄力/方向组合键）与冷却求值，存在候选才进入 */
@@ -69,6 +63,13 @@ export const idleHandler: StateHandler = {
                     attackKey: input.attackKey,
                 }),
         },
+        {
+            to: 'sprinting',
+            guard: (input, entity) => input.sprint
+                && (entity.state.combat.engagementRemaining === 0 || canEnterSustainedStamina(entity.state.stamina))
+                && Math.hypot(input.dx, input.dz) > 0.001,
+        },
+        { to: 'walking', guard: (input) => Math.hypot(input.dx, input.dz) > 0.001 },
         {
             to: 'jumping',
             guard: (input, entity) =>

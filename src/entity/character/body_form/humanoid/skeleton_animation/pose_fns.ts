@@ -30,7 +30,7 @@ import {
 } from '../../../../../character/combat/constants.ts'
 import {ROLL_DURATION} from '../../../../../character/combat/roll_skill.ts'
 import {drinkGesture} from '../../common/creature_runtime/drinking.ts'
-import {INTERACTION_DURATION} from '../../../../../character/interaction/types.ts'
+import {INTERACTION_ACTIVATE_TIME} from '../../../../../character/interaction/types.ts'
 import type {HoldMode} from '../../../../../character/weapon/hold_mode.ts'
 import {WATER_MOVEMENT_STATES} from '../../../../../character/state_machine/state_names.ts'
 import type {BaseClipState} from '../../../../../character/state_machine/types.ts'
@@ -676,18 +676,13 @@ const gettingUpPose = (t: number, ctx: PoseContext): PoseState =>
 
 export type PoseSampler = (t: number, ctx: PoseContext) => PoseState
 
-/* ── 交互姿态：伸手（0→REACH_END）→ 发力后收回（REACH_END→INTERACTION_DURATION） ── */
-const INTERACTION_REACH_END = 0.45
+/* 伸手至生效点，再等时收回。 */
 const INTERACTION_ARM_SHOULDER = 1.05
 const INTERACTION_ARM_ELBOW = 0.45
 const INTERACTION_LEAN = 0.12
 
 const interactingPose = (t: number, ctx: PoseContext): PoseState => {
-    const total = INTERACTION_DURATION
-    const reach = t < INTERACTION_REACH_END
-        ? clamp01(t / INTERACTION_REACH_END)
-        : 1 - clamp01((t - INTERACTION_REACH_END) / Math.max(total - INTERACTION_REACH_END, 0.0001))
-    const e = reach
+    const e = clamp01(1 - Math.abs(t / INTERACTION_ACTIVATE_TIME - 1))
     /* 持械时武器骨骼保持握持屈角，与待机 / 行走等常规状态一致 */
     const grip = ctx.weaponHeld ? GRIP_BONE_POSE : ZERO
     return {

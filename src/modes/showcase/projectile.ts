@@ -1,4 +1,7 @@
-import {BoxGeometry, EdgesGeometry, Euler, LineBasicMaterial, LineSegments, Quaternion, Vector3, type Scene} from 'three'
+import {GRAVITY} from '../../physics/constants.ts'
+import {flightLifetime, launchSpeed} from '../../entity/character/projectile/trajectory.ts'
+import {THROWN_SPIN_SPEED} from '../../entity/character/projectile/constants.ts'
+import {BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Vector3, type Scene} from 'three'
 import type {RangedWeaponConfig} from '../../character/weapon/ranged_weapon.ts'
 import {DEFAULT_PROJECTILE_GRAVITY_SCALE} from '../../character/weapon/ranged_weapon.ts'
 import {PROJECTILE_KILL_Y, PROJECTILE_RADIUS} from '../../entity/character/projectile/constants.ts'
@@ -45,7 +48,8 @@ export interface ShowcaseProjectiles {
 const _up = new Vector3(0, 1, 0)
 const _dir = new Vector3()
 const _quat = new Quaternion()
-const _euler = new Euler()
+const _spin = new Quaternion()
+const _axis = new Vector3()
 
 /**
  * 展示模式专用弹丸：只播放真实弹丸视觉与弹道，**不创建物理碰撞体、不结算伤害 / 受击 / 爆炸**。
@@ -57,15 +61,7 @@ export const createShowcaseProjectiles = (scene: Scene): ShowcaseProjectiles => 
     let attackDebugVisible = false
 
     const spawn: ShowcaseProjectiles['spawn'] = (weapon, origin, direction, throwAngle, charge) => {
-        const curve = weapon.charge
-        const chargeT = charge !== undefined ? Math.max(0, Math.min(1, charge)) : 0
-        const speedScale = curve !== undefined && charge !== undefined
-            ? curve.minSpeedScale + (curve.maxSpeedScale - curve.minSpeedScale) * chargeT
-            : 1
-        const lifetimeScale = curve !== undefined && charge !== undefined
-            ? curve.minLifetimeScale + (curve.maxLifetimeScale - curve.minLifetimeScale) * chargeT
-            : 1
-        const speed = weapon.projectileSpeed * speedScale
+        const speed = launchSpeed(weapon, charge)
         const hSpeed = speed * Math.cos(throwAngle)
         const vSpeed = speed * Math.sin(throwAngle)
         const visual = visuals.acquire(weapon.projectile, weapon.mesh)
@@ -85,7 +81,7 @@ export const createShowcaseProjectiles = (scene: Scene): ShowcaseProjectiles => 
             vy: vSpeed,
             vz: direction.z * hSpeed,
             gravityScale: weapon.projectileGravityScale ?? DEFAULT_PROJECTILE_GRAVITY_SCALE,
-            lifetime: weapon.projectileLifetime * lifetimeScale,
+            lifetime: flightLifetime(weapon, charge),
             elapsed: 0,
             spin: weapon.projectile.spin === true,
         }
@@ -109,9 +105,9 @@ export const createShowcaseProjectiles = (scene: Scene): ShowcaseProjectiles => 
                 continue
             }
             shot.elapsed += dt
-            shot.vy -= 9.81 * shot.gravityScale * dt
             shot.x += shot.vx * dt
-            shot.y += shot.vy * dt
+            shot.y += (shot.vy + GRAVITY * shot.gravityScale * dt / 2) * dt
+            shot.vy += GRAVITY * shot.gravityScale * dt
             shot.z += shot.vz * dt
             shot.visual.group.position.set(shot.x, shot.y, shot.z)
             shot.debugBox.position.set(shot.x, shot.y, shot.z)
@@ -124,8 +120,13 @@ export const createShowcaseProjectiles = (scene: Scene): ShowcaseProjectiles => 
                     shot.visual.group.quaternion.copy(_quat)
                 }
             } else if (shot.visual.orientation === 'physics') {
-                _euler.set(shot.elapsed * (shot.spin ? 16 : 0), 0, shot.elapsed * (shot.spin ? 5 : 0), 'XYZ')
-                shot.visual.group.quaternion.setFromEuler(_euler)
+                _dir.set(shot.vx, shot.vy - GRAVITY * shot.gravityScale * shot.elapsed, shot.vz).normalize()
+                _quat.setFromUnitVectors(_up, _dir)
+                if (shot.spin) {
+                    _axis.crossVectors(_up, _dir).normalize()
+                    _quat.premultiply(_spin.setFromAxisAngle(_axis, shot.elapsed * THROWN_SPIN_SPEED))
+                }
+                shot.visual.group.quaternion.copy(_quat)
             }
             shot.visual.animate?.(shot.elapsed)
             shot.visual.trail?.update(dt, shot.x, shot.y, shot.z)

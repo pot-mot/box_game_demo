@@ -59,6 +59,28 @@ describe('远程瞄准与弹道朝向', () => {
         system = setupCharacterEntities(scene, shared)
     })
 
+    it.each([false, true])('同一步起步和攻击不丢失输入，并从移动后的挂点瞄准高处（冲刺 %s）', sprint => {
+        const {id} = system.add(rangedSaveConfig('crossbow'), 0, 0, 0)
+        system.markPlayer(id)
+        const player = system.getPlayerCharacter()!
+        system.setPlayerMove(1, 0, false, 0, 1, false, 0, sprint)
+        system.setPlayerAttack('light')
+        const target = {x: -0.3, y: 1.9, z: 6}
+        for (let i = 0; i < 60; i++) {
+            player.state.combat.rangedTarget = target
+            system.update(FIXED_TIME_STEP)
+            const bullet = findBulletBody(shared)
+            if (!bullet) continue
+            const pos = bullet.translation(), v = bullet.linvel()
+            const time = (target.z - pos.z) / v.z
+            expect(time).toBeGreaterThan(0)
+            expect(pos.x + v.x * time).toBeCloseTo(target.x, 3)
+            expect(pos.y + v.y * time).toBeCloseTo(target.y, 1)
+            return
+        }
+        throw new Error('移动攻击未生成弩矢')
+    })
+
     it('玩家远程攻击期间转向瞄准方向（相机前方 +X → 朝向 90°）', () => {
         const {id} = system.add(rangedSaveConfig('longbow'), 0, 0, 0)
         system.markPlayer(id)
@@ -154,6 +176,87 @@ describe('远程瞄准与弹道朝向', () => {
         const player = system.getAll().find(c => c.state.identity.id === id)!
         expect(player.state.combat.attackActive).toBe(false)
         expect(player.stateMachine.currentState).not.toBe('attacking')
+    })
+
+    const addObstacle = (z: number, height: number, halfDepth: number, x = 0, halfWidth = 10) => {
+        const body = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, height / 2, z))
+        shared.world.createCollider(RAPIER.ColliderDesc.cuboid(halfWidth, height / 2, halfDepth)
+            .setCollisionGroups(shared.groundBody.collider(0).collisionGroups()), body)
+        return body
+    }
+
+    const encounter = (weapon: string, distance: number, shooterY = 0, targetY = 0, moving = false) => {
+        const {id} = system.add({...rangedSaveConfig(weapon), isPlayer: false, faction: 1, combatStrategy: 'tactical'},
+            0, shooterY, 0)
+        const target = system.add({...rangedSaveConfig('long_sword'), speed: 2, maxHealth: 100},
+            moving ? -1 : 0, targetY, distance)
+        system.markPlayer(target.id)
+        system.setFacing(id, 0)
+        system.setAIEnabled(true)
+        system.activateAI()
+        const step = createFixedStepStepper(shared, [system])
+        const player = system.getPlayerCharacter()!
+        const shooter = system.getAll().find(actor => actor.state.identity.id === id)!
+        let tick = 0
+        const result = {locked: false, fired: false, hit: false}
+        const advance = () => {
+            // 只在首次发现前固定观察方向，不让随机巡逻改变盲区。接敌后由 AI 自行转向。
+            if (!result.locked) system.setFacing(id, 0)
+            if (moving) system.setPlayerMove(1, 0, false, 1, 0)
+            step(FIXED_TIME_STEP, tick++ * FIXED_TIME_STEP)
+            if (system.combatTarget(id) === target.id) result.locked = true
+            system.visitFlights(() => { result.fired = true })
+            result.hit = player.state.combat.health < 100
+        }
+        return {shooter, result, advance}
+    }
+
+    describe.each(['longbow', 'crossbow', 'shotgun', 'staff', 'magic_wand', 'throwing_axe', 'grenade', 'molotov', 'throwing_dart'])(
+        'AI 索敌与实战命中 %s', weapon => {
+            it.each(['平地', '仰射', '俯射', '横移'])('%s发现敌人并打出有效伤害', mode => {
+                const distance = 4.8
+                const height = 1.18
+                if (mode === '仰射') addObstacle(distance, height, 1.1)
+                if (mode === '俯射') addObstacle(0, height, 1.1)
+                const {result, advance} = encounter(weapon, distance,
+                    mode === '俯射' ? height : 0, mode === '仰射' ? height : 0, mode === '横移')
+                for (let i = 0; i < 135 && !result.hit; i++) advance()
+                expect(result).toEqual({locked: true, fired: true, hit: true})
+            })
+        },
+    )
+
+    it('魔杖制导保持可见敌人，不被近处友军或墙后敌人引走', () => {
+        addObstacle(1.2, 3, 0.48, -1.2, 0.48)
+        const {result, advance} = encounter('magic_wand', 4.8)
+        const actor = {...rangedSaveConfig('long_sword'), isPlayer: false}
+        const ally = system.add({...actor, faction: 1}, 1.6, 0, 1)
+        const hidden = system.add(actor, -2.4, 0, 2.4)
+        system.setCharacterAIEnabled(ally.id, false)
+        system.setCharacterAIEnabled(hidden.id, false)
+        for (let i = 0; i < 90 && !result.hit; i++) advance()
+        expect(result).toEqual({locked: true, fired: true, hit: true})
+    })
+
+    it.each([-4.8, 26])('不锁定背后或侦测范围外的目标（Z = %s）', distance => {
+        const {result, advance} = encounter('crossbow', distance)
+        for (let i = 0; i < 30; i++) advance()
+        expect(result).toEqual({locked: false, fired: false, hit: false})
+    })
+
+    it('视线被墙遮挡不索敌，移除墙后重新发现，前摇中再次遮挡禁止释放', () => {
+        const wall = addObstacle(2.4, 4, 0.15)
+        const {shooter, result, advance} = encounter('longbow', 4.8)
+        for (let i = 0; i < 12; i++) advance()
+        expect(result.locked).toBe(false)
+        shared.world.removeRigidBody(wall)
+        for (let i = 0; i < 90 && !shooter.state.combat.attackActive; i++) advance()
+        expect(result.locked).toBe(true)
+        expect(shooter.state.combat.attackActive).toBe(true)
+        addObstacle(2.4, 4, 0.15)
+        for (let i = 0; i < 90; i++) advance()
+        expect(result.fired).toBe(false)
+        expect(result.hit).toBe(false)
     })
 
     it('弩手朝向与目标方位相差整圈时，近距离后撤仍可对准并发射', () => {

@@ -195,8 +195,11 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
             return {
                 state: player.stateMachine.currentState,
                 height: jumping || flying || swimming ? player.body.translation().y - floorY : 0, landed,
-                reaction: foe && ['idle', 'walking', 'flinching'].includes(foe.stateMachine.currentState)
-                    ? Math.max(0, 1 - reactionTime / 0.18) ** 2 * (foe.stateMachine.currentState === 'flinching' ? 0.45 : 1) : 0,
+                // 硬直只补命中首拍，后续由方向姿态接管；未打断时保留完整短反馈。
+                reaction: foe?.stateMachine.currentState === 'flinching'
+                    ? 0.45 * Math.max(0, 1 - reactionTime / 0.05) ** 2
+                    : foe && ['idle', 'walking'].includes(foe.stateMachine.currentState)
+                        ? Math.max(0, 1 - reactionTime / 0.18) ** 2 : 0,
                 phase, hit: Math.max(1, progress.hit), segmentId: active ? active.id : '',
                 damage: victim ? victim.maxHealth - victim.health : 0,
                 stop: combat.hitstopRemaining, targetStop: victim?.hitstopRemaining ?? 0,

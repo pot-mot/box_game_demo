@@ -140,6 +140,8 @@ export interface CombatComponent {
     breathPitch: number
     muzzleY: number
     muzzleZ: number
+    /** 远程目标世界坐标，玩家取准星或锁定点，AI 取可见目标的预测位置。 */
+    rangedTarget?: {x: number, y: number, z: number, targetId?: number}
     attackedTargets: Set<number>
 
     /** 当前段阶段索引（0-based），attacking meta-state 推进 */
