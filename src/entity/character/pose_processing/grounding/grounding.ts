@@ -350,5 +350,32 @@ export const createGrounding = (
             chain.solve(target, normal, w, !!sample.sole)
         }
     }
-    return {updateBody, updateVisual}
+    // 下降末帧脚掌可能先于角色碰撞体触地。只消除穿透，不提前锁脚或改变身体高度。
+    const clearLandingFeet = () => {
+        for (let i = 0; i < chains.length; i++) {
+            const chain = chains[i]
+            chain.end.localToWorld(point.copy(chain.contactOffset))
+            if (point.y > root.y + SWING_HEIGHT * scale) continue
+            local.copy(point)
+            local.y = Math.max(root.y, point.y)
+            const hit = probe(local)
+            if (!hit || hit.normalY < MIN_NORMAL) continue
+            target.set(point.x, hit.pointY, point.z)
+            visualNormal.set(hit.normalX, hit.normalY, hit.normalZ)
+            // 脚踝仍在下一级时，前掌可能已经触及上一级。
+            target.y += soleClearance(i, target, visualNormal)
+            if (target.y - point.y > SWING_HEIGHT * scale) continue
+            if (target.y <= point.y) {
+                const sole = samples[i].sole
+                if (!sole || point.y - target.y > Math.max(...sole) * scale) continue
+                // 下降时脚尖先着地，按当前足轴在地面法线上的投影判断，不能只比较踝高。
+                chain.end.getWorldQuaternion(rotation)
+                const slope = offset.set(0, 0, scale).applyQuaternion(rotation).dot(visualNormal) / visualNormal.y
+                if (point.y - target.y >= Math.max(sole[0] * slope, -sole[1] * slope)) continue
+                target.y = point.y
+            }
+            chain.solve(target, visualNormal, 1, true)
+        }
+    }
+    return {updateBody, updateVisual, clearLandingFeet}
 }

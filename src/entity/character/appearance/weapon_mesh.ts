@@ -183,26 +183,27 @@ const genSword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'sword' }): Weap
 }
 
 const genHeavySword = (b: MeshBuilder, cfg: WeaponMeshConfig & { id: 'heavy_sword' }): WeaponMeshResult => {
-    const bw = 0.083; const bh = cfg.bladeLen * 0.7; const bd = 0.04
+    const bw = 0.128; const bd = 0.056
     const gm = b.materialById('leather', cfg.gripColor)
     const bm = b.materialById('dark_metal', cfg.color)
-    const gLen = cfg.bladeLen * 0.3; const gR = 0.023
+    const gLen = Math.min(0.24, cfg.bladeLen * 0.3); const gR = 0.025
+    const bh = (cfg.bladeLen - gLen) * 1.09
 
     /* 刃面立在本地 Y-Z 平面（宽沿本地 Z = 世界上下，薄沿本地 X），护手与刃共面；
      * 八棱握把 + 切面剑首 + 宽横档护手 + 带中脊的收尖刃 */
-    const gripTop = -bd * 0.3
+    const gripTop = -0.012
     b.add(b.cylinder(gR, gR, gLen, 8), gm, 0, gripTop - gLen / 2, 0)
     b.add(b.sphere(gR * 1.25, 8, 6), bm, 0, gripTop - gLen, 0)
-    b.add(b.box(bd * 1.5, 0.03, bw * 2.2), bm, 0, gripTop, 0)
-    b.add(b.facet('blade', bd, bh * 1.09, bw), bm, 0, gripTop + bh * 0.545, 0)
+    b.add(b.box(bd * 1.5, 0.042, bw * 2.2), bm, 0, gripTop, 0)
+    b.add(b.facet('blade', bd, bh, bw), bm, 0, gripTop + bh / 2, 0)
     b.add(b.facet('gem', bd * 1.8, bw, bw), b.materialById('gold'), 0, gripTop, 0)
     /* 命中箱：单盒包裹整把武器（柄 — 护手 — 刃），柄相交同样造成伤害 */
     const hitMargin = 0.05
     const hitLowY = gripTop - gLen
     const hitHighY = gripTop + bh
-    const hitHalfX = 0.035 + hitMargin
-    const hitHalfZ = 0.09 + hitMargin
-    return finish(b, 0, gripTop + bh * 0.3, 0, 0, gripTop + bh, 0, gripTop - (cfg.supportGripOffset !== undefined ? 0.052 : gLen / 2),
+    const hitHalfX = bd * 0.9 + hitMargin
+    const hitHalfZ = bw * 1.1 + hitMargin
+    return finish(b, 0, gripTop + bh * 0.3, 0, 0, hitHighY, 0, gripTop - (cfg.supportGripOffset !== undefined ? 0.052 : gLen / 2),
         0, (hitLowY + hitHighY) / 2, 0,
         hitHalfX, (hitHighY - hitLowY) / 2 + hitMargin, hitHalfZ)
 }

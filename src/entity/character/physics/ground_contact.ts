@@ -104,7 +104,9 @@ export const createGroundContact = (
     }
 
     const checkGround = (entity: CharacterEntity, dt: number): void => {
-        const contacts = buildGroundContacts(entity)
+        // 离地首步仍可能读到上一物理步的接触对，不能重新启动地面宽限计时。
+        const rising = entity.state.stateMachine.currentState === 'jumping' && entity.body.linvel().y > 0
+        const contacts = rising ? [] : buildGroundContacts(entity)
         const next = resolveGroundState(contacts, entity.body.handle, {
             isOnGround: entity.state.physics.isOnGround,
             groundNormal: entity.state.physics.groundNormal,

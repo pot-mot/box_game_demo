@@ -1,3 +1,4 @@
+import {attackMoveWeight} from '../../common/support.ts'
 import {yawDelta} from '../../../../../character/yaw.ts'
 import {Euler} from 'three'
 import type {AnimationContext} from '../../../appearance/types.ts'
@@ -9,7 +10,7 @@ import {isWindupStrike, phaseDurationOf, resolvePhases} from '../../../../../cha
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
-import type {JointEulers, JointPose} from '../../common/creature_runtime/pose.ts'
+import {isPoseWithPosition, type JointEulers, type JointPose} from '../../common/creature_runtime/pose.ts'
 import {
     evaluateProgressComposition,
     type ProgressAnimationComposition,
@@ -416,21 +417,25 @@ const attackGraph = (
     }
     const handedness: Handedness = variant.handedness ?? DEFAULT_HANDEDNESS
     const key = `attack:${segment.poseId}:${handedness}:${inWater ? 'swim' : 'land'}`
-    const cached = attackGraphCache.get(key)
+    // 步态可在同一招内变化。切换组合图时保持段键，避免重播命中事件。
+    const sprint = !inWater && ctx.attackGait === 'sprinting'
+    const cacheKey = sprint ? key + ':run' : key
+    const cached = attackGraphCache.get(cacheKey)
     if (cached !== undefined) return {...cached, key}
 
     const bodyClip = getAttackBodyClipById(segment.poseId, handedness)
     const supportClip = getAttackSupportHandClip(segment.poseId, handedness)
     const legsClip = inWater
         ? getCanonicalBaseClip('floating', false, 0, handedness)
-        : getWalkLegsClip(handedness)
+        : sprint ? getCanonicalBaseClip('sprinting', false, 0, handedness) : getWalkLegsClip(handedness)
     const supportJoints = supportClip?.jointTracks.map(track => track.targetId) ?? []
     const bodyJointWeights: Record<string, ProgressWeight> = {}
     for (const jointId of supportJoints) bodyJointWeights[jointId] = 0
+    const legWeight = (params: ProgressAnimationParams) => numberParam(params, 'attackMove', 0)
     if (inWater) {
         for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = 0
     } else {
-        for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - moveWeight(params)
+        for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = params => 1 - legWeight(params)
     }
 
     const layers: ProgressAnimationLayer[] = [{
@@ -458,7 +463,7 @@ const attackGraph = (
         ),
         from: 0,
         to: 1,
-        weight: inWater ? 1 : moveWeight,
+        weight: inWater ? 1 : legWeight,
         progress: params => numberParam(params, 'walkProgress', 0),
         mode: 'normal',
     })
@@ -472,8 +477,8 @@ const attackGraph = (
             ...(record.params !== undefined ? {params: record.params} : {}),
         }))
         .sort((a, b) => a.progress - b.progress)
-    const entry: AttackGraphEntry = {graph: {id: `humanoid:${key}`, layers}, events}
-    attackGraphCache.set(key, entry)
+    const entry: AttackGraphEntry = {graph: {id: `humanoid:${cacheKey}`, layers}, events}
+    attackGraphCache.set(cacheKey, entry)
     return {...entry, key}
 }
 
@@ -483,6 +488,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
     if (isAttackState(state)) {
         const inWater = state === 'swim_attacking'
         const resolved = attackGraph(ctx, variant, inWater)
+        const onGround = ctx.attackGait ? ctx.attackGait !== 'air' : state === 'attacking'
         const progress = attackProgress(ctx)
         const legsDuration = inWater
             ? BASE_CLIP_META.floating.duration
@@ -496,7 +502,10 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
             key: resolved.key,
             graph: resolved.graph,
             progress,
-            params: buildParams(state, ctx, progress, state === 'attacking' ? ctx.strideProgress ?? walkProgress : walkProgress),
+            params: {
+                ...buildParams(state, ctx, progress, inWater ? walkProgress : ctx.strideProgress ?? walkProgress),
+                attackMove: onGround ? attackMoveWeight(ctx.horizontalSpeed) : 0,
+            },
             restPose,
             events: resolved.events,
         }
@@ -517,8 +526,26 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
     }
 }
 
+/** 编辑器没有运行时的状态过渡和贴地处理，在组合求值后对齐同一骨盆。 */
+export const sampleHumanoidPose = (frame: HumanoidFrame): JointEulers => {
+    const pose = evaluateProgressComposition(frame.graph, frame.progress, {restPose: frame.restPose, params: frame.params})
+    const spine = pose.spine
+    if (!spine || !isPoseWithPosition(spine)) return pose
+    const [x, y, z] = spine.position
+    const result = {...pose}
+    for (const id of ['leftLegHip', 'rightLegHip'] as const) {
+        const hip = pose[id]
+        if (!hip) continue
+        result[id] = {
+            rotation: isPoseWithPosition(hip) ? hip.rotation : hip,
+            position: [x + CHARACTER_JOINT_REST_POSITIONS[id][0], y, z],
+        }
+    }
+    return result
+}
+
 /** 供测试/调试直接求值当前帧 */
 export const evaluateHumanoidFrame = (state: CharacterStateName, ctx: AnimationContext): JointEulers => {
     const frame = resolveHumanoidFrame(state, ctx)
-    return evaluateProgressComposition(frame.graph, frame.progress, {restPose: frame.restPose, params: frame.params})
+    return sampleHumanoidPose(frame)
 }

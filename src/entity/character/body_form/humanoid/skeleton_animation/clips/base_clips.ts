@@ -243,7 +243,7 @@ const holdShieldClipCache = new Map<string, BoneAnimationClip>()
 /**
  * 持握 / 盾臂覆盖 clip（只含需要覆盖的关节）：
  * - 双手/双持持握：左臂；
- * - 盾臂：对应 weaponMount；
+ * - 盾臂：对应 weaponMount，大盾待机和移动时同步覆盖持盾肩；
  * - 已由支撑手烘焙覆盖的双手状态不再重复生成左臂。
  */
 export const getHoldShieldOverlayClip = (
@@ -259,11 +259,15 @@ export const getHoldShieldOverlayClip = (
     const includeHold = weaponHeld && holdMode !== 'one_handed' && !shieldArms.includes('left')
     const holdJointIds = hasSupport ? HOLD_SUPPORT_HAND_JOINTS : HOLD_ARM_JOINTS
     const shieldJointIds: CharacterJointId[] = shieldArms.map(arm => arm === 'right' ? 'rightWeaponMount' : 'leftWeaponMount')
+    // 大盾下缘接近脚底，走跑屈膝时先抬肩，再由同一姿态反解盾面朝向。
+    const liftShield = weaponClassId === 'shield_large' && shieldArms.includes('right')
+        && (state === 'idle' || state === 'walking' || state === 'sprinting')
+    if (liftShield) shieldJointIds.push('rightArmShoulder')
     const jointIds = [...(includeHold ? holdJointIds : []), ...shieldJointIds]
     if (jointIds.length === 0) return undefined
 
     const shieldKey = shieldArms.length > 0 ? `:s${shieldArms.map(arm => arm[0]).join('')}` : ''
-    const key = `${handedness}:${state}:${weaponHeld ? holdMode : 'n'}${shieldKey}${hasSupport ? ':sup' : ''}`
+    const key = `${handedness}:${state}:${weaponHeld ? holdMode : 'n'}${shieldKey}${liftShield ? ':lift' : ''}${hasSupport ? ':sup' : ''}`
     const cached = holdShieldClipCache.get(key)
     if (cached !== undefined) return cached
 
@@ -285,7 +289,11 @@ export const getHoldShieldOverlayClip = (
             const held = includeHold
                 ? adjustArmsForHoldMode(sampled, holdMode, weaponHeld, state)
                 : sampled
-            const pose = shieldArms.length > 0 ? orientShieldArms(held, shieldArms) : held
+            const raised = liftShield ? {
+                ...held,
+                rightArmShoulder: {...held.rightArmShoulder, rx: held.rightArmShoulder.rx - (state === 'sprinting' ? 0.52 : 0.41)},
+            } : held
+            const pose = shieldArms.length > 0 ? orientShieldArms(raised, shieldArms) : raised
             const record = poseToRecord(pose).get(jointId)
             if (record === undefined) continue
             records.push({time: t, position: record.position, rotation: record.rotation})

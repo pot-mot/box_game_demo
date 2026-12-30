@@ -32,6 +32,16 @@ const spawn = (y = 0, boots = false, height = 1.25) => {
 }
 
 describe('真实物理步下的起跳与落地', () => {
+    it('起跳后旧接触不会在上升途中恢复地面支撑', () => {
+        const {actor, tick, advance} = spawn()
+        advance(12)
+        tick(true)
+        tick()
+        expect(actor.body.linvel().y).toBeGreaterThan(0)
+        expect(actor.state.physics.isOnGround).toBe(false)
+        expect(actor.state.physics.groundKeepTimer).toBe(0)
+    })
+
     it.each([1.25, 3])('站立起跳高度符合有效属性 %f', height => {
         const {actor, tick, advance} = spawn(0, false, height)
         advance(12)

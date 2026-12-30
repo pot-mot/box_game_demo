@@ -58,7 +58,7 @@ describe('人形动画运行时', () => {
         model.dispose()
     })
 
-    it('行走切入稀疏攻击：未声明的腿部关节回到骨架静止姿态', () => {
+    it('行走切入原地盾击，过渡结束后腿部与独立起手一致', () => {
         const preset = weaponPresetOrDefault('shield_small')
         const seg = orderedSegments(weaponAttacksOf(preset, 'one_handed'))
             .find(s => s.id === 'shield_small_one_handed_light_1')!
@@ -69,19 +69,46 @@ describe('人形动画运行时', () => {
             sys.update(1 / 60, model, 'walking', makeCtx({stateTime: i / 60, horizontalSpeed: WALK_SPEED}))
         }
         expect(Math.abs(model.rightLegHip.rotation.x)).toBeGreaterThan(1e-4)
-        /* 盾击作者数据不含腿/头；进入攻击后应回静止，而不是保留行走腿。 */
-        for (let i = 0; i < 12; i++) {
-            sys.update(1 / 60, model, 'attacking', makeCtx({
-                stateTime: i / 60,
-                horizontalSpeed: 0,
-                attackSegment: seg,
-                attackPhase: 'strike',
-                weaponHeld: true,
-            }))
+        const attack = makeCtx({attackSegment: seg, attackPhase: 'strike', attackTotalProgress: 0.5, weaponHeld: true})
+        const standalone = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
+        standalone.equipWeapon({main: preset.mesh})
+        HUMANOID_ANIMATION.createSystem().update(1 / 60, standalone, 'attacking', attack)
+        for (let i = 0; i < 12; i++) sys.update(1 / 60, model, 'attacking', attack)
+        expect(sys.supportProgress).toBeUndefined()
+        for (const joint of ['rightLegHip', 'leftLegHip', 'rightLegKnee', 'leftLegKnee']) {
+            const actual = model.jointGroups.get(joint)!
+            const reference = standalone.jointGroups.get(joint)!
+            expect(actual.quaternion.angleTo(reference.quaternion)).toBeCloseTo(0)
+            expect(actual.position.distanceTo(reference.position)).toBeCloseTo(0)
         }
-        expect(Math.abs(model.rightLegHip.rotation.x)).toBeLessThan(1e-4)
-        expect(Math.abs(model.leftLegHip.rotation.x)).toBeLessThan(1e-4)
+        standalone.dispose()
         model.dispose()
+    })
+
+    it('攻击、走跑叠加和腾空切换时髋部中点始终跟随躯干根部', () => {
+        const preset = weaponPresetOrDefault('long_sword')
+        const {segments} = weaponAttacksOf(preset, 'one_handed')
+        const model = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
+        const sys = HUMANOID_ANIMATION.createSystem()
+        try {
+            for (const attackGait of ['walking', 'sprinting', 'air', 'walking'] as const) {
+                const airborne = attackGait === 'air'
+                const segment = airborne ? segments.long_sword_one_handed_air_1 : segments.long_sword_one_handed_heavy_1
+                expect(segment).toBeDefined()
+                for (let i = 0; i < 16; i++) {
+                    const speed = i === 0 ? 0 : WALK_SPEED
+                    sys.update(1 / 60, model, airborne ? 'air_attacking' : 'attacking', makeCtx({
+                        attackSegment: segment, attackGait, horizontalSpeed: speed, strideProgress: i / 16,
+                        attackTotalProgress: i / 16, weaponHeld: true,
+                    }))
+                    const center = model.leftLegHip.position.clone().lerp(model.rightLegHip.position, 0.5)
+                    expect(center.distanceTo(model.jointGroups.get('spine')!.position)).toBeCloseTo(0)
+                    expect(sys.supportProgress).toBe(airborne || !speed ? undefined : i / 16)
+                }
+            }
+        } finally {
+            model.dispose()
+        }
     })
 
     it('蓄力松开时从当前前摇进度接续', () => {

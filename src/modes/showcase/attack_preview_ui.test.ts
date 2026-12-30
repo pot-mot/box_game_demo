@@ -38,7 +38,7 @@ it('树状选择切换整段与单招，蓄力按招保存，空中攻击默认�
     hold.value = '0.25'
     hold.dispatchEvent(new Event('change'))
     await nextTick()
-    const edit = host.querySelector<HTMLSelectElement>('.charges select')!
+    const edit = host.querySelector<HTMLSelectElement>('.charges select:not(.environment)')!
     edit.selectedIndex = 1
     edit.dispatchEvent(new Event('change'))
     await nextTick()
@@ -57,6 +57,19 @@ it('树状选择切换整段与单招，蓄力按招保存，空中攻击默认�
     expect(host.querySelector('.battle')).toBeNull()
     await vi.waitFor(() => expect(host.querySelector('.feedback')).not.toBeNull(), {timeout: 5000})
     expect(host.querySelector('.phases button b')?.textContent).toBe(takeoff)
+    const switchMode = async (mode: string) => {
+        const select = host.querySelector<HTMLSelectElement>('.environment')!
+        select.value = mode
+        select.dispatchEvent(new Event('change'))
+        await nextTick()
+        await vi.waitFor(() => expect(host.querySelector('.feedback')).not.toBeNull(), {timeout: 5000})
+    }
+    await switchMode('flight')
+    expect(host.querySelector('.phases button b')?.textContent).not.toBe(takeoff)
+    await pick(0, 0)
+    await switchMode('swim')
+    await pick(2, 0)
+    expect(host.querySelector<HTMLSelectElement>('.environment')?.value).toBe('flight')
 }, 15000)
 
 it('视角切换只重绘双视口，保留播放状态、暂停帧、阶段和反馈', async () => {

@@ -1,3 +1,4 @@
+import {LEG_X_GAP} from '../../../../../render/constants.ts'
 import {GAIT} from '../skeleton/support.ts'
 import {ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 import type {BoneEventRecord} from '../../../../../skeleton/anim/types.ts'
@@ -51,11 +52,13 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
     let blendT = 0
     let lastProgress = 0
     let lastHolding = false
+    let attackPoseProgress: number | undefined
     let supportProgress: number | undefined
     let climbProgress = 0
     const advanceLocomotion = createLocomotionProgress(state => BASE_CLIP_META[state], undefined, GAIT)
 
     return {
+        get attackPoseProgress() { return attackPoseProgress },
         get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
             if (state === 'ladder_climb') {
@@ -75,11 +78,14 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
             const locomotion = (state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined
                 ? ctx.strideProgress : advanceLocomotion(state, ctx, dt, model.group.scale.x)
             const frame = resolveHumanoidFrame(state, ctx, state === 'ladder_climb' ? climbProgress : locomotion)
+            const movingLegs = state === 'blocking'
+                ? ctx.horizontalSpeed >= ENGAGED_WALK_MIN_SPEED
+                : isAttackState(state) && state !== 'swim_attacking' && Number(frame.params.attackMove) > 0
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
-                : (state === 'blocking' || state === 'attacking') && ctx.horizontalSpeed >= (state === 'attacking' ? 0.08 : ENGAGED_WALK_MIN_SPEED)
-                    && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined
+                : movingLegs && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined
             const changed = frame.key !== currentKey
             const motion = combo(ctx, frame.progress, changed, dt)
+            attackPoseProgress = isAttackState(state) ? motion.sample : undefined
             if (changed) {
                 blendDuration = motion.continuation ? 0.065 : STATE_BLEND_DURATION
                 blendFrom = currentKey === undefined || motion.seamless ? null : snapshotJoints(model)
@@ -121,6 +127,10 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 blendT = applyJointBlend(blendFrom, blendT, dt, blendDuration)
                 if (blendT >= blendDuration) blendFrom = null
             }
+            // 脊柱和左右髋同属 root。连段和状态混合后共享骨盆平移，不把躯干俯仰传给腿。
+            const pelvis = model.jointGroups.get('spine')!.position
+            model.jointGroups.get('rightLegHip')!.position.copy(pelvis).x -= LEG_X_GAP
+            model.jointGroups.get('leftLegHip')!.position.copy(pelvis).x += LEG_X_GAP
             model.updateDeform?.()
         },
     }

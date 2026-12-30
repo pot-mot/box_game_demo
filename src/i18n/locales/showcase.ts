@@ -81,6 +81,11 @@ export type ShowcaseLocale = {
     'showcase.preview.hold': string
     'showcase.preview.seconds': string
     'showcase.preview.holding': string
+    'showcase.preview.environment': string
+    'showcase.preview.ground': string
+    'showcase.preview.swim': string
+    'showcase.preview.jump': string
+    'showcase.preview.flight': string
     'showcase.preview.distance': string
     'showcase.preview.view': string
     'showcase.preview.hz': string
@@ -289,7 +294,7 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.preview.close': '关闭',
     'showcase.preview.light': '轻击',
     'showcase.preview.heavy': '重击',
-    'showcase.preview.air': '跳跃攻击',
+    'showcase.preview.air': '空中攻击',
     'showcase.preview.combo': '完整连招',
     'showcase.preview.charge': '蓄力',
     'showcase.preview.chargeSegment': '选择要设置蓄力的招式',
@@ -326,6 +331,11 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.preview.hold': '满蓄保持',
     'showcase.preview.seconds': '秒',
     'showcase.preview.holding': '满蓄保持',
+    'showcase.preview.environment': '演示方式',
+    'showcase.preview.ground': '地面攻击',
+    'showcase.preview.swim': '游泳攻击',
+    'showcase.preview.jump': '起跳演示',
+    'showcase.preview.flight': '持续飞行',
     'showcase.preview.distance': '目标间距',
     'showcase.preview.view': '视角',
     'showcase.preview.hz': '帧率',
@@ -533,7 +543,7 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.preview.close': 'Close',
     'showcase.preview.light': 'Light',
     'showcase.preview.heavy': 'Heavy',
-    'showcase.preview.air': 'Jump attack',
+    'showcase.preview.air': 'Air attack',
     'showcase.preview.combo': 'Combo',
     'showcase.preview.charge': 'Charge',
     'showcase.preview.chargeSegment': 'Select strike to configure',
@@ -570,6 +580,11 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.preview.hold': 'Full hold',
     'showcase.preview.seconds': 's',
     'showcase.preview.holding': 'Hold',
+    'showcase.preview.environment': 'Preview mode',
+    'showcase.preview.ground': 'Ground attack',
+    'showcase.preview.swim': 'Swimming attack',
+    'showcase.preview.jump': 'Jump',
+    'showcase.preview.flight': 'Sustained flight',
     'showcase.preview.distance': 'Target distance',
     'showcase.preview.view': 'View',
     'showcase.preview.hz': 'Frame rate',

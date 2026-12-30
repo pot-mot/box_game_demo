@@ -1,6 +1,7 @@
 import type {AnimationContext} from '../../../appearance/types.ts'
 
 // 不同武器保留的随挥时间、下一段起势进度。重锤先沉底再提，长剑尽早反撩。
+const hammerLight = {start: 0.68, lead: 0.14}
 const profiles = {
     long_sword: {start: 0.68, lead: 0.15},
     dual_axe: {start: 0.72, lead: 0.13},
@@ -15,9 +16,11 @@ export const createComboMotion = () => {
     let queuedTime = 0
     return (ctx: AnimationContext, progress: number, changed: boolean, dt: number) => {
         const weapon = ctx.humanoid?.weaponClassId
-        const profile = weapon === 'long_sword' || weapon === 'dual_axe' || weapon === 'war_hammer'
-            ? profiles[weapon] : undefined
         const segment = ctx.attackSegment
+        const profile = weapon === 'war_hammer' && segment?.moduleId === 'two_handed' && segment.key === 'light'
+            ? hammerLight
+            : weapon === 'long_sword' || weapon === 'dual_axe' || weapon === 'war_hammer'
+                ? profiles[weapon] : undefined
         if (changed) {
             carry = profile && segment && prepared === segment.id && !ctx.attackHolding ? amount : 0
             prepared = undefined

@@ -1,33 +1,78 @@
 import {movementDefaults} from '../../../../../character/movement.ts'
 import type {GroundGait, SupportDefinition} from '../../common/support.ts'
+import {ATTACK_CLIPS} from '../skeleton_animation/attack_clips/index.ts'
 
 const pace = movementDefaults('humanoid')
+// 用首个接触时刻的腿部姿态决定前脚。投射物先站稳再出手，空袭只在触地后接管支撑。
+interface Footwork {
+    left: boolean
+    reach: number
+    rear: number
+    plant: number
+    recover: number
+    landing: boolean
+}
+
+const attackSteps = new Map<string, Footwork>()
+for (const [id, clip] of Object.entries(ATTACK_CLIPS)) {
+    const landing = id.includes('_air_')
+    const ranged = !landing && !id.includes('_light_') && !id.includes('_heavy_')
+    const heavy = id.includes('_heavy_')
+    const thrown = /^(throwing_|grenade_|molotov_)/.test(id)
+    const contact = clip.events?.find(event => event.name === 'hitbox_on')?.time ?? clip.duration * 0.46
+    const plant = ranged ? 0.19 : Math.min(0.46, contact / clip.duration)
+    const time = (landing ? 0.55 : ranged ? 0.4 : plant) * clip.duration
+    const index = clip.times.findIndex(t => t >= time)
+    const forward = (side: string) => {
+        const hip = clip.joints[side + 'LegHip'][index][0]
+        return -Math.sin(hip) - Math.sin(hip + clip.joints[side + 'LegKnee'][index][0])
+    }
+    const reach = id.startsWith('spear_') ? 0.225 : id.startsWith('unarmed_') ? 0.15
+        : id.startsWith('short_sword_') ? 0.165 : heavy ? 0.21 : 0.185
+    attackSteps.set(id, {
+        left: forward('left') > forward('right'),
+        reach: ranged ? (thrown ? 0.135 : 0.09) : reach,
+        rear: ranged ? 0.065 : reach * 0.46,
+        plant, landing,
+        recover: landing ? 0.66 : ranged ? 0.64 : heavy || id.includes('_dual_wield_') ? 0.72 : 0.66,
+    })
+}
+
+// 已单独校准过换脚与随挥的连段覆盖通用步长。
+const registerSteps = (chain: string, feet: [boolean, boolean], reach: number, recover: number) => {
+    feet.forEach((left, i) => {
+        const step = attackSteps.get(chain + '_' + (i + 1))
+        if (step) Object.assign(step, {left, reach, recover, rear: 0.11})
+    })
+}
+registerSteps('long_sword_one_handed_light', [true, false], 0.225, 0.66)
+registerSteps('long_sword_one_handed_heavy', [false, true], 0.21, 0.68)
+registerSteps('dual_axe_dual_wield_light', [false, true], 0.215, 0.66)
+registerSteps('dual_axe_dual_wield_heavy', [false, true], 0.22, 0.73)
+registerSteps('war_hammer_two_handed_light', [false, true], 0.195, 0.69)
+registerSteps('war_hammer_two_handed_heavy', [false, false], 0.235, 0.72)
+
 export const GAIT: GroundGait = {
     pelvis: true,
     attackStep(pose, u, out) {
-        const sword = pose === 'long_sword_one_handed_light_1' || pose === 'long_sword_one_handed_light_2'
-        const axe = pose === 'dual_axe_dual_wield_light_1' || pose === 'dual_axe_dual_wield_light_2'
-        const hammer = pose === 'war_hammer_two_handed_heavy_1' || pose === 'war_hammer_two_handed_heavy_2'
-        if (!sword && !axe && !hammer) return false
+        const step = attackSteps.get(pose)
+        if (!step) return false
         const ramp = (start: number, end: number) => {
             const t = Math.min(1, Math.max(0, (u - start) / (end - start)))
             return t * t * (3 - 2 * t)
         }
-        const plant = ramp(0.23, 0.46)
-        const recover = ramp(hammer ? 0.72 : 0.66, 0.96)
+        const plant = step.landing ? ramp(0.27, 0.48) : ramp(step.plant * 0.5, step.plant)
+        const recover = ramp(step.recover, 0.96)
         const stance = plant - recover
-        const load = ramp(0.08, 0.31) - ramp(0.36, 0.5)
-        out.weight = ramp(0, 0.22) - ramp(0.82, 1)
+        out.weight = ramp(0, step.plant * 0.5) - ramp(0.82, 1)
         out.fixedHeight = pose === 'war_hammer_two_handed_heavy_2' ? stance : 0
-        out.left = axe ? pose.endsWith('_2') : sword && pose.endsWith('_1')
-        out.forward = (hammer ? 0.235 : axe ? 0.215 : 0.225) * stance
-        const brace = ramp(0.04, 0.25)
-        out.rear = -0.11 * (brace - recover)
-        out.rearLift = 0.1 * brace * (1 - brace)
-        out.lift = 4 * (0.062 * plant * (1 - plant) + 0.035 * recover * (1 - recover))
-        out.drop = (hammer ? 0.071 : 0.032) * load
-            + (hammer ? 0.122 : 0.079) * (ramp(0.31, hammer ? 0.58 : 0.49) - recover)
-        out.shift = 0.056 * stance - 0.028 * load
+        out.left = step.left
+        out.forward = step.reach * stance
+        const brace = step.landing ? plant : ramp(0, step.plant * 0.5)
+        out.rear = -step.rear * (brace - recover)
+        out.rearLift = step.landing ? 0 : Math.min(0.1, step.rear) * brace * (1 - brace)
+        const lift = step.landing ? 0 : Math.min(0.062, step.reach * 0.3)
+        out.lift = 4 * (lift * plant * (1 - plant) + Math.min(0.035, step.reach * 0.18) * recover * (1 - recover))
         return true
     },
     walking: {speed: pace.speed, stride: 0.72, lift: 0.067},
@@ -36,6 +81,6 @@ export const GAIT: GroundGait = {
 
 /** 相位对应本体形步态轨道，偏移使用末端关节局部坐标。 */
 export const SUPPORT_CHAINS = [
-    {joints: ['rightLegHip', 'rightLegKnee', 'rightFoot'], walk: 0.275, run: 0.15, stance: 0.55, sprintStance: 0.3, bend: 1, holdDistance: 0.12, replant: true},
-    {joints: ['leftLegHip', 'leftLegKnee', 'leftFoot'], walk: 0.775, run: 0.65, stance: 0.55, sprintStance: 0.3, bend: 1, holdDistance: 0.12, replant: true},
+    {joints: ['rightLegHip', 'rightLegKnee', 'rightFoot'], walk: 0.275, run: 0.15, stance: 0.55, sprintStance: 0.3, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
+    {joints: ['leftLegHip', 'leftLegKnee', 'leftFoot'], walk: 0.775, run: 0.65, stance: 0.55, sprintStance: 0.3, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
 ] as const satisfies readonly SupportDefinition[]

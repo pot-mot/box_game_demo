@@ -1,8 +1,25 @@
 import {describe, it, expect} from 'vitest'
-import {Vector3} from 'three'
+import {Box3, Vector3} from 'three'
 import {createWeaponMesh, type WeaponMeshConfig} from './weapon_mesh.ts'
 
 describe('程序化武器模型（weapon_mesh）', () => {
+    it('巨剑的刀光尖端与可见剑尖重合，攻击箱覆盖整把剑', () => {
+        const result = createWeaponMesh({id: 'heavy_sword', bladeLen: 1, color: 0, gripColor: 0, supportGripOffset: -0.09})
+        try {
+            result.group.position.set(0, 0, 0)
+            result.group.quaternion.identity()
+            result.group.updateMatrixWorld(true)
+            const bounds = new Box3()
+            for (const child of result.group.children) if (child.visible) bounds.expandByObject(child, true)
+            const {center, half} = result.hitBox!
+            expect(result.tip.position.y).toBeCloseTo(bounds.max.y, 4)
+            for (const axis of ['x', 'y', 'z'] as const) {
+                expect(center[axis] - half[axis]).toBeLessThanOrEqual(bounds.min[axis])
+                expect(center[axis] + half[axis]).toBeGreaterThanOrEqual(bounds.max[axis])
+            }
+        } finally { result.cleanup() }
+    })
+
     it('每种武器的指定主握点都被烘焙到模型根节点原点', () => {
         const cases: readonly WeaponMeshConfig[] = [
             {id: 'sword', bladeLen: 0.5, color: 0xcc6666, gripColor: 0x553322},

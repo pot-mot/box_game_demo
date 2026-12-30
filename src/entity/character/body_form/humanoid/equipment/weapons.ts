@@ -129,8 +129,8 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
         knockbackForce: 8, knockbackY: 3,
         stamina: {entry: {attack: 1.2}, drain: {sprinting: 1.1}},
         detectionRange: 10,
-        /* 前缘 = (0.5 + reach 0.6025) × 0.8 = 0.882 */
-        detectBoxes: detectBoxes({ x: 0.5, y: 1.15, z: 1.032 }, { x: 0, y: 0, z: 0.391 }),
+        /* 前缘 = (0.5 + reach 0.9304) × 0.8 ≈ 1.144 */
+        detectBoxes: detectBoxes({ x: 0.57, y: 1.15, z: 1.294 }, { x: 0, y: 0, z: 0.522 }),
         /* 空中：两段旋风斩（姿势基底取轻 1/轻 2），动量略低、保留少量操控 */
         airAttack: {steps: ['air_1', 'air_2'], loop: false, momentum: 0.9, airControl: 0.25, poseKeys: ['light_1', 'light_2']},
     }, {
@@ -159,6 +159,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     /* 战斧：同为单刃斧（斧刃几何关于矢状面对称），双持时左右手各一把同类武器，副手相位错开半程（交替挥砍） */
     dual_axe: meleeClass({
         id: 'dual_axe', type: 'melee',
+        footwork: {response: 16, control: 0.89},
         hitstop: {light: 0.06, heavy: 0.095},
         timeScale: 0.96,
         damageType: 'physical',
@@ -275,7 +276,7 @@ const MELEE_MODELS: Record<string, WeaponModelConfig> = {
     heavy_sword: {
         id: 'heavy_sword', weight: 8, classId: 'heavy_sword', formId: FORM_ID, name: '巨剑', nameKey: 'weapon.heavy_sword',
         equipBodyParts: HUMANOID_WEAPON_SLOTS,
-        mesh: { id: 'heavy_sword', bladeLen: 0.65, color: 0x555566, gripColor: 0x332211, supportGripOffset: -0.09 },
+        mesh: { id: 'heavy_sword', bladeLen: 1.0, color: 0x555566, gripColor: 0x332211, supportGripOffset: -0.09 },
     },
     spear: {
         id: 'spear', weight: 5, classId: 'spear', formId: FORM_ID, name: '长枪', nameKey: 'weapon.spear',

@@ -18,6 +18,9 @@ const canvas = ref<HTMLCanvasElement>()
 const chains = previewChains(props.source)
 const chainIndex = ref(0)
 const chain = computed(() => chains[chainIndex.value])
+const airMode = ref<'jump' | 'flight'>('jump')
+const groundMode = ref<'ground' | 'swim'>('ground')
+const mode = computed(() => chain.value.key === 'air' ? airMode.value : groundMode.value)
 const segment = ref('')
 const charges = reactive<Record<string, SegmentCharge>>({})
 for (const s of chains.flatMap(c => c.all)) charges[s.id] = {percent: 0, holdSeconds: 0}
@@ -39,7 +42,7 @@ const chargeId = ref('')
 const selectedCharge = computed(() => chargeable.value.find(s => s.id === chargeId.value) ?? chargeable.value[0])
 let stage: ReturnType<typeof createPreviewStage> | undefined
 let observer: ResizeObserver | undefined
-const draw = () => stage?.draw(view.value, zoom.value, distance.value, chain.value.key === 'air')
+const draw = () => stage?.draw(view.value, zoom.value, distance.value, mode.value !== 'ground')
 const playback = createPreviewController(() => {
     feedback.value = combat.value?.sample()
     draw()
@@ -58,7 +61,7 @@ const rebuild = async () => {
     const config = {...charges}
     try {
         const duel = await createCombatTrack(stage.live, stage.empty, {
-            source: props.source, segments: selection.value, charges: config, distance: distance.value, hz: hz.value,
+            source: props.source, mode: mode.value, segments: selection.value, charges: config, distance: distance.value, hz: hz.value,
         }, job.signal)
         if (job.signal.aborted) {
             duel.dispose()
@@ -137,6 +140,7 @@ const keydown = (event: KeyboardEvent) => {
 // 相机只重绘缓存中的当前姿态，不能重建轨道或改动播放时钟。
 watch([zoom, view], draw, {flush: 'post'})
 watch(debug, render)
+watch([airMode, groundMode], rebuild)
 onMounted(() => {
     modal.value!.showModal()
     try {
@@ -184,6 +188,14 @@ onBeforeUnmount(() => {
             </select>
         </nav>
         <div class="charges">
+            <select v-if="chain.key === 'air'" v-model="airMode" class="environment" :aria-label="t('showcase.preview.environment')">
+                <option value="jump">{{ t('showcase.preview.jump') }}</option>
+                <option value="flight">{{ t('showcase.preview.flight') }}</option>
+            </select>
+            <select v-else v-model="groundMode" class="environment" :aria-label="t('showcase.preview.environment')">
+                <option value="ground">{{ t('showcase.preview.ground') }}</option>
+                <option value="swim">{{ t('showcase.preview.swim') }}</option>
+            </select>
             <template v-if="selectedCharge">
                 <select v-if="chargeable.length > 1" v-model="chargeId" :aria-label="t('showcase.preview.chargeSegment')">
                     <option v-for="s in chargeable" :key="s.id" :value="s.id">{{ segmentDisplayName(s) }}</option>

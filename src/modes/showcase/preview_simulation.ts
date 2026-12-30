@@ -21,6 +21,7 @@ export interface CombatPreviewOptions {
     readonly segments: readonly AttackSegment[]
     readonly charges: Readonly<Record<string, SegmentCharge>>
     readonly distance: number
+    readonly mode?: 'ground' | 'jump' | 'flight' | 'swim'
     readonly hz: PreviewRate
 }
 
@@ -59,7 +60,12 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
     }
     try {
         sys.setAIEnabled(false)
-        const {id} = sys.add(configOf(source, true), 0, 1, 0)
+        const first = segments[0]
+        const key = first.key
+        const flying = key === 'air' && options.mode === 'flight'
+        const swimming = key !== 'air' && options.mode === 'swim'
+        const jumping = key === 'air' && !flying
+        const {id} = sys.add({...configOf(source, true), flightEnabled: flying}, 0, 1, 0)
         sys.markPlayer(id)
         sys.setAttackModule(id, source.attackModule)
         const player = sys.getPlayerCharacter()!
@@ -75,15 +81,38 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
             spine?.rotateX(-0.19 * weight)
             neck?.rotateX(-0.12 * weight)
         }
-        const step = createFixedStepStepper(shared, [sys])
+        let suspended = false
+        const step = createFixedStepStepper(shared, [sys], {
+            beforeStep() {
+                if (!suspended) return
+                // 轴锁只约束物理冲量，飞行起势和砸地仍会直接写入竖直速度。
+                for (const actor of sys.getAll()) {
+                    const v = actor.body.linvel()
+                    if (v.y !== 0) actor.body.setLinvel({x: v.x, y: 0, z: v.z}, true)
+                }
+            },
+        })
         let time = 0
         const advance = () => step(DT, time++ * DT)
         for (let i = 0; i < 60; i++) advance()
 
-        const first = segments[0]
-        const key = first.key
-        const jumping = key === 'air'
         const floorY = player.body.translation().y
+        // 展示世界只约束垂直位移。双方等高，保留水平冲击、真实武器判定和水中状态机。
+        if (flying || swimming) {
+            suspended = true
+            for (const actor of sys.getAll()) {
+                const p = actor.body.translation()
+                actor.body.setTranslation({...p, y: p.y + ACTOR_JUMP_HEIGHT / 2}, true)
+                actor.body.setEnabledTranslations(true, false, true, true)
+                if (swimming) actor.state.environment.fluidFraction = 1
+            }
+            for (let i = 0; i < 48; i++) {
+                if (flying && player.stateMachine.currentState === 'falling') {
+                    sys.setPlayerMove(0, 0, false, 0, 1, false, 0, false, true)
+                }
+                advance()
+            }
+        }
         const targetCenter = bodyFormOf('humanoid').base.centerOffsetY
         let lifted = false
         let landed = false
@@ -112,7 +141,10 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
             // 两侧朝相同的初始目标点瞄准，补偿远程武器挂点相对身体中线的横向偏移。
             const yaw = source.weapon.type === 'ranged' && combat.attackActive && distance > combat.muzzleZ
                 ? Math.atan2(-combat.muzzleX, distance - combat.muzzleZ) : 0
-            sys.setPlayerMove(0, 0, jumping && tick === 0, Math.sin(yaw), Math.cos(yaw), false, 0, false, false, 0, yaw)
+            // flying 不直接接攻击。提前一拍退到 falling，让真实 air 链接管，收招后恢复飞行。
+            const toggleFlight = flying && (tick === 8 && player.stateMachine.currentState === 'flying'
+                || progress.hit > 0 && player.stateMachine.currentState === 'falling')
+            sys.setPlayerMove(0, 0, jumping && tick === 0, Math.sin(yaw), Math.cos(yaw), false, 0, false, toggleFlight, 0, yaw)
             const current = combat.activeSegment
             // 剩余上升速度不超过 1 m/s，约在顶点前 3 cm 出招。
             const nearApex = jumping && lifted && !landed && player.body.linvel().y <= 1
@@ -161,7 +193,8 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
                     : resolvePhases(active.phases)[combat.phaseIndex]?.name ?? 'done'
             const victim = foe?.state.combat
             return {
-                height: jumping ? player.body.translation().y - floorY : 0, landed,
+                state: player.stateMachine.currentState,
+                height: jumping || flying || swimming ? player.body.translation().y - floorY : 0, landed,
                 reaction: foe && ['idle', 'walking', 'flinching'].includes(foe.stateMachine.currentState)
                     ? Math.max(0, 1 - reactionTime / 0.18) ** 2 * (foe.stateMachine.currentState === 'flinching' ? 0.45 : 1) : 0,
                 phase, hit: Math.max(1, progress.hit), segmentId: active ? active.id : '',

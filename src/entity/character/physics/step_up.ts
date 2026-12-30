@@ -27,17 +27,20 @@ export const createStepUp = (world: RAPIER.World) => {
 
     return (entity: CharacterEntity, dt: number): boolean => {
         const {stateMachine, physics, config, environment} = entity.state
-        if (stateMachine.currentState !== 'walking' && stateMachine.currentState !== 'sprinting') return false
+        const form = bodyFormOf(config.bodyFormId)
+        const attackStep = form.skeleton.gait?.pelvis && (stateMachine.currentState === 'attacking'
+            || (stateMachine.currentState === 'air_attacking' && physics.isOnGround))
+        if (!attackStep && stateMachine.currentState !== 'walking' && stateMachine.currentState !== 'sprinting') return false
         if (physics.groundBodyHandle === null || physics.groundBodyHandle === undefined
             || physics.groundNormal.y < SLOPE_RECOVER_THRESHOLD || environment.fluidFraction > 0) return false
         const v = entity.body.linvel()
         const travel = Math.hypot(v.x, v.z) * dt
-        if (travel <= STEP_CLEARANCE) return false
+        // 出招减速时单步位移可能小于净空余量，仍要允许持续移动跨阶。
+        if (travel <= (attackStep ? 0.08 * dt : STEP_CLEARANCE)) return false
         forward.x = v.x * dt / travel
         forward.z = v.z * dt / travel
         const pos = entity.body.translation()
         const foot = pos.y - originToCenterY(config)
-        const form = bodyFormOf(config.bodyFormId)
         const reach = Math.max(form.base.size.width, form.base.size.depth) * config.scale / 2 + travel
         const maxRise = form.base.size.height * config.scale * STEP_HEIGHT_RATIO
         const groups = entity.mainCollider.collisionGroups()

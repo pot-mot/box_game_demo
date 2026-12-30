@@ -1,3 +1,4 @@
+import {runningAttack} from '../body_form/common/support.ts'
 import {alignAirStrike, breathPitch, forwardTarget} from './attack_alignment.ts'
 import {resolveAttackEffect} from '../../../character/weapon/attack_effect.ts'
 import {collectTrailSlots} from '../appearance/trail_slots.ts'
@@ -6,7 +7,7 @@ import {Quaternion, Vector3} from 'three'
 import {bodyFormOf, HUMANOID_BODY_FORM} from '../body_form/index.ts'
 import {jumpHeightOf, type CharacterEntity} from '../../../character/types.ts'
 import {BODY_MOTION as MOTION} from '../body_form/humanoid/state/constants.ts'
-import {GAIT} from '../body_form/humanoid/skeleton/support.ts'
+import {GAIT, SUPPORT_CHAINS} from '../body_form/humanoid/skeleton/support.ts'
 import {groundStride} from '../body_form/common/skeleton_animation/locomotion_progress.ts'
 import {humanoidBodyStateOf} from '../body_form/humanoid/state/body_state.ts'
 import type {AttackSegment} from '../../../character/weapon/attack_chain.ts'
@@ -32,6 +33,7 @@ import type {createColliderSync} from './collider_sync.ts'
 import type {createPlayerInput} from './player_input.ts'
 
 /** 远程枪口世界坐标采样复用对象（武器骨骼世界位置） */
+const _landingFoot = new Vector3()
 const _muzzlePos = new Vector3()
 const _vfxBurstPos = new Vector3()
 const _vfxBurstQuat = new Quaternion()
@@ -276,6 +278,8 @@ export const createPoseStep = (
             ? (entity.state.interaction.ladder?.verticalSpeed ?? 0)
             : linvel.y
         const animParams = entity.state.animation.params
+        const attackGait = !entity.state.physics.isOnGround ? 'air'
+            : runningAttack(hSpeed, entity.state.config.speed) ? 'sprinting' : 'walking'
         if (isHumanoid) {
             const forward = linvel.x * aimDirection.x + linvel.z * aimDirection.z
             const drive = (animParams.drive ?? 0) * Math.exp(-MOTION.driveDecay * dt)
@@ -286,8 +290,18 @@ export const createPoseStep = (
                 ? -animParams.verticalSpeed / MOTION.landingSpeed : 0
             animParams.landing = Math.max((animParams.landing ?? 0) * Math.exp(-MOTION.landingDecay * dt), Math.min(1, impact))
             /* 累积相位，不用总状态时长乘瞬时速度。换招及走跑切换保留支撑脚。 */
-            if (animState === 'walking' || animState === 'sprinting' || animState === 'blocking' || animState === 'attacking') {
-                const stride = groundStride(GAIT, animState === 'sprinting', hSpeed, entity.state.config.scale)
+            if (animState === 'walking' || animState === 'sprinting' || animState === 'blocking'
+                || ((animState === 'attacking' || animState === 'air_attacking') && attackGait !== 'air')) {
+                const sprint = animState === 'sprinting' || (inAttacking && attackGait === 'sprinting')
+                // 空袭触地时按上帧实际前脚进入支撑期，避免沿用起跳前的半步而把前脚拖回身后。
+                if (animState === 'air_attacking' && impact > 0 && hSpeed > VELOCITY_DIR_THRESHOLD) {
+                    const right = model.jointGroups.get('rightFoot')!.getWorldPosition(_landingFoot).dot(aimDirection)
+                    const left = model.jointGroups.get('leftFoot')!.getWorldPosition(_landingFoot).dot(aimDirection)
+                    const leadRight = (right >= left) !== (animParams.handedness === 'left')
+                    const foot = SUPPORT_CHAINS[leadRight ? 0 : 1]
+                    animParams.strideProgress = 1 - (sprint ? foot.run : foot.walk)
+                }
+                const stride = groundStride(GAIT, sprint, hSpeed, entity.state.config.scale)
                 const rate = hSpeed > VELOCITY_DIR_THRESHOLD ? hSpeed / stride : 0
                 const phase = (animParams.strideProgress ?? 0) + (forward < 0 ? -1 : 1) * dt * rate
                 animParams.strideProgress = phase - Math.floor(phase)
@@ -299,7 +313,6 @@ export const createPoseStep = (
         animParams.aimDirection = aimDirection
         animParams.facingYaw = facingYawForAnim
         animParams.attackCharge = entity.state.combat.attackCharge
-        animParams.attackTotalProgress = attackTotalProgress
         animParams.stateProgress = stateProgress
         if (isHumanoid) {
             animParams.holdMode = visualHoldMode ?? 'one_handed'
@@ -317,6 +330,7 @@ export const createPoseStep = (
             ...(stateDuration !== undefined ? {stateDuration} : {}),
             horizontalSpeed: hSpeed,
             strideProgress: animParams.strideProgress,
+            attackGait,
             verticalSpeed: verticalSpeedForAnim,
             turnRate,
             facingYaw: facingYawForAnim,
@@ -342,6 +356,7 @@ export const createPoseStep = (
             ...(weaponSwitchProgress !== undefined ? {weaponSwitchProgress} : {}),
             ...(weaponSwitchKind !== undefined ? {weaponSwitchKind} : {}),
         })
+        animParams.attackTotalProgress = sys.attackPoseProgress ?? attackTotalProgress
         return {
             trailActive: inAttacking && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin'),
             phaseName: ctxPhaseName,

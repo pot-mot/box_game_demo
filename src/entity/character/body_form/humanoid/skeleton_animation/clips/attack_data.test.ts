@@ -3,6 +3,7 @@ import {ATTACK_CLIPS} from '../../../../../../entity/character/body_form/humanoi
 import {orderedSegments, type AttackSegment} from '../../../../../../character/weapon/attack_chain.ts'
 import {weaponAttacksOf, weaponsOfForm} from '../../../../../../character/weapon/catalog.ts'
 import {HUMANOID_BODY_FORM_ID} from '../../../index.ts'
+import {GAIT} from '../../skeleton/support.ts'
 import {getAttackClipById} from './attack_clips.ts'
 import {CHARACTER_JOINT_IDS} from './base_clips.ts'
 import {compileAuthoredAttackClip} from '../../../common/skeleton_animation/authored_attack.ts'
@@ -23,6 +24,22 @@ describe('攻击段作者数据', () => {
         const actual = new Set(Object.keys(ATTACK_CLIPS))
         expect([...expected].filter(id => !actual.has(id))).toEqual([])
         expect([...actual].filter(id => !expected.has(id))).toEqual([])
+    })
+
+    it('所有人型攻击声明骨盆和腿部轨道，落脚配置可供支撑链采样', () => {
+        for (const segment of segments) {
+            const id = segment.poseId
+            const clip = ATTACK_CLIPS[id]!
+            expect(clip.positions?.spine?.length, id).toBe(clip.times.length)
+            for (const joint of ['rightLegHip', 'rightLegKnee', 'leftLegHip', 'leftLegKnee']) {
+                expect(clip.joints[joint]?.length, id + '/' + joint).toBe(clip.times.length)
+            }
+            const step = {fixedHeight: 0, weight: 0, forward: 0, rear: 0, rearLift: 0, lift: 0, left: false}
+            for (const time of clip.times) {
+                expect(GAIT.attackStep?.(id, time / clip.duration, step), id).toBe(true)
+                expect(Object.values(step).every(v => typeof v === 'boolean' || Number.isFinite(v)), id).toBe(true)
+            }
+        }
     })
 
     it('时间栅格合法，关节列长度一致，时长等于段总时长', () => {

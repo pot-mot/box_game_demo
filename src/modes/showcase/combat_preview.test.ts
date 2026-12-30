@@ -221,3 +221,33 @@ it('连续命中逐次产生独立的受击动作，回退到同一帧不会叠�
         }
     } finally { track.dispose() }
 })
+
+it.each([
+    ['flight', 'air', 'air_attacking', 'flying'],
+    ['swim', 'light', 'swim_attacking', 'floating'],
+    ['swim', 'heavy', 'swim_attacking', 'floating'],
+] as const)('%s 模式同步录制双侧 %s 连段及收招', async (mode, key, attacking, rest) => {
+    const source = {id: 0, weapon: findWeaponPreset('heavy_sword')!, weaponName: '', faction: 1,
+        bodyFormId: 'humanoid', x: 0, z: 0, attackModule: 'two_handed'}
+    const segments = previewChains(source).find(c => c.key === key)!.combo
+    const track = await createCombatTrack(new Scene(), new Scene(), {source, segments, mode,
+        distance: 0.95, charges: {}, hz: 120})
+    try {
+        expect(track.sample().state).toBe(rest)
+        const height = track.sample().height
+        expect(height).toBeGreaterThan(0.3)
+        const ids = new Set<string>()
+        for (let i = 0; i < track.count; i += 2) {
+            track.seek(i, false)
+            const frame = track.sample()
+            expect(frame.height).toBeCloseTo(height, 4)
+            expect(track.emptySample().height).toBeCloseTo(height, 4)
+            expect(frame.segmentId).toBe(track.emptySample().segmentId)
+            if (!frame.segmentId) continue
+            expect(frame.state).toBe(attacking)
+            ids.add(frame.segmentId)
+        }
+        expect([...ids]).toEqual(segments.map(s => s.id))
+        expect(track.sample().state).toBe(rest)
+    } finally { track.dispose() }
+})

@@ -1,3 +1,4 @@
+import {attackMoveWeight, runningAttack} from '../body_form/common/support.ts'
 import {Vector3} from 'three'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {createCharacterSupportState} from '../../../character/state/support.ts'
@@ -73,8 +74,9 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
     const stepDelta = chains.map(() => new Vector3())
     let previousGait: 'walking' | 'sprinting' | undefined
     let transition = 0
+    let airborneStrike = false
     const travel = new Vector3()
-    const step = {fixedHeight: 0, weight: 0, forward: 0, rear: 0, rearLift: 0, lift: 0, drop: 0, shift: 0, left: false}
+    const step = {fixedHeight: 0, weight: 0, forward: 0, rear: 0, rearLift: 0, lift: 0, left: false}
     const pelvis = [model.jointGroups.get('spine'), ...chains.map(chain => chain.joints[0])]
     const shift = new Vector3()
     const ground = createGrounding(entity, model, shared, chains, tasks.map(task => task.def), form.skeleton.gait?.reachMargin)
@@ -111,21 +113,26 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         }
         sampled = true
         const state = entity.stateMachine.currentState
+        const attacking = state === 'attacking' || (state === 'air_attacking' && form.skeleton.gait?.pelvis === true)
         const active = entity.state.physics.isOnGround && (state === 'idle' || state === 'walking'
-            || state === 'sprinting' || state === 'attacking' || state === 'blocking' || state === 'guard_broken'
+            || state === 'sprinting' || attacking || state === 'blocking' || state === 'guard_broken'
             || state === 'flinching' || state === 'interacting' || state === 'getting_up')
-        const mounts = state === 'attacking' ? entity.state.combat.activeSegment?.hitMountJointIds : undefined
-        const segment = active && state === 'attacking' && !support.preview ? entity.state.combat.activeSegment : undefined
+        const mounts = attacking ? entity.state.combat.activeSegment?.hitMountJointIds : undefined
+        const segment = active && attacking && !support.preview ? entity.state.combat.activeSegment : undefined
         const stepping = segment && form.skeleton.gait?.attackStep?.(segment.poseId, entity.state.animation.params.attackTotalProgress ?? 0, step)
-        const sprint = state === 'sprinting'
-        const gait = active && progress !== undefined && !support.preview && (state === 'walking' || sprint || state === 'attacking')
+        const motionSpeed = entity.state.animation.params.horizontalSpeed
+        const sprint = state === 'sprinting' || (attacking && form.skeleton.gait?.pelvis === true
+            && runningAttack(motionSpeed, entity.state.config.speed))
+        const gait = active && progress !== undefined && !support.preview && (state === 'walking' || sprint || attacking)
             ? form.skeleton.gait : undefined
+        const stanceWeight = stepping && gait ? 1 - attackMoveWeight(motionSpeed) : 1
         const nextGait = gait ? (sprint ? 'sprinting' : 'walking') : undefined
         const switching = nextGait !== previousGait
         if (switching) {
-            transition = previousGait && nextGait ? 1 : 0
+            transition = nextGait && (previousGait || airborneStrike) ? 1 : 0
             previousGait = nextGait
         }
+        airborneStrike = state === 'air_attacking' && !active && form.skeleton.gait?.pelvis === true
         let lift = 0
         if (gait) {
             const velocity = entity.body.linvel()
@@ -155,6 +162,13 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         }
         for (let i = 0; i < tasks.length; i++) {
             const def = tasks[i].def
+            if (airborneStrike) {
+                // 记录空袭末端相对身体的位置。触地后的首步从落点过渡，避免直接切到周期中段。
+                chains[i].end.localToWorld(lastStep[i].copy(chains[i].contactOffset))
+                model.group.localToWorld(pathWork[i].copy(centers[i]))
+                lastStep[i].sub(pathWork[i])
+                lastStep[i].y = 0
+            }
             swing[i] = 0
             footPitch[i] = 0
             let weight = active ? 1 : 0
@@ -218,15 +232,15 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                     paths[i].lift = footLift
                 }
             }
-            if (stepping) {
-                // 在移动步态上叠加实际攻击的跨步，脚掌高度和地形仍由同一支撑链求解。
+            if (stepping && stanceWeight > 0) {
+                // 原地使用招式步法。移动后让出脚步，避免挥击时重置支撑脚。
                 const front = (i === 1) === (step.left !== mirror)
                 const path = paths[i]
                 const point = pathWork[i].copy(centers[i])
                 point.z += front ? step.forward : step.rear
                 point.x += (i === 0 ? -0.032 : 0.032) * step.weight
                 model.group.localToWorld(point)
-                const blend = gait ? step.weight : 1
+                const blend = stanceWeight
                 path.x += (point.x - path.x) * blend
                 path.z += (point.z - path.z) * blend
                 const height = front ? step.lift : step.rearLift
@@ -234,9 +248,6 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                 footPitch[i] *= 1 - blend
                 swing[i] += (Math.min(1, height / 0.062) - swing[i]) * blend
                 weight += (1 - swing[i] - weight) * blend
-                const hip = chains[i].joints[0]
-                hip.position.y -= step.drop
-                hip.position.z += step.shift
             }
             support.weights[i] = weight
         }
@@ -250,10 +261,20 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         }
         transition = Math.max(0, transition - dt / GAIT_TRANSITION_DURATION)
         captureBranches()
-        ground.updateBody(dt, support.weights, active && state === 'attacking', active ? swing : undefined, gait || stepping ? paths : undefined, striking)
+        ground.updateBody(dt, support.weights, active && attacking, active ? swing : undefined, gait || stepping ? paths : undefined, striking)
+        if (airborneStrike && entity.state.animation.params.verticalSpeed <= 0) ground.clearLandingFeet()
         if (gait) {
             for (let i = 0; i < chains.length; i++) {
-                if (footPitch[i]) chains[i].end.rotateX(footPitch[i])
+                if (!footPitch[i]) continue
+                let pitch = footPitch[i]
+                const sole = tasks[i].def.sole
+                if (gait.pelvis && sole) {
+                    // 落地和换拍从上一帧足高过渡，不能直接套用新相位的最大跖屈。
+                    const span = sole[pitch > 0 ? 1 : 0] * entity.state.config.scale
+                    const lift = paths[i].lift
+                    if (Math.abs(Math.sin(pitch)) * span > lift) pitch = Math.sign(pitch) * Math.asin(lift / span)
+                }
+                chains[i].end.rotateX(pitch)
             }
         }
         restoreBranches()

@@ -312,10 +312,10 @@ export const createArmorMesh = (config: ArmorMeshConfig, jointId: string): Armor
         const edging = builder.materialById(metal, config.accentColor ?? darkenColor(config.color, 0.7))
         const {w, h, d} = base
         for (const side of [-1, 1]) {
-            builder.add(builder.facet('drape', w * 0.61, h * 0.4, d * 0.23), skirt, side * w * 0.268, -h * 0.029, d * 0.54, -0.19, 0, side * 0.14)
-            builder.add(builder.facet('drape', w * 0.2, h * 0.33, d * 1.01), skirt, side * w * 0.508, 0, 0, 0, 0, side * 0.24)
+            builder.add(builder.facet('drape', w * 0.61, h * 0.28, d * 0.23), skirt, side * w * 0.268, h * 0.018, d * 0.57, -0.32, 0, side * 0.14)
+            builder.add(builder.facet('drape', w * 0.2, h * 0.29, d * 1.01), skirt, side * w * 0.508, h * 0.014, 0, 0, 0, side * 0.24)
         }
-        builder.add(builder.facet('drape', w * 1.11, h * 0.38, d * 0.24), skirt, 0, -h * 0.026, -d * 0.54, 0.17)
+        builder.add(builder.facet('drape', w * 1.11, h * 0.31, d * 0.24), skirt, 0, h * 0.01, -d * 0.55, 0.24)
         builder.add(builder.box(w * 1.07, h * 0.093, d * 1.19), edging, 0, h * 0.126, 0)
     }
     batchArmor(builder, builder.group.children)

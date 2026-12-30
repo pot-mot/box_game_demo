@@ -186,6 +186,8 @@ export interface AnimationContext {
     /** 水平速度（m/s）：行走播放变速（步频随速度）、falling 腿张开随速度 */
     readonly horizontalSpeed: number
     readonly strideProgress?: number
+    /** 空中攻击触地后才恢复地面步态。 */
+    readonly attackGait?: 'air' | 'walking' | 'sprinting'
     /** 垂直速度（m/s，向上为正）：falling / 跳跃参数化 */
     readonly verticalSpeed?: number
     /** 朝向角速度（rad/s）：转向侧倾参数 */
@@ -234,5 +236,7 @@ export interface AppearanceSystemOptions {
 export interface AppearanceSystem {
     /** 当前实际采样的步态相位，非移动动作不提供。 */
     readonly supportProgress?: number
+    /** 实际采样的攻击姿态进度，包含蓄力和预输入衔接。 */
+    readonly attackPoseProgress?: number
     update: (dt: number, model: CreatureModel, state: CharacterStateName, ctx: AnimationContext) => void
 }

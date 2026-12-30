@@ -27,10 +27,17 @@ export interface AttackStep {
     rear: number
     rearLift: number
     lift: number
-    drop: number
-    shift: number
     left: boolean
 }
+
+/** 近乎静止时保留招式本身的步法，低速过渡后让移动轨道完全接管。 */
+export const attackMoveWeight = (speed: number): number => {
+    const t = Math.max(0, Math.min(1, (speed - 0.08) / 0.22))
+    return t * t * (3 - 2 * t)
+}
+
+/** 攻击阶段会减速，按实际余速决定是否延续跑步。 */
+export const runningAttack = (speed: number, walkSpeed: number): boolean => speed > walkSpeed * 1.25
 
 /** 原始体形同一足两次触地之间的距离与摆动净空，单位为米。 */
 export interface GroundGait {
