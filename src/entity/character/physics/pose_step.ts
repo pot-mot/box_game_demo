@@ -569,6 +569,7 @@ export const createPoseStep = (
         const vfx = attackVfx.get(entity.state.identity.id)
         const combat = entity.state.combat
         const activeWeapon = combat.activeWeapon ?? combat.weapon
+        model.syncThrownWeapon?.(activeWeapon, animResult.phaseName)
         const effect = resolveAttackEffect(activeWeapon, segment?.attackEffect)
         if (trail) {
             const dualWield = segment !== undefined && holdModeOf(entity) === 'dual_wield' && activeWeapon.type === 'melee'

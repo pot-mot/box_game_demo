@@ -1,5 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 import {SkinnedMesh, Vector3} from 'three'
+import {weaponPresetOrDefault} from '../../../../../character/weapon/catalog.ts'
 import {resolveArmorLoadout, resolveLimbLoadout} from '../../../../../character/armor/catalog.ts'
 import {SELECT_PALETTE} from '../../../appearance/constants.ts'
 import {createHumanoidModel} from '../body_form.ts'
@@ -8,6 +9,24 @@ import {PRESET_PART_SIZES} from '../skeleton/skeleton.ts'
 const config = {speed: 3, jumpHeight: 1, scale: 1}
 
 describe('人型基础模型外观', () => {
+    it('投掷中断时只恢复本次离手隐藏的武器', () => {
+        const weapon = weaponPresetOrDefault('throwing_axe')
+        const model = createHumanoidModel(config, 0)
+        model.equipWeapon({main: weapon.mesh})
+        try {
+            const group = model.weaponGroup!
+            model.syncThrownWeapon(weapon, 'release')
+            expect(group.visible).toBe(false)
+            model.syncThrownWeapon(weapon, undefined)
+            expect(group.visible).toBe(true)
+
+            group.visible = false
+            model.syncThrownWeapon(weapon, 'release')
+            model.syncThrownWeapon(weapon, undefined)
+            expect(group.visible).toBe(false)
+        } finally { model.dispose() }
+    })
+
     it('膝部边环屈曲后保持闭合，位置跟随同一根节点的平移与缩放', () => {
         const model = createHumanoidModel({...config, scale: 2}, 0)
         try {

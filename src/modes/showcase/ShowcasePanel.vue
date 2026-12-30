@@ -49,7 +49,7 @@ const rowHitText = (st: ActorStatus | undefined): string => {
     void locale.value
     if (st === undefined) return t('showcase.status.action')
     if (st.isBlocking) return t('showcase.status.blocking')
-    if (st.mode === 'idle') return t('showcase.status.idle')
+    if (st.mode === 'idle') return t(st.swimming ? 'entity.state.floating' : 'showcase.status.idle')
     if (st.mode === 'charging') return t('showcase.status.charging')
     return st.isMelee
         ? t({key: 'showcase.status.hit', args: [st.hitNumber, st.totalHits]})
@@ -59,14 +59,8 @@ const rowHitText = (st: ActorStatus | undefined): string => {
 const rowPhaseText = (st: ActorStatus | undefined): string => {
     void locale.value
     if (st === undefined) return ''
-    const text = st.phaseName === 'idle'
-        ? 'idle'
-        : st.phaseName === 'done'
-            ? 'done'
-            : st.phaseName === 'charging'
-                ? t('showcase.status.charging')
-                : st.phaseName
-    return ` ${text}`
+    if (st.phaseName === 'idle') return ''
+    return t(`showcase.preview.${st.phaseName}`)
 }
 
 const focusedStatus = computed(() => {
@@ -88,7 +82,7 @@ const detailHit = computed(() => {
     const st = focusedStatus.value
     if (st === undefined) return ''
     if (st.isBlocking) return t('showcase.detail.status_blocking')
-    if (st.mode === 'idle') return t('showcase.detail.status_idle')
+    if (st.mode === 'idle') return t(st.swimming ? 'showcase.detail.status_floating' : 'showcase.detail.status_idle')
     if (st.mode === 'charging') return t('showcase.detail.status_charging')
     return st.isMelee
         ? t({key: 'showcase.detail.combo', args: [st.hitNumber, st.totalHits]})
@@ -99,11 +93,11 @@ const detailPhase = computed(() => {
     const st = focusedStatus.value
     if (st === undefined) return ''
     const pct = (st.phaseProgress * 100).toFixed(0)
-    if (st.mode === 'idle') return t('showcase.detail.phase_none')
+    if (st.phaseName === 'idle') return t('showcase.detail.phase_none')
     if (st.mode === 'charging') return t('showcase.detail.phase_charging')
     return st.phaseName === 'done'
         ? t({key: 'showcase.detail.phase_done', args: [pct]})
-        : t({key: 'showcase.detail.phase_running', args: [st.phaseName, pct]})
+        : t({key: 'showcase.detail.phase_running', args: [t(`showcase.preview.${st.phaseName}`), pct]})
 })
 
 const detailLink = computed(() => {
@@ -307,7 +301,7 @@ const optionLabel = (info: PanelRowInfo): string => {
             </button>
         </template>
     </div>
-    <AttackPreview v-if="preview && previewSource" :source="previewSource" :title="detailTitle" @close="setPreview(false)" />
+    <AttackPreview v-if="preview && previewSource" :source="previewSource" :initial-swimming="focusedStatus?.swimming" :title="detailTitle" @close="setPreview(false)" />
 </template>
 
 <style scoped>

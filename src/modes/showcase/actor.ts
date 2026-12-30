@@ -17,7 +17,6 @@ import {attackModuleDefOf, defaultAttackModule, weaponAttacksOf} from '../../cha
 import {DEFAULT_HANDEDNESS} from '../../character/handedness.ts'
 import {translate, type StringLocaleKey} from '../../i18n/index.ts'
 import type {WeaponConfig} from '../../character/weapon/catalog.ts'
-import type {RangedWeaponConfig} from '../../character/weapon/ranged_weapon.ts'
 import {createShowcaseProjectiles} from './projectile.ts'
 import {
     orderedSegments,
@@ -27,6 +26,7 @@ import {
 } from '../../character/weapon/attack_chain.ts'
 import {
     ACTOR_JUMP_HEIGHT,
+    SUSPENDED_HEIGHT,
     ACTOR_SCALE,
     ACTOR_SPEED,
     CHAIN_PAUSE_IDLE,
@@ -68,6 +68,7 @@ export interface SkillTimerStatus {
 
 /** 面板展示用的角色运行状态快照 */
 export interface ActorStatus {
+    readonly swimming: boolean
     readonly id: number
     /** 当前段 id（= 动画键，武器内唯一；idle 时为下一段） */
     readonly skillId: string
@@ -104,6 +105,7 @@ export interface ShowcaseActor extends ShowcaseActorHandle {
     /** 仅供预览器预读脚本阶段，不生成模型动画和特效。 */
     advanceClock: (dt: number) => void
     rewind: () => void
+    setSwimming: (enabled: boolean) => void
     status: () => ActorStatus
     /** 展示弹丸在飞数量（测试 / 调试用） */
     projectileCount: () => number
@@ -180,14 +182,14 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
      * 演示脚本 = 段展示顺序本身（下标 0..n-1 即播放顺序）：
      * 播放顺序、面板计时行顺序与清单顺序三者一致（统一枚举源，无需重排映射）。
      */
-    const segments: readonly AttackSegment[] = init.preview?.segments ?? orderedSegments(init.attacks ?? weaponAttacksOf(init.weapon, attackModule))
-    if (segments.length === 0) {
+    const regularSegments: readonly AttackSegment[] = init.preview?.segments ?? orderedSegments(init.attacks ?? weaponAttacksOf(init.weapon, attackModule))
+    if (regularSegments.length === 0) {
         throw new Error(`[showcase] actor ${id} 武器 ${init.weapon.id} 没有可展示的攻击段`)
     }
-    const totalHits = segments.length
-    /** 链间停顿位置：脚本内首个重段之前（-1/-2 等负值 = 无重段，恒不停顿） */
-    const pauseAfterPos = segments.findIndex(segment => segment.key === 'heavy') - 1
 
+    const waterSegments = regularSegments.filter(segment => segment.key !== 'air')
+    let swimming = false
+    const segments = (): readonly AttackSegment[] => swimming ? waterSegments : regularSegments
     const model: CreatureModel = bodyFormOf(init.bodyFormId).createModel(
         {speed: ACTOR_SPEED, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE},
         faction,
@@ -281,8 +283,12 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /** 每段冷却剩余时间（镜像生产：段触发即挂自身冷却，逐帧递减；仅展示不挡推进） */
     const cooldownTimers = new Map<string, number>()
 
-    /** 当前脚本站位的段（scriptPos 恒在脚本范围内；越界回退首段防御） */
-    const currentSegment = (): AttackSegment => segments[scriptPos] ?? segments[0]
+    /** 切换脚本时同步复位游标。 */
+    const currentSegment = (): AttackSegment => segments()[scriptPos]
+    const nextInChain = () => {
+        const next = segments()[scriptPos + 1]
+        return next?.key === currentSegment().key ? next : undefined
+    }
 
     /** 是否为「蓄力重击段」（近战：满蓄力时长 + 抬手→挥斩）→ 展示时先播缓慢蓄力前置 */
     const chargeRatio = (segment: AttackSegment): number => {
@@ -322,7 +328,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         activeAttackSlots.clear()
         syncAttackWindow()
         if (!preserveStateTime) stateTime = 0
-        const segment = segments[pos] ?? segments[0]
+        const segment = segments()[pos]
         if (chargeRatio(segment) > 0) {
             scriptPos = pos
             mode = 'charging'
@@ -376,9 +382,9 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
 
         /* 段末推进（镜像 attacking.update 的缓冲消费分支）：
          * 演示中缓冲恒有值（模拟玩家持续按键）→ 切换下一段、重置计时、取新段 tilt，不出 attacking 状态 */
-        if (phaseIndex >= phases.length && scriptPos < totalHits - 1) {
-            if (scriptPos === pauseAfterPos) {
-                /* 轻链播完 → 停顿（模拟玩家松开攻击键）→ 重新起手段进重链 */
+        if (phaseIndex >= phases.length && scriptPos < segments().length - 1) {
+            if (!nextInChain()) {
+                /* 不同攻击键之间停顿，下一链重新起手 */
                 mode = 'idle'
                 stateTime = 0
                 idleDuration = CHAIN_PAUSE_IDLE
@@ -414,12 +420,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     }
 
     /** 展示开火：仅在 release 阶段生成一次真实弹丸视觉（无伤害 / 受击） */
-    const fireIfNeeded = (segment: AttackSegment, inAttacking: boolean, phases: readonly import('../../character/combat/attack_phases.ts').AttackPhase[]): void => {
-        if (!inAttacking || firedSegmentId === segment.id) return
-        const phase = phaseIndex < phases.length ? phases[phaseIndex] : undefined
-        if (phase?.name !== 'release') return
-        const fireWeapon = init.attackWeapons?.get(segment.id) ?? init.weapon
-        if (fireWeapon.type !== 'ranged') return
+    const fireIfNeeded = (segment: AttackSegment, fireWeapon: WeaponConfig): void => {
+        if (firedSegmentId === segment.id || fireWeapon.type !== 'ranged') return
         firedSegmentId = segment.id
         const mountId = fireWeapon.mountJointId
         const joint = mountId !== undefined ? model.jointGroups.get(mountId) : undefined
@@ -430,7 +432,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         forward.y = 0
         if (forward.lengthSq() < 1e-6) forward.set(0, 0, 1)
         forward.normalize()
-        projectiles.spawn(fireWeapon as RangedWeaponConfig, origin, forward, fireWeapon.throwAngle ?? 0)
+        projectiles.spawn(fireWeapon, origin, forward, fireWeapon.throwAngle ?? 0)
     }
 
     /**
@@ -453,7 +455,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             activeAttackSlots.clear()
             syncAttackWindow()
         }
-        fireIfNeeded(segment, inAttacking, phases)
+        const weapon = init.attackWeapons?.get(segment.id) ?? init.weapon
+        model.syncThrownWeapon?.(weapon, ctxPhaseName)
 
         const ctx: AnimationContext = {
             stateTime,
@@ -467,7 +470,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             },
             /* 蓄力前置同样携带 attackSegment（外观据此取该段攻击 clip 的抬手段） */
             attackSegment: (inAttacking || inCharging) ? segment : undefined,
-            queuedAttack: inAttacking && scriptPos !== pauseAfterPos ? segments[scriptPos + 1] : undefined,
+            queuedAttack: inAttacking ? nextInChain() : undefined,
             attackPhase: ctxPhaseName,
             attackPhaseProgress: inAttacking && phaseDuration > 0 ? phaseTimer / phaseDuration : 0,
             /* 总进度分母 = 动作时间 + 恢复时间（镜像 world.ts totalDuration） */
@@ -480,7 +483,11 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             attackHolding: inCharging,
             weaponHeld: model.weaponMesh !== null,
         }
-        system.update(dt, model, mode === 'idle' ? 'idle' : 'attacking', ctx)
+        const state = swimming
+            ? mode === 'idle' ? 'floating' : 'swim_attacking'
+            : mode === 'idle' ? 'idle' : segment.key === 'air' ? 'air_attacking' : 'attacking'
+        system.update(dt, model, state, ctx)
+        if (ctxPhaseName === 'release') fireIfNeeded(segment, weapon)
 
         const effect = resolveAttackEffect(init.weapon, segment.attackEffect)
         const trailActive = inAttacking
@@ -577,6 +584,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         const phases = resolvePhases(segment.phases)
         return {
             id,
+            swimming,
             skillId: segment.id,
             skillName: weaponName,
             weaponName,
@@ -585,7 +593,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             isBlocking: false,
             mode,
             hitNumber: scriptPos + 1,
-            totalHits,
+            totalHits: segments().length,
             phaseName: mode === 'idle'
                 ? 'idle'
                 : mode === 'charging'
@@ -599,7 +607,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             attackProgress: mode === 'attacking' ? Math.min(Math.max(attackTimer / segmentTotalDuration(segment), 0), 1) : 0,
             link: mode === 'attacking' ? link : LINK_NONE,
             /* 每段三计时器快照：当前段按 attackTimer 切分动作/恢复两格，冷却取递减值 */
-            slotTimers: segments.map(seg => {
+            slotTimers: segments().map(seg => {
                 const active = mode === 'attacking' && seg.id === segment.id
                 const t = attackTimer
                 return {
@@ -666,6 +674,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
 
     // 从同一待机姿态重新推进，复用网格和材质，清除上一轮事件与骨骼混合历史。
     const rewind = (): void => {
+        model.syncThrownWeapon?.(init.weapon, undefined)
         system = newSystem()
         mode = 'idle'
         idleDuration = init.preview ? 0.15 : IDLE_LEAD
@@ -683,7 +692,17 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         vfx.clear()
     }
 
-    return {id, anchor, advanceClock, rewind, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
+    const setSwimming = (enabled: boolean) => {
+        if (enabled === swimming || (enabled && waterSegments.length === 0)) return
+        swimming = enabled
+        anchor.position.y = enabled ? SUSPENDED_HEIGHT : 0
+        rewind()
+        // 暂停时也要立即刷新浮水姿态与调试箱。
+        applyAnimation(0)
+        debug.tick()
+    }
+
+    return {id, anchor, advanceClock, rewind, setSwimming, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
         clearProjectiles: () => projectiles.clear(),
         clearEffects: () => {
             prevMainWin = false

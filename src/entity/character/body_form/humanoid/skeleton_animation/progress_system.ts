@@ -1,6 +1,6 @@
 import {LEG_X_GAP} from '../../../../../render/constants.ts'
 import {GAIT} from '../skeleton/support.ts'
-import {ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
+import {COMBO_MOTION, ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 import type {BoneEventRecord} from '../../../../../skeleton/anim/types.ts'
 import {isAttackState} from '../../../../../character/state_machine/types.ts'
 import type {AppearanceSystem, AppearanceSystemOptions, CreatureModel} from '../../../appearance/types.ts'
@@ -55,6 +55,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
     let attackPoseProgress: number | undefined
     let supportProgress: number | undefined
     let climbProgress = 0
+    let tread: number | undefined
     const advanceLocomotion = createLocomotionProgress(state => BASE_CLIP_META[state], undefined, GAIT)
 
     return {
@@ -71,12 +72,19 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
             if (bridge === undefined || currentModel !== model) {
                 bridge = createCharacterSkeletonBridge(model, buildCharacterSkeletonDefinition())
                 currentModel = model
+                tread = undefined
                 currentKey = undefined
                 combo = createComboMotion()
                 blendFrom = null
             }
-            const locomotion = (state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined
+            // 浮水、出招、收招共用相位，切换状态不会重新开始蹬水。
+            if (state === 'floating' || state === 'swim_attacking') {
+                const duration = BASE_CLIP_META.floating.duration
+                tread = (tread === undefined ? ctx.stateTime / duration : tread + dt / duration) % 1
+            } else tread = undefined
+            const movement = (state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined
                 ? ctx.strideProgress : advanceLocomotion(state, ctx, dt, model.group.scale.x)
+            const locomotion = tread ?? movement
             const frame = resolveHumanoidFrame(state, ctx, state === 'ladder_climb' ? climbProgress : locomotion)
             const movingLegs = state === 'blocking'
                 ? ctx.horizontalSpeed >= ENGAGED_WALK_MIN_SPEED
@@ -84,10 +92,10 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
             supportProgress = state === 'walking' || state === 'sprinting' ? frame.progress
                 : movingLegs && typeof frame.params.walkProgress === 'number' ? frame.params.walkProgress : undefined
             const changed = frame.key !== currentKey
-            const motion = combo(ctx, frame.progress, changed, dt)
+            const motion = combo(ctx, frame.progress, changed, dt, state === 'swim_attacking')
             attackPoseProgress = isAttackState(state) ? motion.sample : undefined
             if (changed) {
-                blendDuration = motion.continuation ? 0.065 : STATE_BLEND_DURATION
+                blendDuration = motion.continuation ? COMBO_MOTION.blendDuration : STATE_BLEND_DURATION
                 blendFrom = currentKey === undefined || motion.seamless ? null : snapshotJoints(model)
                 blendT = 0
                 currentKey = frame.key

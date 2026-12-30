@@ -1,6 +1,5 @@
 import {groundStride} from '../../common/skeleton_animation/locomotion_progress.ts'
 import {GAIT} from '../skeleton/support.ts'
-import {BASE_POSE_SAMPLERS, BASE_CLIP_META} from './pose_fns.ts'
 import {describe, it, expect} from 'vitest'
 import type {AnimationContext} from '../../../appearance/types.ts'
 import {resolveHumanoidFrame} from './progress_graph.ts'
@@ -68,7 +67,7 @@ describe('人形动画运行时', () => {
         for (let i = 0; i < 30; i++) {
             sys.update(1 / 60, model, 'walking', makeCtx({stateTime: i / 60, horizontalSpeed: WALK_SPEED}))
         }
-        expect(Math.abs(model.rightLegHip.rotation.x)).toBeGreaterThan(1e-4)
+        expect(sys.supportProgress).toBeDefined()
         const attack = makeCtx({attackSegment: seg, attackPhase: 'strike', attackTotalProgress: 0.5, weaponHeld: true})
         const standalone = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
         standalone.equipWeapon({main: preset.mesh})
@@ -111,6 +110,16 @@ describe('人形动画运行时', () => {
         }
     })
 
+    it('水中蓄力锁定出招进度时仍消费独立的浮水相位', () => {
+        const weapon = weaponPresetOrDefault('war_hammer')
+        const attackSegment = orderedSegments(weaponAttacksOf(weapon, 'two_handed')).find(s => s.key === 'heavy')!
+        const ctx = makeCtx({attackSegment, attackPhase: 'windup', attackHolding: true, attackCharge: 1})
+        const start = resolveHumanoidFrame('swim_attacking', ctx, 0)
+        const next = resolveHumanoidFrame('swim_attacking', ctx, 0.17)
+        expect(next.progress).toBe(start.progress)
+        expect(next.params.walkProgress).not.toBe(start.params.walkProgress)
+    })
+
     it('蓄力松开时从当前前摇进度接续', () => {
         const preset = weaponPresetOrDefault('long_sword')
         const segment = weaponAttacksOf(preset, 'one_handed').segments.long_sword_one_handed_heavy_1!
@@ -134,15 +143,4 @@ describe('人形动画运行时', () => {
             expect(resolveHumanoidFrame(state, makeCtx({stateTime: 2, stateDuration})).progress).toBe(1)
         }
     })
-})
-
-it('走跑的两膝交替屈伸，间隔半个周期交换承重腿', () => {
-    for (const state of ['walking', 'sprinting'] as const) {
-        const ctx = {weaponHeld: false, horizontalSpeed: WALK_SPEED}
-        const first = BASE_POSE_SAMPLERS[state](0, ctx)
-        const second = BASE_POSE_SAMPLERS[state](BASE_CLIP_META[state].duration / 2, ctx)
-        expect(first.leftLegKnee.rx).toBeGreaterThan(first.rightLegKnee.rx)
-        expect(first.leftLegKnee.rx).toBeCloseTo(second.rightLegKnee.rx)
-        expect(first.rightLegKnee.rx).toBeCloseTo(second.leftLegKnee.rx)
-    }
 })

@@ -243,6 +243,8 @@ export const ACTOR_SCALE = 1
 /** 角色基础配置占位值（展示场景无物理，仅满足模型构造） */
 export const ACTOR_SPEED = 6
 export const ACTOR_JUMP_HEIGHT = DEFAULT_JUMP_HEIGHT
+/** 浮水与持续飞行演示的离地高度（米）。 */
+export const SUSPENDED_HEIGHT = 0.625
 
 // ── 相机 ──
 

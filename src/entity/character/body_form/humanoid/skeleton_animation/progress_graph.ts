@@ -1,3 +1,4 @@
+import {suspensionLayer, suspensionStyle} from './suspended_motion.ts'
 import {attackMoveWeight} from '../../common/support.ts'
 import {yawDelta} from '../../../../../character/yaw.ts'
 import {Euler} from 'three'
@@ -33,7 +34,7 @@ import {getAttackBodyClipById, getAttackSupportHandClip} from './clips/attack_cl
 import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from './pose_fns.ts'
 import {isHorizontalSwim} from '../../../../../character/state_machine/state_names.ts'
 import {walkSpeedScale} from '../../../appearance/constants.ts'
-import {BODY_MOTION as MOTION, ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
+import {BODY_MOTION as MOTION, ENGAGED_WALK_MIN_SPEED, SUSPENSION} from '../state/constants.ts'
 
 export interface HumanoidFrame {
     readonly key: string
@@ -159,7 +160,12 @@ const bodyPitch = (state: CharacterStateName, ctx: AnimationContext, progress: n
 const buildParams = (state: CharacterStateName, ctx: AnimationContext, stateProgress: number, walkProgress: number): ProgressAnimationParams => {
     const facingYaw = ctx.facingYaw ?? 0
     const aim = ctx.aimDirection ?? {x: Math.sin(facingYaw), y: 0, z: Math.cos(facingYaw)}
+    const water = state === 'swim_attacking' || state === 'floating'
+    const cycle = state === 'swim_attacking' ? walkProgress
+        : state === 'air_attacking' ? ctx.stateTime / BASE_CLIP_META.flying.duration : stateProgress
     return {
+        suspensionProgress: (cycle * (water ? SUSPENSION.waterCycles : SUSPENSION.flightCycles)) % 1,
+        mirror: ctx.humanoid?.handedness === 'left' ? -1 : 1,
         pitch: bodyPitch(state, ctx, stateProgress),
         horizontalSpeed: ctx.horizontalSpeed,
         verticalSpeed: ctx.verticalSpeed ?? 0,
@@ -368,6 +374,7 @@ const baseGraph = (
             mode: 'normal',
         })
     }
+    if (state === 'floating' || state === 'flying') layers.push(suspensionLayer(state === 'floating'))
     if (state === 'falling') {
         layers.push({source: FALLING_LEGS_LEAF, from: 0, to: 1, weight: 1, mode: 'normal'})
     }
@@ -419,7 +426,9 @@ const attackGraph = (
     const key = `attack:${segment.poseId}:${handedness}:${inWater ? 'swim' : 'land'}`
     // 步态可在同一招内变化。切换组合图时保持段键，避免重播命中事件。
     const sprint = !inWater && ctx.attackGait === 'sprinting'
-    const cacheKey = sprint ? key + ':run' : key
+    const suspended = inWater || segment.key === 'air'
+    const style = suspended ? suspensionStyle(variant.weaponClassId) : undefined
+    const cacheKey = key + (sprint ? ':run' : '') + (style ? ':' + style : '')
     const cached = attackGraphCache.get(cacheKey)
     if (cached !== undefined) return {...cached, key}
 
@@ -467,6 +476,7 @@ const attackGraph = (
         progress: params => numberParam(params, 'walkProgress', 0),
         mode: 'normal',
     })
+    if (style) layers.push(suspensionLayer(inWater, segment.poseId, style))
     layers.push(TURN_AIM_LAYER)
 
     const events: ProgressAnimationEvent[] = bodyClip.eventTracks
@@ -495,7 +505,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
             : getWalkLegsClip(variant.handedness ?? DEFAULT_HANDEDNESS).duration
         const walkProgress = legsDuration > 0
             ? (inWater
-                ? (ctx.stateTime / legsDuration) % 1
+                ? cycleProgress ?? (ctx.stateTime / legsDuration) % 1
                 : (ctx.stateTime * walkSpeedScale(ctx.horizontalSpeed) / legsDuration) % 1)
             : 0
         return {
@@ -504,6 +514,7 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
             progress,
             params: {
                 ...buildParams(state, ctx, progress, inWater ? walkProgress : ctx.strideProgress ?? walkProgress),
+                airborne: onGround ? 0 : 1,
                 attackMove: onGround ? attackMoveWeight(ctx.horizontalSpeed) : 0,
             },
             restPose,

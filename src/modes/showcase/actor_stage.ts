@@ -2,11 +2,10 @@ import {Raycaster, Vector2, Vector3, Mesh, RingGeometry, MeshBasicMaterial, Doub
 import type {Object3D, Scene, WebGLRenderer} from 'three'
 import {setupShowcaseScene} from './scene.ts'
 import type {ShowcaseScene} from './scene.ts'
-import type {ShowcaseActorHandle, ShowcaseAction} from './actor_handle.ts'
-import {SHOWCASE_ACTIONS, isShowcaseAction} from './actor_handle.ts'
+import type {ShowcaseActorHandle} from './actor_handle.ts'
 import {SHOWCASE_DEBUG_KINDS, type ShowcaseDebugKind} from './actor_debug.ts'
 import {createPanel} from './panel.ts'
-import type {PanelRowInfo, PanelTab} from './panel.ts'
+import type {PanelOptions, PanelRowInfo, PanelTab} from './panel.ts'
 import type {ShowcaseModuleRuntime} from './module.ts'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {getInputRegistry, isFocusInteractive} from '../../input/registry.ts'
@@ -22,24 +21,25 @@ import {
 } from './constants.ts'
 
 /** 展示舞台的一个 Tab：一组展示角色 + 面板行信息 */
-export interface ActorStageTab {
+export interface ActorStageTab<Actor extends ShowcaseActorHandle = ShowcaseActorHandle> {
     readonly key: string
     readonly labelKey: StringLocaleKey
     /** 填充该 Tab 的展示角色：`register(actor, info)` 登记角色 + 面板行 */
-    readonly populate: (scene: Scene, register: (actor: ShowcaseActorHandle, info: PanelRowInfo) => void) => void
+    readonly populate: (scene: Scene, register: (actor: Actor, info: PanelRowInfo) => void) => void
 }
 
 /**
  * 展示角色舞台选项：由各「以展示角色为主体」的子模块（攻击模组 / 外观）提供。
  * `tabs` 提供一组 Tab（单 Tab 时不显示 Tab 栏）；每个 Tab 的 `populate` 在场景就绪后同步调用。
  */
-export interface ActorStageOptions {
+export interface ActorStageOptions<Actor extends ShowcaseActorHandle> {
     readonly titleKey: StringLocaleKey
     readonly subtitleKey: StringLocaleKey
-    readonly tabs: readonly ActorStageTab[]
-    /** 外观展示：左侧面板提供非攻击动作选择（切换作用于全部 Tab 角色） */
-    readonly actionPicker?: {
-        readonly initial?: ShowcaseAction
+    readonly tabs: readonly ActorStageTab<Actor>[]
+    /** 攻击模组选择演示环境，外观展示选择基础动作。选择对全部 Tab 生效。 */
+    readonly actionPicker: {
+        readonly select: NonNullable<PanelOptions['actionSelect']>
+        readonly apply: (actor: Actor, value: string) => void
     }
 }
 
@@ -50,17 +50,17 @@ export interface ActorStageOptions {
  * 与生产代码的关系：角色动画仍由各 `ShowcaseActorHandle` 驱动器镜像 `world.ts` 注入，
  * 舞台只负责编排（时间倍率、Tab 切换、聚焦、调试箱开关、渲染、面板刷新），不含任何角色动画逻辑。
  */
-export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOptions): ShowcaseModuleRuntime => {
+export const setupActorStage = <Actor extends ShowcaseActorHandle>(renderer: WebGLRenderer, options: ActorStageOptions<Actor>): ShowcaseModuleRuntime => {
     const sceneCtx: ShowcaseScene = setupShowcaseScene(renderer)
 
     const anchorToActor = new Map<Object3D, ShowcaseActorHandle>()
     interface TabData {
         readonly key: string
-        readonly actors: ShowcaseActorHandle[]
+        readonly actors: Actor[]
         readonly infos: PanelRowInfo[]
     }
     const tabDatas: TabData[] = options.tabs.map(tab => {
-        const actors: ShowcaseActorHandle[] = []
+        const actors: Actor[] = []
         const infos: PanelRowInfo[] = []
         tab.populate(sceneCtx.scene, (actor, info) => {
             actors.push(actor)
@@ -144,6 +144,10 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
         applyDebugTo(tab.actors)
     }
 
+    const {select, apply} = options.actionPicker
+    const applyAction = (value: string): void => {
+        for (const actor of allActors) apply(actor, value)
+    }
     const panel = createPanel(tabDatas[0]?.infos ?? [], {
         onPreview: open => { previewOpen = open },
         onTogglePause: () => { playing = !playing },
@@ -166,30 +170,16 @@ export const setupActorStage = (renderer: WebGLRenderer, options: ActorStageOpti
             applyDebugTo(tabDatas[activeTab]?.actors ?? [])
         },
         onTab: (key: string) => switchTab(tabDatas.findIndex(tab => tab.key === key)),
-        onAction: (value: string) => {
-            if (isShowcaseAction(value)) applyAction(value)
-        },
+        onAction: applyAction,
     }, {
         titleKey: options.titleKey,
         subtitleKey: options.subtitleKey,
         tabs: panelTabs,
-        ...(options.actionPicker === undefined ? {} : {
-            actionSelect: {
-                labelKey: 'showcase.action.title' as const,
-                initialValue: options.actionPicker.initial ?? 'idle',
-                choices: SHOWCASE_ACTIONS.map(action => ({
-                    value: action,
-                    labelKey: `entity.state.${action}`,
-                })),
-            },
-        }),
+        actionSelect: select,
     })
     panel.setInfos(tabDatas[0]?.infos ?? [], tabDatas[0]?.key)
 
-    const applyAction = (action: ShowcaseAction): void => {
-        for (const actor of allActors) actor.setAction?.(action)
-    }
-    if (options.actionPicker !== undefined) applyAction(options.actionPicker.initial ?? 'idle')
+    applyAction(select.initialValue)
 
     /* 点击拾取：按下位移小于阈值视为点击（区分拖拽旋转），命中子网格向上回溯到角色锚点 */
     const raycaster = new Raycaster()

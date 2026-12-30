@@ -104,6 +104,7 @@ export type ShowcaseLocale = {
     'showcase.timer.action': string
     'showcase.timer.recovery': string
     'showcase.timer.cooldown': string
+    'showcase.action.regular': string
     'showcase.action.title': string
 
     /* ── 角色状态（列表行） ── */
@@ -117,6 +118,7 @@ export type ShowcaseLocale = {
 
     /* ── 聚焦详情卡 ── */
     'showcase.detail.status_idle': string
+    'showcase.detail.status_floating': string
     'showcase.detail.status_blocking': string
     'showcase.detail.status_charging': string
     'showcase.detail.combo': (current: number, total: number) => string
@@ -354,6 +356,7 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.timer.action': '动作',
     'showcase.timer.recovery': '恢复',
     'showcase.timer.cooldown': '冷却',
+    'showcase.action.regular': '常规攻击（地面与空中）',
     'showcase.action.title': '当前动作',
 
     /* ── 角色状态（列表行） ── */
@@ -367,6 +370,7 @@ export const showcaseZh: ShowcaseLocale = {
 
     /* ── 聚焦详情卡 ── */
     'showcase.detail.status_idle': '状态：待机',
+    'showcase.detail.status_floating': '状态：漂浮',
     'showcase.detail.status_blocking': '状态：格挡（举盾）',
     'showcase.detail.status_charging': '状态：满蓄力前置',
     'showcase.detail.combo': (current, total) => `连段第 ${current}/${total} 击`,
@@ -603,6 +607,7 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.timer.action': 'Action',
     'showcase.timer.recovery': 'Recovery',
     'showcase.timer.cooldown': 'Cooldown',
+    'showcase.action.regular': 'Ground and air attacks',
     'showcase.action.title': 'Current Action',
 
     /* ── Actor status (list rows) ── */
@@ -616,6 +621,7 @@ export const showcaseEn: ShowcaseLocale = {
 
     /* ── Focus detail card ── */
     'showcase.detail.status_idle': 'Status: Idle',
+    'showcase.detail.status_floating': 'Status: Floating',
     'showcase.detail.status_blocking': 'Status: Blocking',
     'showcase.detail.status_charging': 'Status: Full-charge stance',
     'showcase.detail.combo': (current, total) => `Combo hit ${current}/${total}`,

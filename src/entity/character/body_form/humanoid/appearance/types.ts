@@ -3,6 +3,7 @@ import type {HumanoidModel} from '../../../appearance/types.ts'
 
 /** 人形外观模型：在公共契约之上暴露全部人形关节 pivot 供人形动画系统直接操纵 */
 export interface CharacterModel extends HumanoidModel {
+    readonly syncThrownWeapon: NonNullable<HumanoidModel['syncThrownWeapon']>
     /** 躯干关节（髋部 pivot）：旋转带动 躯干+双臂+头（拧腰/前倾动力链） */
     readonly spine: Group
 

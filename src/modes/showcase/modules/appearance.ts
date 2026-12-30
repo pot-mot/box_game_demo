@@ -1,5 +1,6 @@
 import type {ShowcaseModule} from '../module.ts'
 import {setupActorStage, type ActorStageTab} from '../actor_stage.ts'
+import {SHOWCASE_ACTIONS, isShowcaseAction} from '../actor_handle.ts'
 import {createRaceActor} from '../race_actor.ts'
 import {createCreatureActor} from '../creature_actor.ts'
 import {createNameLabel} from '../label.ts'
@@ -50,7 +51,16 @@ export const appearanceModule: ShowcaseModule = {
         return setupActorStage(host.renderer, {
             titleKey: 'showcase.module.appearance.title',
             subtitleKey: 'showcase.module.appearance.desc',
-            actionPicker: {initial: 'idle'},
+            actionPicker: {
+                select: {
+                    labelKey: 'showcase.action.title',
+                    initialValue: 'idle',
+                    choices: SHOWCASE_ACTIONS.map(action => ({value: action, labelKey: `entity.state.${action}`})),
+                },
+                apply: (actor, value) => {
+                    if (isShowcaseAction(value)) actor.setAction?.(value)
+                },
+            },
             tabs: [
                 {
                     key: 'humanoid',

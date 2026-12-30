@@ -1,3 +1,4 @@
+import {createShowcaseActor} from './actor.ts'
 import {Scene} from 'three'
 import {describe, expect, it} from 'vitest'
 import {findWeaponPreset} from '../../character/weapon/catalog.ts'
@@ -5,6 +6,26 @@ import {createPreviewTrack, previewChains} from './preview_track.ts'
 
 const source = (id: string) => ({
     id: 1, x: 0, z: 0, faction: 0, weapon: findWeaponPreset(id)!, attackModule: 'two_handed', weaponName: id,
+})
+
+describe('攻击模组展台', () => {
+    it('游泳脚本排除空中段，切回常规时恢复原始脚本', () => {
+        const init = source('heavy_sword')
+        const actor = createShowcaseActor({...init, scene: new Scene(), bodyFormId: 'humanoid'})
+        const chains = previewChains(init)
+        const ids = chains.filter(c => c.key !== 'air').flatMap(c => c.all.map(s => s.id))
+        const regular = actor.status()
+        try {
+            actor.setSwimming(true)
+            expect(actor.status().totalHits).toBe(ids.length)
+            expect(actor.status().swimming).toBe(true)
+            expect(actor.status().skillId).toBe(ids[0])
+            actor.setSwimming(false)
+            expect(actor.status().swimming).toBe(false)
+            expect(actor.status().totalHits).toBe(regular.totalHits)
+            expect(actor.status().hitNumber).toBe(1)
+        } finally { actor.dispose() }
+    })
 })
 
 describe('攻击模组逐帧预览', () => {

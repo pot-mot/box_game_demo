@@ -10,7 +10,7 @@ import {createPreviewController} from './preview_controller.ts'
 import {createCombatTrack} from './combat_preview.ts'
 import {createPreviewStage} from './preview_stage.ts'
 
-const props = defineProps<{source: PreviewSource; title: string}>()
+const props = defineProps<{source: PreviewSource; title: string; initialSwimming?: boolean}>()
 const emit = defineEmits<{close: []}>()
 const {t} = useI18n()
 const modal = ref<HTMLDialogElement>()
@@ -19,7 +19,7 @@ const chains = previewChains(props.source)
 const chainIndex = ref(0)
 const chain = computed(() => chains[chainIndex.value])
 const airMode = ref<'jump' | 'flight'>('jump')
-const groundMode = ref<'ground' | 'swim'>('ground')
+const groundMode = ref<'ground' | 'swim'>(props.initialSwimming ? 'swim' : 'ground')
 const mode = computed(() => chain.value.key === 'air' ? airMode.value : groundMode.value)
 const segment = ref('')
 const charges = reactive<Record<string, SegmentCharge>>({})

@@ -1,7 +1,7 @@
 import {Scene} from 'three'
 import {ATTACK_FOOTWORK} from '../../character/state_machine/constants.ts'
 import {alignAirStrikeToGround} from '../../entity/character/physics/attack_alignment.ts'
-import {ACTOR_JUMP_HEIGHT} from './constants.ts'
+import {ACTOR_JUMP_HEIGHT, SUSPENDED_HEIGHT} from './constants.ts'
 import {inRecoveryWindow} from '../../character/combat/attack_runtime.ts'
 import {resolvePhases} from '../../character/combat/attack_phases.ts'
 import {movementDefaults} from '../../character/movement.ts'
@@ -102,7 +102,7 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
             suspended = true
             for (const actor of sys.getAll()) {
                 const p = actor.body.translation()
-                actor.body.setTranslation({...p, y: p.y + ACTOR_JUMP_HEIGHT / 2}, true)
+                actor.body.setTranslation({...p, y: p.y + SUSPENDED_HEIGHT}, true)
                 actor.body.setEnabledTranslations(true, false, true, true)
                 if (swimming) actor.state.environment.fluidFraction = 1
             }

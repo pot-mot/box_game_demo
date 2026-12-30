@@ -117,3 +117,30 @@ export const BODY_MOTION = {
     breath: 0.022, stroke: 0.07, rise: 0.06, brace: 0.085, release: 0.04,
     footBlendSpeed: 1.6,
 } as const
+
+/** 浮水与悬空动作。接触前后窗口用段进度，旋转用弧度，位移用米。 */
+export const SUSPENSION = {
+    waterCycles: 4, flightCycles: 2, kneeLag: 0.95,
+    preload: 0.6, followLead: 0.14, followSpan: 0.48,
+    force: {aim: 0.18, heavy: 1.15, thrust: 1, swing: 0.74},
+    windTwist: 0.09, followTwist: 0.12, spread: 0.085, windSpread: 0.07,
+    water: {kick: 0.34, fold: 0.21, windSplit: 0.18, followSplit: 0.13,
+        hip: -0.39, windHip: 0.14, followHip: 0.09, knee: 0.09, windKnee: 0.23, followKnee: 0.14, lift: 0.014},
+    flight: {split: 0.13, sway: 0.04, hip: -0.09, windHip: 0.05, followHip: 0.09,
+        knee: 0.26, windKnee: 0.08, fold: 0.55},
+    spine: {windPitch: 0.04, roll: 0.026, lift: 0.035,
+        thrust: {pitch: 0.008, counter: 0.12, reach: 0.055},
+        swing: {pitch: 0.035, counter: 0.48, reach: 0.026}},
+} as const
+
+/** 预输入后的随挥保留与下一招起势进度。 */
+export const COMBO_MOTION = {
+    long_sword: {start: 0.68, lead: 0.15},
+    dual_axe: {start: 0.72, lead: 0.13},
+    war_hammer: {start: 0.74, lead: 0.105},
+    hammerLight: {start: 0.68, lead: 0.14},
+    suspendedSweep: {start: 0.63, lead: 0.155},
+    suspendedThrust: {start: 0.69, lead: 0.115},
+    seamless: 0.92, blendDuration: 0.065, catchUp: 0.35, decay: 1.25,
+    queueWindow: 0.14, maxPreview: 1.15, maxCarry: 0.18,
+} as const

@@ -418,6 +418,21 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     }
 
     let flask: ReturnType<typeof createMeshBuilder> | undefined
+    let released: Group | undefined
+    const syncThrownWeapon: CharacterModel['syncThrownWeapon'] = (weapon, phase) => {
+        const throwing = weapon.type === 'ranged' && weapon.projectile.kind === 'thrown_weapon'
+            && (phase === 'release' || phase === 'recovery')
+        const group = mainSlot().group
+        if (released && (!throwing || released !== group)) {
+            released.visible = true
+            released = undefined
+        }
+        if (throwing && group?.visible) {
+            released = group
+            group.visible = false
+        }
+    }
+
     const hiddenDuringDrink = new Set<Group>()
     const showDrinkProp = (visible: boolean): void => {
         if (!visible) {
@@ -488,6 +503,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         leftShin: leftShinMesh,
         equipWeapon,
         showDrinkProp,
+        syncThrownWeapon,
         setMainStowed,
         setOffhandStowed,
         setHandedness,

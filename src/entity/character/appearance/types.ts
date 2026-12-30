@@ -1,4 +1,5 @@
 import type {Group, Mesh} from 'three'
+import type {WeaponConfig} from '../../../character/weapon/catalog.ts'
 import type {WeaponMeshConfig} from './weapon_mesh.ts'
 import type {WeaponAttackBoxSpec} from '../../../character/weapon/mesh_config.ts'
 import type {EquipmentMountSpec} from '../../../character/equipment/types.ts'
@@ -70,6 +71,8 @@ export interface CreatureModel {
 
     /** 装配武器（主手 + 可选副手，会先移除旧武器；offhandStowed = 副手挂背） */
     equipWeapon: (config: WeaponEquipConfig) => void
+    /** 投掷离手期间由模型管理手持副本。阶段结束或中断时恢复。 */
+    syncThrownWeapon?: (weapon: WeaponConfig, phase: AttackPhaseName | undefined) => void
     showDrinkProp?: (visible: boolean) => void
 
     /** 主手武器挂背 / 回手（仅换父节点，不重建几何；无此能力的体形可省略） */

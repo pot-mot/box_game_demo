@@ -1,8 +1,7 @@
 import type {ShowcaseModule} from '../module.ts'
 import {setupActorStage, type ActorStageTab} from '../actor_stage.ts'
-import {createShowcaseActor, type ShowcaseActorInit} from '../actor.ts'
+import {createShowcaseActor, type ShowcaseActor, type ShowcaseActorInit} from '../actor.ts'
 import {createNameLabel} from '../label.ts'
-import type {ShowcaseActorHandle} from '../actor_handle.ts'
 import type {PanelRowInfo} from '../panel.ts'
 import {attackModuleDefOf, defaultAttackModule, weaponAttacksOf, weaponPresetOrDefault, weaponDisplayName} from '../../../character/weapon/catalog.ts'
 import {composeWithHeavySlot} from '../../../character/combat/attack_modules.ts'
@@ -66,7 +65,7 @@ export const actionsModule: ShowcaseModule = {
 
         const place = (
             scene: Parameters<ActorStageTab['populate']>[0],
-            register: (actor: ShowcaseActorHandle, info: PanelRowInfo) => void,
+            register: (actor: ShowcaseActor, info: PanelRowInfo) => void,
             weapon: WeaponConfig,
             attackModule: string,
             x: number,
@@ -124,7 +123,7 @@ export const actionsModule: ShowcaseModule = {
             })
         }
 
-        const humanoidTab: ActorStageTab = {
+        const humanoidTab: ActorStageTab<ShowcaseActor> = {
             key: 'humanoid',
             labelKey: 'showcase.tab.humanoid',
             populate: (scene, register) => {
@@ -156,7 +155,7 @@ export const actionsModule: ShowcaseModule = {
             },
         }
 
-        const creatureTabs: ActorStageTab[] = CREATURE_TABS.map(tab => ({
+        const creatureTabs: ActorStageTab<ShowcaseActor>[] = CREATURE_TABS.map(tab => ({
             key: tab.key,
             labelKey: tab.labelKey,
             populate: (scene, register) => {
@@ -186,6 +185,17 @@ export const actionsModule: ShowcaseModule = {
         return setupActorStage(host.renderer, {
             titleKey: 'showcase.title',
             subtitleKey: 'showcase.subtitle',
+            actionPicker: {
+                select: {
+                    labelKey: 'showcase.preview.environment',
+                    initialValue: 'regular',
+                    choices: [
+                        {value: 'regular', labelKey: 'showcase.action.regular'},
+                        {value: 'swim', labelKey: 'showcase.preview.swim'},
+                    ],
+                },
+                apply: (actor, value) => actor.setSwimming(value === 'swim'),
+            },
             tabs: [humanoidTab, ...creatureTabs],
         })
     },
