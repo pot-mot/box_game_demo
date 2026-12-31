@@ -1,6 +1,8 @@
 import {Raycaster, Vector2, Vector3, Euler, type PerspectiveCamera, type WebGLRenderer, type Object3D} from 'three'
 import type {SpawnMode} from '../../types/spawnMode.ts'
 import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
+import {setupEditTouch} from './edit_touch.ts'
+import type {Selection} from './touch_transform.ts'
 import {SPAWN_DIST, CLICK_THRESHOLD} from './constants.ts'
 import {getInputRegistry} from '../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
@@ -32,11 +34,14 @@ export const setupPointerInteraction = (
     getSpawnMode: () => SpawnMode,
     gizmo?: TransformGizmo,
     setOrbitEnabled?: (v: boolean) => void,
+    signal?: AbortSignal,
 ): {
     setEnabled: (v: boolean) => void
+    syncSelection: (source?: EntityInfoSource, id?: number) => void
     isDragging: () => boolean
     getHoverPart: (camera: PerspectiveCamera) => GizmoPartType | undefined
     getActivePart: () => GizmoPartType | undefined
+    destroy: () => void
 } => {
     const sourcesByType = new Map(sources.map(s => [s.type, s]))
     const input = getInputRegistry()
@@ -62,11 +67,7 @@ export const setupPointerInteraction = (
 
     const handlePointerDown = (e: PointerEvent) => {
         if (!enabled) return
-        if (e.pointerType === 'touch' && !e.isPrimary) {
-            downInside = false
-            cancelDrag()
-            return
-        }
+        if (e.pointerType === 'touch') return
         renderer.domElement.focus()
         /** 被本模式「修饰键+鼠标」的其它动作覆盖的按键（如「生成物体」= Ctrl+左键）不参与选中/清空流程 */
         if (input.isMouseButtonOverridden(e.button, MOUSE_ACTIONS_BY_MODE.edit)) {
@@ -131,6 +132,7 @@ export const setupPointerInteraction = (
     }
 
     const handlePointerUp = (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return
         if (!enabled) return
         /** 指针动作按键的抬起不参与选中/清空（动作已在 pointerdown 完成） */
         if (actionPointerDown) {
@@ -155,47 +157,39 @@ export const setupPointerInteraction = (
         const dy = e.clientY - pointerDownPos.y
         if (Math.sqrt(dx * dx + dy * dy) > CLICK_THRESHOLD) return
 
-        pointer.x = (e.clientX / window.innerWidth) * 2 - 1
-        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1
+        select(pick(e.clientX, e.clientY))
+    }
+
+    const hitsAt = (x: number, y: number) => {
+        const bounds = renderer.domElement.getBoundingClientRect()
+        pointer.set((x - bounds.left) / bounds.width * 2 - 1, 1 - (y - bounds.top) / bounds.height * 2)
         raycaster.setFromCamera(pointer, camera)
+        return raycaster.intersectObjects(sources.flatMap(source => source.getMeshes()), false)
+    }
 
-        const allMeshes = sources.flatMap(s => s.getMeshes())
-        if (allMeshes.length === 0) {
-            sources.forEach(s => s.select(undefined))
-            focusPanel(undefined)
-            return
+    const pick = (x: number, y: number) => {
+        const hit = hitsAt(x, y)[0]
+        if (!hit) return
+        for (const source of sources) {
+            const entity = findEntityByHit(source, hit.object)
+            if (entity) return {source, id: entity.id, point: hit.point}
         }
+    }
 
-        const hits = raycaster.intersectObjects(allMeshes, false)
-        if (hits.length > 0) {
-            const hitObject = hits[0].object
-            for (const source of sources) {
-                const entity = findEntityByHit(source, hitObject)
-                if (entity) {
-                    sources.forEach(s => s.select(undefined))
-                    source.select(entity.id)
-                    focusPanel(source.panel)
-                    return
-                }
-            }
-        }
-
-        sources.forEach(s => s.select(undefined))
-        focusPanel(undefined)
+    const select = (target?: Selection) => {
+        sources.forEach(source => source.select(undefined))
+        if (target) target.source.select(target.id)
+        focusPanel(target?.source.panel)
+        touch.syncSelection(target?.source, target?.id)
     }
 
     /** 在给定屏幕坐标处生成一个当前类型的实体 */
-    const spawnAtScreen = (clientX: number, clientY: number): void => {
+    const spawnAtScreen = (clientX: number, clientY: number, selectNew = false): void => {
         const mode = getSpawnMode()
         const source = sourcesByType.get(mode)
         if (!source) return
 
-        pointer.x = (clientX / window.innerWidth) * 2 - 1
-        pointer.y = -(clientY / window.innerHeight) * 2 + 1
-        raycaster.setFromCamera(pointer, camera)
-
-        const allMeshes = sources.flatMap(s => s.getMeshes())
-        const hits = allMeshes.length > 0 ? raycaster.intersectObjects(allMeshes, false) : []
+        const hits = hitsAt(clientX, clientY)
         let spawnPos: Vector3
 
         if (hits.length > 0 && hits[0].distance <= SPAWN_DIST) {
@@ -207,13 +201,23 @@ export const setupPointerInteraction = (
 
         /* 生成坐标按模式对齐：角色 / 交互物 0.5 格，其余 1 格；命中与射线远点共用此路径 */
         const [x, y, z] = alignSpawnPosition(mode, spawnPos.x, spawnPos.y, spawnPos.z)
+        const previous = selectNew ? new Set(source.getEntityList().map(entry => entry.id)) : undefined
         source.spawnAt(x, y, z)
+        if (previous) {
+            const created = source.getEntityList().find(entry => !previous.has(entry.id))
+            if (created) select({source, id: created.id})
+        }
     }
+
+    const touch = setupEditTouch(renderer.domElement, camera, {
+        pick, select, orbit: setOrbitEnabled,
+        place: (x, y) => spawnAtScreen(x, y, true),
+    }, signal)
 
     /** 「生成物体」绑定为鼠标键：在指针处生成（gizmo 拖拽中屏蔽，避免拖拽过程意外创建实体） */
     const handleSpawnPointerDown = (e: PointerEvent) => {
         if (!enabled || dragState) return
-        if (!input.matchesMouseButton('spawn_entity', e.button)) return
+        if (e.pointerType === 'touch' || !input.matchesMouseButton('spawn_entity', e.button)) return
         e.preventDefault()
         spawnAtScreen(e.clientX, e.clientY)
     }
@@ -235,6 +239,7 @@ export const setupPointerInteraction = (
     }
 
     const handlePointerMove = (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return
         /** 始终记录指针位置供 hover 检测 */
         lastPointer = {x: e.clientX, y: e.clientY}
         if (!dragState || !gizmo) return
@@ -275,9 +280,28 @@ export const setupPointerInteraction = (
     input.onActionDown('spawn_entity', handleSpawnKey)
 
     return {
-        setEnabled: (v: boolean) => { enabled = v },
-        isDragging: () => dragState !== undefined,
+        setEnabled: (v: boolean) => {
+            enabled = v
+            touch.setEnabled(v)
+            if (!v) {
+                downInside = actionPointerDown = false
+                cancelDrag()
+            }
+        },
+        syncSelection: touch.syncSelection,
+        isDragging: () => dragState !== undefined || touch.isDragging(),
         getHoverPart,
         getActivePart,
+        destroy: () => {
+            cancelDrag()
+            touch.destroy()
+            renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
+            renderer.domElement.removeEventListener('pointerdown', handleSpawnPointerDown)
+            window.removeEventListener('pointerup', handlePointerUp)
+            window.removeEventListener('pointermove', handlePointerMove)
+            window.removeEventListener('pointercancel', cancelDrag)
+            window.removeEventListener('blur', cancelDrag)
+            renderer.domElement.removeEventListener('contextmenu', handleContextMenu)
+        },
     }
 }

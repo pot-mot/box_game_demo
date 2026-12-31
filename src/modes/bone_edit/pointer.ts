@@ -62,20 +62,43 @@ export const setupBoneEditPointer = (
         return {kind: 'joint', jointId: jointHit.jointId, boneId: undefined}
     }
 
+    /** 按下坐标与指针 ID：仅在未拖拽的轻触/点击抬起时选中，避免触屏旋转相机误切换关节 */
+    let downState: {pointerId: number; x: number; y: number} | undefined
+    const CLICK_SLOP_PX = 8
+
     const onPointerDown = (e: PointerEvent): void => {
-        if (e.button !== 0) return
+        if (e.button !== 0 || (e.pointerType === 'touch' && !e.isPrimary)) return
         /** Gizmo 拖拽进行中或节点编辑被禁用时跳过 */
         if (coordinator.isGizmoActive()) return
         if (!world.getViewSettings().editEnabled) return
+        downState = {pointerId: e.pointerId, x: e.clientX, y: e.clientY}
+    }
+
+    const onPointerUp = (e: PointerEvent): void => {
+        if (downState === undefined || e.pointerId !== downState.pointerId) return
+        const {x, y} = downState
+        downState = undefined
+        if (coordinator.isGizmoActive()) return
+        if (!world.getViewSettings().editEnabled) return
+        if (Math.hypot(e.clientX - x, e.clientY - y) > CLICK_SLOP_PX) return
         const hit = pick(e.clientX, e.clientY)
         if (hit !== undefined) onPicked(hit)
     }
 
+    const onPointerCancel = (e: PointerEvent): void => {
+        if (downState !== undefined && e.pointerId === downState.pointerId) downState = undefined
+    }
+
     canvas.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerCancel)
 
     return {
         destroy: () => {
+            downState = undefined
             canvas.removeEventListener('pointerdown', onPointerDown)
+            window.removeEventListener('pointerup', onPointerUp)
+            window.removeEventListener('pointercancel', onPointerCancel)
         },
     }
 }

@@ -53,7 +53,11 @@ export const createBuildingBrush = (
     let regionFrom: SurfaceMaterialId | undefined
     let downX = 0
     let downY = 0
-    let downOnCanvas = false
+    let activePointer: number | undefined
+    const cancelPointer = () => { activePointer = undefined }
+    const onAdditionalTouch = (e: PointerEvent) => {
+        if (e.pointerType === 'touch' && !e.isPrimary) cancelPointer()
+    }
 
     const isRegionTool = (): boolean => tool === 'fill' || tool === 'replace'
 
@@ -132,20 +136,22 @@ export const createBuildingBrush = (
 
     const onPointerDown = (e: PointerEvent): void => {
         if (!enabled || e.button !== 0) return
-        downOnCanvas = true
+        if (e.pointerType === 'touch' && !e.isPrimary) return
+        activePointer = e.pointerId
         downX = e.clientX
         downY = e.clientY
     }
 
     const onPointerUp = (e: PointerEvent): void => {
-        if (!enabled || e.button !== 0 || !downOnCanvas) return
-        downOnCanvas = false
+        if (!enabled || e.button !== 0 || e.pointerId !== activePointer) return
+        cancelPointer()
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY)
-        if (moved > BRUSH_CLICK_THRESHOLD) return
+        if (moved >= BRUSH_CLICK_THRESHOLD) return
         apply(e.clientX, e.clientY)
     }
 
     const onPointerMove = (e: PointerEvent): void => {
+        if (e.pointerId === activePointer && Math.hypot(e.clientX - downX, e.clientY - downY) >= BRUSH_CLICK_THRESHOLD) cancelPointer()
         if (!enabled || !isRegionTool() || regionCorner === undefined) return
         updatePreview(e.clientX, e.clientY)
     }
@@ -153,12 +159,16 @@ export const createBuildingBrush = (
     domElement.addEventListener('pointerdown', onPointerDown)
     domElement.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointerdown', onAdditionalTouch, true)
+    window.addEventListener('pointercancel', cancelPointer)
+    window.addEventListener('blur', cancelPointer)
+    window.addEventListener('resize', cancelPointer)
 
     return {
         setEnabled: (v: boolean) => {
             enabled = v
             if (!v) {
-                downOnCanvas = false
+                cancelPointer()
                 clearPreview()
             }
         },
@@ -178,6 +188,10 @@ export const createBuildingBrush = (
             domElement.removeEventListener('pointerdown', onPointerDown)
             domElement.removeEventListener('pointermove', onPointerMove)
             window.removeEventListener('pointerup', onPointerUp)
+            window.removeEventListener('pointerdown', onAdditionalTouch, true)
+            window.removeEventListener('pointercancel', cancelPointer)
+            window.removeEventListener('blur', cancelPointer)
+            window.removeEventListener('resize', cancelPointer)
         },
     }
 }

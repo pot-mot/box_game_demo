@@ -102,6 +102,10 @@ export type BoneEditLocale = {
     /* ── 体形选择 ── */
     'bone_edit.form': string
     'bone_edit.form.select_title': string
+
+    /* ── 触屏工具条 ── */
+    'bone_edit.touch.inspector': string
+    'bone_edit.touch.clear': string
 }
 
 export const boneEditZh: BoneEditLocale = {
@@ -204,6 +208,10 @@ export const boneEditZh: BoneEditLocale = {
     /* ── 体形选择 ── */
     'bone_edit.form': '体形',
     'bone_edit.form.select_title': '切换骨骼体形（各体形独立保存动画库）',
+
+    /* ── 触屏工具条 ── */
+    'bone_edit.touch.inspector': '节点属性',
+    'bone_edit.touch.clear': '取消选中',
 }
 
 export const boneEditEn: BoneEditLocale = {
@@ -306,4 +314,8 @@ export const boneEditEn: BoneEditLocale = {
     /* ── Form selection ── */
     'bone_edit.form': 'Form',
     'bone_edit.form.select_title': 'Switch skeleton form (each form keeps its own animation library)',
+
+    /* ── Touch toolbar ── */
+    'bone_edit.touch.inspector': 'Properties',
+    'bone_edit.touch.clear': 'Deselect',
 }

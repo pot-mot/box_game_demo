@@ -73,8 +73,19 @@ const reset = () => {
 }
 const events = new AbortController()
 const {signal} = events
+let lastWidth = window.innerWidth
+let lastPortrait = window.matchMedia('(orientation: portrait)').matches
+const onResize = () => {
+    const width = window.innerWidth
+    const portrait = window.matchMedia('(orientation: portrait)').matches
+    // 手机浏览器地址栏显隐仅改变可视高度，不应中断正在进行的移动或蓄力。
+    if (portrait !== lastPortrait || Math.abs(width - lastWidth) > 80) reset()
+    lastWidth = width
+    lastPortrait = portrait
+}
 window.addEventListener('blur', reset, {signal})
-window.addEventListener('resize', reset, {signal})
+window.addEventListener('resize', onResize, {signal})
+window.addEventListener('orientationchange', reset, {signal})
 document.addEventListener('visibilitychange', reset, {signal})
 onBeforeUnmount(() => {
     events.abort()

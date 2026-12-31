@@ -102,11 +102,13 @@ export const setupEditMode = (
                     const scale = dist * GIZMO_SCALE_FACTOR
                     gizmo.group.scale.setScalar(scale)
                     isCharacter = source.type === CHARACTER_ENTITY_TYPE
+                    pointer.syncSelection(source, selId)
                     hasSelection = true
                 }
                 break
             }
         }
+        if (!hasSelection) pointer.syncSelection()
         gizmo.setVisible(hasSelection)
         /** 角色仅支持水平面（Y 轴）旋转，隐藏 X/Z 圆弧 */
         gizmo.setRotateAxisVisible('x', !isCharacter)

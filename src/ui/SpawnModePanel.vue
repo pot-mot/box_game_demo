@@ -180,4 +180,13 @@ onBeforeUnmount(() => {
     .dc-dropdown__header span { overflow: hidden; text-overflow: ellipsis; }
     .dc-dropdown__menu { overflow: auto; }
 }
+@media (any-pointer: coarse) {
+    .spawn-mode-panel {
+        min-width: 0;
+        width: min(15rem, var(--dc-usable-width) - 4 * var(--dc-toolbar-offset));
+    }
+    .dc-dropdown__header { min-height: var(--dc-control-height); padding-inline: var(--dc-space-2); }
+    .dc-dropdown__header span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .dc-dropdown__menu { min-width: min(15rem, var(--dc-usable-width)); }
+}
 </style>

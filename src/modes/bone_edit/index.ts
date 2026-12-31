@@ -1,3 +1,4 @@
+import {ref} from 'vue'
 import {Box3, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer, type Object3D} from 'three'
 import {
     setupSkeletonEntities,
@@ -18,6 +19,8 @@ import {setupBoneEditPointer} from './pointer.ts'
 import {setupBoneGizmoPointer} from './gizmo_pointer.ts'
 import {createDragCoordinator} from './drag_state.ts'
 import {setupBoneViewPanel} from './view_panel.ts'
+import {mountVue} from '../../ui/mount.ts'
+import BoneEditTouch from './BoneEditTouch.vue'
 import {createTransformGizmo} from '../edit/transform_gizmo.ts'
 import {GIZMO_SCALE_FACTOR, VIEW_ELEVATION, VIEW_FIT_MARGIN, VIEW_MIN_DISTANCE, VIEW_MIN_VISIBLE_RATIO, VIEW_YAW} from './constants.ts'
 import {skeletonToDefinition, clipToJSON, type SkeletonDefinition, type ClipJSON} from '../../skeleton/anim/serialization.ts'
@@ -191,9 +194,47 @@ export const setupBoneEditMode = (
     /* 左侧常驻视图/编辑面板 */
     const viewPanel = setupBoneViewPanel(world)
 
+    /* 移动端底部触控操作条（贴合时间轴上沿，与 EditTouch 模式一致） */
+    const touchSelected = ref(false)
+    const touchEditEnabled = ref(world.getViewSettings().editEnabled)
+    const touchCanUndo = ref(history.canUndo())
+    const touchCanRedo = ref(history.canRedo())
+    const touchInspectorOpen = ref(false)
+    const touchTimelineOffset = ref(Math.round(timeline.container.getBoundingClientRect().height))
+    const timelineObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => {
+        touchTimelineOffset.value = Math.round(timeline.container.getBoundingClientRect().height)
+    })
+    timelineObserver?.observe(timeline.container)
+    const touchBar = mountVue(BoneEditTouch, {
+        selected: touchSelected,
+        editEnabled: touchEditEnabled,
+        canUndo: touchCanUndo,
+        canRedo: touchCanRedo,
+        inspectorOpen: touchInspectorOpen,
+        timelineOffset: touchTimelineOffset,
+        onTogglePlay: () => timeline.togglePlay(),
+        onUndo: () => history.undo(),
+        onRedo: () => history.redo(),
+        onToggleEdit: () => {
+            const next = !world.getViewSettings().editEnabled
+            world.setViewSettings({editEnabled: next})
+            touchEditEnabled.value = next
+        },
+        onToggleInspector: () => {
+            if (!touchSelected.value) return
+            touchInspectorOpen.value = !touchInspectorOpen.value
+        },
+        onClear: () => {
+            world.select(undefined)
+            touchInspectorOpen.value = false
+        },
+    })
+
     /** 退出清理：移除指针监听器 + 释放几何/材质 */
     const exit = (): void => {
         orientation.removeEventListener('change', reframe)
+        timelineObserver?.disconnect()
+        touchBar.unmount()
         selectionPointer.destroy()
         gizmoPointer.destroy()
         renderer.domElement.removeEventListener('pointerdown', gizmoPointer.handlePointerDown)
@@ -216,6 +257,11 @@ export const setupBoneEditMode = (
         const selection = world.getSelection()
         const entity = world.getFocus()
         const viewSettings = world.getViewSettings()
+        touchSelected.value = selection !== undefined
+        if (selection === undefined) touchInspectorOpen.value = false
+        touchEditEnabled.value = viewSettings.editEnabled
+        touchCanUndo.value = history.canUndo()
+        touchCanRedo.value = history.canRedo()
         let hasSelection = false
         if (selection !== undefined && selection.kind === 'joint' && entity !== undefined
             && viewSettings.editEnabled && viewSettings.showJoints) {

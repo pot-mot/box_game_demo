@@ -8,13 +8,14 @@ import {
 export const bindViewport = (
     camera: PerspectiveCamera,
     signal: AbortSignal,
-    renderer?: Pick<WebGLRenderer, 'setSize'>,
+    renderer?: Pick<WebGLRenderer, 'setSize'> & {setPixelRatio?: (value: number) => void},
 ): void => {
     const resize = (): void => {
         const width = Math.max(1, window.innerWidth)
         const height = Math.max(1, window.innerHeight)
         camera.aspect = width / height
         camera.updateProjectionMatrix()
+        renderer?.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, 2))
         renderer?.setSize(width, height)
     }
     resize()

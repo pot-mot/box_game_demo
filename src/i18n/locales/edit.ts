@@ -3,6 +3,17 @@
  * 由 `src/i18n/index.ts` 聚合进 `MainLocale`；中文表 `editZh`、英文表 `editEn` 必须结构一致。
  */
 export type EditLocale = {
+    'edit.touch.list': string
+    'edit.touch.inspector': string
+    'edit.touch.place': string
+    'edit.touch.confirm': string
+    'edit.touch.cancel': string
+    'edit.touch.move': string
+    'edit.touch.rotate': string
+    'edit.touch.camera': string
+    'edit.touch.axis': string
+    'edit.touch.free': string
+    'edit.touch.clear': string
     'edit.execute': string
     'edit.stop': string
     'edit.step': string
@@ -28,6 +39,17 @@ export type EditLocale = {
 }
 
 export const editZh: EditLocale = {
+    'edit.touch.list': '实体列表',
+    'edit.touch.inspector': '实体属性',
+    'edit.touch.place': '轻触场景放置一次',
+    'edit.touch.confirm': '删除选中实体？',
+    'edit.touch.cancel': '取消',
+    'edit.touch.move': '移动',
+    'edit.touch.rotate': '旋转',
+    'edit.touch.camera': '仅操作镜头',
+    'edit.touch.axis': '变换轴',
+    'edit.touch.free': '自由',
+    'edit.touch.clear': '取消选中',
     'edit.execute': '执行',
     'edit.stop': '停止',
     'edit.step': '单步',
@@ -53,6 +75,17 @@ export const editZh: EditLocale = {
 }
 
 export const editEn: EditLocale = {
+    'edit.touch.list': 'Entities',
+    'edit.touch.inspector': 'Properties',
+    'edit.touch.place': 'Tap the scene to place',
+    'edit.touch.confirm': 'Delete selection?',
+    'edit.touch.cancel': 'Cancel',
+    'edit.touch.move': 'Move',
+    'edit.touch.rotate': 'Rotate',
+    'edit.touch.camera': 'Camera only',
+    'edit.touch.axis': 'Transform axis',
+    'edit.touch.free': 'Free',
+    'edit.touch.clear': 'Deselect',
     'edit.execute': 'Execute',
     'edit.stop': 'Stop',
     'edit.step': 'Step',

@@ -40,6 +40,8 @@ export const setupBoneGizmoPointer = (
     const raycaster = new Raycaster()
     const pointer = new Vector2()
     let dragState: DragState | undefined
+    /** 当前拖拽绑定的指针 ID，防止多指操作时副手指误移动或误释放 */
+    let activePointerId: number | undefined
     /** 最近一次指针屏幕坐标（hover 检测用，无拖拽时也更新；NaN 表示鼠标从未移动） */
     let lastPointer = {x: NaN, y: NaN}
 
@@ -94,7 +96,7 @@ export const setupBoneGizmoPointer = (
     }
 
     const handlePointerDown = (e: PointerEvent): boolean => {
-        if (e.button !== 0) return false
+        if (e.button !== 0 || (e.pointerType === 'touch' && !e.isPrimary)) return false
         if (!world.getViewSettings().editEnabled) return false
         /** 安全重置：上一轮拖拽被中断（如切换标签页丢 pointerup）时清除标志 */
         if (coordinator.isGizmoActive() && dragState === undefined) {
@@ -119,6 +121,7 @@ export const setupBoneGizmoPointer = (
             callbacks, camera, raycaster,
         )
         if (dragState !== undefined) {
+            activePointerId = e.pointerId
             coordinator.setGizmoActive(true)
             setOrbitEnabled(false)
             history.startEdit()
@@ -128,9 +131,10 @@ export const setupBoneGizmoPointer = (
     }
 
     const handlePointerMove = (e: PointerEvent): void => {
-        /** 始终记录指针位置供 hover 检测 */
-        lastPointer = {x: e.clientX, y: e.clientY}
+        /** 触屏无悬停态，仅非 touch 指针更新 hover 坐标避免松手后残留高亮 */
+        if (e.pointerType !== 'touch') lastPointer = {x: e.clientX, y: e.clientY}
         if (dragState === undefined) return
+        if (activePointerId !== undefined && e.pointerId !== activePointerId) return
         e.preventDefault()
         pointer.set(
             (e.clientX / window.innerWidth) * 2 - 1,
@@ -157,9 +161,10 @@ export const setupBoneGizmoPointer = (
 
     const handlePointerUp = (e: PointerEvent): void => {
         if (dragState === undefined) return
-        /** 仅左键释放结束拖拽（避免右键/中键释放提前终止） */
-        if (e.button !== 0) return
+        /** 仅左键且同一指针释放结束拖拽（避免右键/中键或副手指提前终止） */
+        if (e.button !== 0 || (activePointerId !== undefined && e.pointerId !== activePointerId)) return
         dragState = undefined
+        activePointerId = undefined
         coordinator.setGizmoActive(false)
         setOrbitEnabled(true)
         history.endEdit()
@@ -169,6 +174,7 @@ export const setupBoneGizmoPointer = (
     const handlePointerCancel = (): void => {
         if (dragState === undefined) return
         dragState = undefined
+        activePointerId = undefined
         coordinator.setGizmoActive(false)
         setOrbitEnabled(true)
         history.endEdit()
@@ -184,6 +190,7 @@ export const setupBoneGizmoPointer = (
         handlePointerCancel,
         destroy: () => {
             dragState = undefined
+            activePointerId = undefined
             coordinator.setGizmoActive(false)
         },
     }

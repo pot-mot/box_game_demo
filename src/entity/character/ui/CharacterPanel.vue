@@ -993,6 +993,16 @@ const handleDelete = (): void => {
     min-width: 16.25rem;
 }
 
+@media (max-width: 68.75em), (max-height: 33.75em) {
+    #character-panel {
+        width: min(23rem, max(44vw, 22rem), var(--dc-usable-width));
+    }
+
+    #character-panel :deep(.dc-row) {
+        flex-wrap: wrap;
+    }
+}
+
 .character-panel__check-label {
     cursor: pointer;
 }

@@ -140,10 +140,11 @@
         --dc-space-1: 0.1875rem;
     }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
     :root {
-        --dc-control-height: 2.5rem;
-        --dc-icon-button: 2.5rem;
+        /* 触控目标保底 44px，避免窄屏根字号缩小后热区低于可点击标准。 */
+        --dc-control-height: max(2.75rem, 44px);
+        --dc-icon-button: max(2.75rem, 44px);
     }
 }
 
