@@ -2,6 +2,8 @@
 export const STEP_HEIGHT_RATIO = 0.25
 export const STEP_CLEARANCE = 0.008
 export const STEP_LOOKAHEAD_MARGIN = 0.02
+/** 下降段跨缘滑动的向上速度上限（m/s），避免看起来像二次小跳。 */
+export const AIR_EDGE_SLIDE_MAX_SPEED = 4.5
 export const CHARACTER_LINEAR_DAMPING = 0.2
 export const GROUND_VELOCITY_THRESHOLD = 0.05
 /** 角色重叠分离的附加速度踢（每边一半，仅辅助防回穿；位置修正才是主要分离手段，过大易把对方弹飞） */

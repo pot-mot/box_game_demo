@@ -121,4 +121,71 @@ describe('真实物理步下的起跳与落地', () => {
         expect(actor.stateMachine.currentState).toBe('jumping')
         expect(actor.body.linvel().y).toBeGreaterThan(0)
     })
+
+    it.each(['slab', 'high', 'covered'] as const)('前进跳跃只跨越有净空的平台边缘（%s）', kind => {
+        const {actor, tick, advance, shared} = spawn(0, false, 1.25)
+        const top = kind === 'high' ? 1.8 : 1.18
+        const thickness = kind === 'slab' ? 0.16 : top
+        const body = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()
+            .setTranslation(2.4, top - thickness / 2, 0))
+        shared.world.createCollider(RAPIER.ColliderDesc.cuboid(1, thickness / 2, 2)
+            .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'building')), body)
+        if (kind === 'covered') {
+            const ceiling = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(2.4, top + 0.85, 0))
+            shared.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.1, 2)
+                .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'building')), ceiling)
+        }
+        advance(12)
+        for (let i = 0; i < 6; i++) tick(false, false, 1)
+        tick(true, false, 1)
+        for (let i = 0; i < 42; i++) tick(false, false, 1)
+        const foot = actor.body.translation().y - 0.5
+        if (kind === 'slab') {
+            expect(actor.body.translation().x).toBeGreaterThan(1.4)
+            expect(foot).toBeGreaterThanOrEqual(top - 0.05)
+        } else {
+            expect(foot).toBeLessThan(top - 0.2)
+        }
+    })
+
+    it('起跳上升撞到头顶天花板时停止上升', () => {
+        const {actor, tick, advance, shared} = spawn(0, false, 1.25)
+        const ceiling = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 1.35, 0))
+        shared.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.1, 1)
+            .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'building')), ceiling)
+        advance(12)
+        tick(true)
+        let peakFoot = actor.body.translation().y - 0.5
+        for (let i = 0; i < 20; i++) {
+            tick()
+            peakFoot = Math.max(peakFoot, actor.body.translation().y - 0.5)
+        }
+        expect(peakFoot).toBeLessThan(0.32)
+    })
+
+    it('默认移速紧贴 1m 高箱子向前起跳（跳高 1.06）能顺利登顶', () => {
+        const shared = createSharedWorld()
+        const system = setupCharacterEntities(new Scene(), shared)
+        const {id} = system.add({
+            speed: 1, jumpHeight: 1.06, scale: 1, isPlayer: true, faction: 0, maxHealth: 40,
+            tendency: {tendencyId: 'hostileExceptSelf'},
+            equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {}},
+        }, 0.87, 0, 0)
+        system.markPlayer(id)
+        const actor = system.getPlayerCharacter()!
+        const step = createFixedStepStepper(shared, [system])
+        const box = shared.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(1.5, 0.5, 0))
+        shared.world.createCollider(RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5)
+            .setCollisionGroups(categoryCollisionGroups(DEFAULT_COLLISION_GROUP, DEFAULT_COLLISION_MASK, 'box')), box)
+        const tick = (jump = false, dx = 1) => {
+            system.setPlayerMove(dx, 0, jump, 0, 1, false)
+            step(FIXED_TIME_STEP, 0)
+        }
+        for (let i = 0; i < 12; i++) tick(false, 0)
+        for (let i = 0; i < 15; i++) tick(false, 1)
+        tick(true, 1)
+        for (let i = 0; i < 45; i++) tick(false, 1)
+        expect(actor.body.translation().x).toBeGreaterThan(1)
+        expect(actor.body.translation().y - 0.5).toBeGreaterThanOrEqual(0.98)
+    })
 })

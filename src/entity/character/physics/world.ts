@@ -269,6 +269,7 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
             const dt = contactStep(entity.state.combat, rawDt)
             attacks.tickTimers(entity, dt)
             materialEffects.get(entity.state.identity.id)?.tick(dt)
+            stepUp.restoreRising(entity)
             ground.checkGround(entity, dt)
             sampleAir(entity, dt)
 
