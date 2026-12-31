@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .touch-pad { display: none; }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .touch-pad {
         display: block;
         touch-action: none;

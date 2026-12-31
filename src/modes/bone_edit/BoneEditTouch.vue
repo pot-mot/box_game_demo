@@ -92,7 +92,7 @@ const {t} = useI18n()
 
 <style scoped>
 .bone-edit-touch { display: none; }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .bone-edit-touch {
         position: fixed;
         inset: auto var(--dc-edge-right) calc(var(--dc-safe-bottom) + var(--timeline-offset, 0px) + var(--dc-space-2)) var(--dc-edge-left);

@@ -255,7 +255,7 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
 @media (max-width: 47.5em), (max-height: 32.5em) {
     .container-panel__body { overflow: auto; scrollbar-gutter: stable; }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .container-panel__hint { display: none; }
 }
 </style>

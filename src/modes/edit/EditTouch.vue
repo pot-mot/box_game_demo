@@ -81,7 +81,7 @@ const changeAxis = (e: Event) => {
 
 <style scoped>
 .edit-touch { display: none; }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .edit-touch { display: block; }
     .edit-touch__top, .edit-touch__tools {
         position: fixed;

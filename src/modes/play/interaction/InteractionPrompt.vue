@@ -59,7 +59,7 @@ watchPostEffect(() => {
 }
 
 .prompt-touch { display: none; }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .prompt-touch { display: block; }
     .interaction-prompt .dc-dim, .prompt-key { display: none; }
     .interaction-prompt {

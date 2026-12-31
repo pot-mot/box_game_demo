@@ -17,7 +17,7 @@
   - `#bone-timeline` 输出 `data-form`、`data-playhead-time`、武器/惯用手状态；`#bone-timeline-zoom`（px/秒）回车应用，Ctrl+滚轮缩放同步回写。
   - 左上 `#bone-view-panel` 输出 `data-edit-enabled` / `data-show-joints` / `data-show-bones` / `data-show-model`（对应 `#bone-edit-lock` / `#bone-show-joints` / `#bone-show-bones` / `#bone-show-model`）。
   - 右侧 `#skeleton-panel` 固定浮层（最大高度扣除时间轴高度，超高纵向滚动）；体形下拉 `#bone-form-select`。
-  - 移动端底部触控条（`BoneEditTouch.vue`，仅 `any-pointer: coarse` 显示）贴合 `#bone-timeline` 上沿，提供播放/暂停、撤销/重做、编辑开关、属性面板开关与取消选中，避免 `#skeleton-panel` 遮挡视窗。
+  - 移动端底部触控条（`BoneEditTouch.vue`，仅 `pointer: coarse` 显示）贴合 `#bone-timeline` 上沿，提供播放/暂停、撤销/重做、编辑开关、属性面板开关与取消选中，避免 `#skeleton-panel` 遮挡视窗。
 
 ## 陷阱
 

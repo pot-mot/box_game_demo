@@ -735,7 +735,7 @@ const onCloseClick = (e: MouseEvent): void => {
 
 
 .inv-panel__slot-label > :last-child, .inv-pages, .inv-open, .inv-use { display: none; }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .inv-open {
         display: inline-flex;
         pointer-events: auto;
@@ -912,8 +912,8 @@ const onCloseClick = (e: MouseEvent): void => {
     .inv-consumables--assign { grid-row: -2; }
 }
 
-@media (any-pointer: coarse) and (min-aspect-ratio: 5/3) and (min-width: 40em),
-       (any-pointer: coarse) and (orientation: landscape) and (min-width: 52em) {
+@media (pointer: coarse) and (min-aspect-ratio: 5/3) and (min-width: 40em),
+       (pointer: coarse) and (orientation: landscape) and (min-width: 52em) {
     .inv-play { bottom: 0; right: calc(100% + var(--dc-space-1)); }
 }
 </style>

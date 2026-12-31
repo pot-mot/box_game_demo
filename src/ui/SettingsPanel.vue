@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
     gap: var(--dc-space-3);
     cursor: default;
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .settings-btn { border-radius: 50%; background: var(--dc-bg-1); }
 }
 </style>

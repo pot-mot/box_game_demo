@@ -140,7 +140,7 @@
         --dc-space-1: 0.1875rem;
     }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     :root {
         /* 触控目标保底 44px，避免窄屏根字号缩小后热区低于可点击标准。 */
         --dc-control-height: max(2.75rem, 44px);

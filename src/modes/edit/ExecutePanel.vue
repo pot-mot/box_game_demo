@@ -123,7 +123,7 @@ const handleRunClick = (): void => {
     text-align: center;
 }
 
-@media (max-width: 51.25em), (any-pointer: coarse) {
+@media (max-width: 51.25em), (pointer: coarse) {
     .execute-panel {
         top: auto;
         bottom: var(--dc-edge-bottom);

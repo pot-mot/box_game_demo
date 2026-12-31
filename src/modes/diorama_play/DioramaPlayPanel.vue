@@ -363,10 +363,10 @@ const blurTarget = (e: MouseEvent): void => {
 }
 
 .dp-hud :deep(.dp-return) { display: none; }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .dp-hint { display: none; }
 }
-@media (any-pointer: coarse), (max-width: 68.75em), (max-height: 40em) {
+@media (pointer: coarse), (max-width: 68.75em), (max-height: 40em) {
     .dp-hud.is-playing {
         inset: calc(var(--dc-edge-top) + var(--dc-toolbar-offset)) var(--dc-edge-right) auto auto;
         padding: 0;
@@ -377,7 +377,7 @@ const blurTarget = (e: MouseEvent): void => {
     .is-playing :deep(.dp-return) { display: block; }
     .is-playing #diorama-play-view-overview { padding: 0; width: var(--dc-icon-button); height: var(--dc-icon-button); }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .dp-hud.is-playing, .is-playing #diorama-play-view-overview { border-radius: 50%; }
 }
 </style>

@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
     .dc-dropdown__header span { overflow: hidden; text-overflow: ellipsis; }
     .dc-dropdown__menu { overflow: auto; }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
     .spawn-mode-panel {
         min-width: 0;
         width: min(15rem, var(--dc-usable-width) - 4 * var(--dc-toolbar-offset));
