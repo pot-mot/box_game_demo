@@ -68,6 +68,6 @@ const handleChange = (e: Event): void => {
 
 <style scoped>
 .weapon-select {
-    max-width: 150px;
+    max-width: 9.375rem;
 }
 </style>

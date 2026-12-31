@@ -173,7 +173,6 @@ type CoreLocale = {
     'diorama_play.title': string
     'diorama_play.view_overview': string
     'diorama_play.view_play': string
-    'diorama_play.export_save': string
     'diorama_play.regenerate_random': string
     'diorama_play.config': string
     'diorama_play.apply_regenerate': string

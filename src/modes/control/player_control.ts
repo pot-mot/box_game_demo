@@ -1,3 +1,5 @@
+import {createPlayerTouch, type PlayerTouchInput} from './player_touch.ts'
+import {bindCameraTouch} from './camera_touch.ts'
 import {createOrbitGuard} from './orbit_collision.ts'
 import {createFraming, createPlayerView, framingDistance} from './framing.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
@@ -95,6 +97,7 @@ export interface PlayerControlOptions {
  * - `update(dt)`：相机跟随 / 环绕 / 锁定 / 聚焦，应在角色同步后调用。
  */
 export interface PlayerControl extends FocusController {
+    readonly touch: PlayerTouchInput
     shiftOrigin: (dx: number, dz: number) => void
     /** 返回当前偏航角（供外部计算移动 / 朝向基准） */
     readonly getYaw: () => number
@@ -112,6 +115,7 @@ export const createPlayerControl = (
     const input = getInputRegistry()
     const move = options.move
     const combat = options.combat
+    const touch = createPlayerTouch(combat)
     const lock = options.lock
     const pointerActions = options.pointerActions
     const signal = options.signal
@@ -287,13 +291,7 @@ export const createPlayerControl = (
             heavyButton = undefined
         }
     }, {signal})
-    window.addEventListener('mousemove', (e: MouseEvent) => {
-        if (orbitButton === undefined) return
-        const mx = e.movementX
-        const my = e.movementY
-        dragDist += Math.hypot(mx, my)
-        /* 达到点击阈值才算真实拖拽才解除锁定（与 click/drag 判定一致），避免攻击点击时的指针抖动误解除 */
-        if (dragDist >= PLAYER_CLICK_DRAG_THRESHOLD) lock?.onOrbit()
+    const rotateBy = (mx: number, my: number) => {
         if (mx !== 0 || my !== 0) framing.manual(performance.now() / 1000)
         const desiredYaw = limitYaw(yaw - mx * ORBIT_SENSITIVITY)
         const requestedPitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch - my * ORBIT_SENSITIVITY))
@@ -346,24 +344,35 @@ export const createPlayerControl = (
             wallPushAccum = 0
             wallPushSign = 0
         }
-    }, {signal})
-
-    element.addEventListener('wheel', (e: WheelEvent) => {
-        const target = options.getTarget()
-        if (target) {
-            e.preventDefault()
-            /* 用户主动缩放取消聚焦回归动画 */
-            returning = false
-            if (options.getHeight && focusPoint === null) {
-                framing.zoom(Math.exp(e.deltaY * PLAYER_CAMERA_WHEEL_SENSITIVITY))
-                return
-            }
-            /* 指数缩放（距离按比例）：缩小视角时同样平缓，避免近距时一步跨度过大 */
-            distance = Math.max(
-                PLAYER_CAMERA_MIN_DISTANCE,
-                Math.min(PLAYER_CAMERA_MAX_DISTANCE, distance * Math.exp(e.deltaY * PLAYER_CAMERA_WHEEL_SENSITIVITY)),
-            )
+    }
+    const zoomBy = (ratio: number) => {
+        returning = false
+        if (options.getHeight && focusPoint === null) {
+            framing.zoom(ratio)
+            return
         }
+        distance = Math.max(PLAYER_CAMERA_MIN_DISTANCE, Math.min(PLAYER_CAMERA_MAX_DISTANCE, distance * ratio))
+    }
+    bindCameraTouch(element, {
+        orbit: (dx, dy) => {
+            lock?.onOrbit()
+            rotateBy(dx, dy)
+        },
+        zoom: ratio => { if (options.getTarget()) zoomBy(ratio) },
+    }, signal)
+    window.addEventListener('mousemove', (e: MouseEvent) => {
+        if (orbitButton === undefined) return
+        const mx = e.movementX
+        const my = e.movementY
+        dragDist += Math.hypot(mx, my)
+        /* 达到点击阈值才算真实拖拽才解除锁定（与 click/drag 判定一致），避免攻击点击时的指针抖动误解除 */
+        if (dragDist >= PLAYER_CLICK_DRAG_THRESHOLD) lock?.onOrbit()
+        rotateBy(mx, my)
+    }, {signal})
+    element.addEventListener('wheel', (e: WheelEvent) => {
+        if (!options.getTarget()) return
+        e.preventDefault()
+        zoomBy(Math.exp(e.deltaY * PLAYER_CAMERA_WHEEL_SENSITIVITY))
     }, {signal})
 
     /* Esc 解除聚焦（与纯摄像机一致）：恢复跟随玩家 */
@@ -377,20 +386,15 @@ export const createPlayerControl = (
         const fwdZ = -Math.cos(yaw)
         const rightX = Math.cos(yaw)
         const rightZ = -Math.sin(yaw)
-        let dx = 0
-        let dz = 0
-        /** 前后输入（前 +1 / 后 -1）：供水平镜头对齐使用 */
-        let fwdInput = 0
-        if (input.isActionActive('move_forward')) { dx += fwdX; dz += fwdZ; fwdInput += 1 }
-        if (input.isActionActive('move_backward')) { dx -= fwdX; dz -= fwdZ; fwdInput -= 1 }
-        if (input.isActionActive('move_left')) { dx -= rightX; dz -= rightZ }
-        if (input.isActionActive('move_right')) { dx += rightX; dz += rightZ }
+        const forward = touch.forward + Number(input.isActionActive('move_forward')) - Number(input.isActionActive('move_backward'))
+        const side = touch.right + Number(input.isActionActive('move_right')) - Number(input.isActionActive('move_left'))
+        let dx = forward * fwdX + side * rightX
+        let dz = forward * fwdZ + side * rightZ
         /* 游泳与飞行共用可改绑的升降键，镜头俯仰只影响取景。 */
-        const lift = (input.isActionActive('move_up') ? 1 : 0) - (input.isActionActive('move_down') ? 1 : 0)
+        const lift = Math.sign(touch.lift + Number(input.isActionActive('move_up')) - Number(input.isActionActive('move_down')))
         const now = performance.now()
         if (options.getHeight && !locked && focusPoint === null) {
-            const side = Math.round(dx * rightX + dz * rightZ)
-            const direction = framing.steer(fwdInput, side, yaw, now / 1000)
+            const direction = framing.steer(forward, side, yaw, now / 1000)
             if (direction !== undefined) {
                 const length = Math.hypot(dx, dz)
                 dx = -Math.sin(direction) * length
@@ -399,13 +403,16 @@ export const createPlayerControl = (
         }
         /* 双击跳跃键切换飞行：两次按下间隔在窗口内即触发一次切换边沿 */
         let fly = false
-        if (input.wasActionPressed('jump')) {
-            if (lastJumpTapAt !== undefined && (now - lastJumpTapAt) / 1000 <= PLAYER_FLY_DOUBLE_TAP_WINDOW) {
+        let tap = touch.takeJump() ?? (input.wasActionPressed('jump') ? now : undefined)
+        const jump = tap !== undefined
+        while (tap !== undefined) {
+            if (lastJumpTapAt !== undefined && (tap - lastJumpTapAt) / 1000 <= PLAYER_FLY_DOUBLE_TAP_WINDOW) {
                 fly = true
                 lastJumpTapAt = undefined
             } else {
-                lastJumpTapAt = now
+                lastJumpTapAt = tap
             }
+            tap = touch.takeJump()
         }
         /* 空中按下立即登记落地卸力，松开不重复翻滚。地面短按松开 = 翻滚；按住超过阈值 = 跑步，且本次按住不再翻滚 */
         const rollHeld = input.isActionActive('roll')
@@ -433,27 +440,27 @@ export const createPlayerControl = (
         move(
             dx,
             dz,
-            input.wasActionPressed('jump'),
+            jump,
             fwdX,
             fwdZ,
-            roll,
+            touch.take('roll') || roll,
             lift,
-            sprint,
+            sprint || touch.sprint,
             fly,
             lift,
         )
 
         /* 持握模式切换（默认 Ctrl）：isActionActive 走最长组合遮蔽，
          * Ctrl+S / Ctrl+O 按下时该动作被更长组合覆盖，不会误触发切换 */
-        if (options.cycleAttackModule !== undefined
-            && input.wasActionPressed('cycle_attack_module') && input.isActionActive('cycle_attack_module')) {
-            options.cycleAttackModule()
+        if (touch.take('cycle_attack_module') ||
+            (input.wasActionPressed('cycle_attack_module') && input.isActionActive('cycle_attack_module'))) {
+            options.cycleAttackModule?.()
         }
     }
 
     const update = (dt: number): void => {
         /* 「锁定目标」支持键盘改绑：鼠标绑定在 mousedown 中经 matchesMouseButton 处理，键盘走动作边沿 */
-        if (input.wasActionPressed('lock_target')) lock?.onToggle()
+        if (touch.take('lock_target') || input.wasActionPressed('lock_target')) lock?.onToggle()
         const target = options.getTarget()
         if (target === undefined) {
             view.reset()
@@ -573,5 +580,5 @@ export const createPlayerControl = (
             focusPoint.z += dz
         }
     }
-    return {focusTo, isFocused, getYaw: () => yaw, move: readMove, update, shiftOrigin}
+    return {touch, focusTo, isFocused, getYaw: () => yaw, move: readMove, update, shiftOrigin}
 }

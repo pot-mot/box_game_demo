@@ -39,7 +39,7 @@ export const createFraming = () => {
     let elapsed = 0
     let combatFraming = false
     let manualAt = -Infinity
-    let previousInput = 0
+    let previousForward = 0, previousSide = 0
     let heading: number | undefined
     const delta = new Vector3()
     const orbit = {yaw: 0, pitch: 0, distance: 0}
@@ -90,9 +90,9 @@ export const createFraming = () => {
     }
     /** 只在输入边沿记录世界方向，避免自动转动改变下一帧的移动目标。 */
     const steer = (forward: number, side: number, yaw: number, now: number): number | undefined => {
-        const key = forward * 3 + side
-        if (key !== previousInput) {
-            previousInput = key
+        if (forward !== previousForward || side !== previousSide) {
+            previousForward = forward
+            previousSide = side
             heading = forward > 0 && forward >= F.assistCos * Math.hypot(forward, side)
                 && now - manualAt >= F.manualGrace ? yaw - Math.atan2(side, forward) : undefined
         }

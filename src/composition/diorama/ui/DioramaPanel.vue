@@ -16,7 +16,7 @@ onMounted(() => host.value?.appendChild(props.editor))
 
 <style scoped>
 .diorama-panel {
-    min-width: 380px;
+    min-width: 23.75rem;
     max-height: 84vh;
 }
 </style>

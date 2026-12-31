@@ -17,7 +17,7 @@ interface DragGhost {
     readonly instanceId: string
     readonly def: ItemDef
     readonly rot: Placement['rot']
-    readonly style: {readonly left: string; readonly top: string}
+    readonly style: {readonly left: string; readonly top: string; readonly transform: string; readonly transformOrigin: string}
     readonly valid?: boolean
 }
 
@@ -48,9 +48,13 @@ export const useGridDrag = (visible: Ref<boolean>) => {
         if (stack?.grid === undefined || baseDef === undefined) return
         const def = itemWithFootprint(baseDef, stack.legacyFootprint)
         endDrag()
-        const rect = source.host.getBoundingClientRect()
-        let offsetX = ev.clientX - rect.left - source.host.clientLeft - stack.grid.x * CELL
-        let offsetY = ev.clientY - rect.top - source.host.clientTop - stack.grid.y * CELL
+        // 网格可在滚动区内居中并缩放。抓取、旋转和回落均以渲染后的格距计算。
+        const gridBounds = (host: HTMLElement) => (host.querySelector('.inv-grid') ?? host).getBoundingClientRect()
+        const rect = gridBounds(source.host)
+        const cell = rect.width / source.inventory.width || CELL
+        const scale = {transform: `scale(${cell / CELL})`, transformOrigin: 'top left'}
+        let offsetX = ev.clientX - rect.left - stack.grid.x * cell
+        let offsetY = ev.clientY - rect.top - stack.grid.y * cell
         let rot = stack.grid.rot
         let info = shapeInfo(def.shape, rot)
         let last = ev
@@ -70,26 +74,26 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             const top = e.clientY - offsetY
             for (const {host, inventory, occ, canMerge} of grids) {
                 // 两栏独立滚动时，裁掉的网格可能延伸到相邻栏，不能接收落点。
-                const viewport = host.closest('.dc-scroll')?.getBoundingClientRect()
+                const viewport = host.closest('.inv-panel__grid-wrap, .dc-scroll')?.getBoundingClientRect()
                 if (viewport && (e.clientX < viewport.left || e.clientX >= viewport.right ||
                     e.clientY < viewport.top || e.clientY >= viewport.bottom)) continue
-                const bounds = host.getBoundingClientRect()
-                const ox = bounds.left + host.clientLeft
-                const oy = bounds.top + host.clientTop
-                if (e.clientX < ox || e.clientX >= ox + inventory.width * CELL ||
-                    e.clientY < oy || e.clientY >= oy + inventory.height * CELL) continue
+                const bounds = gridBounds(host)
+                const ox = bounds.left
+                const oy = bounds.top
+                if (e.clientX < ox || e.clientX >= ox + inventory.width * cell ||
+                    e.clientY < oy || e.clientY >= oy + inventory.height * cell) continue
                 const merge = inventory !== source.inventory && mergeTargetAt(inventory, def,
-                    Math.floor((e.clientX - ox) / CELL), Math.floor((e.clientY - oy) / CELL))?.grid
-                const x = merge ? merge.x : Math.round((left - ox) / CELL)
-                const y = merge ? merge.y : Math.round((top - oy) / CELL)
+                    Math.floor((e.clientX - ox) / cell), Math.floor((e.clientY - oy) / cell))?.grid
+                const x = merge ? merge.x : Math.round((left - ox) / cell)
+                const y = merge ? merge.y : Math.round((top - oy) / cell)
                 const valid = merge ? canMerge : canPlace(occ, inventory.width, inventory.height, info, x, y)
                 dragGhost.value = {
                     instanceId, def, rot, valid,
-                    style: {left: `${ox + x * CELL}px`, top: `${oy + y * CELL}px`},
+                    style: {...scale, left: `${ox + x * cell}px`, top: `${oy + y * cell}px`},
                 }
                 return valid ? {inventory, placement: {x, y, rot}} : undefined
             }
-            dragGhost.value = {instanceId, def, rot, style: {left: `${left}px`, top: `${top}px`}}
+            dragGhost.value = {instanceId, def, rot, style: {...scale, left: `${left}px`, top: `${top}px`}}
         }
 
         events = new AbortController()
@@ -107,7 +111,7 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             e.stopImmediatePropagation()
             if (e.repeat) return
             clicked = false
-            const nextX = info.h * CELL - offsetY
+            const nextX = info.h * cell - offsetY
             offsetY = offsetX
             offsetX = nextX
             rot = nextRotation(rot)
@@ -121,7 +125,8 @@ export const useGridDrag = (visible: Ref<boolean>) => {
             if (clicked && Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) < ITEM_DRAG_THRESHOLD) select?.()
             else if (!dropOutside?.(e) && drop) commit(drop.inventory, drop.placement)
         }, {signal})
-        window.addEventListener('pointercancel', endDrag, {signal})
+        window.addEventListener('pointercancel', e => { if (e.pointerId === ev.pointerId) endDrag() }, {signal})
+        window.addEventListener('resize', endDrag, {signal})
         window.addEventListener('blur', endDrag, {signal})
     }
     return {startDrag, endDrag, dragGhost}

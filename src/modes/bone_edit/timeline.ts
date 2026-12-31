@@ -65,7 +65,8 @@ export const setupTimelinePanel = (
     const store = stores.store
     const container = document.createElement('div')
     container.id = 'bone-timeline'
-    container.style.cssText = `position:fixed;left:0;right:0;bottom:0;z-index:120;background:${TIMELINE_BG};display:flex;flex-direction:column;font:12px system-ui,sans-serif;color:${TIMELINE_LABEL};height:${TIMELINE_HEIGHT}px`
+    container.classList.add('bone-timeline')
+    container.style.cssText = `position:fixed;left:var(--dc-safe-left);right:var(--dc-safe-right);bottom:var(--dc-safe-bottom);max-height:var(--timeline-max-height, 48dvh);overflow:auto;scrollbar-gutter:stable;z-index:120;background:${TIMELINE_BG};display:flex;flex-direction:column;font:var(--dc-fs-12) var(--dc-font-body);color:${TIMELINE_LABEL};height:${TIMELINE_HEIGHT}px`
     document.body.appendChild(container)
 
     /* 布局回调：控制条拖拽顶边后调用（在轨道视图创建后赋值） */
@@ -148,7 +149,7 @@ export const setupTimelinePanel = (
 
     /* 曲线编辑器容器（选中关键帧时显示） */
     const curveWrap = document.createElement('div')
-    curveWrap.style.cssText = 'display:none;flex-shrink:0;border-top:1px solid var(--dc-border);padding:2px 8px;height:64px'
+    curveWrap.style.cssText = 'display:none;flex-shrink:0;border-top:1px solid var(--dc-border);padding:var(--dc-space-half) var(--dc-space-2);height:4rem'
     container.appendChild(curveWrap)
     const curveCanvas = document.createElement('canvas')
     curveCanvas.style.cssText = 'width:100%;height:100%;display:block;cursor:crosshair'

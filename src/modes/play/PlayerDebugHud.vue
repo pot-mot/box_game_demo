@@ -103,10 +103,10 @@ const cellEntries = (row: {readonly action: TimerCellData; readonly recovery: Ti
 <style scoped>
 .player-debug-hud {
     position: fixed;
-    top: var(--dc-space-4);
-    left: 280px;
-    padding: 10px 14px;
-    min-width: 240px;
+    top: var(--dc-edge-top);
+    left: 17.5rem;
+    padding: var(--dc-space-compact) var(--dc-space-roomy);
+    min-width: 15rem;
     pointer-events: none;
     z-index: 100;
 }
@@ -124,7 +124,7 @@ const cellEntries = (row: {readonly action: TimerCellData; readonly recovery: Ti
 }
 
 .player-debug-hud__skills-title {
-    margin-top: 6px;
+    margin-top: var(--dc-space-tight);
 }
 
 .player-debug-hud__list {
@@ -133,16 +133,16 @@ const cellEntries = (row: {readonly action: TimerCellData; readonly recovery: Ti
 
 .player-debug-hud__timer-row {
     gap: var(--dc-space-1);
-    margin-top: 1px;
+    margin-top: calc(var(--dc-space-1) * 0.25);
 }
 
 .player-debug-hud__timer-label {
-    min-width: 36px;
+    min-width: 2.25rem;
 }
 
 .player-debug-hud__timer-bar,
 .player-debug-hud__cell-bar {
-    height: 4px;
+    height: 0.25rem;
 }
 
 .player-debug-hud__timer-bar {
@@ -155,20 +155,20 @@ const cellEntries = (row: {readonly action: TimerCellData; readonly recovery: Ti
 }
 
 .player-debug-hud__timer-text {
-    min-width: 64px;
+    min-width: 4rem;
     text-align: right;
 }
 
 .player-debug-hud__skills-header {
     display: flex;
     gap: var(--dc-space-1);
-    font-size: 9px;
-    margin-top: 2px;
+    font-size: var(--dc-fs-9);
+    margin-top: var(--dc-space-half);
 }
 
 .player-debug-hud__skill-spacer,
 .player-debug-hud__skill-label {
-    min-width: 56px;
+    min-width: 3.5rem;
 }
 
 .player-debug-hud__skill-col {
@@ -178,7 +178,7 @@ const cellEntries = (row: {readonly action: TimerCellData; readonly recovery: Ti
 
 .player-debug-hud__skill-row {
     gap: var(--dc-space-1);
-    margin-top: 3px;
+    margin-top: calc(var(--dc-space-1) * 0.75);
 }
 
 .player-debug-hud__skill-label {
@@ -191,8 +191,12 @@ const cellEntries = (row: {readonly action: TimerCellData; readonly recovery: Ti
 }
 
 .player-debug-hud__cell-text {
-    font-size: 9px;
+    font-size: var(--dc-fs-9);
     text-align: center;
     opacity: .85;
+}
+
+@media (max-width: 40em) {
+    .player-debug-hud { top: auto; bottom: var(--dc-edge-bottom); left: var(--dc-edge-left); }
 }
 </style>

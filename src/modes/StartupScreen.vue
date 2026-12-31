@@ -174,12 +174,12 @@ onMounted(() => {
 
 .startup-box {
     text-align: center;
-    padding: 48px 64px;
+    padding: calc(var(--dc-space-1) * 12) calc(var(--dc-space-1) * 16);
 }
 
 .startup-subtitle {
     margin-top: var(--dc-space-2);
-    margin-bottom: 32px;
+    margin-bottom: calc(var(--dc-space-1) * 8);
 }
 
 .startup-modes {
@@ -212,5 +212,27 @@ onMounted(() => {
     cursor: pointer;
     margin-left: var(--dc-space-3);
     text-decoration: underline;
+}
+
+.startup-overlay {
+    padding: var(--dc-edge-top) var(--dc-edge-right) var(--dc-edge-bottom) var(--dc-edge-left);
+    overflow-y: auto;
+    scrollbar-gutter: stable both-edges;
+}
+.startup-box { margin: auto; max-width: 100%; }
+.startup-row { flex-wrap: wrap; overflow-wrap: anywhere; }
+.startup-modes { flex-wrap: wrap; }
+
+@media (max-width: 60em), (max-height: 32.5em) {
+    .startup-box { padding: var(--dc-space-4); }
+    .startup-subtitle, .startup-modes, .startup-lang-row { margin-bottom: var(--dc-space-3); }
+    .startup-modes { gap: var(--dc-space-2); }
+    .startup-modes .dc-btn { padding: var(--dc-space-3); }
+}
+@media (max-width: 33.75em) {
+    .startup-box { width: 100%; }
+    .startup-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .startup-modes .dc-btn { white-space: normal; overflow-wrap: anywhere; }
+    .startup-modes .dc-btn:last-child { grid-column: 1 / -1; }
 }
 </style>

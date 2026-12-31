@@ -40,7 +40,8 @@ export const setupPlayInteraction = (
     canvas?: HTMLElement,
 ): PlayInteractionController => {
     const input = getInputRegistry()
-    const prompt = createInteractionPrompt()
+    let tappedKey: string | undefined
+    const prompt = createInteractionPrompt(key => { tappedKey = key })
     const providers: InteractionProvider[] = []
     const candidates: InteractionTarget[] = []
     const owners = new Map<string, InteractionProvider>()
@@ -85,6 +86,8 @@ export const setupPlayInteraction = (
 
     /** 每渲染帧：捕获边沿 + 解析目标 + 更新提示（不推进计时） */
     const sampleInput = (): void => {
+        const tap = tappedKey
+        tappedKey = undefined
         const player = characterSystem.getPlayerCharacter()
         if (player === undefined) {
             currentTarget = undefined
@@ -104,7 +107,7 @@ export const setupPlayInteraction = (
             owners.clear()
             selectedKey = undefined
             interactLatched = undefined
-            if (interactPressed) leaveLadderLatched = true
+            if (interactPressed || tap === 'player:leave_ladder') leaveLadderLatched = true
             currentTarget = {
                 ...pos, key: 'player:leave_ladder', kind: 'ladder',
                 prompt: translate('interact.prompt.ladder_release'), score: 0,
@@ -125,13 +128,14 @@ export const setupPlayInteraction = (
         }
         const preferred = collectInteractions(eligible, candidates, pos.x, pos.y, pos.z, forward.x, forward.z,
             player.state.animation.params.facingYaw)
+        if (tap !== undefined) selectedKey = tap
         const selected = selectedKey === undefined ? undefined : eligible.find(t => t.key === selectedKey)
         if (!selected) selectedKey = undefined
         currentTarget = selected ?? preferred
         if (input.wasActionPressed('interaction_prev') && input.isActionActive('interaction_prev')) cycle(-1)
         if (input.wasActionPressed('interaction_next') && input.isActionActive('interaction_next')) cycle(1)
 
-        if (interactPressed &&
+        if ((interactPressed || (tap !== undefined && tap === currentTarget?.key)) &&
             !awaitingEntry && player.stateMachine.currentState !== 'interacting') {
             interactLatched = currentTarget
         }

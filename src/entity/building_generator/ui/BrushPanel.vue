@@ -163,8 +163,8 @@ const onEnableInput = (e: Event): void => {
     position: fixed;
     bottom: var(--dc-space-6);
     left: var(--dc-space-4);
-    padding: 10px 14px;
-    min-width: 200px;
+    padding: var(--dc-space-compact) var(--dc-space-roomy);
+    min-width: 12.5rem;
     user-select: none;
 }
 
@@ -174,6 +174,6 @@ const onEnableInput = (e: Event): void => {
 
 .brush-panel__enable {
     display: block;
-    margin-top: 6px;
+    margin-top: var(--dc-space-tight);
 }
 </style>

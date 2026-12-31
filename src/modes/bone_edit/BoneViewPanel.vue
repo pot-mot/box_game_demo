@@ -63,13 +63,13 @@ const onToggle = (key: keyof SkeletonViewSettings, e: Event): void => {
 <style scoped>
 .bone-view-panel {
     position: fixed;
-    top: 140px;
-    left: var(--dc-space-4);
+    top: calc(var(--dc-safe-top) + 8.75rem);
+    left: var(--dc-edge-left);
     right: auto;
     z-index: 150;
-    width: 200px;
-    padding: var(--dc-space-2) 10px;
-    max-height: calc(100vh - 300px);
+    width: 12.5rem;
+    padding: var(--dc-space-2) var(--dc-space-compact);
+    max-height: calc(100vh - 18.75rem);
 }
 
 .bone-view-panel__row {
@@ -77,5 +77,31 @@ const onToggle = (key: keyof SkeletonViewSettings, e: Event): void => {
     align-items: center;
     gap: var(--dc-space-2);
     cursor: pointer;
+}
+
+@media (max-height: 37.5em) {
+    .bone-view-panel { top: var(--dc-edge-top); max-height: calc(52dvh - var(--dc-edge-top)); }
+}
+
+@media (orientation: portrait) and (max-width: 37.5em) {
+    .bone-view-panel {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        top: calc(var(--dc-edge-top) + var(--dc-toolbar-offset));
+        width: var(--dc-usable-width);
+        max-height: 18dvh;
+    }
+    .dc-panel__title { grid-column: 1 / -1; }
+}
+
+@media (orientation: portrait) and (max-height: 42.5em) {
+    .bone-view-panel {
+        display: flex;
+        overflow-x: auto;
+        gap: var(--dc-space-3);
+        white-space: nowrap;
+    }
+    .bone-view-panel__row { flex: none; }
+    .dc-panel__title { display: none; }
 }
 </style>

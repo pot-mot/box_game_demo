@@ -60,7 +60,7 @@ const blurTarget = (e: MouseEvent): void => {
 </script>
 
 <template>
-    <div class="dc-panel dc-scroll sch-ter">
+    <div class="dc-panel dc-scroll sch-ter dc-scene-controls">
         <div class="sch-ter-title">
             {{ t('showcase.terrain.title') }}
         </div>
@@ -177,10 +177,7 @@ const blurTarget = (e: MouseEvent): void => {
 <style scoped>
 .sch-ter {
     position: fixed;
-    top: var(--dc-space-4);
-    left: var(--dc-space-4);
-    width: 310px;
-    max-height: calc(100vh - var(--dc-space-6) * 2);
+    width: 19.375rem;
     overflow-y: auto;
     font-family: var(--dc-font-body);
     font-size: var(--dc-fs-13);
@@ -205,7 +202,7 @@ const blurTarget = (e: MouseEvent): void => {
 .sch-ter-section {
     color: var(--dc-text-mute);
     font-size: var(--dc-fs-11);
-    letter-spacing: 1px;
+    letter-spacing: var(--dc-tracking-1);
     margin: var(--dc-space-2) 0 var(--dc-space-1);
 }
 

@@ -34,8 +34,6 @@ export interface DioramaPlayModeOptions {
     readonly createPlaySession: () => DioramaPlaySession
     /** 切回预览态或重生时清理瞬态战斗产物（子弹 / 碎裂碎片等） */
     readonly clearTransientEffects?: () => void
-    /** 导出当前箱庭世界为标准存档 JSON（供编辑模式 / 游玩模式直接导入使用） */
-    readonly onExportSave?: () => void
     readonly clearWorld: () => void
     readonly signal?: AbortSignal
     /** 可选初始配方 / 种子 / 尺寸（缺省加载史东薇尔城标准原型） */
@@ -52,7 +50,6 @@ export interface DioramaPlayModeController {
     readonly getVerifiedPathCount: () => number
     readonly getPlayMode: () => PlayModeController | undefined
     readonly getHakoniwa: () => HakoniwaSystems | undefined
-    readonly exportSave: () => void
     readonly regenerate: (params?: {recipeId?: string; seed?: number; size?: DioramaSizeSpec}) => void
     readonly renderOverview: (dt: number) => void
     readonly dispose: () => void
@@ -75,7 +72,7 @@ interface OverviewSession {
  * - 默认加载类史东薇尔城开箱即玩原型；
  * - 支持在「全局预览」（`overview`，共享纯摄像机 + 可选 3D 连通路径调试叠加层）与「第三人称游玩」（`play`，与 Play 模式完全一致的第三人称跟踪游玩与背包/战斗/交互 HUD）间一键切换（快捷键 V）；
  * - **严格互斥资产回收**：切入游玩态时彻底销毁预览相机监听与 3D 连通路径几何/材质；切回预览态时彻底销毁游玩 HUD、背包/地图面板、头顶状态条、事件监听并清理子弹/碎片；
- * - 支持按配方、种子与三轴尺寸重新生成，并一键导出标准 v23 存档供编辑模式与游玩模式继续使用。
+ * - 支持按配方、种子与三轴尺寸重新生成，并通过设置导出标准存档供编辑模式与游玩模式继续使用。
  */
 export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPlayModeController => {
     const {
@@ -86,7 +83,6 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         characterSystem,
         createPlaySession,
         clearTransientEffects,
-        onExportSave,
         clearWorld,
         signal,
     } = options
@@ -101,7 +97,6 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         expanded: boolean
         showPaths: boolean
         hasVerifiedPaths: boolean
-        canExportSave: boolean
         recipeId: string
         seed: string
         sizeX: string
@@ -112,7 +107,6 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         expanded: false,
         showPaths: false,
         hasVerifiedPaths: false,
-        canExportSave: onExportSave !== undefined,
         recipeId: initialRecipeId,
         seed: String(initialSeed),
         sizeX: String(initialSize.sizeX),
@@ -287,10 +281,6 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         regenerate({seed: nextSeed})
     }
 
-    const exportSave = (): void => {
-        onExportSave?.()
-    }
-
     /* 快捷键 V 快速切换全局预览 ↔ 第三人称游玩 */
     const onKeyDown = (e: KeyboardEvent): void => {
         if (e.code !== 'KeyV' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
@@ -318,7 +308,6 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         state: state.value,
         onSetViewMode: applyViewMode,
         onToggleShowPaths: () => setShowPaths(!state.value.showPaths),
-        onExportSave: exportSave,
         onSelectRecipe,
         onApplyPreset,
         onRegenerate: () => regenerate(),
@@ -336,7 +325,6 @@ export const setupDioramaPlayMode = (options: DioramaPlayModeOptions): DioramaPl
         getVerifiedPathCount: () => overviewSession?.pathOverlay.getLineCount() ?? currentVerifiedPaths.length,
         getPlayMode: () => playSession?.playMode,
         getHakoniwa: () => playSession?.hakoniwa,
-        exportSave,
         regenerate,
         renderOverview: (dt: number) => {
             if (state.value.viewMode === 'overview') overviewSession?.camera.update(dt)

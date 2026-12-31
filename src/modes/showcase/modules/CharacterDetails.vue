@@ -45,7 +45,7 @@ const {t} = useI18n()
 <style scoped>
 .sch-character-details {
     position: fixed;
-    inset: auto var(--dc-space-4) var(--dc-space-4) auto;
+    inset: auto var(--dc-edge-right) var(--dc-edge-bottom) auto;
     width: min(24rem, 44vw);
     max-height: 56vh;
     overflow-y: auto;

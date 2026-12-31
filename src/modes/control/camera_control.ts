@@ -1,3 +1,4 @@
+import {bindCameraTouch} from './camera_touch.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
@@ -161,16 +162,18 @@ export const createCameraControl = (
         target.z += (-dxPx * rightZ - dyPx * fwdZ) * k
     }
 
-    const zoomBy = (wheelDelta: number): void => {
+    const zoomByRatio = (ratio: number): void => {
         if (!enabled || !zoomEnabled) return
         /* 聚焦期间与进入/退出过渡期间禁用滚轮缩放：
          * 保持自动取景距离不被干扰，退出聚焦后由回归插值恢复快照距离 */
         if (focusPoint !== null || returning) return
         distance = Math.min(
-            Math.max(distance * Math.exp(wheelDelta * CAMERA_ORBIT_WHEEL_SENSITIVITY), CAMERA_ORBIT_MIN_DISTANCE),
+            Math.max(distance * ratio, CAMERA_ORBIT_MIN_DISTANCE),
             maxDistance,
         )
     }
+
+    const zoomBy = (delta: number) => zoomByRatio(Math.exp(delta * CAMERA_ORBIT_WHEEL_SENSITIVITY))
 
     const setDistance = (next: number): void => {
         /* 与 zoomBy 同门控：聚焦 / 回归过渡期间不直接改距离，避免打断自动取景 */
@@ -305,6 +308,10 @@ export const createCameraControl = (
     const input = getInputRegistry()
     const pointerActions = options.pointerActions
     const signal = options.signal
+    const resetTouch = bindCameraTouch(domElement, {
+        orbit: rotateBy, pan: panBy,
+        zoom: zoomByRatio,
+    }, signal)
     let dragging: 'orbit' | 'pan' | null = null
     const clearDragging = (): void => {
         dragging = null
@@ -355,7 +362,7 @@ export const createCameraControl = (
         translateTargetBy,
         getYaw,
         setOrientation,
-        setEnabled: (v: boolean) => { enabled = v; if (!v) { dragging = null; moveHoldTime = 0 } },
+        setEnabled: (v: boolean) => { enabled = v; if (!v) { clearDragging(); resetTouch() } },
         setZoomEnabled: (v: boolean) => { zoomEnabled = v },
         update,
     }

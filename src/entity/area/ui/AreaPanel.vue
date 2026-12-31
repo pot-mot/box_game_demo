@@ -256,6 +256,6 @@ const handleDelete = (): void => {
 
 <style scoped>
 .area-panel__field-params {
-    margin-left: 18px;
+    margin-left: calc(var(--dc-space-1) * 4.5);
 }
 </style>

@@ -104,4 +104,13 @@ dd {
 .stamina .dc-bar__fill { background: var(--dc-success); }
 .poise .dc-bar__fill { background: var(--dc-info); }
 .weight .dc-bar__fill { background: var(--dc-gold); }
+
+@media (max-width: 80em), (max-height: 43em) {
+    .inv-stats { font-size: var(--dc-fs-12); white-space: normal; }
+    h3 { display: none; }
+    dl { margin-top: var(--dc-space-1); padding-top: var(--dc-space-1); gap: var(--dc-space-1); }
+    dl:first-of-type { margin: 0; padding: 0; border: none; }
+    dl > div { row-gap: var(--dc-space-half); }
+    dd { white-space: nowrap; }
+}
 </style>

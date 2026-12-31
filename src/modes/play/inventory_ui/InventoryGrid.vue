@@ -124,7 +124,7 @@ const items = computed(() => {
     position: absolute;
     right: 1px;
     top: 1px;
-    min-width: 12px;
+    min-width: 0.75rem;
     padding: 0 var(--dc-space-1);
     box-sizing: border-box;
     font-size: var(--dc-fs-10);

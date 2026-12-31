@@ -1,3 +1,4 @@
+import {isFlight, isWaterMovement} from '../../character/state_machine/state_names.ts'
 import {createRangedAim} from './ranged_aim.ts'
 import {MathUtils, Vector3, type Scene, type PerspectiveCamera, type WebGLRenderer} from 'three'
 import type {SharedWorld} from '../../physics/world.ts'
@@ -42,6 +43,7 @@ export interface PlayModeController {
     renderUpdate: (dt: number) => void
     /** 注册交互目标提供者（交互物 / 掉落物等系统） */
     registerInteractionProvider: (provider: InteractionProvider) => void
+    readonly setInventoryOpen?: (open: boolean) => void
     readonly consumableHost?: HTMLElement
     requestDrink?: (activate: () => void) => boolean
     /** 释放游玩模式挂载的全部 HUD、监听、头顶状态条与锁定标点（箱庭预览 ↔ 游玩切换回收用） */
@@ -124,7 +126,7 @@ export const setupPlayPlayer = (
     })
     const drink = createConsumableAction(characterSystem.getPlayerCharacter)
     const lockMarker = setupLockMarker(scene)
-    const hud = createPlayerHUD(options.hudBottomRight)
+    const hud = createPlayerHUD(options.hudBottomRight, options.hudBottomRight ? undefined : playerControl.touch)
     options.signal?.addEventListener('abort', () => {
         const player = characterSystem.getPlayerCharacter()
         if (player) player.state.combat.rangedTarget = undefined
@@ -184,6 +186,10 @@ export const setupPlayPlayer = (
                 guard: player.state.combat.guard,
                 guardMax: guardMaxOf(player.state.combat),
                 charge: player.state.combat.attackCharge,
+                flying: isFlight(player.stateMachine.currentState),
+                swimming: isWaterMovement(player.stateMachine.currentState) || player.stateMachine.currentState === 'swim_attacking',
+                locked: aim !== undefined,
+                heavyHolding: player.state.combat.attackHolding && player.state.combat.activeSegment?.key === 'heavy',
                 charging: player.state.combat.attackHolding || player.state.combat.attackCharge > 0,
             })
         }
@@ -203,6 +209,7 @@ export const setupPlayPlayer = (
         fixedUpdate,
         renderUpdate,
         registerInteractionProvider: interaction.registerProvider,
+        setInventoryOpen: hud.setInventoryOpen,
         consumableHost: hud.consumableHost,
         requestDrink: drink.request,
     }

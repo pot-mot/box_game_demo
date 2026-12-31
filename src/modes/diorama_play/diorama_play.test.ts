@@ -18,7 +18,7 @@ describe('箱庭游玩模式（diorama_play）', () => {
         await RAPIER.init()
     })
 
-    it('启动即生成类史东薇尔城原型，支持全局预览 ↔ 第三人称游玩切换、切换严格回收资产与导出存档', () => {
+    it('启动即生成类史东薇尔城原型，支持全局预览 ↔ 第三人称游玩切换、切换严格回收资产与重新生成', () => {
         createInputRegistry()
         const scene = new Scene()
         const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 500)
@@ -41,7 +41,6 @@ describe('箱庭游玩模式（diorama_play）', () => {
         let playCreated = 0
         let playDisposed = 0
         let transientClears = 0
-        let exportCount = 0
         const abort = new AbortController()
         const mode = setupDioramaPlayMode({
             scene,
@@ -68,7 +67,6 @@ describe('箱庭游玩模式（diorama_play）', () => {
                 }
             },
             clearTransientEffects: () => { transientClears++ },
-            onExportSave: () => { exportCount++ },
             clearWorld,
             signal: abort.signal,
             initialSize: STORMVEIL_SIZE_BOUNDS.min,
@@ -109,9 +107,7 @@ describe('箱庭游玩模式（diorama_play）', () => {
         expect(overlayAfterReturn).toBeDefined()
         expect(overlayAfterReturn!.visible).toBe(true)
 
-        /* 导出存档按钮回调与游玩态重新生成（超小尺寸钳位） */
-        mode.exportSave()
-        expect(exportCount).toBe(1)
+        /* 游玩态重新生成（超小尺寸钳位） */
 
         mode.setViewMode('play')
         expect(playCreated).toBe(2)

@@ -990,7 +990,7 @@ const handleDelete = (): void => {
 
 <style scoped>
 #character-panel {
-    min-width: 260px;
+    min-width: 16.25rem;
 }
 
 .character-panel__check-label {
@@ -998,20 +998,20 @@ const handleDelete = (): void => {
 }
 
 .character-panel__factions-input {
-    width: 80px;
+    width: 5rem;
     margin-left: var(--dc-space-1);
 }
 
 .character-panel__select-wide {
-    max-width: 180px;
+    max-width: 11.25rem;
 }
 
 .character-panel__segment-tag {
-    margin-top: 2px;
+    margin-top: var(--dc-space-half);
 }
 
 .character-panel__weapon-tag {
-    margin-top: 2px;
+    margin-top: var(--dc-space-half);
     margin-bottom: var(--dc-space-1);
 }
 

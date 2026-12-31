@@ -109,7 +109,7 @@ const handleRunClick = (): void => {
 <style scoped>
 .execute-panel {
     position: fixed;
-    top: var(--dc-space-4);
+    top: var(--dc-edge-top);
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -119,7 +119,28 @@ const handleRunClick = (): void => {
 }
 
 .execute-step-input {
-    width: 48px;
+    width: 3rem;
     text-align: center;
+}
+
+@media (max-width: 51.25em) {
+    .execute-panel {
+        top: auto;
+        bottom: var(--dc-edge-bottom);
+        left: var(--dc-edge-left);
+        right: var(--dc-edge-right);
+        transform: none;
+        justify-content: center;
+        gap: var(--dc-space-1);
+        pointer-events: none;
+        white-space: nowrap;
+    }
+    .execute-panel > * { pointer-events: auto; min-width: 0; }
+    .execute-panel .dc-btn { padding-inline: var(--dc-space-2); min-height: var(--dc-control-height); }
+}
+
+@media (max-width: 24em) {
+    .execute-panel .dc-btn { font-size: var(--dc-fs-12); padding-inline: var(--dc-space-1); }
+    .execute-step-input { padding-inline: var(--dc-space-1); }
 }
 </style>

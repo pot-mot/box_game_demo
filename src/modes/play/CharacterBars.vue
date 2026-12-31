@@ -38,7 +38,7 @@ defineProps<{
     position: absolute;
     top: calc(-1 * var(--dc-space-2));
     left: 0;
-    width: 128px;
+    width: 8rem;
     background: var(--dc-overlay);
     border-radius: var(--dc-radius-sm);
     box-shadow: var(--dc-shadow-soft);
@@ -57,6 +57,6 @@ defineProps<{
     color: var(--dc-text);
     font-size: var(--dc-fs-11);
     line-height: 1;
-    text-shadow: 0 1px 2px var(--dc-bg-0);
+    text-shadow: 0 0.0625rem 0.125rem var(--dc-bg-0);
 }
 </style>

@@ -41,9 +41,9 @@ const {t} = useI18n()
 }
 
 .death-title {
-    font-size: 48px;
+    font-size: var(--dc-fs-48);
     font-weight: 700;
-    margin-bottom: 32px;
+    margin-bottom: calc(var(--dc-space-1) * 8);
 }
 
 .death-actions {

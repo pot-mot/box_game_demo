@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, watch, type Ref} from 'vue'
-import {CONSUMABLE_SLOT_COUNT, type EquipSlot, type Placement} from '../../../inventory/types.ts'
+import {computed, onBeforeUnmount, onMounted, ref, watch, type Ref} from 'vue'
+import {INVENTORY_CELL_PX, CONSUMABLE_SLOT_COUNT, type EquipSlot, type Placement} from '../../../inventory/types.ts'
 import {keyComboToDisplay} from '../../../input/display.ts'
 import {getInputRegistry} from '../../../input/registry.ts'
 import {layoutSlots, type SlotAnchors} from '../equipment_ui/layout.ts'
 import {PREVIEW_WIDTH, PREVIEW_HEIGHT, SLOT_WIDTH} from '../equipment_ui/constants.ts'
+import Icon from '../../../ui/icons/Icon.vue'
 import ConsumableSlot from './ConsumableSlot.vue'
 import ItemDetail from './ItemDetail.vue'
 import ItemSilhouette from './ItemSilhouette.vue'
@@ -34,6 +35,17 @@ const {locale, t} = useI18n()
 
 const selectedId = ref<string>()
 const gridWrapRef = ref<HTMLDivElement | null>(null)
+const page = ref<'bag' | 'gear' | 'stats'>('bag')
+const available = ref<DOMRectReadOnly>()
+const gridZoom = computed(() => available.value?.width
+    ? Math.min(1, available.value.width / (inventory.value.width * INVENTORY_CELL_PX),
+        Math.max(0.7, available.value.height / (inventory.value.height * INVENTORY_CELL_PX))) : 1)
+let observer: ResizeObserver | undefined
+onMounted(() => {
+    observer = new ResizeObserver(([entry]) => { available.value = entry.contentRect })
+    observer.observe(gridWrapRef.value!)
+})
+onBeforeUnmount(() => observer?.disconnect())
 const unequipBlocked = ref(false)
 watch([props.visible, props.version, selectedId], () => { unequipBlocked.value = false })
 const hoverSlot = ref<EquipSlot>()
@@ -68,7 +80,11 @@ const resetInteraction = () => {
     hoverSlot.value = undefined
     endDrag()
 }
-watch([props.visible, inventory], resetInteraction)
+watch([props.visible, inventory], () => {
+    resetInteraction()
+    page.value = 'bag'
+})
+watch(page, resetInteraction)
 
 const slotEntries = computed(() => {
     void props.version.value
@@ -125,17 +141,27 @@ const selectedDetail = computed(() => {
 
 const onItemPointerDown = (ev: PointerEvent, instanceId: string): void => {
     ev.stopPropagation()
-    if (ev.button !== 0) return
+    if (ev.button !== 0 || (ev.pointerType === 'touch' && !ev.isPrimary)) return
     cancelDetail()
     selectedId.value = undefined
     const grid = {host: gridWrapRef.value, inventory: inventory.value}
     startDrag(ev, instanceId, grid, [grid], (_, placement) => {
         if (props.cb.onMove(instanceId, placement)) bump()
     }, () => {
-        selectItem(instanceId)
+        if (ev.pointerType === 'touch') selectedId.value = instanceId
+        else selectItem(instanceId)
     }, event => {
         // 触屏隐式捕获时 pointerup 的 target 仍是原物品，用实际松手坐标命中槽位。
         const target = document.elementFromPoint(event.clientX, event.clientY) ?? event.target
+        const equipment = target instanceof Element ? target.closest<HTMLElement>('[data-slot]') : null
+        if (equipment && gridWrapRef.value?.closest('.inv-panel')?.contains(equipment)) {
+            const entry = slotEntries.value.find(item => item.slot === equipment.dataset.slot)
+            if (entry && props.cb.canEquip(instanceId, entry.slot) && props.cb.onEquip(instanceId, entry.slot)) {
+                props.cb.onEquipmentChanged()
+                bump()
+            }
+            return true
+        }
         const slot = target instanceof Element ? target.closest<HTMLElement>('[data-consumable-slot]') : null
         if (!slot || !assignHost.value?.contains(slot)) return false
         assignConsumable(Number(slot.dataset.consumableSlot), instanceId)
@@ -160,16 +186,6 @@ const onUnequipSelected = (): void => {
         props.cb.onEquipmentChanged()
         bump()
     }
-}
-
-const onSlotPointerUp = (ev: PointerEvent, slot: EquipSlot): void => {
-    const dragId = dragGhost.value?.instanceId
-    if (dragId === undefined) return
-    ev.stopPropagation()
-    const ok = props.cb.canEquip(dragId, slot) && props.cb.onEquip(dragId, slot)
-    endDrag()
-    if (ok) props.cb.onEquipmentChanged()
-    bump()
 }
 
 const onEquipSelected = (slot: EquipSlot | undefined): void => {
@@ -339,18 +355,25 @@ const onCloseClick = (e: MouseEvent): void => {
 <template>
     <div
         v-show="props.visible.value"
-        class="dc-panel inv-panel"
+        class="dc-panel inv-panel" :data-page="page"
         @pointerdown="selectedId = undefined"
     >
         <div class="dc-panel__title inv-panel__toolbar">
-            {{ t('play.inventory.title') }}
+            <span class="inv-title">{{ t('play.inventory.title') }}</span>
+            <div class="inv-pages">
+                <button v-for="name in (['bag', 'gear', 'stats'] as const)" v-show="name !== 'stats' || props.stats.value"
+                    :key="name" type="button" class="dc-btn" :data-page="name" :aria-pressed="page === name"
+                    :class="{'dc-btn--primary': page === name}" @click="page = name">
+                    {{ t(name === 'stats' ? 'play.inventory.stats' : name === 'bag' ? 'play.touch.bag' : 'play.touch.gear') }}
+                </button>
+            </div>
             <span v-if="unequipBlocked" class="dc-text-warning inv-panel__warning" role="alert">
                 {{ t('play.inventory.unequip_full') }}
             </span>
         </div>
         <div class="inv-panel__body dc-scroll">
             <div class="inv-panel__right">
-                <div class="inv-panel__preview-host" :style="{width: `${PREVIEW_WIDTH}px`, height: `${PREVIEW_HEIGHT}px`}">
+                <div class="inv-panel__preview-host" :style="{'--preview-width': PREVIEW_WIDTH + 'px', '--preview-height': PREVIEW_HEIGHT + 'px'}">
                     <div class="inv-panel__slots-layer">
                         <svg class="inv-panel__links" aria-hidden="true">
                             <template v-for="entry in slotLinks" :key="entry.slot">
@@ -370,11 +393,11 @@ const onCloseClick = (e: MouseEvent): void => {
                             :title="entry.text"
                             :aria-disabled="entry.disabled"
                             :disabled="entry.disabled"
-                            class="inv-panel__slot"
+                            class="inv-panel__slot" :data-side="entry.left ? 'left' : 'right'"
                             :class="{'is-filled': entry.id !== undefined}"
                             :style="{
                                 left: entry.left ? 0 : `${entry.x}px`, top: `${entry.y}px`,
-                                width: `${SLOT_WIDTH}px`, height: `calc(${entry.height}px - var(--dc-space-1))`,
+                                '--slot-width': SLOT_WIDTH + 'px', '--slot-height': `calc(${entry.height}px - var(--dc-space-1))`,
                             }"
                             @pointerenter="hoverSlot = entry.slot"
                             @pointerleave="hoverSlot = undefined"
@@ -382,9 +405,8 @@ const onCloseClick = (e: MouseEvent): void => {
                             @blur="hoverSlot = undefined"
                             @click="selectItem(entry.id)"
                             @dblclick="onQuickUnequip(entry.slot, entry.id)"
-                            @pointerup="onSlotPointerUp($event, entry.slot)"
                         >
-                            <span class="inv-panel__slot-label">{{ entry.label }}</span>
+                            <span class="inv-panel__slot-label"><span>{{ entry.label }}</span><span>{{ entry.slotLabel }}</span></span>
                             <span class="inv-panel__slot-model">
                                 <ItemSilhouette v-if="entry.itemDef" :def="entry.itemDef" />
                             </span>
@@ -404,7 +426,7 @@ const onCloseClick = (e: MouseEvent): void => {
             </div>
             <InventoryStatsView v-if="props.stats.value" :stats="props.stats.value" />
             <div ref="gridWrapRef" class="inv-panel__grid-wrap">
-                <InventoryGrid
+                <InventoryGrid :style="{'--grid-zoom': gridZoom}"
                     :inventory="inventory"
                     :version="props.version.value"
                     :selected-id="selectedId"
@@ -480,7 +502,13 @@ const onCloseClick = (e: MouseEvent): void => {
         :style="dragGhost.style"
     />
     <Teleport v-if="props.cb.onUse && consumableHost && !props.visible.value" :to="consumableHost">
-        <div class="dc-panel inv-consumables" @pointerdown.stop>
+        <button v-if="props.cb.onOpen" class="dc-icon-btn inv-open" type="button" :aria-label="t('input.action.open_inventory')"
+            @click="props.cb.onOpen"><Icon name="backpack" size="lg" /></button>
+        <div class="dc-panel inv-consumables" :class="{'inv-play': props.cb.onOpen}" @pointerdown.stop>
+            <button v-if="props.cb.onOpen" class="play-key inv-use" type="button" :aria-label="t('input.action.use_consumable')"
+                :disabled="!consumableSlots[activeConsumable].def" @pointerdown.prevent="useSelectedConsumable">
+                <Icon name="item-flask" />
+            </button>
             <div class="inv-consumables__controls">
                 <TransitionGroup name="slot" tag="div" class="inv-consumables__track"
                     :class="scrollDirection" role="group" :aria-label="t('play.inventory.consumable_slots')">
@@ -524,7 +552,7 @@ const onCloseClick = (e: MouseEvent): void => {
     background: var(--dc-bg-0);
     border: 1px solid var(--dc-border-strong);
     border-radius: var(--dc-radius);
-    padding: 1px 4px;
+    padding: calc(var(--dc-space-1) * 0.25) var(--dc-space-1);
     min-width: 1.25rem;
     box-sizing: border-box;
     white-space: nowrap;
@@ -564,12 +592,13 @@ const onCloseClick = (e: MouseEvent): void => {
 
 .inv-panel {
     position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    inset: var(--dc-edge-top) var(--dc-edge-right) var(--dc-edge-bottom) var(--dc-edge-left);
+    margin: auto;
+    height: fit-content;
+    max-height: var(--dc-usable-height);
+    max-width: var(--dc-usable-width);
     z-index: 60;
     width: max-content;
-    max-width: 98vw;
     box-sizing: border-box;
     user-select: none;
     padding: var(--dc-space-4);
@@ -580,7 +609,7 @@ const onCloseClick = (e: MouseEvent): void => {
     align-items: flex-start;
     gap: var(--dc-space-4);
     overflow: auto;
-    max-height: calc(100vh - 180px);
+    max-height: calc(var(--dc-usable-height) - 5.25rem);
 }
 
 .inv-panel__grid-wrap {
@@ -598,6 +627,8 @@ const onCloseClick = (e: MouseEvent): void => {
 }
 
 .inv-panel__preview-host {
+    width: var(--preview-width);
+    height: var(--preview-height);
     position: relative;
     background: var(--dc-bg-1);
     border-radius: var(--dc-radius-lg);
@@ -627,6 +658,8 @@ const onCloseClick = (e: MouseEvent): void => {
 }
 
 .inv-panel__slot {
+    width: var(--slot-width);
+    height: var(--slot-height);
     position: absolute;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -647,6 +680,7 @@ const onCloseClick = (e: MouseEvent): void => {
 .inv-panel__slot-model {
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
 }
 
 .inv-panel__slot.is-filled {
@@ -699,4 +733,187 @@ const onCloseClick = (e: MouseEvent): void => {
     right: var(--dc-space-3);
 }
 
+
+.inv-panel__slot-label > :last-child, .inv-pages, .inv-open, .inv-use { display: none; }
+@media (any-pointer: coarse) {
+    .inv-open {
+        display: inline-flex;
+        pointer-events: auto;
+        border-radius: 50%;
+        position: fixed;
+        top: var(--dc-edge-top);
+        left: var(--dc-edge-left);
+        background: var(--dc-bg-1);
+        color: var(--dc-gold-bright);
+        touch-action: manipulation;
+    }
+    .inv-play {
+        --slot-size: 2.15rem;
+        display: grid;
+        position: absolute;
+        right: 0;
+        bottom: 100%;
+        pointer-events: auto;
+        padding: var(--dc-space-1);
+        gap: var(--dc-space-1);
+        touch-action: manipulation;
+    }
+    .inv-play .inv-consumables__controls { margin: 0; }
+    .inv-consumables__controls kbd, .inv-consumables--assign .dc-dim { display: none; }
+    .inv-use {
+        display: grid;
+        grid-column: 2;
+        grid-row: 1 / 3;
+        margin-inline-start: var(--dc-space-1);
+    }
+    .inv-play .inv-use:disabled { opacity: 0.62; }
+    .inv-play .inv-use:active:not(:disabled) { background: var(--dc-red); }
+    .inv-play .inv-consumables__name {
+        grid-column: 1;
+        max-width: calc(3 * var(--slot-size));
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+/* 小屏用页签保留全部操作，快捷槽始终可见，详情相对面板定位。 */
+@media (max-width: 80em), (max-height: 43em) {
+    .inv-panel {
+        z-index: 210;
+        width: min(64rem, var(--dc-usable-width));
+        height: min(44rem, var(--dc-usable-height));
+        padding: var(--dc-space-2);
+        display: flex;
+        flex-direction: column;
+        gap: var(--dc-space-2);
+        touch-action: manipulation;
+    }
+    .inv-panel__toolbar { padding: 0 5rem var(--dc-space-1) 0; margin: 0; flex: none; }
+    .inv-title, .inv-consumables--assign > span, .inv-panel__links { display: none; }
+    .inv-pages { display: flex; gap: var(--dc-space-1); }
+    .inv-pages button, .inv-panel__close { padding-inline: var(--dc-space-2); white-space: nowrap; }
+    .inv-panel__close { right: var(--dc-space-2); }
+    .inv-panel__body {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        display: grid;
+        grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+        gap: var(--dc-space-1);
+        align-items: stretch;
+        overflow: hidden;
+        scrollbar-gutter: auto;
+    }
+    .inv-panel__body > .inv-stats, .inv-panel__right, .inv-panel__grid-wrap {
+        grid-area: 1 / 1;
+        margin: 0;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+        scrollbar-gutter: stable;
+        overscroll-behavior: contain;
+    }
+    .inv-panel__body > .inv-stats { padding: var(--dc-space-2); }
+    .inv-panel__grid-wrap {
+        position: static;
+        max-width: 32rem;
+        width: 100%;
+        justify-self: center;
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: safe center;
+        height: 100%;
+        background: none;
+        border: 0;
+    }
+    .inv-panel__grid-wrap :deep(.inv-grid) { margin-inline: auto; zoom: var(--grid-zoom); }
+    .inv-consumables--assign {
+        --slot-size: min(2.5rem, (var(--dc-usable-width) - 3.5rem) / 8);
+        grid-column: 1 / -1;
+        grid-row: 2;
+        flex-direction: row;
+        justify-content: center;
+        gap: var(--dc-space-1);
+    }
+    .inv-panel__right { container-type: size; }
+    .inv-panel__preview-host { width: 100%; height: auto; min-height: 100%; }
+    .inv-panel__preview-host > :deep(canvas) {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+    .inv-panel__slots-layer {
+        position: relative;
+        display: grid;
+        grid-template-columns: 30% 1fr 30%;
+        grid-auto-flow: dense;
+        gap: var(--dc-space-1);
+    }
+    .inv-panel__slot {
+        position: static;
+        transform: none;
+        width: 100%;
+        height: clamp(var(--dc-control-height), (100cqh - 4 * var(--dc-space-1)) / 5, 3.45rem);
+        padding: var(--dc-space-half);
+        grid-column: 1;
+        grid-template: 1fr 1fr / 1.45rem minmax(0, 1fr);
+        align-items: center;
+        text-align: left;
+    }
+    .inv-panel__slot-label > :first-child { display: none; }
+    .inv-panel__slot-label > :last-child { display: inline; }
+    .inv-panel__slot[data-side=right] { grid-column: 3; }
+    .inv-panel__slot-model { grid-area: 1 / 1 / 3 / 2; height: 100%; }
+    .inv-panel__slot-name { font-size: var(--dc-fs-11); }
+    .inv-panel__slot[data-kind=limb] .inv-panel__slot-label > :first-child { display: inline; }
+    .inv-panel__slot[data-kind=limb] .inv-panel__slot-label > :last-child { display: none; }
+    .inv-panel__slot:not(.is-filled) .inv-panel__slot-label { grid-column: 1 / -1; grid-row: 1 / -1; text-align: center; }
+    .inv-panel__slot:not(.is-filled) .inv-panel__slot-name { display: none; }
+    .inv-panel__grid-wrap :deep(.inv-panel__detail) {
+        top: calc(50% - 1.45rem);
+        max-height: calc(100% - 4.2rem);
+        width: min(25rem, 96%);
+        padding: var(--dc-space-2);
+    }
+    .inv-panel__grid-wrap :deep(.inv-panel__detail-actions .dc-btn) { padding-inline: var(--dc-space-2); }
+    .grid-piece.inv-panel__ghost { z-index: 220; }
+    .inv-panel:not([data-page=stats]) .inv-stats,
+    .inv-panel[data-page=stats] .inv-panel__right { display: none; }
+}
+@media (max-width: 40em), (orientation: portrait) and (max-width: 55em) {
+    .inv-panel { height: min(48rem, var(--dc-usable-height)); }
+    .inv-panel:not([data-page=gear]) .inv-panel__right { display: none; }
+    .inv-panel:not([data-page=bag]) .inv-panel__grid-wrap { display: contents; }
+    .inv-panel:not([data-page=bag]) :deep(.inv-grid) { display: none; }
+}
+@media (width > 40em) and (orientation: landscape) and (max-width: 80em),
+       (width > 40em) and (max-height: 43em), (55em < width <= 80em) {
+    .inv-panel__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .inv-panel__grid-wrap { grid-column: 2; }
+    .inv-pages button[data-page=bag] { display: none; }
+    .inv-title { display: inline; }
+    .inv-panel[data-page=bag] .inv-pages button[data-page=gear] { background: var(--dc-red); color: var(--dc-text); }
+}
+
+
+@media (orientation: portrait) and (max-width: 55em) and (min-height: 40em) {
+    .inv-panel:not([data-page=stats]) .inv-panel__body:has(.inv-stats) {
+        grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    }
+    .inv-panel:not([data-page=stats]) .inv-panel__body > .inv-stats {
+        display: block;
+        grid-row: 2;
+    }
+    .inv-consumables--assign { grid-row: -2; }
+}
+
+@media (any-pointer: coarse) and (min-aspect-ratio: 5/3) and (min-width: 40em),
+       (any-pointer: coarse) and (orientation: landscape) and (min-width: 52em) {
+    .inv-play { bottom: 0; right: calc(100% + var(--dc-space-1)); }
+}
 </style>

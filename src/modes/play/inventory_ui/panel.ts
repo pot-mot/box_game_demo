@@ -11,6 +11,8 @@ import InventoryPanelView from './InventoryPanel.vue'
 export interface InventoryPanelCallbacks {
     /** 由本场景的玩家状态栏提供，独立背包可省略。 */
     readonly consumableHost?: HTMLElement
+    onOpen?: () => void
+    onVisibleChange?: (visible: boolean) => void
     getInventory: () => InventoryState
     /** 当前体形声明的装备槽（由 body_form 提供） */
     getSlots: () => readonly EquipSlotDef[]
@@ -53,6 +55,7 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
 
     const setVisible = (v: boolean): void => {
         visible.value = v
+        cb.onVisibleChange?.(v)
         if (v) {
             refreshStats()
             version.value += 1
@@ -86,6 +89,7 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
         },
         attachPreview: canvas => host.prepend(canvas),
         destroy: () => {
+            cb.onVisibleChange?.(false)
             handle.unmount()
         },
     }

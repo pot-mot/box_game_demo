@@ -77,12 +77,15 @@ const handleInterpChange = (row: TrackRowItem, e: Event): void => {
 }
 
 .track-row__count {
-    min-width: 18px;
+    min-width: 1.125rem;
     text-align: right;
 }
 
 .track-row__interp {
-    width: 84px;
+    width: 5.25rem;
+    min-height: 0;
+    height: 100%;
+    padding-block: 0;
     font-size: var(--dc-fs-10);
 }
 </style>

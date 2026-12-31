@@ -12,21 +12,23 @@ const props = defineProps<{
 const emit = defineEmits<{seek: [frame: number]; phase: [index?: number]}>()
 const {t} = useI18n()
 const rail = ref<HTMLElement>()
-const width = ref(0)
+const widthEm = ref(0)
 let observer: ResizeObserver | undefined
 onMounted(() => {
-    observer = new ResizeObserver(([entry]) => { width.value = entry.contentRect.width })
+    observer = new ResizeObserver(([entry]) => {
+        widthEm.value = entry.contentRect.width / parseFloat(getComputedStyle(entry.target).fontSize)
+    })
     observer.observe(rail.value!)
 })
 onBeforeUnmount(() => observer?.disconnect())
 
 const last = computed(() => Math.max(1, props.count - 1))
 const progress = computed(() => props.frame / last.value * 100)
-const spacing = 92
+const spacing = 7.25 // em，和下方标签的最小宽度共用单位
 // 刻线始终对准真实帧位。短阶段和长蓄力挤在一起时，只平移文字并用引线连接。
 const markers = computed(() => {
     const starts = [...props.spans.map(s => s.first), last.value]
-    const length = Math.max(width.value, starts.length * spacing)
+    const length = Math.max(widthEm.value, starts.length * spacing)
     let left = spacing / 2
     return starts.map((frame, i) => {
         const ratio = frame / last.value
@@ -43,7 +45,7 @@ const markers = computed(() => {
 
 <template>
     <div class="scroll">
-        <div ref="rail" class="phases" :style="{minWidth: markers.length * spacing + 'px'}">
+        <div ref="rail" class="phases" :style="{minWidth: markers.length * spacing + 'em'}">
             <div class="rail">
                 <div class="elapsed" :style="{width: progress + '%'}" />
                 <i v-for="(s,i) in spans" :key="s.id" :class="{active: i === isolated}"
@@ -67,17 +69,17 @@ const markers = computed(() => {
 </template>
 
 <style scoped>
-.scroll { overflow-x: auto; padding: 0 8px; margin-bottom: var(--dc-space-2); }
-.phases { position: relative; height: 72px; font-variant-numeric: tabular-nums; }
-.rail { position: absolute; inset: 8px 0 auto; height: 9px; background: #514737; border-radius: 3px; }
+.scroll { overflow-x: auto; padding: 0 var(--dc-space-2); margin-bottom: var(--dc-space-2); }
+.phases { position: relative; height: 4.5rem; font-variant-numeric: tabular-nums; }
+.rail { position: absolute; inset: 0.5rem 0 auto; height: 0.5625rem; background: #514737; border-radius: var(--dc-radius); }
 .elapsed { height: 100%; background: var(--dc-gold); border-radius: inherit; }
-i { position: absolute; top: -2px; height: 13px; border-left: 2px solid var(--dc-bg-1); box-sizing: border-box; }
+i { position: absolute; top: -0.125rem; height: 0.8125rem; border-left: 2px solid var(--dc-bg-1); box-sizing: border-box; }
 i.active { outline: 1px solid var(--dc-gold); outline-offset: 1px; }
-svg { position: absolute; top: 11px; left: 0; stroke: var(--dc-border-strong); }
-.scrub { appearance: none; position: absolute; inset: -7px -8px auto; width: calc(100% + 16px); height: 23px; margin: 0; background: transparent; cursor: ew-resize; }
-.scrub::-webkit-slider-thumb { appearance: none; width: 16px; height: 20px; border-radius: 5px; border: 2px solid #312310; background: #fff0bc; }
-button { position: absolute; top: 34px; transform: translateX(-50%); padding: 1px 0; border: 0; background: transparent; font: inherit; font-size: 12px; white-space: nowrap; color: var(--dc-text-dim); cursor: pointer; }
+svg { position: absolute; top: 0.6875rem; left: 0; stroke: var(--dc-border-strong); }
+.scrub { appearance: none; position: absolute; inset: -0.4375rem -0.5rem auto; width: calc(100% + 1rem); height: 1.4375rem; margin: 0; background: transparent; cursor: ew-resize; }
+.scrub::-webkit-slider-thumb { appearance: none; width: 1rem; height: 1.25rem; border-radius: var(--dc-radius-lg); border: 2px solid #312310; background: #fff0bc; }
+button { position: absolute; top: 2.125rem; transform: translateX(-50%); padding: calc(var(--dc-space-1) * 0.25) 0; border: 0; background: transparent; font: inherit; font-size: var(--dc-fs-12); white-space: nowrap; color: var(--dc-text-dim); cursor: pointer; }
 b { display: block; font-size: var(--dc-fs-13); font-weight: 500; color: var(--dc-text); }
 button:hover, button.current, button:hover b, button.current b, button[aria-pressed=true] b { color: var(--dc-gold); }
-button[aria-pressed=true] b { text-decoration: underline; text-underline-offset: 3px; }
+button[aria-pressed=true] b { text-decoration: underline; text-underline-offset: 0.1875rem; }
 </style>

@@ -47,4 +47,13 @@ const emit = defineEmits<{toggle: []}>()
     margin-bottom: 0;
     padding-bottom: 0;
 }
+
+@media (max-width: 68.75em), (max-height: 33.75em) {
+    .dc-panel-disclosure {
+        min-height: 1.875rem;
+        font-size: var(--dc-fs-14);
+        margin-bottom: var(--dc-space-half);
+        padding-bottom: 0;
+    }
+}
 </style>

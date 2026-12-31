@@ -25,6 +25,7 @@ defineProps<{
     flex: none;
     width: var(--slot-size);
     height: var(--slot-size);
+    min-height: 0;
     padding: var(--dc-space-1);
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);

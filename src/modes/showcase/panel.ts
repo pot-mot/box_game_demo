@@ -1,3 +1,4 @@
+import type {StageFrame} from './actor_framing.ts'
 import {ref} from 'vue'
 import type {ActorStatus} from './actor.ts'
 import type {ShowcaseDebugKind} from './actor_debug.ts'
@@ -7,6 +8,7 @@ import ShowcasePanelView, {type ShowcaseRefreshState} from './ShowcasePanel.vue'
 
 /** 面板控件的回调（由模式装配注入实际控制逻辑） */
 export interface PanelCallbacks {
+    readonly onLayout?: (frame: StageFrame) => void
     readonly onPreview?: (open: boolean) => void
     readonly onTogglePause: () => void
     readonly onStep: () => void

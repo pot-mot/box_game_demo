@@ -55,7 +55,7 @@ export const setupHakoniwa = (
     building: BuildingGeneratorContext,
     saved: PlaySaveData | undefined,
     camera: Camera,
-    player?: Pick<PlayModeController, 'requestDrink' | 'consumableHost'>,
+    player?: Pick<PlayModeController, 'requestDrink' | 'consumableHost' | 'setInventoryOpen'>,
     requestTeleport?: (point: {x: number; y: number; z: number}) => void,
 ): HakoniwaSystems => {
     const input = getInputRegistry()
@@ -84,6 +84,8 @@ export const setupHakoniwa = (
     const requestUse = player?.requestDrink
     const panel: InventoryPanel = createInventoryPanel({
         consumableHost: player?.consumableHost,
+        onOpen: () => openInventory(),
+        onVisibleChange: player?.setInventoryOpen,
         getInventory: () => inventory,
         getSlots: () => allowedSlots(),
         getCharacter: characterSystem.getPlayerCharacter,

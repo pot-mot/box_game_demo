@@ -62,6 +62,11 @@ export const setupPointerInteraction = (
 
     const handlePointerDown = (e: PointerEvent) => {
         if (!enabled) return
+        if (e.pointerType === 'touch' && !e.isPrimary) {
+            downInside = false
+            cancelDrag()
+            return
+        }
         renderer.domElement.focus()
         /** 被本模式「修饰键+鼠标」的其它动作覆盖的按键（如「生成物体」= Ctrl+左键）不参与选中/清空流程 */
         if (input.isMouseButtonOverridden(e.button, MOUSE_ACTIONS_BY_MODE.edit)) {

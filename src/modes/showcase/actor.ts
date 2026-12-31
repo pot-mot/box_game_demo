@@ -494,7 +494,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             ? mode === 'idle' ? 'floating' : 'swim_attacking'
             : mode === 'idle' ? 'idle' : segment.key === 'air' ? 'air_attacking' : 'attacking'
         system.update(dt, model, state, ctx)
-        if (ctxPhaseName === 'release' && weapon.type === 'ranged' && weapon.breathKind) {
+        if (!dimmed && ctxPhaseName === 'release' && weapon.type === 'ranged' && weapon.breathKind) {
             breath ??= createBreathVisual(scene)
             const anchor = launchAnchor(model, weapon) ?? model.group
             anchor.getWorldPosition(mouth)
@@ -652,6 +652,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     const setDimmed = (on: boolean): void => {
         if (on === dimmed) return
         dimmed = on
+        if (on) breath?.hide()
         /* 刀光 Mesh 挂在 scene 根（不在 anchor 子树内），单独下发压暗系数；
          * 其材质 opacity 每帧由 update 覆写，须用缩放系数而非直接改材质 */
         trail.setOpacityScale(on ? DIMMED_OPACITY : 1)

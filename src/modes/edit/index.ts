@@ -17,7 +17,7 @@ import {createCameraControl} from '../control/camera_control.ts'
 import {setupTerrainSculpt} from '../../entity/terrain/base/edit/sculpt.ts'
 import {setupTerrainSculptPanel} from '../../entity/terrain/base/ui/sculpt_panel.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
-import {EDIT_ENTITY_SIDEBAR_TOP, GIZMO_SCALE_FACTOR} from './constants.ts'
+import {GIZMO_SCALE_FACTOR} from './constants.ts'
 import {CHARACTER_ENTITY_TYPE} from '../../entity/constants.ts'
 
 export interface EditModeController {
@@ -78,7 +78,7 @@ export const setupEditMode = (
 
     // UI 面板
     const spawnModePanelUpdate = setupSpawnModePanel(spawnMode.getSpawnMode, spawnMode.setSpawnMode)
-    const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, top: EDIT_ENTITY_SIDEBAR_TOP, ...elementListOptions})
+    const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, belowToolbar: true, ...elementListOptions})
 
     const updater = (dt: number): void => {
         cameraControl.update(dt)

@@ -71,27 +71,27 @@ const jointOptionLabel = (id: string, name: string): string => {
 
 <style scoped>
 .lock-points__hint {
-    margin-bottom: 2px;
+    margin-bottom: var(--dc-space-half);
 }
 
 .lock-points__list {
-    max-height: 120px;
-    margin: 2px 0;
+    max-height: 7.5rem;
+    margin: var(--dc-space-half) 0;
 }
 
 .lock-points__row {
     gap: var(--dc-space-1);
     font-size: var(--dc-fs-11);
-    padding: 2px 0;
+    padding: var(--dc-space-half) 0;
 }
 
 .lock-points__joint {
-    max-width: 118px;
+    max-width: 7.375rem;
     font-size: var(--dc-fs-11);
 }
 
 .lock-points__offset {
-    width: 42px;
+    width: 2.625rem;
 }
 
 .lock-points__add {

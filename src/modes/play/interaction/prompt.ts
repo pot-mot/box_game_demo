@@ -7,12 +7,12 @@ import {mountVue} from '../../../ui/mount.ts'
 import InteractionPromptView from './InteractionPrompt.vue'
 
 /** 目标位置每帧变化，只有列表、选中项、键位或语言改变时更新界面。 */
-export const createInteractionPrompt = () => {
+export const createInteractionPrompt = (onTap: (key: string) => void) => {
     const rows = ref<readonly {key: string; text: string}[]>([])
     const active = ref<string>()
     const hint = ref('')
     const actionKey = ref('')
-    const handle = mountVue(InteractionPromptView, {rows, active, hint, actionKey})
+    const handle = mountVue(InteractionPromptView, {rows, active, hint, actionKey, onTap})
     const input = getInputRegistry()
     let bindings = input.getBindings()
     let locale = getLocale()

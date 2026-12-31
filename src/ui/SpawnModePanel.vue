@@ -100,9 +100,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .spawn-mode-panel {
     position: fixed;
-    top: var(--dc-space-4);
-    left: var(--dc-space-4);
-    min-width: 200px;
+    top: var(--dc-edge-top);
+    left: var(--dc-edge-left);
+    min-width: 12.5rem;
     user-select: none;
     z-index: 100;
 }
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
 }
 
 .dc-dropdown__item {
-    padding: 6px var(--dc-space-4);
+    padding: var(--dc-space-tight) var(--dc-space-4);
     color: var(--dc-text-dim);
     cursor: pointer;
     transition: background var(--dc-transition), color var(--dc-transition);
@@ -161,5 +161,23 @@ onBeforeUnmount(() => {
     color: var(--dc-gold);
     background: var(--dc-bg-3);
     font-weight: 700;
+}
+
+.spawn-mode-panel { z-index: 110; max-width: calc(var(--dc-usable-width) - var(--dc-toolbar-offset)); }
+.dc-dropdown__menu {
+    max-height: calc(var(--dc-usable-height) - 2.75rem);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+@media (max-width: 68.75em), (max-height: 33.75em) {
+    .dc-dropdown__header, .dc-dropdown__item {
+        display: flex;
+        align-items: center;
+        min-height: var(--dc-control-height);
+        white-space: nowrap;
+    }
+    .dc-dropdown__header span { overflow: hidden; text-overflow: ellipsis; }
+    .dc-dropdown__menu { overflow: auto; }
 }
 </style>

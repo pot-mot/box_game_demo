@@ -138,7 +138,7 @@ export const setupBoneEditMode = (
         const size = box.getSize(new Vector3())
         const halfTanV = Math.tan((camera.fov * Math.PI) / 360)
         const halfTanH = halfTanV * camera.aspect
-        const panelRatio = timeline.container.getBoundingClientRect().height / window.innerHeight
+        const panelRatio = 1 - timeline.container.getBoundingClientRect().top / window.innerHeight
         const visibleRatio = Math.min(1, Math.max(VIEW_MIN_VISIBLE_RATIO, 1 - panelRatio))
         /** 竖向（身长）为约束轴并扣除面板遮挡，横向按 aspect 兜底（自定义骨架可能宽于高） */
         const dist = Math.max(
@@ -150,10 +150,14 @@ export const setupBoneEditMode = (
             center.y + dist * Math.sin(VIEW_ELEVATION),
             center.z + dist * Math.cos(VIEW_ELEVATION),
         )
-        /** 俯仰 = 仰角取负（俯视目标）再减去可见区域中心偏移补偿，使目标落在可视区中心 */
-        cameraControl.setOrientation(VIEW_YAW, -VIEW_ELEVATION - Math.atan((1 - visibleRatio) * halfTanV))
+        /** 共享相机以向下俯视为正，额外下压使骨架落在时间轴上方 */
+        cameraControl.setOrientation(VIEW_YAW, VIEW_ELEVATION + Math.atan((1 - visibleRatio) * halfTanV))
     }
     frameFocus(world.getFocus())
+
+    const orientation = window.matchMedia('(orientation: portrait)')
+    const reframe = () => frameFocus(world.getFocus())
+    orientation.addEventListener('change', reframe)
 
     /* 变换 Gizmo */
     const gizmo = createTransformGizmo()
@@ -189,6 +193,7 @@ export const setupBoneEditMode = (
 
     /** 退出清理：移除指针监听器 + 释放几何/材质 */
     const exit = (): void => {
+        orientation.removeEventListener('change', reframe)
         selectionPointer.destroy()
         gizmoPointer.destroy()
         renderer.domElement.removeEventListener('pointerdown', gizmoPointer.handlePointerDown)

@@ -1,5 +1,6 @@
-import {Raycaster, Vector2, Vector3, Mesh, RingGeometry, MeshBasicMaterial, DoubleSide} from 'three'
+import {Raycaster, Vector2, Mesh, RingGeometry, MeshBasicMaterial, DoubleSide} from 'three'
 import type {Object3D, Scene, WebGLRenderer} from 'three'
+import {createActorFraming, type StageFrame} from './actor_framing.ts'
 import {setupShowcaseScene} from './scene.ts'
 import type {ShowcaseScene} from './scene.ts'
 import type {ShowcaseActorHandle} from './actor_handle.ts'
@@ -110,16 +111,21 @@ export const setupActorStage = <Actor extends ShowcaseActorHandle>(renderer: Web
     let stepQueued = false
     let focusActor: ShowcaseActorHandle | null = null
 
-    const focusVec = new Vector3()
+    const framing = createActorFraming(sceneCtx.camera)
+    let frame: StageFrame
+    const fitActor = (actor: ShowcaseActorHandle) => {
+        const {center, distance} = framing.fit(actor.anchor, frame)
+        sceneCtx.orbit.focusTo(center, distance)
+    }
     const setFocus = (next: ShowcaseActorHandle | null): void => {
         if (focusActor === next) return
         focusActor = next
+        framing.reset()
         for (const actor of allActors) {
             actor.setDimmed(next !== null && actor !== next)
         }
         if (next !== null) {
-            focusVec.set(next.anchor.position.x, 0.8, next.anchor.position.z)
-            sceneCtx.orbit.focusTo(focusVec)
+            fitActor(next)
             focusRing.visible = true
         } else {
             sceneCtx.orbit.focusTo(null)
@@ -146,9 +152,11 @@ export const setupActorStage = <Actor extends ShowcaseActorHandle>(renderer: Web
 
     const {select, apply} = options.actionPicker
     const applyAction = (value: string): void => {
+        framing.reset()
         for (const actor of allActors) apply(actor, value)
     }
     const panel = createPanel(tabDatas[0]?.infos ?? [], {
+        onLayout: area => { frame = area },
         onPreview: open => { previewOpen = open },
         onTogglePause: () => { playing = !playing },
         onStep: () => {
@@ -247,6 +255,7 @@ export const setupActorStage = <Actor extends ShowcaseActorHandle>(renderer: Web
         }
 
         sceneCtx.followGrid()
+        if (focusActor !== null) fitActor(focusActor)
         sceneCtx.orbit.update(dt)
 
         if (focusActor !== null) {

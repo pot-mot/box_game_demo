@@ -12,8 +12,6 @@ import NumberField from '../../../ui/components/NumberField.vue'
 import type {SkeletonPanelContext} from './panel.ts'
 
 const EULER_ORDER: 'XYZ' = 'XYZ'
-const PANEL_TOP = 64
-const PANEL_GAP = 16
 
 const props = defineProps<{
     readonly ctx: SkeletonPanelContext
@@ -23,7 +21,7 @@ const props = defineProps<{
 const {t} = useI18n()
 
 const rootRef = ref<HTMLDivElement | null>(null)
-const maxHeight = ref('70vh')
+const timelineHeight = ref(0)
 
 const entity = computed(() => props.ctx.getFocus())
 const selection = computed(() => props.ctx.getSelection())
@@ -110,8 +108,7 @@ const initAllFields = (): void => {
 let resizeObserver: ResizeObserver | undefined
 
 const syncMaxHeight = (): void => {
-    const timelineHeight = document.getElementById('bone-timeline')?.getBoundingClientRect().height ?? 0
-    maxHeight.value = `${Math.max(0, window.innerHeight - PANEL_TOP - timelineHeight - PANEL_GAP)}px`
+    timelineHeight.value = document.getElementById('bone-timeline')?.getBoundingClientRect().height ?? 0
 }
 
 onMounted(() => {
@@ -192,7 +189,7 @@ const handleApplyBone = (): void => {
         id="skeleton-panel"
         ref="rootRef"
         class="dc-panel dc-scroll skeleton-panel"
-        :style="{top: `${PANEL_TOP}px`, maxHeight}"
+        :style="{'--timeline-height': `${timelineHeight}px`}"
     >
         <span v-if="entity === undefined">{{ t('skeleton.no_entity') }}</span>
         <span v-else-if="selection === undefined">{{ t('skeleton.no_selection') }}</span>
@@ -317,11 +314,13 @@ const handleApplyBone = (): void => {
 <style scoped>
 .skeleton-panel {
     position: fixed;
-    right: var(--dc-space-4);
+    top: calc(var(--dc-edge-top) + var(--dc-toolbar-offset));
+    right: var(--dc-edge-right);
+    max-height: calc(var(--dc-usable-height) - var(--dc-toolbar-offset) - var(--timeline-height));
     z-index: 130;
     padding: var(--dc-space-3) var(--dc-space-4);
-    min-width: 230px;
-    max-width: 340px;
+    min-width: 14.375rem;
+    max-width: min(21.25rem, var(--dc-usable-width));
     user-select: none;
 }
 
@@ -347,7 +346,7 @@ const handleApplyBone = (): void => {
 }
 
 .skeleton-panel__depth-input {
-    width: 48px;
+    width: 3rem;
 }
 
 .skeleton-panel__ik-depth-row {
@@ -358,7 +357,7 @@ const handleApplyBone = (): void => {
 }
 
 .skeleton-panel__hint {
-    margin-top: 2px;
+    margin-top: var(--dc-space-half);
 }
 
 .skeleton-panel__apply {

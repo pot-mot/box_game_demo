@@ -135,24 +135,28 @@ onBeforeUnmount(() => {
 <style scoped>
 .settings-btn {
     position: fixed;
-    top: var(--dc-space-4);
-    right: var(--dc-space-4);
+    top: var(--dc-edge-top);
+    right: var(--dc-edge-right);
     z-index: 200;
-    width: 40px;
-    height: 40px;
+    width: 2.5rem;
+    height: 2.5rem;
 }
 
 .settings-menu {
     position: fixed;
-    top: 64px;
-    right: var(--dc-space-4);
+    top: calc(var(--dc-edge-top) + var(--dc-toolbar-offset));
+    right: var(--dc-edge-right);
     z-index: 200;
-    min-width: 200px;
+    min-width: 12.5rem;
     padding: var(--dc-space-1) 0;
+    max-height: calc(var(--dc-usable-height) - var(--dc-toolbar-offset));
+    max-width: var(--dc-usable-width);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
 }
 
 .dc-menu-item {
-    padding: 10px 18px;
+    padding: var(--dc-space-compact) calc(var(--dc-space-1) * 4.5);
     font-size: var(--dc-fs-14);
     color: var(--dc-text-dim);
     cursor: pointer;
@@ -170,5 +174,8 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     gap: var(--dc-space-3);
     cursor: default;
+}
+@media (any-pointer: coarse) {
+    .settings-btn { border-radius: 50%; background: var(--dc-bg-1); }
 }
 </style>

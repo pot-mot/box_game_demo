@@ -193,28 +193,28 @@ const handleDelete = (): void => {
 
 <style scoped>
 #interactable-panel {
-    min-width: 250px;
+    min-width: 15.625rem;
     max-height: 80vh;
 }
 
 .interactable-panel__row {
     justify-content: space-between;
-    margin: 2px 0;
+    margin: var(--dc-space-half) 0;
 }
 
 .interactable-panel__text-input {
-    width: 120px;
+    width: 7.5rem;
 }
 
 .interactable-panel__breakable-item {
     display: inline-flex;
     align-items: center;
     gap: var(--dc-space-1);
-    margin-right: 10px;
+    margin-right: var(--dc-space-compact);
 }
 
 .interactable-panel__trigger {
-    margin-top: 6px;
+    margin-top: var(--dc-space-tight);
     width: 100%;
 }
 </style>

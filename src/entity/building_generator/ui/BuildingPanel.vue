@@ -194,20 +194,20 @@ const onPropYawChange = (worldId: number, index: number, e: Event): void => {
 
 <style scoped>
 #building-generator-panel {
-    min-width: 250px;
+    min-width: 15.625rem;
 }
 
 .building-panel__prop-material {
-    max-width: 70px;
+    max-width: 4.375rem;
 }
 
 .building-panel__prop-yaw {
-    max-width: 60px;
+    max-width: 3.75rem;
 }
 
 .building-panel__replace-row {
-    gap: 6px;
-    margin-top: 2px;
+    gap: var(--dc-space-tight);
+    margin-top: var(--dc-space-half);
 }
 
 .building-panel__replace-select {

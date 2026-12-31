@@ -30,7 +30,7 @@ const {t} = useI18n()
         @mouseenter="actions.onHover?.(row.type, row.id)"
     >
         <span class="dc-list-badge" :style="{background: row.badgeColor}">{{ row.badgeLabel }}</span>
-        <span class="dc-list-info">{{ row.rowText }}</span>
+        <span class="dc-list-info" :title="row.rowText">{{ row.rowText }}</span>
         <button
             v-if="actions.onDelete !== undefined"
             type="button"
@@ -48,7 +48,7 @@ const {t} = useI18n()
     display: flex;
     align-items: center;
     gap: var(--dc-space-1);
-    padding: 2px var(--dc-space-1);
+    padding: var(--dc-space-half) var(--dc-space-1);
     border-radius: var(--dc-radius-sm);
     cursor: pointer;
     transition: background var(--dc-transition);
@@ -64,9 +64,15 @@ const {t} = useI18n()
 
 .dc-list-badge {
     font-size: var(--dc-fs-10);
-    padding: 1px var(--dc-space-1);
+    padding: calc(var(--dc-space-1) * 0.25) var(--dc-space-1);
     border-radius: var(--dc-radius-sm);
     margin-right: var(--dc-space-1);
     color: var(--dc-text);
+}
+
+@media (max-width: 68.75em), (max-height: 33.75em) {
+    .dc-list-row { font-size: var(--dc-fs-12); padding: 0; min-height: 1.875rem; }
+    .dc-list-badge { margin: 0; }
+    .dc-list-del { width: 1.875rem; height: 1.875rem; flex: none; }
 }
 </style>

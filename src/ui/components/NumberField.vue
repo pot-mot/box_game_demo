@@ -45,7 +45,7 @@ const onChange = (e: Event): void => {
 </script>
 
 <template>
-    <label class="dc-label">
+    <label class="dc-label number-field">
         <span>{{ t(props.labelKey) }}</span>
         {{ ' ' }}
         <input
@@ -65,10 +65,27 @@ const onChange = (e: Event): void => {
 
 <style scoped>
 .number-field__input--sm {
-    width: 70px;
+    width: 4.375rem;
 }
 
 .number-field__input--md {
-    width: 80px;
+    width: 5rem;
+}
+@media (max-width: 68.75em), (max-height: 33.75em) {
+    .entity-panel-shell > .number-field {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--dc-space-half);
+        min-width: 33.333%;
+        max-width: 100%;
+        padding-inline-end: var(--dc-space-half);
+        box-sizing: border-box;
+    }
+    .entity-panel-shell > .number-field .dc-input {
+        min-width: 3rem;
+        flex: 1 1 auto;
+        width: 4rem;
+        padding-inline: var(--dc-space-1);
+    }
 }
 </style>

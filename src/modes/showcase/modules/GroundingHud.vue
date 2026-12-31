@@ -86,7 +86,7 @@ const curve = computed(() => Array.from({length: stage.sampleCount + 1}, (_, i) 
 <style scoped>
 .support-panel {
     position: fixed;
-    inset: var(--dc-space-4) var(--dc-space-4) var(--dc-space-4) auto;
+    inset: calc(var(--dc-edge-top) + var(--dc-toolbar-offset)) var(--dc-edge-right) var(--dc-edge-bottom) auto;
     width: min(22rem, 40vw);
     pointer-events: none;
 }

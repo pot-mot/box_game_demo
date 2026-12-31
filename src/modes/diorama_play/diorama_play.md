@@ -8,7 +8,7 @@
   - **全局预览（`overview`）**：复用 `createCameraControl`（最大观察距离 `260m`），对准箱庭 3D 中心高空俯瞰；提供「连通路径」叠加层开关（`path_overlay.ts`），绘制经 3D 体素双轨寻路验证的四类折线（青 = 主路步行 / 黄 = 屋顶跑酷 / 橙 = 锁钥路径 / 洋红 = 捷径回环）。
   - **第三人称游玩（`play`）**：复用普通 Play 的 `setupPlayMode` + `setupHakoniwa`（固定 `1/60` 步进），完整接入战斗、交互、背包、地图、水风区域、可破坏物与 Boss 掉落闭环。
 - **浮动原点**：第三人称会话与普通游玩共用浮动原点。退出会话时同步回到零原点，确保预览路径、俯瞰目标与重建蓝图使用同一坐标系；导出存档时编辑与游玩相机均转换为世界坐标。
-- **导出存档**：将当前箱庭蓝图及全部实体导出为当前标准 JSON 存档（见 [save_load.md](../../save_load/save_load.md) 的 `SAVE_FORMAT_VERSION`），同步写入 `modeInfo.edit` 与 `modeInfo.play` 相机信息并更新缓存。
+- **导出存档**：全局预览和第三人称均从右上角「设置 → 保存世界」操作。触控游玩时点地图图标返回预览，再调整配方。将当前箱庭蓝图及全部实体导出为当前标准 JSON 存档（见 [save_load.md](../../save_load/save_load.md) 的 `SAVE_FORMAT_VERSION`），同步写入 `modeInfo.edit` 与 `modeInfo.play` 相机信息并更新缓存。
 - **多配方接入**：经 `findDioramaRecipe(recipeId)` 多态读取各配方的 `sizeBounds` 与 `getVerifiedPaths`。
 
 ## 陷阱

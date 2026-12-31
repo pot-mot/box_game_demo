@@ -237,14 +237,14 @@ const boxSummary = (bt: BoxTypeEditRow): string => {
 }
 
 .ai-section__box-list {
-    max-height: 120px;
+    max-height: 7.5rem;
     margin: var(--dc-space-1) 0;
 }
 
 .ai-section__box-row {
     gap: var(--dc-space-1);
     font-size: var(--dc-fs-11);
-    padding: 2px 0;
+    padding: var(--dc-space-half) 0;
     cursor: pointer;
 }
 
@@ -262,7 +262,7 @@ const boxSummary = (bt: BoxTypeEditRow): string => {
     border: 1px solid var(--dc-border);
     padding: var(--dc-space-2);
     border-radius: var(--dc-radius);
-    margin-top: 6px;
+    margin-top: var(--dc-space-tight);
 }
 
 .ai-section__detail-title {
@@ -273,12 +273,12 @@ const boxSummary = (bt: BoxTypeEditRow): string => {
 
 .ai-section__detail-row {
     gap: var(--dc-space-1);
-    margin: 2px 0;
+    margin: var(--dc-space-half) 0;
 }
 
 .ai-section__detail-label {
     font-size: var(--dc-fs-11);
-    width: 100px;
+    width: 6.25rem;
 }
 
 .ai-section__detail-select {
@@ -286,7 +286,7 @@ const boxSummary = (bt: BoxTypeEditRow): string => {
 }
 
 .ai-section__detail-input {
-    width: 60px;
+    width: 3.75rem;
     font-size: var(--dc-fs-11);
 }
 

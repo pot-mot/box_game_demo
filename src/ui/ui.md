@@ -2,13 +2,22 @@
 
 基于 Vue 3 SFC 的跨模式公共界面层（侧栏、设置面板、实体列表、通用控件、SVG 图标与挂载桥接）。
 
+## 移动端视口
+
+- [设计规范](../../docs/ui/ui_style_guide.md)规定根字号、粗指针控件尺寸与信息密度验收方法。[CSS 编码指南](../../docs/ui/css_style_guide.md)列出相对单位和像素例外。
+- 编辑侧栏通过 `belowToolbar` 声明为工具栏留位。骨骼属性面板只测量时间轴实际高度，安全区和留白由样式计算。
+
+- 场景画布全屏显示，只有主画布禁用浏览器默认触摸手势。面板保持原生滚动。根容器裁切旧帧，避免横竖屏切换时旧画布撑宽布局视口。
+- `theme.css` 中的 `--dc-safe-*` 对应四边系统安全区，`--dc-edge-*` 在此基础上加常规边距。浮层按 `--dc-usable-width` 和 `--dc-usable-height` 限制尺寸，允许内部滚动。左上场景操作面板复用 `.dc-scene-controls`，小屏避开导航并保留转向区域。
+- 验收包含窄竖屏、低横屏、非对称安全区及运行中旋转。确认主画布随视口更新，浮层可达，操作面板时镜头不动，移出并重新触摸画布可继续转向。
+
 ## 约定
 
 - 角色面板体力项分别引用领域层各动作的默认消耗，清空数值后按对应项回退。
 
 - 设置中的镜头震动开关通过 `camera_shake.ts` 同步，默认开启。偏好使用 `box_demo_camera_shake`，存储不可用时保留会话内选择。
 
-- **样式与文案规范**：遵循 [`docs/ui/ui_style_guide.md`](../../docs/ui/ui_style_guide.md) 与 [`docs/ui/css_style_guide.md`](../../docs/ui/css_style_guide.md)（三层样式组织、禁止硬编码令牌/颜色/字体/圆角/间距、功能滚动容器统一 `.dc-scroll`、图标统一 `src/ui/icons/Icon.vue`）。文案一律经 `src/i18n/vue.ts` 的 `useI18n()` 或 `src/i18n/index.ts` 的 `translate()` 取用。
+- **样式与文案规范**：遵循 [`docs/ui/ui_style_guide.md`](../../docs/ui/ui_style_guide.md) 与 [`docs/ui/css_style_guide.md`](../../docs/ui/css_style_guide.md)（四层样式组织、禁止硬编码令牌/颜色/字体/圆角/间距、功能滚动容器统一 `.dc-scroll`、图标统一 `src/ui/icons/Icon.vue`）。文案一律经 `src/i18n/vue.ts` 的 `useI18n()` 或 `src/i18n/index.ts` 的 `translate()` 取用。
 - **DOM 契约**：修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。箱庭子实体在元素列表中使用 `.dc-list-children` 缩进容器（归属关系来自 `OwnershipStore`）。
 - **挂载桥接与组件**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)` 保持原有 `setupXxx` / `createXxx` / `showXxx` 签名。通用复合组件位于 `src/ui/components/`（`EntityPanelShell` / `Section` / `NumberField` / `ActionRow` / `InlineNotice` / `MessageDialog`）。
 - **共享侧栏与浮层**：

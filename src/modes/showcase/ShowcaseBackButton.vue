@@ -27,7 +27,7 @@ const {t} = useI18n()
 .sch-back-btn {
     position: fixed;
     left: 50%;
-    top: var(--dc-space-4);
+    top: var(--dc-edge-top);
     transform: translateX(-50%);
     z-index: 150;
 }

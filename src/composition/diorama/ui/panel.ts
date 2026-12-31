@@ -284,7 +284,7 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
         wrap.style.flex = '1'
         const lbl = document.createElement('span')
         lbl.textContent = axis
-        const input = createNumberInput({step: '1', value: '64', style: 'width:56px'})
+        const input = createNumberInput({step: '1', value: '64', style: 'width:3.5rem'})
         input.id = id
         input.addEventListener('input', () => { sizeDirty = true })
         input.addEventListener('change', () => { sizeDirty = true })
@@ -346,7 +346,7 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     const blueprintText = document.createElement('textarea')
     blueprintText.className = 'dc-input'
     blueprintText.id = 'diorama-blueprint-json'
-    blueprintText.style.cssText = 'width:100%;min-height:120px;resize:vertical;white-space:pre;font-family:var(--dc-font-mono)'
+    blueprintText.style.cssText = 'width:100%;min-height:7.5rem;resize:vertical;white-space:pre;font-family:var(--dc-font-mono)'
     blueprintText.addEventListener('input', () => { blueprintDirty = true })
     advanced.appendChild(blueprintText)
     const applyJsonBtn = document.createElement('button')
@@ -359,7 +359,7 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     const status = document.createElement('div')
     status.className = 'dc-section dc-scroll'
     status.id = 'diorama-diagnostics'
-    status.style.cssText = 'max-height:180px;white-space:pre-wrap'
+    status.style.cssText = 'max-height:11.25rem;white-space:pre-wrap'
     el.appendChild(status)
 
     const selected = (): ReturnType<DioramaContext['getSelected']> => ctx.getSelected()

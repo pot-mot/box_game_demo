@@ -249,7 +249,7 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
     const activeHakoniwa = () =>
         mode === 'diorama_play' ? dioramaPlayMode?.getHakoniwa() : hakoniwa
 
-    /** 存档点、箱庭面板与手动导出使用同一套世界坐标转换。 */
+    /** 存档点与设置菜单手动导出使用同一套世界坐标转换。 */
     const collectSave = (): SaveData => {
         // 箱庭入口独立建图，预览导出不能混入其他地图的背包、传送点或死亡记录。
         const info = mode === 'edit'
@@ -313,7 +313,6 @@ const startGame = async (mode: GameMode, saveData?: SaveData): Promise<void> => 
                 }
             },
             clearTransientEffects,
-            onExportSave: exportSaveWorld,
             clearWorld,
             signal: viewportEvents.signal,
         })

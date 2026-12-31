@@ -130,7 +130,7 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
 <style scoped>
 .sch-cat {
     position: fixed;
-    inset: var(--dc-space-4) var(--dc-space-4) var(--dc-space-4) auto;
+    inset: calc(var(--dc-edge-top) + var(--dc-toolbar-offset)) var(--dc-edge-right) var(--dc-edge-bottom) auto;
     width: min(30rem, 43vw);
     box-sizing: border-box;
     padding: var(--dc-space-3);
@@ -142,8 +142,8 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
 }
 .sch-cat-form {
     position: fixed;
-    top: var(--dc-space-4);
-    left: var(--dc-space-4);
+    top: var(--dc-edge-top);
+    left: var(--dc-edge-left);
     display: flex;
     align-items: center;
     gap: var(--dc-space-2);
@@ -212,5 +212,10 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
 @media (max-height: 32rem) {
     .sch-cat-sub { display: none; }
     .sch-cat-tabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+}
+
+@media (max-width: 47.5em) {
+    .sch-cat-form { top: calc(var(--dc-edge-top) + var(--dc-toolbar-offset)); max-width: var(--dc-usable-width); flex-wrap: wrap; }
+    .sch-cat { width: var(--dc-usable-width); top: auto; height: 44dvh; }
 }
 </style>

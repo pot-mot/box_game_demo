@@ -77,9 +77,12 @@ const handleOverlayClick = (e: MouseEvent): void => {
     display: flex;
     flex-direction: column;
     gap: var(--dc-space-2);
-    min-width: 320px;
-    max-width: 520px;
-    max-height: 80vh;
+    min-width: min(20rem, var(--dc-usable-width));
+    max-width: min(32.5rem, var(--dc-usable-width));
+    max-height: min(80dvh, var(--dc-usable-height));
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overflow-wrap: anywhere;
     padding: var(--dc-space-3) var(--dc-space-4);
 }
 

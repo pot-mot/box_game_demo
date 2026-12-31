@@ -18,6 +18,8 @@ export type EditLocale = {
     'edit.title.reset': string
     'edit.debug.title': string
     'edit.debug.focused_only': string
+    'edit.debug.focus_short': string
+    'edit.debug.detect_short': string
     'edit.debug.collision': string
     'edit.debug.attack': string
     'edit.debug.hurt': string
@@ -41,6 +43,8 @@ export const editZh: EditLocale = {
     'edit.title.reset': '停止步进并还原到初始状态（最近一次执行开始前）',
     'edit.debug.title': '显示控制',
     'edit.debug.focused_only': '仅显示当前聚焦元素',
+    'edit.debug.focus_short': '仅聚焦',
+    'edit.debug.detect_short': '检测区',
     'edit.debug.collision': '碰撞箱',
     'edit.debug.attack': '攻击箱',
     'edit.debug.hurt': '受击箱',
@@ -64,6 +68,8 @@ export const editEn: EditLocale = {
     'edit.title.reset': 'Stop and restore to the initial state (before the last Execute)',
     'edit.debug.title': 'Display',
     'edit.debug.focused_only': 'Show focused entity only',
+    'edit.debug.focus_short': 'Focus only',
+    'edit.debug.detect_short': 'Detection',
     'edit.debug.collision': 'Collision',
     'edit.debug.attack': 'Attack',
     'edit.debug.hurt': 'Hurt',

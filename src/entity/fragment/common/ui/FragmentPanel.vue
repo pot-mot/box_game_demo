@@ -80,6 +80,6 @@ const handleDelete = (): void => {
 
 <style scoped>
 .fragment-panel__mass {
-    width: 80px;
+    width: 5rem;
 }
 </style>

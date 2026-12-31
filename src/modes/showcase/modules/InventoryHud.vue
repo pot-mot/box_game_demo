@@ -51,7 +51,7 @@ const runAction = (event: MouseEvent, action: () => void) => {
 </script>
 
 <template>
-    <div class="dc-panel sch-inv dc-scroll" :class="{'is-configuring': configuring}">
+    <div class="dc-panel sch-inv dc-scene-controls dc-scroll" :class="{'is-configuring': configuring}">
         <div class="sch-inv-actions">
             <button type="button" class="dc-btn" @click="runAction($event, props.onRefreshItems)">
                 {{ t('showcase.inventory.refresh') }}
@@ -105,9 +105,8 @@ const runAction = (event: MouseEvent, action: () => void) => {
 
 <style scoped>
 .sch-inv {
-    position: fixed; top: var(--dc-space-4); left: var(--dc-space-4); width: min(28rem, 94vw);
+    position: fixed; width: min(28rem, 94vw);
     box-sizing: border-box;
-    max-height: calc(100vh - 2 * var(--dc-space-4));
     font-family: var(--dc-font-mono); font-size: var(--dc-fs-12); line-height: 1.5;
     padding: var(--dc-space-3);
     user-select: none;
@@ -154,5 +153,10 @@ const runAction = (event: MouseEvent, action: () => void) => {
     border-top: 1px solid var(--dc-border);
     margin-top: var(--dc-space-2);
     padding-top: var(--dc-space-2);
+}
+
+@media (max-width: 68.75em) and (orientation: landscape), (max-height: 32.5em) {
+    .sch-inv { max-height: min(35dvh, var(--dc-usable-height) - var(--dc-toolbar-offset)); }
+
 }
 </style>

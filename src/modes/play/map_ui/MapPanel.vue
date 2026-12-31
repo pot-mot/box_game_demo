@@ -44,9 +44,11 @@ onMounted(() => {
 <style scoped>
 .map-panel {
     position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    inset: var(--dc-edge-top) var(--dc-edge-right) var(--dc-edge-bottom) var(--dc-edge-left);
+    margin: auto;
+    height: fit-content;
+    max-height: var(--dc-usable-height);
+    max-width: var(--dc-usable-width);
     z-index: 55;
     padding: var(--dc-space-3);
     user-select: none;
@@ -60,7 +62,10 @@ onMounted(() => {
 }
 
 .map-hint {
-    margin-top: 6px;
-    min-height: 18px;
+    margin-top: var(--dc-space-tight);
+    min-height: 1.125rem;
 }
+
+.map-panel { width: max-content; overflow-y: auto; scrollbar-gutter: stable; }
+.map-canvas { max-width: 100%; height: auto; }
 </style>

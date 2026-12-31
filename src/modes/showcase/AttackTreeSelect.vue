@@ -69,11 +69,11 @@ const blur = (event: FocusEvent) => {
 
 <style scoped>
 .attack-tree { position: relative; }
-button { text-align: left; font: inherit; color: inherit; border: 0; padding: 7px 10px; background: transparent; cursor: pointer; width: 100%; }
+button { text-align: left; font: inherit; color: inherit; border: 0; padding: calc(var(--dc-space-1) * 1.75) var(--dc-space-compact); background: transparent; cursor: pointer; width: 100%; }
 .trigger, .tree-menu { background: var(--dc-bg-2); border: 1px solid var(--dc-border-strong); border-radius: var(--dc-radius); }
-.trigger span { color: var(--dc-text-dim); padding: 0 5px; }
-.tree-menu { position: absolute; inset: calc(100% + 4px) auto auto 0; z-index: 3; width: max-content; min-width: max(100%, 200px); max-height: 45vh; overflow: auto; padding: 5px; box-shadow: 0 8px 22px #0009; }
+.trigger span { color: var(--dc-text-dim); padding: 0 calc(var(--dc-space-1) * 1.25); }
+.tree-menu { position: absolute; inset: calc(100% + 0.25rem) auto auto 0; z-index: 3; width: max-content; min-width: max(100%, 12.5rem); max-height: 45vh; overflow: auto; padding: calc(var(--dc-space-1) * 1.25); box-shadow: 0 0.5rem 1.375rem #0009; }
 .branch { font-weight: 600; }
-.leaves { margin-left: 16px; border-left: 1px solid var(--dc-border-strong); padding-left: 5px; display: grid; }
+.leaves { margin-left: var(--dc-space-4); border-left: 1px solid var(--dc-border-strong); padding-left: calc(var(--dc-space-1) * 1.25); display: grid; }
 button:hover, button[aria-pressed=true], .trigger[aria-expanded=true] { color: var(--dc-gold); background: var(--dc-bg-3); }
 </style>

@@ -48,6 +48,91 @@ describe('玩家主控：相机与移动', () => {
         createInputRegistry()
     })
 
+    it('触屏翻滚、锁定与切换模组各消费一次，升降可保持、加速和取消', () => {
+        const move = vi.fn<MoveFn>()
+        const cycleAttackModule = vi.fn(), onToggle = vi.fn()
+        const control = createPlayerControl(new PerspectiveCamera(), document.createElement('div'), {
+            ...baseOptions(move), cycleAttackModule,
+            lock: {onToggle, getAimPoint: () => undefined, onOrbit: vi.fn()},
+        })
+        const pad = control.touch
+        pad.tap('roll')
+        pad.tap('cycle_attack_module')
+        pad.tap('lock_target')
+        control.move()
+        control.update(1 / 60)
+        control.move()
+        control.update(1 / 60)
+        expect(move.mock.calls.map(call => call[5])).toEqual([true, false])
+        expect(cycleAttackModule).toHaveBeenCalledTimes(1)
+        expect(onToggle).toHaveBeenCalledTimes(1)
+
+        pad.lift = 1
+        pad.sprint = true
+        control.move()
+        control.move()
+        pad.lift = -1
+        control.move()
+        pad.tap('roll')
+        pad.tap('cycle_attack_module')
+        pad.tap('lock_target')
+        pad.reset()
+        control.move()
+        control.update(1 / 60)
+        const vertical = move.mock.calls.slice(2).map(([, , , , , roll, swimLift, sprint, , flyLift]) =>
+            ({roll, swimLift, sprint, flyLift}))
+        expect(vertical).toEqual([1, 1, -1, 0].map(lift => ({
+            roll: false, swimLift: lift, sprint: lift !== 0, flyLift: lift,
+        })))
+        expect(cycleAttackModule).toHaveBeenCalledTimes(1)
+        expect(onToggle).toHaveBeenCalledTimes(1)
+    })
+
+    it('同帧双击跳跃只触发一次飞行切换', () => {
+        const move = vi.fn<MoveFn>()
+        const control = createPlayerControl(new PerspectiveCamera(), document.createElement('div'), baseOptions(move))
+        control.touch.jump()
+        control.touch.jump()
+        control.move()
+        control.move()
+        expect(move.mock.calls.map(call => call[8])).toEqual([true, false])
+    })
+
+    it('摇杆保持连续方向，跳跃只消费一次，清理触控不会触发翻滚或释放攻击', () => {
+        const move = vi.fn<MoveFn>()
+        const attack = vi.fn(), cancel = vi.fn()
+        const control = createPlayerControl(new PerspectiveCamera(), document.createElement('div'), {
+            ...baseOptions(move), initialYaw: 0, getHeight: () => 2,
+            combat: {onHeavyAttack: attack, onLightAttack: vi.fn(), onHeavyAttackCancel: cancel},
+        })
+        const pad = control.touch
+        pad.move(0.3, -0.8)
+        pad.sprint = true
+        pad.jump()
+        pad.start('heavy', 2)
+        pad.finish(1, false)
+        control.move()
+        control.move()
+        const [first, second] = move.mock.calls
+        expect(first[0] / -first[1]).toBeCloseTo(0.3 / 0.8)
+        expect(first[2]).toBe(true)
+        expect(second[2]).toBe(false)
+        expect(second[7]).toBe(true)
+        pad.reset()
+        pad.finish(2, false)
+        control.move()
+        const [dx, dz, , , , roll, , sprint] = move.mock.calls[2]
+        expect(Math.hypot(dx, dz)).toBe(0)
+        expect(roll || sprint).toBe(false)
+        expect(cancel).toHaveBeenCalledTimes(1)
+        expect(attack).not.toHaveBeenCalled()
+        pad.start('heavy', 3)
+        pad.finish(3, false)
+        pad.finish(3, true)
+        expect(attack).toHaveBeenCalledTimes(1)
+        expect(cancel).toHaveBeenCalledTimes(1)
+    })
+
     it('拖拽超过点击阈值后才解除锁定（攻击点击抖动不解除）', () => {
         const element = document.createElement('div')
         const onOrbit = vi.fn()

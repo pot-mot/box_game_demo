@@ -111,7 +111,7 @@ const {t} = useI18n()
 
 <style scoped>
 .tl-handle {
-    height: 6px;
+    height: 0.375rem;
     cursor: ns-resize;
     background: var(--dc-bg-3);
     flex-shrink: 0;
@@ -127,7 +127,7 @@ const {t} = useI18n()
 }
 
 .tl-btn {
-    padding: 2px var(--dc-space-2);
+    padding: var(--dc-space-half) var(--dc-space-2);
 }
 
 .tl-loop {
@@ -137,26 +137,40 @@ const {t} = useI18n()
 }
 
 .tl-form-select {
-    max-width: 130px;
+    max-width: 8.125rem;
 }
 
 .tl-anim-select {
-    max-width: 200px;
+    max-width: 12.5rem;
 }
 
 .tl-duration {
-    width: 60px;
+    width: 3.75rem;
 }
 
 .tl-speed {
-    width: 50px;
+    width: 3.125rem;
 }
 
 .tl-zoom {
-    width: 64px;
+    width: 4rem;
 }
 
 .tl-handedness {
-    max-width: 100px;
+    max-width: 6.25rem;
+}
+
+@media (max-width: 64em), (max-height: 33.75em) {
+    .tl-bar {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        overflow-x: auto;
+        scrollbar-gutter: stable;
+    }
+    .tl-bar > * { flex: none; }
+}
+
+@media (orientation: portrait) and (max-height: 42.5em) {
+    :global(.bone-timeline) { --timeline-max-height: 32dvh; }
 }
 </style>

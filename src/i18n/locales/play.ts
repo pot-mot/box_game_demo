@@ -23,6 +23,9 @@ export type PlayLocale = {
     'play.death.title': string
     'play.death.restart': string
     'play.death.menu': string
+    'play.touch.move': string
+    'play.touch.bag': string
+    'play.touch.gear': string
     'play.inventory.title': string
     'play.inventory.load': string
     'play.inventory.stats': string
@@ -108,6 +111,9 @@ export const playZh: PlayLocale = {
     'play.death.title': '你死了',
     'play.death.restart': '重新开始',
     'play.death.menu': '返回菜单',
+    'play.touch.move': '移动',
+    'play.touch.bag': '背包',
+    'play.touch.gear': '装备',
     'play.inventory.title': '背包 / 装备',
     'play.inventory.load': '负重',
     'play.inventory.stats': '角色属性',
@@ -193,6 +199,9 @@ export const playEn: PlayLocale = {
     'play.death.title': 'YOU DIED',
     'play.death.restart': 'Restart',
     'play.death.menu': 'Back to Menu',
+    'play.touch.move': 'Move',
+    'play.touch.bag': 'Bag',
+    'play.touch.gear': 'Gear',
     'play.inventory.title': 'Inventory / Equipment',
     'play.inventory.load': 'Load',
     'play.inventory.stats': 'Attributes',

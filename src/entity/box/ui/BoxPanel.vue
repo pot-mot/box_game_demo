@@ -252,10 +252,10 @@ const handleDelete = (): void => {
 
 <style scoped>
 .box-panel__mass {
-    width: 80px;
+    width: 5rem;
 }
 
 .box-panel__trait-params {
-    margin-left: 18px;
+    margin-left: calc(var(--dc-space-1) * 4.5);
 }
 </style>

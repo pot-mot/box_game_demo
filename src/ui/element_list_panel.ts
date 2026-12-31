@@ -10,8 +10,8 @@ import type {DebugViewSource} from './DebugViewPanel.vue'
 import EntitySidebar from './EntitySidebar.vue'
 
 export interface ElementListPanelOptions {
-    /** 侧栏顶部位置（px）。 */
-    readonly top?: number
+    /** 左上方是否需要为工具栏留位。 */
+    readonly belowToolbar?: boolean
     readonly debug?: DebugViewSource
     readonly ownership?: OwnershipStore
     readonly dioramaIdToEntityId?: (dioramaId: string) => number | undefined
@@ -107,7 +107,7 @@ export const setupElementListPanel = (
     input.onActionDown('delete_entity', tryDeleteSelected)
 
     mountVue(EntitySidebar, {
-        top: options.top,
+        belowToolbar: options.belowToolbar,
         debug: options.debug,
         rows,
         onSelect: (type: EntityType, id: number) => {

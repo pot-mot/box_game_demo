@@ -184,15 +184,15 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
 <style scoped>
 .container-panel {
     position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    inset: var(--dc-edge-top) var(--dc-edge-right) var(--dc-edge-bottom) var(--dc-edge-left);
+    margin: auto;
+    height: fit-content;
+    max-height: var(--dc-usable-height);
+    max-width: var(--dc-usable-width);
     z-index: 62;
     display: flex;
     flex-direction: column;
     width: max-content;
-    max-width: 98vw;
-    max-height: 94vh;
     box-sizing: border-box;
     user-select: none;
     padding: var(--dc-space-4);
@@ -242,7 +242,7 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
     border-top: 1px solid var(--dc-border);
     margin-top: var(--dc-space-3);
     padding-top: var(--dc-space-2);
-    min-height: 18px;
+    min-height: 1.125rem;
 }
 
 .container-panel__close {
@@ -251,4 +251,11 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
     right: var(--dc-space-3);
 }
 
+
+@media (max-width: 47.5em), (max-height: 32.5em) {
+    .container-panel__body { overflow: auto; scrollbar-gutter: stable; }
+}
+@media (any-pointer: coarse) {
+    .container-panel__hint { display: none; }
+}
 </style>

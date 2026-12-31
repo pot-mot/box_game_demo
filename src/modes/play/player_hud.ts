@@ -1,3 +1,4 @@
+import type {PlayerTouchInput} from '../control/player_touch.ts'
 /**
  * 玩家 HUD — 左上角常驻显示生命、韧性、体力、格挡与蓄力
  */
@@ -22,11 +23,16 @@ export interface PlayerHUDData {
     guardMax: number
     /** 远程蓄力值（0~1） */
     charge: number
+    heavyHolding: boolean
+    flying: boolean
+    swimming: boolean
+    locked: boolean
     /** 是否正在蓄力（显示蓄力条） */
     charging: boolean
 }
 
 export interface PlayerHUD {
+    setInventoryOpen: (open: boolean) => void
     readonly consumableHost: HTMLElement
     update: (data: PlayerHUDData) => void
     setVisible: (visible: boolean) => void
@@ -43,10 +49,15 @@ const hudDataEqual = (a: PlayerHUDData, b: PlayerHUDData): boolean =>
     a.guard === b.guard &&
     a.guardMax === b.guardMax &&
     a.charge === b.charge &&
+    a.flying === b.flying &&
+    a.swimming === b.swimming &&
+    a.locked === b.locked &&
+    a.heavyHolding === b.heavyHolding &&
     a.charging === b.charging
 
-export const createPlayerHUD = (bottomRight = false): PlayerHUD => {
+export const createPlayerHUD = (bottomRight = false, touch?: PlayerTouchInput): PlayerHUD => {
     const visible = ref(false)
+    const inventoryOpen = ref(false)
     const data = ref<PlayerHUDData>({
         health: 0,
         maxHealth: 1,
@@ -57,10 +68,14 @@ export const createPlayerHUD = (bottomRight = false): PlayerHUD => {
         guard: 0,
         guardMax: 0,
         charge: 0,
+        heavyHolding: false,
+        flying: false,
+        swimming: false,
+        locked: false,
         charging: false,
     })
 
-    const handle = mountVue(PlayerHudView, {visible, data, bottomRight})
+    const handle = mountVue(PlayerHudView, {visible, data, bottomRight, touch, inventoryOpen})
 
     const update = (next: PlayerHUDData): void => {
         if (!hudDataEqual(data.value, next)) {
@@ -81,5 +96,5 @@ export const createPlayerHUD = (bottomRight = false): PlayerHUD => {
         handle.unmount()
         throw new Error('玩家快捷栏挂载点缺失')
     }
-    return {consumableHost, update, setVisible, destroy}
+    return {consumableHost, update, setVisible, destroy, setInventoryOpen: open => { inventoryOpen.value = open }}
 }

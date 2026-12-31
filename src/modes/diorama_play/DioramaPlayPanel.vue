@@ -2,6 +2,7 @@
 import {computed} from 'vue'
 import type {StringLocaleKey} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
+import Icon from '../../ui/icons/Icon.vue'
 import InlineNotice from '../../ui/components/InlineNotice.vue'
 import type {DioramaSizeBounds} from '../../composition/diorama/types.ts'
 import {parseStrictInt} from './validation.ts'
@@ -21,7 +22,6 @@ const props = defineProps<{
         expanded: boolean
         showPaths: boolean
         hasVerifiedPaths: boolean
-        canExportSave: boolean
         recipeId: string
         seed: string
         sizeX: string
@@ -30,7 +30,6 @@ const props = defineProps<{
     }
     readonly onSetViewMode: (mode: DioramaPlayViewMode) => void
     readonly onToggleShowPaths: () => void
-    readonly onExportSave: () => void
     readonly onSelectRecipe: (recipeId: string) => void
     readonly onApplyPreset: (preset: 'compact' | 'default' | 'grand') => void
     readonly onRegenerate: () => void
@@ -62,17 +61,18 @@ const blurTarget = (e: MouseEvent): void => {
 </script>
 
 <template>
-    <div id="diorama-play-hud" class="dc-panel dp-hud">
+    <div id="diorama-play-hud" class="dc-panel dp-hud" :class="{'is-playing': state.viewMode === 'play' && !state.expanded}">
         <div class="dp-bar">
             <span class="dp-title">{{ t('diorama_play.title') }}</span>
             <button
-                id="diorama-play-view-overview"
+                id="diorama-play-view-overview" :aria-label="t('diorama_play.view_overview')"
                 type="button"
                 class="dc-btn dp-pill"
                 :class="{'dc-btn--primary': state.viewMode === 'overview'}"
                 @click="props.onSetViewMode('overview'); blurTarget($event)"
             >
-                {{ t('diorama_play.view_overview') }}
+                <Icon name="map-pin" class-name="dp-return" />
+                <span>{{ t('diorama_play.view_overview') }}</span>
             </button>
             <button
                 id="diorama-play-view-play"
@@ -92,15 +92,6 @@ const blurTarget = (e: MouseEvent): void => {
                 @click="props.onToggleShowPaths(); blurTarget($event)"
             >
                 {{ t('diorama_play.show_paths') }}
-            </button>
-            <button
-                v-if="state.canExportSave"
-                id="diorama-play-export"
-                type="button"
-                class="dc-btn dp-pill"
-                @click="props.onExportSave(); blurTarget($event)"
-            >
-                {{ t('diorama_play.export_save') }}
             </button>
             <button
                 id="diorama-play-random"
@@ -249,11 +240,14 @@ const blurTarget = (e: MouseEvent): void => {
 <style scoped>
 .dp-hud {
     position: fixed;
-    top: var(--dc-space-3);
-    left: var(--dc-space-3);
+    top: var(--dc-edge-top);
+    left: var(--dc-edge-left);
     z-index: 40;
     padding: var(--dc-space-2) var(--dc-space-3);
-    max-width: 820px;
+    max-width: min(51.25rem, var(--dc-usable-width) - var(--dc-toolbar-offset));
+    max-height: min(40dvh, var(--dc-usable-height));
+    overflow: auto;
+    scrollbar-gutter: stable;
     font-family: var(--dc-font-body);
     font-size: var(--dc-fs-13);
     user-select: none;
@@ -337,7 +331,7 @@ const blurTarget = (e: MouseEvent): void => {
 }
 
 .dp-input {
-    width: 140px;
+    width: 8.75rem;
 }
 
 .dp-presets {
@@ -356,7 +350,7 @@ const blurTarget = (e: MouseEvent): void => {
 }
 
 .dp-axis-input {
-    width: 68px;
+    width: 4.25rem;
 }
 
 .dp-min-hint {
@@ -366,5 +360,24 @@ const blurTarget = (e: MouseEvent): void => {
 
 .dp-submit {
     width: 100%;
+}
+
+.dp-hud :deep(.dp-return) { display: none; }
+@media (any-pointer: coarse) {
+    .dp-hint { display: none; }
+}
+@media (any-pointer: coarse), (max-width: 68.75em), (max-height: 40em) {
+    .dp-hud.is-playing {
+        inset: calc(var(--dc-edge-top) + var(--dc-toolbar-offset)) var(--dc-edge-right) auto auto;
+        padding: 0;
+        width: auto;
+    }
+    .is-playing .dp-bar > :not(#diorama-play-view-overview),
+    .is-playing .dp-hint, .is-playing #diorama-play-view-overview span { display: none; }
+    .is-playing :deep(.dp-return) { display: block; }
+    .is-playing #diorama-play-view-overview { padding: 0; width: var(--dc-icon-button); height: var(--dc-icon-button); }
+}
+@media (any-pointer: coarse) {
+    .dp-hud.is-playing, .is-playing #diorama-play-view-overview { border-radius: 50%; }
 }
 </style>
