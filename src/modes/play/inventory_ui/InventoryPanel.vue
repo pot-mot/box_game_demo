@@ -227,9 +227,22 @@ const consumableSlots = computed(() => {
         return {index, def, name}
     })
 })
+const filledConsumables = computed(() => consumableSlots.value.filter(slot => slot.def !== undefined))
+watch(filledConsumables, (filled) => {
+    if (filled.length > 0 && !filled.some(slot => slot.index === activeConsumable.value)) {
+        activeConsumable.value = filled[0].index
+    }
+}, {immediate: true})
 const visibleConsumables = computed(() => {
-    const slots = consumableSlots.value
-    return [slots[slotAt(-1)], slots[activeConsumable.value], slots[slotAt(1)]]
+    const filled = filledConsumables.value
+    if (filled.length <= 2) return filled
+    const pos = filled.findIndex(slot => slot.index === activeConsumable.value)
+    const cur = pos === -1 ? 0 : pos
+    return [
+        filled[(cur - 1 + filled.length) % filled.length],
+        filled[cur],
+        filled[(cur + 1) % filled.length],
+    ]
 })
 const selectedConsumable = computed(() => {
     const detail = selectedDetail.value
@@ -281,8 +294,12 @@ const clearConsumable = (index: number): void => {
     bump()
 }
 const stepConsumable = (delta: number): void => {
+    const filled = filledConsumables.value
+    if (filled.length <= 1) return
     scrollDirection.value = delta < 0 ? 'prev' : 'next'
-    activeConsumable.value = slotAt(delta)
+    const pos = filled.findIndex(slot => slot.index === activeConsumable.value)
+    const cur = pos === -1 ? 0 : pos
+    activeConsumable.value = filled[(cur + delta + filled.length) % filled.length].index
 }
 const useSelectedConsumable = (): void => {
     const id = inventory.value.consumableSlots?.[activeConsumable.value]
@@ -406,23 +423,22 @@ const onCloseClick = (e: MouseEvent): void => {
                             @click="selectItem(entry.id)"
                             @dblclick="onQuickUnequip(entry.slot, entry.id)"
                         >
-                            <span class="inv-panel__slot-label"><span>{{ entry.label }}</span><span>{{ entry.slotLabel }}</span></span>
-                            <span class="inv-panel__slot-model">
-                                <ItemSilhouette v-if="entry.itemDef" :def="entry.itemDef" />
+                            <span v-if="!entry.itemDef" class="inv-panel__slot-label"><span>{{ entry.label }}</span><span>{{ entry.slotLabel }}</span></span>
+                            <span v-else class="inv-panel__slot-model">
+                                <ItemSilhouette :def="entry.itemDef" />
                             </span>
-                            <span class="inv-panel__slot-name">{{ entry.item }}</span>
                         </button>
                     </div>
                 </div>
-            </div>
-            <div v-if="props.cb.onUse" ref="assignHost" class="inv-consumables inv-consumables--assign" role="group"
-                :aria-label="t('play.inventory.consumable_slots')" @pointerdown.stop>
-                <span>{{ t('play.inventory.consumable_slots') }}</span>
-                <ConsumableSlot v-for="slot in consumableSlots" :key="slot.index"
-                    :slot="slot" :active="slot.index === activeConsumable" :data-consumable-slot="slot.index"
-                    :class="{'is-accepting': dragGhost?.def.category === 'consumable'}"
-                    @click="selectConsumable(slot.index)" @contextmenu.prevent="clearConsumable(slot.index)" />
-                <span class="dc-dim">{{ t('play.inventory.assign_consumable') }}</span>
+                <div v-if="props.cb.onUse" ref="assignHost" class="inv-consumables inv-consumables--assign" role="group"
+                    :aria-label="t('play.inventory.consumable_slots')" @pointerdown.stop>
+                    <span>{{ t('play.inventory.consumable_slots') }}</span>
+                    <ConsumableSlot v-for="slot in consumableSlots" :key="slot.index"
+                        :slot="slot" :active="slot.index === activeConsumable" :data-consumable-slot="slot.index"
+                        :class="{'is-accepting': dragGhost?.def.category === 'consumable'}"
+                        @click="selectConsumable(slot.index)" @contextmenu.prevent="clearConsumable(slot.index)" />
+                    <span class="dc-dim">{{ t('play.inventory.assign_consumable') }}</span>
+                </div>
             </div>
             <InventoryStatsView v-if="props.stats.value" :stats="props.stats.value" />
             <div ref="gridWrapRef" class="inv-panel__grid-wrap">
@@ -536,10 +552,16 @@ const onCloseClick = (e: MouseEvent): void => {
 }
 
 .inv-consumables--assign {
-    flex: 0 0 calc(2 * var(--slot-size));
-    margin-block: auto;
+    display: grid;
+    grid-template-columns: repeat(8, var(--slot-size));
+    justify-items: center;
+    justify-content: center;
+    gap: var(--dc-space-1);
+    flex: none;
     padding: 0;
 }
+
+.inv-consumables--assign > span { grid-column: 1 / -1; }
 
 .inv-consumables__controls {
     position: relative;
@@ -623,6 +645,10 @@ const onCloseClick = (e: MouseEvent): void => {
 }
 
 .inv-panel__right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--dc-space-2);
     margin-block: auto;
 }
 
@@ -662,7 +688,8 @@ const onCloseClick = (e: MouseEvent): void => {
     height: var(--slot-height);
     position: absolute;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
     transform: translateY(-50%);
     pointer-events: auto;
     cursor: pointer;
@@ -678,6 +705,8 @@ const onCloseClick = (e: MouseEvent): void => {
 }
 
 .inv-panel__slot-model {
+    width: 100%;
+    height: 100%;
     min-width: 0;
     min-height: 0;
     overflow: hidden;
@@ -700,17 +729,14 @@ const onCloseClick = (e: MouseEvent): void => {
     background: var(--dc-bg-3);
 }
 
-.inv-panel__slot-label,
-.inv-panel__slot-name {
+.inv-panel__slot-label {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.inv-panel__slot-label {
     font-size: var(--dc-fs-11);
     color: var(--dc-text-dim);
+    text-align: center;
 }
 
 .inv-panel__warning {
@@ -799,7 +825,7 @@ const onCloseClick = (e: MouseEvent): void => {
         min-height: 0;
         max-height: none;
         display: grid;
-        grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
         gap: var(--dc-space-1);
         align-items: stretch;
         overflow: hidden;
@@ -831,14 +857,10 @@ const onCloseClick = (e: MouseEvent): void => {
     .inv-panel__grid-wrap :deep(.inv-grid) { margin-inline: auto; zoom: var(--grid-zoom); }
     .inv-consumables--assign {
         --slot-size: min(2.5rem, (var(--dc-usable-width) - 3.5rem) / 8);
-        grid-column: 1 / -1;
-        grid-row: 2;
-        flex-direction: row;
-        justify-content: center;
-        gap: var(--dc-space-1);
+        flex: none;
     }
-    .inv-panel__right { container-type: size; }
-    .inv-panel__preview-host { width: 100%; height: auto; min-height: 100%; }
+    .inv-panel__right { justify-content: flex-start; gap: var(--dc-space-2); }
+    .inv-panel__preview-host { width: 100%; height: auto; flex: 1 0 auto; container-type: size; }
     .inv-panel__preview-host > :deep(canvas) {
         position: absolute;
         inset: 0;
@@ -861,19 +883,16 @@ const onCloseClick = (e: MouseEvent): void => {
         height: clamp(var(--dc-control-height), (100cqh - 4 * var(--dc-space-1)) / 5, 3.45rem);
         padding: var(--dc-space-half);
         grid-column: 1;
-        grid-template: 1fr 1fr / 1.45rem minmax(0, 1fr);
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
         align-items: center;
-        text-align: left;
+        text-align: center;
     }
     .inv-panel__slot-label > :first-child { display: none; }
     .inv-panel__slot-label > :last-child { display: inline; }
     .inv-panel__slot[data-side=right] { grid-column: 3; }
-    .inv-panel__slot-model { grid-area: 1 / 1 / 3 / 2; height: 100%; }
-    .inv-panel__slot-name { font-size: var(--dc-fs-11); }
+    .inv-panel__slot-model { width: 100%; height: 100%; }
     .inv-panel__slot[data-kind=limb] .inv-panel__slot-label > :first-child { display: inline; }
     .inv-panel__slot[data-kind=limb] .inv-panel__slot-label > :last-child { display: none; }
-    .inv-panel__slot:not(.is-filled) .inv-panel__slot-label { grid-column: 1 / -1; grid-row: 1 / -1; text-align: center; }
-    .inv-panel__slot:not(.is-filled) .inv-panel__slot-name { display: none; }
     .inv-panel__grid-wrap :deep(.inv-panel__detail) {
         top: calc(50% - 1.45rem);
         max-height: calc(100% - 4.2rem);
@@ -887,6 +906,10 @@ const onCloseClick = (e: MouseEvent): void => {
 }
 @media (max-width: 40em), (orientation: portrait) and (max-width: 55em) {
     .inv-panel { height: min(48rem, var(--dc-usable-height)); }
+    .inv-consumables--assign {
+        --slot-size: min(2.5rem, (var(--dc-usable-width) - 3.5rem) / 4);
+        grid-template-columns: repeat(4, var(--slot-size));
+    }
     .inv-panel:not([data-page=gear]) .inv-panel__right { display: none; }
     .inv-panel:not([data-page=bag]) .inv-panel__grid-wrap { display: contents; }
     .inv-panel:not([data-page=bag]) :deep(.inv-grid) { display: none; }
@@ -903,13 +926,12 @@ const onCloseClick = (e: MouseEvent): void => {
 
 @media (orientation: portrait) and (max-width: 55em) and (min-height: 40em) {
     .inv-panel:not([data-page=stats]) .inv-panel__body:has(.inv-stats) {
-        grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr);
     }
     .inv-panel:not([data-page=stats]) .inv-panel__body > .inv-stats {
         display: block;
         grid-row: 2;
     }
-    .inv-consumables--assign { grid-row: -2; }
 }
 
 @media (pointer: coarse) and (min-aspect-ratio: 5/3) and (min-width: 40em),

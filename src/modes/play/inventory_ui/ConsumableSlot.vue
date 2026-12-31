@@ -13,7 +13,7 @@ defineProps<{
 </script>
 
 <template>
-    <button type="button" class="dc-btn inv-consumables__slot" :class="{'dc-btn--primary': active}"
+    <button type="button" class="dc-btn inv-consumables__slot" :class="{'is-active': active}"
         :aria-label="slot.name" :aria-pressed="active" :title="slot.name">
         <ItemSilhouette v-if="slot.def" :def="slot.def" />
     </button>
@@ -31,6 +31,12 @@ defineProps<{
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     align-items: center;
     justify-items: center;
+}
+
+.inv-consumables__slot.is-active {
+    border-color: var(--dc-gold-bright);
+    outline: 2px solid var(--dc-gold-bright);
+    outline-offset: 1px;
 }
 
 .inv-consumables__slot.is-accepting:hover {
