@@ -54,22 +54,22 @@ const RANGED_ATTACK_SPECS: Record<string, RangedAttackSpec> = {
 export const rangedSegmentIdOf = (weaponId: string): string =>
     RANGED_ATTACK_SPECS[weaponId]?.segmentId ?? `${weaponId}_shot`
 
-/** 按 2:1:2.5 生成远程攻击阶段：前摇 / 释放计入 duration，后摇独立取 recovery */
-const rangedPhases = (chargeable: boolean): readonly AttackPhase[] => [
+/** 按配置生成远程攻击阶段：前摇 / 释放计入 duration，后摇独立取 recovery */
+const rangedPhases = (chargeable: boolean, ratio: {windup: number, release: number}): readonly AttackPhase[] => [
     {
         name: 'draw',
-        durationRatio: RANGED_PHASE_RATIO.windup / (RANGED_PHASE_RATIO.windup + RANGED_PHASE_RATIO.release),
+        durationRatio: ratio.windup / (ratio.windup + ratio.release),
         moveSpeedMultiplier: 0.25,
         cancellable: false,
         ...(chargeable ? {chargeable: true, chargeMoveSpeedMultiplier: 0.5} : {}),
     },
     {
         name: 'release',
-        durationRatio: RANGED_PHASE_RATIO.release / (RANGED_PHASE_RATIO.windup + RANGED_PHASE_RATIO.release),
+        durationRatio: ratio.release / (ratio.windup + ratio.release),
         moveSpeedMultiplier: 0.25,
         cancellable: false,
     },
-    /* recovery 阶段时长取段 recovery（按 2.5 份比例换算），ratio 不参与动作时长分摊 */
+    /* recovery 阶段时长取段 recovery（按恢复份数换算），ratio 不参与动作时长分摊 */
     {name: 'recovery', durationRatio: 0, moveSpeedMultiplier: 0.35, cancellable: false},
 ]
 
@@ -83,6 +83,7 @@ export const buildRangedAttacks = (
     moduleId: AttackModuleId,
     charge?: ChargeTuning,
     attackKey: 'light' | 'heavy' = 'light',
+    sustained = false,
 ): WeaponAttacks => {
     const spec = RANGED_ATTACK_SPECS[weaponId]
     if (spec === undefined) {
@@ -90,9 +91,11 @@ export const buildRangedAttacks = (
     }
     /* 按基础速度的三分之一播放（总时长 ×3），再按单武器速度倍率调整；最后按 2:1:2.5 拆分动作 / 后摇 */
     const total = spec.duration / (RANGED_ANIMATION_SPEED_SCALE * (spec.speedMultiplier ?? 1))
-    const actionUnits = RANGED_PHASE_RATIO.windup + RANGED_PHASE_RATIO.release
-    const duration = total * actionUnits / (actionUnits + RANGED_PHASE_RATIO.recovery)
-    const recovery = total * RANGED_PHASE_RATIO.recovery / (actionUnits + RANGED_PHASE_RATIO.recovery)
+    // 吐息将原后摇的 1.5 份移给释放段，维持起手时刻与总时长。
+    const ratio = sustained ? {windup: 2, release: 2.5, recovery: 1} : RANGED_PHASE_RATIO
+    const actionUnits = ratio.windup + ratio.release
+    const duration = total * actionUnits / (actionUnits + ratio.recovery)
+    const recovery = total * ratio.recovery / (actionUnits + ratio.recovery)
     const segment: AttackSegment = {
         id: spec.segmentId,
         moduleId,
@@ -100,7 +103,7 @@ export const buildRangedAttacks = (
         step: 1,
         duration,
         recovery,
-        phases: rangedPhases(spec.chargeable === true),
+        phases: rangedPhases(spec.chargeable === true, ratio),
         /* 动作组合：默认单层（段 id 即 pose 资产 id） */
         poseId: spec.segmentId,
         damageMultiplier: 1,

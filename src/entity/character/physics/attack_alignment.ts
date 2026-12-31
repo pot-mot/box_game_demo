@@ -58,9 +58,6 @@ export const alignAirStrikeToGround = (actor: CharacterEntity, targetFeet: numbe
     if (vy < v.y) actor.body.setLinvel({x: v.x, y: Math.max(vy, Math.min(v.y, -10)), z: v.z}, true)
 }
 
-/** 从口部而非刚体中心估算俯仰。火球按飞行时间补偿重力。 */
-export const breathPitch = (dy: number, distance: number, speed: number, gravityScale: number): number => {
-    const flight = Math.hypot(distance, dy) / Math.max(0.01, speed)
-    const rise = dy - 0.5 * GRAVITY * gravityScale * flight * flight
-    return Math.max(-1.15, Math.min(1.15, Math.atan2(rise, distance)))
-}
+/** 持续吐息直接从口部指向目标，无弹道下坠。 */
+export const breathPitch = (dy: number, distance: number): number =>
+    Math.max(-1.15, Math.min(1.15, Math.atan2(dy, distance)))

@@ -52,22 +52,24 @@ describe('展示模式：远程弹丸与吐息模组', () => {
         actor.dispose()
     })
 
-    it('龙吐息模组的 heavy 段生成对应吐息弹丸', () => {
+    it.each(['breath_natural', 'breath_fireball', 'breath_lightning', 'breath_laser'])('%s 连续释放且收招后消失', key => {
+        const scene = new Scene()
         const weapon = findWeaponPreset('wyvern_claw')!
-        const breath = createWeaponRuntime('breath_fireball')
-        if (breath.weapon.type !== 'ranged') throw new Error('火球吐息应为远程')
-        const composed = composeWithHeavySlot(weaponAttacksOf(weapon, 'breath'), breath)
-        const actor = makeActor(11, 'wyvern_claw', 'breath', {
-            bodyFormId: 'wyvern',
-            attacks: composed.attacks,
-            attackWeapons: composed.attackWeapons,
+        const composed = composeWithHeavySlot(weaponAttacksOf(weapon, 'breath'), createWeaponRuntime(key))
+        const actor = createShowcaseActor({
+            id: 11, scene, weapon, attackModule: 'breath', faction: 0, x: 0, z: 0, weaponName: weapon.name,
+            bodyFormId: 'wyvern', attacks: composed.attacks, attackWeapons: composed.attackWeapons,
         })
-        let fired = false
-        for (let i = 0; i < 1200 && !fired; i++) {
+        let frames = 0
+        for (let i = 0; i < 1200; i++) {
             actor.update(1 / 60)
-            fired = actor.projectileCount() > 0
+            if (scene.getObjectByName('wyvern-breath')?.visible) frames++
+            else if (frames) break
         }
-        expect(fired).toBe(true)
+        expect(frames).toBeGreaterThan(30)
+        expect(actor.projectileCount()).toBe(0)
+        expect(scene.getObjectByName('wyvern-breath')?.visible).toBe(false)
         actor.dispose()
+        expect(scene.getObjectByName('wyvern-breath')).toBeUndefined()
     })
 })

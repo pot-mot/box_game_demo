@@ -1,5 +1,8 @@
 import type {BreathKind, RangedWeaponConfig} from './ranged_weapon.ts'
 
+/** 喷火锥半径随轴向距离的增长率，命中和绘制共享。 */
+export const FIRE_SLOPE = 0.19
+
 /** 龙吐息模组（独立装备槽；不是主武器条目） */
 export interface BreathModuleConfig extends RangedWeaponConfig {
     readonly breathKind: BreathKind

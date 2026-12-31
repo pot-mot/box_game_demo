@@ -4,7 +4,7 @@ import type {WeaponModelConfig} from '../../../../../character/weapon/weapon_cla
 
 /**
  * 龙吐息模组（独立 `breath` 装备槽；仅 wyvern 可装备）。
- * 三者共享重击时序与蓄力，机制分别是：火球爆炸 / 雷电链式 / 激光持续光束。
+ * 三者共享重击时序与蓄力，机制分别是：锥形喷火 / 分叉闪电 / 持续贯穿光束。
  */
 
 const FORM_ID = 'wyvern'
@@ -15,11 +15,11 @@ interface BreathSpec {
     readonly name: string
     readonly nameKey: BreathModuleConfig['nameKey']
     readonly damage: number
+    readonly pulses: number
     readonly range: number
     readonly projectileSpeed: number
     readonly projectileLifetime: number
     readonly projectile: BreathModuleConfig['projectile']
-    readonly explosionRadius?: number
     readonly chainCount?: number
     readonly chainRadius?: number
     readonly chainFalloff?: number
@@ -29,26 +29,23 @@ interface BreathSpec {
 const SPECS: readonly BreathSpec[] = [
     {
         id: 'breath_natural', itemId: '', name: '天然吐息', nameKey: 'breath.natural',
-        damage: 3, range: 7, projectileSpeed: 12, projectileLifetime: 2.2,
+        damage: 3, pulses: 3, range: 7, projectileSpeed: 12, projectileLifetime: 2.2,
         projectile: {kind: 'magic_orb', color: 0xff9a4a, explosionStyle: 'fire'},
-        explosionRadius: 1.0,
     },
     {
-        id: 'breath_fireball', itemId: 'item_breath_fireball', name: '火球吐息', nameKey: 'breath.fireball',
-        damage: 8, range: 12, projectileSpeed: 14, projectileLifetime: 3.2,
+        id: 'breath_fireball', itemId: 'item_breath_fireball', name: '火焰吐息', nameKey: 'breath.fireball',
+        damage: 8, pulses: 5, range: 12, projectileSpeed: 14, projectileLifetime: 3.2,
         projectile: {kind: 'magic_orb', color: 0xff7a2a, explosionStyle: 'fire'},
-        explosionRadius: 1.8,
     },
     {
         id: 'breath_lightning', itemId: 'item_breath_lightning', name: '雷电吐息', nameKey: 'breath.lightning',
-        damage: 7, range: 14, projectileSpeed: 34, projectileLifetime: 1.1,
+        damage: 7, pulses: 4, range: 14, projectileSpeed: 34, projectileLifetime: 1.1,
         projectile: {kind: 'lightning', color: 0x8fc8ff},
         chainCount: 3, chainRadius: 3.2, chainFalloff: 0.65,
     },
     {
         id: 'breath_laser', itemId: 'item_breath_laser', name: '激光吐息', nameKey: 'breath.laser',
-        /* 激光 = 高速穿透弹体（pierceCount 决定贯穿人数）；生命期按射程 / 初速推导，避免超出 13m 射程 */
-        damage: 9, range: 13, projectileSpeed: 62, projectileLifetime: 13 / 62,
+        damage: 9, pulses: 6, range: 13, projectileSpeed: 62, projectileLifetime: 13 / 62,
         projectile: {kind: 'laser', color: 0xff5f8d},
         pierceCount: 4,
     },
@@ -67,10 +64,10 @@ const build = (spec: BreathSpec): BreathModuleConfig => {
         projectileSpeed: spec.projectileSpeed,
         projectileLifetime: spec.projectileLifetime,
         detectionRange: 14, idealRange: 7, retreatRange: 4,
-        projectile: spec.projectile, projectileGravityScale: spec.id === 'breath_fireball' ? 0.18 : 0,
+        projectile: spec.projectile, projectileGravityScale: 0,
         mountJointId: 'mouthMount',
         breathKind: kind,
-        ...(spec.explosionRadius !== undefined ? {explosionRadius: spec.explosionRadius} : {}),
+        breathPulses: spec.pulses,
         ...(spec.chainCount !== undefined ? {chainCount: spec.chainCount} : {}),
         ...(spec.chainRadius !== undefined ? {chainRadius: spec.chainRadius} : {}),
         ...(spec.chainFalloff !== undefined ? {chainFalloff: spec.chainFalloff} : {}),

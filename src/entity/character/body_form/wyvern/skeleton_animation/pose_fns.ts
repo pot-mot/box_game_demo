@@ -567,14 +567,14 @@ const doubleClaw = (segment: AttackSegment, t: number): JointEulers => {
 const breathPose = (segment: AttackSegment, t: number): JointEulers => {
     const phase = attackPhaseProgress(t, segment)
     const windup = gatherAttack(phase.windup)
-    // release 起始帧已经出弹，颈部须在蓄力末尾对准目标。
+    // release 全程从龙口发出吐息，颈部须在蓄力末尾对准目标。
     const beam = segment.id.includes('laser')
     const lightning = segment.id.includes('lightning')
     const recoil = beam ? 0.018 : lightning ? 0.065 : segment.id.includes('fireball') ? 0.115 : 0.084
     const recover = smoothstep(phase.recovery)
     const inhale = Math.sin(Math.PI * windup)
     const blast = smoothstep(clamp01((phase.windup - 0.56) / 0.44)) * (1 - recover)
-    // 脉冲吐息先后坐再回正，持续光束保持瞄准。
+    // 火焰和雷电先后坐再回正，持续光束保持瞄准。
     const pulse = Math.sin(Math.PI * (beam ? phase.strike : gatherAttack(phase.strike))) * recoil
     /* 吐息结束后收翼、合颚，回到可自然衔接待机的姿态 */
     const settle = 1 - recover

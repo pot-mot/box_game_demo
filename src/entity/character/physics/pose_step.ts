@@ -375,7 +375,8 @@ export const createPoseStep = (
         }
     }
 
-    const updateFacingAndMounts = (entity: CharacterEntity, dt: number, model: CreatureModel, aiCtx: AIContext | undefined, inAttacking: boolean): void => {
+    const updateFacingAndMounts = (entity: CharacterEntity, dt: number, model: CreatureModel, aiCtx: AIContext | undefined,
+        inAttacking: boolean, animResult: ReturnType<typeof advanceAnimation>): void => {
         const vx = entity.body.linvel().x
         const vz = entity.body.linvel().z
         const currentAngle = facingAngles.get(entity.state.identity.id) ?? 0
@@ -520,21 +521,17 @@ export const createPoseStep = (
                 const point = aim.body.translation()
                 mouth.getWorldPosition(_muzzlePos)
                 const distance = Math.hypot(point.x - _muzzlePos.x, point.z - _muzzlePos.z)
-                const pitch = breathPitch(point.y - _muzzlePos.y, distance, attackWeapon.projectileSpeed, attackWeapon.projectileGravityScale ?? 0)
-                const total = segment.duration + segment.recovery
-                if (total <= 0) return
-                const progress = combat.attackTimer / total
-                const weight = Math.max(0, Math.min(1, progress * 3, (1 - progress) * 3))
+                const pitch = breathPitch(point.y - _muzzlePos.y, distance)
+                const weight = animResult.phaseName === 'draw' ? animResult.phaseProgress
+                    : animResult.phaseName === 'recovery' ? 1 - animResult.phaseProgress : 1
                 head.rotateX(-pitch * weight * 0.65)
                 mouth.getWorldPosition(_muzzlePos)
                 const dx = point.x - _muzzlePos.x, dz = point.z - _muzzlePos.z
                 const horizontal = Math.hypot(dx, dz)
                 if (dx * Math.sin(targetAngle) + dz * Math.cos(targetAngle) > 0.05) {
-                    combat.breathPitch = breathPitch(point.y - _muzzlePos.y, horizontal, attackWeapon.projectileSpeed, attackWeapon.projectileGravityScale ?? 0)
-                    if (entity.state.identity.isPlayer) {
-                        combat.attackDirX = dx / horizontal
-                        combat.attackDirZ = dz / horizontal
-                    }
+                    combat.breathPitch = breathPitch(point.y - _muzzlePos.y, horizontal)
+                    combat.attackDirX = dx / horizontal
+                    combat.attackDirZ = dz / horizontal
                 }
             }
         }
@@ -582,7 +579,7 @@ export const createPoseStep = (
         const segment = isAttackState(state) ? entity.state.combat.activeSegment : undefined
         registry.processing.prepare(entity, model)
         const animResult = advanceAnimation(entity, dt, model, sys, segment)
-        updateFacingAndMounts(entity, dt, model, aiCtx, segment !== undefined)
+        updateFacingAndMounts(entity, dt, model, aiCtx, segment !== undefined, animResult)
 
         /* 刀光/打击/施法特效：按武器实例与招式配置解析，支持任意多槽位（双持/龙爪/翼刃/狼爪等） */
         const trail = weaponTrails.get(entity.state.identity.id)
@@ -639,7 +636,7 @@ export const createPoseStep = (
                 lastBurstKeys.delete(entity)
             } else {
                 prevDualWindows.delete(entity)
-                const triggerKey = !contactOnly && segment && (
+                const triggerKey = !contactOnly && effect.kind !== 'breath' && segment && (
                     phaseName === 'release'
                     || ((effect.kind === 'blunt' || effect.kind === 'shock') && phaseName === 'recovery')
                 ) ? `${segment.id}:${phaseName}:${animResult.phaseIndex}` : ''

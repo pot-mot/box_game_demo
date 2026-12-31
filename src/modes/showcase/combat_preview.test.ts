@@ -2,7 +2,9 @@ import {beforeAll, expect, it} from 'vitest'
 import {createPreviewController} from './preview_controller.ts'
 import {Mesh, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {findWeaponPreset} from '../../character/weapon/catalog.ts'
+import {createWeaponRuntime} from '../../character/weapon/weapon_runtime.ts'
+import {composeWithHeavySlot} from '../../character/combat/attack_modules.ts'
+import {findWeaponPreset, weaponAttacksOf} from '../../character/weapon/catalog.ts'
 import {previewChains} from './preview_track.ts'
 import {createCombatTrack} from './combat_preview.ts'
 beforeAll(async () => { await RAPIER.init() })
@@ -249,5 +251,28 @@ it.each([
         }
         expect([...ids]).toEqual(segments.map(s => s.id))
         expect(track.sample().state).toBe(rest)
+    } finally { track.dispose() }
+})
+
+it.each(['breath_fireball', 'breath_lightning', 'breath_laser'])('%s 释放全程可回放，连续命中均分整段伤害', async key => {
+    const weapon = findWeaponPreset('wyvern_claw')!
+    const breath = createWeaponRuntime(key)
+    const source = {id: 0, weapon, weaponName: key, faction: 1, bodyFormId: 'wyvern', x: 0, z: 0,
+        attackModule: 'breath', ...composeWithHeavySlot(weaponAttacksOf(weapon, 'breath'), breath)}
+    const segments = previewChains(source).find(c => c.key === 'heavy')!.combo
+    const scene = new Scene(), empty = new Scene()
+    const track = await createCombatTrack(scene, empty, {source, segments, distance: 5.4, charges: {}, hz: 60})
+    try {
+        for (let i = 0; i < track.count; i++) {
+            track.seek(i, false)
+            const releasing = track.sample().phase === 'release'
+            for (const view of [scene, empty]) expect(!!view.getObjectByName('wyvern-breath')?.visible).toBe(releasing)
+        }
+        expect(track.impacts.length).toBeGreaterThan(1)
+        expect(track.sample().damage).toBeCloseTo(breath.weapon.damage)
+        track.seek(track.impacts[0], false)
+        expect(scene.getObjectByName('wyvern-breath')?.visible).toBe(true)
+        track.seek(0, false)
+        expect(scene.getObjectByName('wyvern-breath')?.visible).toBe(false)
     } finally { track.dispose() }
 })

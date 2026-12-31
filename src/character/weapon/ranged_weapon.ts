@@ -115,8 +115,10 @@ export interface RangedWeaponClassConfig {
     readonly explosionPoise?: number
     readonly homingStrength?: number
     readonly throwAngle?: number
-    /** 吐息机制（仅吐息模组声明）：火球 / 雷电 / 激光 */
+    /** 吐息机制（仅吐息模组声明）：火焰 / 雷电 / 激光 */
     readonly breathKind?: BreathKind
+    /** 释放期内均分整段伤害的次数 */
+    readonly breathPulses?: number
     /** 雷电链式传导：额外目标数 / 搜索半径 / 每跳伤害衰减 */
     readonly chainCount?: number
     readonly chainRadius?: number
@@ -170,7 +172,7 @@ export const rangedClass = (
 ): RangedWeaponClassConfig => {
     const attacks: Partial<Record<string, WeaponAttacks>> = {}
     const module = base.attackModules[0]
-    if (module !== undefined) attacks[module.id] = buildRangedAttacks(base.id, module.id, base.charge, attackKey)
+    if (module !== undefined) attacks[module.id] = buildRangedAttacks(base.id, module.id, base.charge, attackKey, base.breathKind !== undefined)
     return {...base, attacks}
 }
 

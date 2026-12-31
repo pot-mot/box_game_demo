@@ -1,3 +1,4 @@
+import {createBreathVisual} from '../../entity/character/combat_vfx/breath.ts'
 import {launchAnchor} from '../../entity/character/appearance/launch_anchor.ts'
 import {launchPitch} from '../../entity/character/projectile/trajectory.ts'
 import {Group, Vector3, Mesh, Sprite, Quaternion} from 'three'
@@ -169,7 +170,7 @@ interface MaterialSnapshot {
  * 4. 刀光镜像 world.ts：strike/release/spin 阶段激活，采样 weaponTip。
  *
  * 展示场景省略的部分（与生产差异）：物理速度缩放（moveSpeedMultiplier）、
- * 命中执行器、hitstop、伤害 / 受击结算——攻击中角色静止站立；远程 / 吐息段仍生成真实弹丸视觉（`showcase/projectile.ts`），
+ * 命中执行器、hitstop、伤害 / 受击结算——攻击中角色静止站立；普通远程展示弹丸，吐息在释放期持续跟随龙口，
  * 但不产生伤害与受击。段冷却计时仅镜像展示（进入段即挂、逐帧递减），不阻断脚本推进。
  */
 export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
@@ -234,6 +235,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     debug.setOffhandAttackEnabled(holdMode !== 'two_handed')
     /** 展示弹丸：只做视觉与弹道，不结算伤害 / 受击 */
     const projectiles = createShowcaseProjectiles(scene)
+    let breath: ReturnType<typeof createBreathVisual> | undefined
+    const mouth = new Vector3(), beamDirection = new Vector3()
 
     /** 当前生效的攻击箱槽位（hitbox_on/off 事件驱动）；非空 = 攻击箱 100%，空 = 30% */
     const activeAttackSlots = new Set<string>()
@@ -491,9 +494,18 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             ? mode === 'idle' ? 'floating' : 'swim_attacking'
             : mode === 'idle' ? 'idle' : segment.key === 'air' ? 'air_attacking' : 'attacking'
         system.update(dt, model, state, ctx)
-        if (ctxPhaseName === 'release') fireIfNeeded(segment, weapon)
+        if (ctxPhaseName === 'release' && weapon.type === 'ranged' && weapon.breathKind) {
+            breath ??= createBreathVisual(scene)
+            const anchor = launchAnchor(model, weapon) ?? model.group
+            anchor.getWorldPosition(mouth)
+            model.group.getWorldDirection(beamDirection)
+            breath.show(weapon.breathKind, mouth, beamDirection, weapon.range, phaseTimer / phaseDuration)
+        } else {
+            breath?.hide()
+            if (ctxPhaseName === 'release') fireIfNeeded(segment, weapon)
+        }
 
-        const effect = resolveAttackEffect(init.weapon, segment.attackEffect)
+        const effect = resolveAttackEffect(weapon, segment.attackEffect)
         const trailActive = inAttacking
             && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
         const dualWield = inAttacking && holdMode === 'dual_wield' && init.weapon.type === 'melee'
@@ -511,8 +523,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             && (ctxPhaseName === 'draw' || ctxPhaseName === 'aim' || ctxPhaseName === 'windup')
         ))
         const bodyAnchor = model.jointGroups.get('spine') ?? model.jointGroups.get('body') ?? model.group
-        const castAnchor = (effect.kind === 'breath' || effect.kind === 'cast') && init.weapon.type === 'ranged'
-            ? launchAnchor(model, init.weapon) ?? bodyAnchor
+        const castAnchor = (effect.kind === 'breath' || effect.kind === 'cast') && weapon.type === 'ranged'
+            ? launchAnchor(model, weapon) ?? bodyAnchor
             : bodyAnchor
         const chargePct = inCharging ? chargeProgress() : (phaseDuration > 0 ? phaseTimer / phaseDuration : 0)
         vfx.updateCharge(dt, castAnchor, charging, chargePct, effect)
@@ -537,7 +549,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         } else {
             prevMainWin = false
             prevOffWin = false
-            const triggerKey = inAttacking && (
+            const triggerKey = inAttacking && effect.kind !== 'breath' && (
                 ctxPhaseName === 'release'
                 || ((effect.kind === 'blunt' || effect.kind === 'shock') && ctxPhaseName === 'recovery')
             ) ? `${segment.id}:${ctxPhaseName}:${phaseIndex}` : ''
@@ -666,6 +678,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     const dispose = (): void => {
         setDimmed(false)
         debug.dispose()
+        breath?.dispose()
         projectiles.dispose()
         trail.clear()
         trail.dispose()
@@ -691,6 +704,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         activeAttackSlots.clear()
         syncAttackWindow()
         cooldownTimers.clear()
+        breath?.hide()
         projectiles.clear()
         trail.clear()
         vfx.clear()
@@ -707,7 +721,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     }
 
     return {id, anchor, advanceClock, rewind, setSwimming, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
-        clearProjectiles: () => projectiles.clear(),
+        clearProjectiles: () => { breath?.hide(); projectiles.clear() },
         clearEffects: () => {
             prevMainWin = false
             prevOffWin = false

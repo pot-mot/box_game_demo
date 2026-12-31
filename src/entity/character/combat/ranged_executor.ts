@@ -1,3 +1,4 @@
+import {createBreathSystem} from './breath.ts'
 import {launchPitch} from '../projectile/trajectory.ts'
 import type {Scene} from 'three'
 import {v3Set, type RapVector3} from '../../../physics/rapier_utils.ts'
@@ -6,7 +7,7 @@ import type {CharacterEntity} from '../../../character/types.ts'
 import type {SkillExecutor, ExecutorContext} from '../../../character/combat/executor.ts'
 import type {CombatComponent} from '../../../character/combat/types.ts'
 import type {WorldDamageTarget} from '../../../character/combat/world_targets.ts'
-import {resolvePhases} from '../../../character/combat/attack_phases.ts'
+import {phaseDurationOf, resolvePhases} from '../../../character/combat/attack_phases.ts'
 import {RANGED_DEFAULT_IMPACT, RANGED_DEFAULT_POISE_DAMAGE} from '../../../character/weapon/ranged_attacks.ts'
 import {createProjectileSystem} from '../projectile/system.ts'
 import type {ProjectileSystem} from '../projectile/types.ts'
@@ -16,7 +17,7 @@ import type {ProjectileSystem} from '../projectile/types.ts'
  * 弹丸的物理 / 生命期 / 命中 / 爆炸 / 视觉 / 特效全部委托给
  * `entity/character/projectile` 分包（`createProjectileSystem`）。
  *
- * 开火时机 = `release` 阶段开始的那一帧（先拉弓 / 举枪，释放帧才出弹，每段只发射一次）；
+ * 吐息每步提交持续判定，普通远程开火时机 = `release` 阶段开始的那一帧（先拉弓 / 举枪，释放帧才出弹，每段只发射一次）；
  * 玩家从释放帧的实际挂点瞄向准星或锁定点，AI 保持提前量，吐息独立求解。
  * 没有三维落点时按水平瞄准方向或段起手方向发射。
  */
@@ -46,6 +47,7 @@ export const createRangedExecutor = (
     visitFlights: ProjectileSystem['visitFlights']
 } => {
     const projectiles = createProjectileSystem(shared, scene, getWorldTargets, getShieldOwner)
+    const breath = createBreathSystem(shared, scene, getWorldTargets, getShieldOwner)
     const firedThisAttack = new Set<number>()
     const attackDirections = new Map<number, {dx: number; dz: number}>()
 
@@ -71,7 +73,16 @@ export const createRangedExecutor = (
             : combat.weapon
         if (weapon.type !== 'ranged') return
 
-        if (firedThisAttack.has(entity.state.identity.id) || combat.attackHolding || activePhaseName(combat) !== 'release') return
+        if (!segment || combat.attackHolding || activePhaseName(combat) !== 'release') return
+        if (weapon.breathKind) {
+            v3Set(_origin, combat.muzzleX, combat.muzzleY, combat.muzzleZ)
+            const enabled = canRelease?.(entity, _origin) ?? true
+            const phase = resolvePhases(segment.phases)[combat.phaseIndex]
+            const duration = phaseDurationOf(phase, segment.duration, segment.recovery)
+            breath.start(entity, weapon, weapon.breathKind, Math.min(1, combat.phaseTimer / duration), enabled)
+            return
+        }
+        if (firedThisAttack.has(entity.state.identity.id)) return
         firedThisAttack.add(entity.state.identity.id)
 
         const dir = attackDirections.get(entity.state.identity.id)
@@ -83,7 +94,7 @@ export const createRangedExecutor = (
         let fixedDx = dirLen < 0.001 ? 0 : ndx / dirLen
         let fixedDz = dirLen < 0.001 ? 1 : ndz / dirLen
 
-        let throwAngle = weapon.breathKind !== undefined ? combat.breathPitch : weapon.throwAngle ?? 0
+        let throwAngle = weapon.throwAngle ?? 0
         const spreadCount = weapon.spreadCount ?? 1
         /* 玩家蓄力：把蓄力值交给弹丸系统按武器 charge 曲线缩放速度/伤害/生命期；AI 不蓄力 */
         const chargeProp = entity.state.identity.isPlayer ? {charge: combat.attackCharge} : {}
@@ -95,7 +106,7 @@ export const createRangedExecutor = (
         if (muzzlePositioned) v3Set(_origin, combat.muzzleX, combat.muzzleY, combat.muzzleZ)
         const origin = muzzlePositioned ? _origin : undefined
         const target = combat.rangedTarget
-        if (target && origin && weapon.breathKind === undefined) {
+        if (target && origin) {
             const dx = target.x - origin.x, dz = target.z - origin.z
             const distance = Math.hypot(dx, dz)
             if (distance > 0) {
@@ -128,6 +139,7 @@ export const createRangedExecutor = (
         entity: CharacterEntity,
         _ctx: ExecutorContext,
     ): void => {
+        breath.stop(entity.state.identity.id)
         attackDirections.delete(entity.state.identity.id)
         firedThisAttack.delete(entity.state.identity.id)
     }
@@ -137,9 +149,9 @@ export const createRangedExecutor = (
         start,
         update,
         end,
-        updateBullets: (dt, allCharacters) => { projectiles.update(dt, allCharacters) },
+        updateBullets: (dt, allCharacters) => { projectiles.update(dt, allCharacters); breath.update(allCharacters) },
         getBulletCount: () => projectiles.count(),
-        clear: () => { projectiles.clear() },
+        clear: () => { projectiles.clear(); breath.clear() },
         shiftOrigin: projectiles.shiftOrigin,
         visitFlights: projectiles.visitFlights,
     }
