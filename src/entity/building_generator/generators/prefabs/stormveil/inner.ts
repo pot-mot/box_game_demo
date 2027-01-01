@@ -7,10 +7,12 @@ import {
     pillar,
     pitchedRoof,
     pointedArchOpening,
-    stairs,
+    voxelStairs,
+    halfSlabFloor,
     wallShell,
 } from '../../architecture.ts'
 import {
+    resolvePrefabParams,
     resolvePrefabSize,
     type PrefabLayout,
     type PrefabModuleSpec,
@@ -91,10 +93,16 @@ export const courtyardSpec: PrefabModuleSpec = {
         pointedArchOpening(writer, cx, 1, sz - 1, 'x', 4, 4, 2, 'gilded_stone')
         pointedArchOpening(writer, 0, 1, cz, 'z', 3, 4, 2, 'dark_stone')
         pointedArchOpening(writer, sx - 1, 1, cz, 'z', 3, 4, 2, 'dark_stone')
-        stairs(writer, 2, 1, 3, 1, Math.min(rimY, sz - 6), 2, 'dark_stone')
+        voxelStairs(writer, 2, 1, 3, 1, Math.min(rimY, sz - 6), 2, 'dark_stone', 'quarter')
+        const params = resolvePrefabParams(config, {sx, sy, sz})
+        if (params.layoutStyle === 'courtyard') {
+            fillBox(writer, cx - 2, 0, cz - 2, cx + 2, 0, cz + 2, 'mossy_stone')
+        } else if (params.layoutStyle === 'winged' && sx >= 22) {
+            halfSlabFloor(writer, 4, Math.max(2, Math.floor(rimY / 2)), 4, 4, sz - 8, 'aged_wood', false)
+        }
         addPerimeterCrenellations(writer, 0, 0, sx - 1, sz - 1, rimY + 1, 'dark_stone', 'cracked_brick', candidates)
         mottlingStone(writer, 0, 1, 0, sx - 1, rimY, sz - 1, config.seed + 101)
-        applyGothicWeathering(writer, candidates, config.seed + 107, 0.3)
+        applyGothicWeathering(writer, candidates, config.seed + 107, params.ruinRatio)
         return layout
     },
 }
@@ -149,9 +157,15 @@ export const darkWingSpec: PrefabModuleSpec = {
         wallShell(writer, 0, 1, 0, sx - 1, sy - 3, sz - 1, 'dark_stone', 'cracked_brick')
         fillBox(writer, 1, upperY, 1, sx - 2, upperY, sz - 2, 'aged_wood')
         clearBox(writer, 2, upperY, sz - 6, 4, upperY, sz - 2)
-        stairs(writer, 3, 1, Math.max(3, sz - 2 - upperY), 1, upperY, 2, 'dark_stone')
+        voxelStairs(writer, 3, 1, Math.max(3, sz - 2 - upperY), 1, upperY, 2, 'dark_stone', 'quarter')
         fillBox(writer, vaultX - 2, 1, 1, vaultX - 2, upperY - 1, sz - 2, 'dark_stone')
         pointedArchOpening(writer, vaultX - 2, 1, Math.floor(sz / 2), 'z', 2, 3, 1, 'wrought_iron')
+        const params = resolvePrefabParams(config, {sx, sy, sz})
+        if (params.roomCount >= 3 && sz >= 16) {
+            const midZ = Math.floor(sz / 2)
+            fillBox(writer, vaultX - 1, 1, midZ, sx - 2, upperY - 1, midZ, 'dark_stone')
+            pointedArchOpening(writer, sx - 3, 1, midZ, 'x', 2, 3, 1, 'dark_stone')
+        }
         pointedArchOpening(writer, 3, 1, 0, 'x', 3, 4, 2, 'dark_stone')
         pointedArchOpening(writer, 3, upperY + 1, sz - 1, 'x', 3, 4, 2, 'dark_stone')
         pitchedRoof(writer, 0, sy - 3, 0, sx, sz, 3, 'slate', 'z')
@@ -366,11 +380,15 @@ export const undercroftExitSpec: PrefabModuleSpec = {
         const tunnelEndZ = Math.min(sz - 4, steps + 3)
         clearBox(writer, cx - 2, 1, 0, cx + 2, sy - 2, tunnelEndZ)
         fillBox(writer, cx - 2, 1, 0, cx + 2, upperY - 1, 2, 'dark_stone')
-        for (let i = 0; i < steps; i++) {
+        const maxSteps = Math.max(1, Math.min(steps, sz - 7))
+        for (let i = 0; i < maxSteps; i++) {
             const stepY = upperY - 1 - i
             const stepZ = 3 + i
             if (stepZ >= sz - 3) break
             fillBox(writer, cx - 2, 1, stepZ, cx + 2, stepY, stepZ, 'cracked_brick')
+        }
+        if (maxSteps >= 2 && sz >= 14) {
+            voxelStairs(writer, cx, 1, Math.min(sz - 4, maxSteps + 2), 3, maxSteps, 5, 'dark_stone', 'quarter')
         }
         fillBox(writer, 1, 0, sz - 6, sx - 2, 0, sz - 1, 'dark_stone')
         pointedArchOpening(writer, cx, 1, Math.max(6, sz - 6), 'x', 4, 4, 2, 'gilded_stone')

@@ -86,6 +86,38 @@ export interface PrefabPack {
 const clampInt = (value: number, min: number, max: number): number =>
     Math.max(min, Math.min(max, Math.floor(value)))
 
+/** 预制结构内部排布风格（按种子与尺寸确定性选择） */
+export const PREFAB_LAYOUT_STYLES = ['compact', 'winged', 'courtyard', 'terraced', 'ruined'] as const
+export type PrefabLayoutStyle = typeof PREFAB_LAYOUT_STYLES[number]
+
+/** 参数化预制体派生参数（房间数、排布风格与风化坍塌率） */
+export interface PrefabGenParams {
+    readonly roomCount: number
+    readonly layoutStyle: PrefabLayoutStyle
+    readonly ruinRatio: number
+}
+
+/** 根据种子与尺寸确定性派生预制体内部复杂度参数 */
+export const resolvePrefabParams = (
+    config: BuildingConfig,
+    size: {readonly sx: number; readonly sy: number; readonly sz: number},
+): PrefabGenParams => {
+    const area = size.sx * size.sz
+    const maxRooms = area >= 520 ? 5 : area >= 360 ? 4 : area >= 220 ? 3 : area >= 120 ? 2 : 1
+    let state = (config.seed ^ (size.sx * 73856093) ^ (size.sz * 19349663) ^ 0x5f3759df) >>> 0
+    const next = (): number => {
+        state = (state + 0x6d2b79f5) >>> 0
+        let t = state
+        t = Math.imul(t ^ (t >>> 15), t | 1)
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const roomCount = 1 + Math.floor(next() * maxRooms)
+    const layoutStyle = PREFAB_LAYOUT_STYLES[Math.floor(next() * PREFAB_LAYOUT_STYLES.length)]
+    const ruinRatio = layoutStyle === 'ruined' ? 0.22 + next() * 0.13 : 0.08 + next() * 0.14
+    return {roomCount, layoutStyle, ruinRatio}
+}
+
 /** 将外部请求的建筑尺寸钳位到预制结构的合法三轴范围 */
 export const resolvePrefabSize = (
     config: BuildingConfig,

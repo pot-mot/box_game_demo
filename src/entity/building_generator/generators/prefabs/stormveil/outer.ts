@@ -11,11 +11,14 @@ import {
     pitchedRoof,
     pointedArchOpening,
     spiralStairs,
-    stairs,
+    voxelSlopeRamp,
+    voxelStairs,
+    halfSlabFloor,
     wallShell,
 } from '../../architecture.ts'
 import type {PlacedPropSpec} from '../../composite/types.ts'
 import {
+    resolvePrefabParams,
     resolvePrefabSize,
     type PrefabAnchor,
     type PrefabLayout,
@@ -152,8 +155,17 @@ export const gatehouseSpec: PrefabModuleSpec = {
         clearBox(writer, sx - 2, 1, 0, sx - 2, 3, breachZ)
         addPerimeterCrenellations(writer, towerW, 0, sx - towerW - 1, sz - 1, deckY + 1, 'dark_stone', 'cracked_brick', candidates)
         clearBox(writer, 2, deckY, sz - 3, 3, deckY, sz - 2)
+        const params = resolvePrefabParams(config, {sx, sy, sz})
+        if (params.roomCount >= 2 && sx >= 18) {
+            const wallX = Math.max(towerW, cx - 3)
+            fillBox(writer, wallX, 1, 2, wallX, deckY - 1, sz - 2, 'dark_stone')
+            pointedArchOpening(writer, wallX, 1, Math.floor(sz / 2), 'z', 2, 3, 1, 'dark_stone')
+        }
+        if (params.layoutStyle === 'winged' && sx >= 20) {
+            halfSlabFloor(writer, towerW, Math.max(3, Math.floor(deckY / 2)), 2, sx - towerW * 2, 3, 'aged_wood', false)
+        }
         mottlingStone(writer, 0, 1, 0, sx - 1, deckY, sz - 1, config.seed + 11)
-        applyGothicWeathering(writer, candidates, config.seed + 19, 0.25)
+        applyGothicWeathering(writer, candidates, config.seed + 19, params.ruinRatio)
         return layout
     },
 }
@@ -206,8 +218,12 @@ export const rampartSpec: PrefabModuleSpec = {
         }
         const candidates: Array<readonly [number, number, number]> = []
         for (let x = 0; x < sx; x += 2) candidates.push([x, walkY + 2, 0])
+        const params = resolvePrefabParams(config, {sx, sy, sz})
+        if (params.layoutStyle === 'terraced' && sx >= 16) {
+            halfSlabFloor(writer, 2, walkY + 1, 1, Math.floor(sx / 3), Math.max(2, sz - 2), 'aged_wood', false)
+        }
         mottlingStone(writer, 0, 0, 0, sx - 1, walkY, sz - 1, config.seed + 31)
-        applyGothicWeathering(writer, candidates, config.seed + 37, 0.35)
+        applyGothicWeathering(writer, candidates, config.seed + 37, Math.max(0.25, params.ruinRatio))
         return layout
     },
 }
@@ -352,7 +368,15 @@ export const rooftopWardSpec: PrefabModuleSpec = {
         const jumpZ = Math.floor(sz * 0.45)
         fillBox(writer, leftW, roofLow + 1, jumpZ - 1, leftW + 1, roofLow + 1, jumpZ + 1, 'aged_wood')
         fillBox(writer, rightX0 - 2, roofHigh, jumpZ - 1, rightX0 - 1, roofHigh, jumpZ + 1, 'aged_wood')
-        stairs(writer, leftW - 1, roofLow + 1, Math.floor(sz * 0.55), 0, Math.max(2, roofHigh - roofLow), 2, 'aged_wood')
+        voxelStairs(writer, leftW - 1, roofLow + 1, Math.floor(sz * 0.55), 0, Math.max(2, roofHigh - roofLow), 2, 'aged_wood', 'quarter')
+        const params = resolvePrefabParams(config, {sx, sy, sz})
+        if (params.roomCount >= 3 && sz >= 18) {
+            fillBox(writer, 1, 1, Math.floor(sz / 2), leftW - 2, roofLow - 1, Math.floor(sz / 2), 'cracked_brick')
+            pointedArchOpening(writer, Math.max(2, Math.floor(leftW / 2)), 1, Math.floor(sz / 2), 'x', 2, 3, 1, 'dark_stone')
+        }
+        if (params.layoutStyle === 'terraced') {
+            halfSlabFloor(writer, leftW, 1, 2, Math.max(2, rightX0 - leftW), Math.max(3, Math.floor(sz * 0.35)), 'aged_wood', false)
+        }
 
         mottlingStone(writer, 0, 1, 0, sx - 1, roofHigh, sz - 1, config.seed + 71)
         return layout
@@ -404,7 +428,8 @@ export const cliffWalkwaySpec: PrefabModuleSpec = {
         fillBox(writer, 0, 0, 0, sx - 1, sy - 1, 1, 'dark_stone')
         mottlingStone(writer, 0, 0, 0, sx - 1, sy - 1, 1, config.seed + 83, 0.25, 0.1)
         flyingButtress(writer, 0, lowY, cz, 0, sx, highY - lowY, 3, 'dark_stone', 'aged_wood')
-        fillBox(writer, 2, lowY, cz + 1, Math.floor(sx * 0.5), lowY, sz - 1, 'aged_wood')
+        voxelSlopeRamp(writer, 2, lowY, cz, 0, Math.min(highY - lowY, Math.max(1, Math.floor((sx - 4) / 2))), 2, 'aged_wood', 2)
+        halfSlabFloor(writer, 2, lowY, cz + 1, Math.floor(sx * 0.5), Math.max(1, sz - 1 - cz), 'aged_wood', false)
         pillar(writer, 3, 0, sz - 2, lowY, 'aged_wood', 1)
         pillar(writer, Math.floor(sx * 0.45), 0, sz - 2, lowY, 'aged_wood', 1)
         return layout
