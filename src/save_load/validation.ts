@@ -104,6 +104,7 @@ const SavableFragment = z.object({
 const BuildingChunkSave = z.object({
     key: z.tuple([z.number().int(), z.number().int(), z.number().int()]),
     rle: z.string().default(''),
+    shapeRle: z.string().optional(),
 })
 
 /* 自由道具：非法种类 / 材质回退为安全默认，不抛错 */

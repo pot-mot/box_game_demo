@@ -1,4 +1,5 @@
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
+import {encodeVoxelShape, VOXEL_SHAPE_SLAB_BOTTOM, VOXEL_SHAPE_SLAB_TOP} from '../grid/block_shape.ts'
 import type {BlockWriter} from './structures.ts'
 
 /** 填充轴对齐实心长方体（含端点，局部坐标） */
@@ -416,5 +417,87 @@ export const weatheringErode = (
         } else if (r < ratio * 1.15) {
             writer.set(x, y, z, crackedMaterial)
         }
+    }
+}
+
+/**
+ * 体素级斜坡：沿 `dirQuarter` 上升 `rise` 格、宽度 `width` 格。
+ * `ratio = 1` 为 1:1 陡坡，`ratio = 2` 为 1:2 缓坡（每升 1 格水平占 2 格），自动补齐坡下实心底座。
+ */
+export const voxelSlopeRamp = (
+    writer: BlockWriter,
+    ox: number, oy: number, oz: number,
+    dirQuarter: number,
+    rise: number,
+    width: number,
+    material: SurfaceMaterialId,
+    ratio: 1 | 2 = 2,
+): void => {
+    const steps = Math.max(1, Math.floor(rise))
+    const w = Math.max(1, Math.floor(width))
+    const half = Math.floor(w / 2)
+    const slope1 = encodeVoxelShape('slope_1_1', dirQuarter)
+    const slopeLow = encodeVoxelShape('slope_1_2_low', dirQuarter)
+    const slopeHigh = encodeVoxelShape('slope_1_2_high', dirQuarter)
+    for (let s = 0; s < steps; s++) {
+        const y = s
+        for (let t = -half; t < w - half; t++) {
+            if (ratio === 1) {
+                for (let fillY = 0; fillY < y; fillY++) put(writer, ox, oy, oz, dirQuarter, s, fillY, t, material)
+                const [rx, rz] = rotateQuarter(s, t, dirQuarter)
+                writer.set(ox + rx, oy + y, oz + rz, material, slope1)
+            } else {
+                const xLow = s * 2
+                const xHigh = s * 2 + 1
+                for (let fillY = 0; fillY < y; fillY++) {
+                    put(writer, ox, oy, oz, dirQuarter, xLow, fillY, t, material)
+                    put(writer, ox, oy, oz, dirQuarter, xHigh, fillY, t, material)
+                }
+                const [rx0, rz0] = rotateQuarter(xLow, t, dirQuarter)
+                const [rx1, rz1] = rotateQuarter(xHigh, t, dirQuarter)
+                writer.set(ox + rx0, oy + y, oz + rz0, material, slopeLow)
+                writer.set(ox + rx1, oy + y, oz + rz1, material, slopeHigh)
+            }
+        }
+    }
+}
+
+/**
+ * 体素级分数台阶：沿 `dirQuarter` 上升 `rise` 格、宽度 `width` 格。
+ * 默认 `'quarter'`（每格 4 级 0.25 格细台阶，匹配角色自动跨阶高度），自动补齐梯下实心底座。
+ */
+export const voxelStairs = (
+    writer: BlockWriter,
+    ox: number, oy: number, oz: number,
+    dirQuarter: number,
+    rise: number,
+    width: number,
+    material: SurfaceMaterialId,
+    granularity: 'quarter' | 'half' = 'quarter',
+): void => {
+    const steps = Math.max(1, Math.floor(rise))
+    const w = Math.max(1, Math.floor(width))
+    const half = Math.floor(w / 2)
+    const shape = encodeVoxelShape(granularity === 'half' ? 'stair_half' : 'stair_quarter', dirQuarter)
+    for (let s = 0; s < steps; s++) {
+        for (let t = -half; t < w - half; t++) {
+            for (let fillY = 0; fillY < s; fillY++) put(writer, ox, oy, oz, dirQuarter, s, fillY, t, material)
+            const [rx, rz] = rotateQuarter(s, t, dirQuarter)
+            writer.set(ox + rx, oy + s, oz + rz, material, shape)
+        }
+    }
+}
+
+/** 铺设半砖楼板 / 栈道面（`top = false` 贴底 `y∈[0,0.5]`，`top = true` 贴顶 `y∈[0.5,1]`） */
+export const halfSlabFloor = (
+    writer: BlockWriter,
+    ox: number, oy: number, oz: number,
+    sizeX: number, sizeZ: number,
+    material: SurfaceMaterialId,
+    top = false,
+): void => {
+    const shape = top ? VOXEL_SHAPE_SLAB_TOP : VOXEL_SHAPE_SLAB_BOTTOM
+    for (let x = ox; x < ox + sizeX; x++) {
+        for (let z = oz; z < oz + sizeZ; z++) writer.set(x, oy, z, material, shape)
     }
 }

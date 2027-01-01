@@ -1,6 +1,17 @@
 import {describe, expect, it} from 'vitest'
 import {CHUNK_SIZE, CHUNK_VOLUME} from '../constants.ts'
-import {chunkCoordOf, chunkHasBlocks, chunkKey, chunkLocalOf, getBlock, parseChunkKey, setBlock} from './block_world.ts'
+import {
+    decodeVoxelShape,
+    encodeVoxelShape,
+    rotateVoxelShape,
+    VOXEL_SHAPE_CUBE,
+    VOXEL_SHAPE_SLAB_BOTTOM,
+} from './block_shape.ts'
+import {
+    chunkCoordOf, chunkHasBlocks, chunkKey, chunkLocalOf,
+    getBlock, getBlockShape, parseChunkKey, setBlock, setBlockShape,
+    type ShapeStore,
+} from './block_world.ts'
 
 describe('block_world', () => {
     it('读写正坐标体素', () => {
@@ -48,5 +59,21 @@ describe('block_world', () => {
 
     it('parseChunkKey 还原坐标', () => {
         expect(parseChunkKey(chunkKey(-3, 0, 5))).toEqual([-3, 0, 5])
+    })
+
+    it('ShapeStore 读写与清除不分配空 chunk', () => {
+        const shapes: ShapeStore = new Map()
+        setBlockShape(shapes, 0, 0, 0, VOXEL_SHAPE_CUBE)
+        expect(shapes.size).toBe(0)
+        expect(getBlockShape(shapes, 0, 0, 0)).toBe(VOXEL_SHAPE_CUBE)
+
+        const slope = encodeVoxelShape('slope_1_1', 2)
+        setBlockShape(shapes, 1, 2, 3, slope)
+        expect(shapes.size).toBe(1)
+        expect(getBlockShape(shapes, 1, 2, 3)).toBe(slope)
+        expect(decodeVoxelShape(slope)).toEqual({kind: 'slope_1_1', dirQuarter: 2})
+        expect(decodeVoxelShape(rotateVoxelShape(slope, 3))).toEqual({kind: 'slope_1_1', dirQuarter: 1})
+        expect(rotateVoxelShape(VOXEL_SHAPE_SLAB_BOTTOM, 2)).toBe(VOXEL_SHAPE_SLAB_BOTTOM)
+        expect(decodeVoxelShape(255)).toEqual({kind: 'cube', dirQuarter: 0})
     })
 })

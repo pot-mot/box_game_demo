@@ -2,7 +2,8 @@ import type {Camera, Group, Raycaster} from 'three'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {EntityInfoSource} from '../../common/types/entity_info.ts'
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
-import type {ChunkStore} from '../grid/block_world.ts'
+import type {ChunkStore, ShapeStore} from '../grid/block_world.ts'
+import type {VoxelShapeCode} from '../grid/block_shape.ts'
 import type {BuildingConfig} from '../validation.ts'
 import type {BuildingPropKind} from '../props/kinds.ts'
 import type {DioramaOwner} from '../../../types/ownership_store.ts'
@@ -94,6 +95,8 @@ export {BuildingConfigSchema} from '../validation.ts'
 export interface BuildingChunkSaveData {
     key: [number, number, number]
     rle: string
+    /** 可选体素形态 Base64 RLE（纯立方体 chunk 省略，兼容旧档） */
+    shapeRle?: string
 }
 
 /** 自由道具（非体素装饰件）：局部坐标 + 四分之一圈偏航 */
@@ -190,6 +193,8 @@ export interface BuildingWorld {
     readonly group: Group
     readonly body: RAPIER.RigidBody
     readonly chunks: ChunkStore
+    /** 稀疏非立方体形态旁路（仅非立方体 chunk 分配） */
+    readonly shapes: ShapeStore
     /** 自由道具数据 */
     readonly props: BuildingProp[]
     /** 自由道具网格容器（挂在 group 下，随世界变换） */
@@ -221,8 +226,8 @@ export interface BuildingGeneratorContext extends EntityInfoSource {
     getAll: () => BuildingWorld[]
     /** 应用新配置：按配方 / 种子 / 尺寸重建该世界体素（保留世界 id 与自由道具） */
     updateConfig: (id: number, config: BuildingConfig) => void
-    /** 手动写入 / 清除体素（局部坐标；material 省略表示清除） */
-    setBlock: (id: number, x: number, y: number, z: number, material?: SurfaceMaterialId) => void
+    /** 手动写入 / 清除体素（局部坐标；material 省略表示清除，shape 省略默认为立方体） */
+    setBlock: (id: number, x: number, y: number, z: number, material?: SurfaceMaterialId, shape?: VoxelShapeCode) => void
     /** 读取体素材质（空返回 undefined） */
     getBlockMaterial: (id: number, x: number, y: number, z: number) => SurfaceMaterialId | undefined
     /** 区域填充：以两角点（含）定义长方体，material 省略表示清除；超上限时忽略 */

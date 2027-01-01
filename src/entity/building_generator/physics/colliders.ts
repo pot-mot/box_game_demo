@@ -4,7 +4,7 @@ import {categoryCollisionGroups} from '../../../physics/collision_category.ts'
 import {createColliderForBody} from '../../../physics/rapier_utils.ts'
 import {BUILDING_COLLISION_GROUP, BUILDING_COLLISION_MASK} from '../../../physics/constants.ts'
 import {CHUNK_SIZE, CHUNK_UPDATE_MOVE_THRESHOLD_SQ, MAX_CHUNK_COLLIDER_BUILDS_PER_FRAME, PHYSICS_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE} from '../constants.ts'
-import {chunkKey, parseChunkKey, type ChunkStore} from '../grid/block_world.ts'
+import {chunkKey, parseChunkKey, type ChunkStore, type ShapeStore} from '../grid/block_world.ts'
 import type {CollisionCorridor} from '../types'
 import {buildChunkMeshData} from '../render/chunk_mesher.ts'
 
@@ -36,6 +36,7 @@ export const createWorldColliderManager = (
     rapierWorld: RAPIER.World,
     body: RAPIER.RigidBody,
     chunks: ChunkStore,
+    shapes?: ShapeStore,
 ): WorldColliderManager => {
     const colliders = new Map<string, RAPIER.Collider>()
     /** 已知无可见面的 chunk，避免每帧重复尝试构建（数据变更时清除） */
@@ -67,7 +68,7 @@ export const createWorldColliderManager = (
 
     const build = (key: string): void => {
         const [cx, cy, cz] = coordsOf(key)
-        const data = buildChunkMeshData(chunks, cx, cy, cz)
+        const data = buildChunkMeshData(chunks, cx, cy, cz, false, shapes)
         if (data === undefined) {
             emptyChunks.add(key)
             return

@@ -84,4 +84,22 @@ describe('存档 v7 building_generator', () => {
         if (entity.type !== 'building_generator') throw new Error('类型应为 building_generator')
         expect(entity.worlds[0].palette).toEqual([])
     })
+
+    it('保留可选的体素形态 shapeRle 字段', () => {
+        const shapeRle = encodeRle(new Uint8Array(4096).fill(4))
+        const result = validateSaveData({
+            version: 7,
+            entities: [{
+                type: 'building_generator',
+                worlds: [{
+                    origin: [0, 0, 0],
+                    palette: ['rock'],
+                    chunks: [{key: [0, 0, 0], rle: solidChunk(), shapeRle}],
+                }],
+            }],
+        })
+        const entity = result.entities[0]
+        if (entity.type !== 'building_generator') throw new Error('类型应为 building_generator')
+        expect(entity.worlds[0].chunks[0].shapeRle).toBe(shapeRle)
+    })
 })

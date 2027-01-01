@@ -290,7 +290,7 @@ export const terrainModule: ShowcaseModule = {
             const count = Math.max(1, Math.min(opsPerStep, ops.length - form.value.cursor))
             for (let i = 0; i < count; i++) {
                 const op = ops[form.value.cursor + i]
-                if (op !== undefined) building.setBlock(worldId, op.x, op.y, op.z, op.material)
+                if (op !== undefined) building.setBlock(worldId, op.x, op.y, op.z, op.material, op.shape)
             }
             form.value.cursor += count
             if (form.value.cursor >= ops.length) form.value.playing = false

@@ -16,8 +16,8 @@ export const clampBlockWriter = (
     const inside = (x: number, y: number, z: number): boolean =>
         x >= 0 && x < sizeX && y >= 0 && y < sizeY && z >= 0 && z < sizeZ
     return {
-        set: (x, y, z, material) => {
-            if (inside(x, y, z)) writer.set(x, y, z, material)
+        set: (x, y, z, material, shape) => {
+            if (inside(x, y, z)) writer.set(x, y, z, material, shape)
         },
         clear: (x, y, z) => {
             if (inside(x, y, z)) writer.clear(x, y, z)

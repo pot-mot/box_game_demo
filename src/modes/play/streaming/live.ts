@@ -23,10 +23,10 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
     const paths: CollisionCorridor[] = []
     let pool: ReturnType<typeof createRegionPool> | undefined
     let generation = 0
-    const meshJob: MeshJob = async (id, chunk, chunks, signal) => {
+    const meshJob: MeshJob = async (id, chunk, chunks, signal, shapes) => {
         pool ??= createRegionPool()
         const result = await pool.run({kind: 'mesh', region: String(id), generation: ++generation,
-            revision: generation, chunk, chunks, shade: true}, signal)
+            revision: generation, chunk, chunks, shade: true, shapes}, signal)
         if (result.kind !== 'mesh') throw new Error('网格任务结果非法')
         return result.mesh
     }

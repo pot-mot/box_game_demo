@@ -4,7 +4,7 @@ import {
     CHUNK_SIZE, CHUNK_UPDATE_MOVE_THRESHOLD_SQ,
     MAX_CHUNK_MESH_BUILDS_PER_FRAME, RENDER_CHUNK_RADIUS, UNLOAD_HYSTERESIS_CHUNKS, VOXEL_SIZE,
 } from '../constants.ts'
-import {chunkKey, parseChunkKey, type ChunkStore} from '../grid/block_world.ts'
+import {chunkKey, parseChunkKey, type ChunkStore, type ShapeStore} from '../grid/block_world.ts'
 import {buildChunkMeshData, type ChunkMeshData} from './chunk_mesher.ts'
 
 /** 渲染加载距离（世界单位） */
@@ -24,8 +24,13 @@ export interface PackedMesh {
     indices: Uint32Array
     groups: ChunkMeshData['groups']
 }
-export type MeshJob = (world: number, chunk: [number, number, number], chunks: ChunkStore,
-    signal: AbortSignal) => Promise<PackedMesh | undefined>
+export type MeshJob = (
+    world: number,
+    chunk: [number, number, number],
+    chunks: ChunkStore,
+    signal: AbortSignal,
+    shapes?: ShapeStore,
+) => Promise<PackedMesh | undefined>
 
 export interface WorldMeshRenderer {
     update: (cameraLocal: Vector3, job?: MeshJob, world?: number) => void
@@ -69,7 +74,12 @@ const createChunkMesh = (data: ChunkMeshData | PackedMesh): Mesh => {
  * 创建分块网格渲染器：渲染距离内始终以全细节贪心网格绘制，超出距离 + 滞回直接卸载不显示（保留体素数据）。
  * 每帧构建数量受预算限制以摊还构建开销；相机位移低于阈值且无脏块/待建队列时跳过扫描。
  */
-export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty: Set<string>): WorldMeshRenderer => {
+export const createWorldMeshRenderer = (
+    parent: Group,
+    chunks: ChunkStore,
+    dirty: Set<string>,
+    shapes?: ShapeStore,
+): WorldMeshRenderer => {
     const meshes = new Map<string, Mesh>()
     /** 已知无可见面的 chunk，避免每帧重复尝试构建 */
     const emptyChunks = new Set<string>()
@@ -98,7 +108,7 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
 
     const build = (key: string): void => {
         const [cx, cy, cz] = coordsOf(key)
-        const data = buildChunkMeshData(chunks, cx, cy, cz, true)
+        const data = buildChunkMeshData(chunks, cx, cy, cz, true, shapes)
         if (data === undefined) {
             emptyChunks.add(key)
             return
@@ -128,14 +138,20 @@ export const createWorldMeshRenderer = (parent: Group, chunks: ChunkStore, dirty
         const [cx, cy, cz] = coordsOf(key)
         // 邻块包含跨区的面、棱与角，保证面剔除和顶点明暗在分片边界连续。
         const neighbors: ChunkStore = new Map()
+        let neighborShapes: ShapeStore | undefined
         for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) {
             for (let z = cz - 1; z <= cz + 1; z++) {
                 const id = chunkKey(x, y, z)
                 const data = chunks.get(id)
                 if (data) neighbors.set(id, data)
+                const shape = shapes?.get(id)
+                if (shape) {
+                    neighborShapes ??= new Map()
+                    neighborShapes.set(id, shape)
+                }
             }
         }
-        void job(world, [cx, cy, cz], neighbors, controller.signal).then(data => {
+        void job(world, [cx, cy, cz], neighbors, controller.signal, neighborShapes).then(data => {
             if (!controller.signal.aborted) completed.set(key, data)
         }, () => {
             if (!controller.signal.aborted) fallback.add(key)

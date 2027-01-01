@@ -13,18 +13,38 @@ import {
     flyingButtress,
     gothicSpire,
     weatheringErode,
+    voxelSlopeRamp,
+    voxelStairs,
+    halfSlabFloor,
 } from './architecture.ts'
+import {createVoxelCanvas} from './composite/canvas.ts'
+import {encodeVoxelShape, VOXEL_SHAPE_CUBE, VOXEL_SHAPE_SLAB_BOTTOM, VOXEL_SHAPE_SLAB_TOP, type VoxelShapeCode} from '../grid/block_shape.ts'
 import type {BlockWriter} from './structures.ts'
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
 
-const recorder = (): {writer: BlockWriter; blocks: Map<string, SurfaceMaterialId>} => {
+const recorder = (): {
+    writer: BlockWriter
+    blocks: Map<string, SurfaceMaterialId>
+    shapes: Map<string, VoxelShapeCode>
+} => {
     const blocks = new Map<string, SurfaceMaterialId>()
+    const shapes = new Map<string, VoxelShapeCode>()
     const key = (x: number, y: number, z: number): string => `${x},${y},${z}`
     return {
         blocks,
+        shapes,
         writer: {
-            set: (x, y, z, material) => { blocks.set(key(x, y, z), material) },
-            clear: (x, y, z) => { blocks.delete(key(x, y, z)) },
+            set: (x, y, z, material, shape = VOXEL_SHAPE_CUBE) => {
+                const k = key(x, y, z)
+                blocks.set(k, material)
+                if (shape !== VOXEL_SHAPE_CUBE) shapes.set(k, shape)
+                else shapes.delete(k)
+            },
+            clear: (x, y, z) => {
+                const k = key(x, y, z)
+                blocks.delete(k)
+                shapes.delete(k)
+            },
         },
     }
 }
@@ -136,5 +156,45 @@ describe('建筑结构原语', () => {
         expect([...a.entries()]).toEqual([...b.entries()])
         expect(a.get('99,0,0')).toBe('dark_stone')
         expect(a.size).toBeLessThan(41)
+    })
+
+    it('体素斜坡 / 分数台阶 / 半砖楼板写入正确形态与底座', () => {
+        const ramp = recorder()
+        voxelSlopeRamp(ramp.writer, 0, 0, 0, 0, 2, 2, 'dark_stone', 2)
+        expect(ramp.shapes.get('0,0,0')).toBe(encodeVoxelShape('slope_1_2_low', 0))
+        expect(ramp.shapes.get('1,0,0')).toBe(encodeVoxelShape('slope_1_2_high', 0))
+        expect(ramp.shapes.get('2,1,0')).toBe(encodeVoxelShape('slope_1_2_low', 0))
+        expect(ramp.blocks.get('2,0,0')).toBe('dark_stone')
+
+        const st = recorder()
+        voxelStairs(st.writer, 0, 0, 0, 1, 2, 1, 'aged_wood', 'quarter')
+        expect(st.shapes.get('0,0,0')).toBe(encodeVoxelShape('stair_quarter', 1))
+        expect(st.shapes.get('0,1,1')).toBe(encodeVoxelShape('stair_quarter', 1))
+
+        const slab = recorder()
+        halfSlabFloor(slab.writer, 0, 2, 0, 2, 2, 'slate', false)
+        expect(slab.shapes.get('0,2,0')).toBe(VOXEL_SHAPE_SLAB_BOTTOM)
+        halfSlabFloor(slab.writer, 0, 3, 0, 1, 1, 'slate', true)
+        expect(slab.shapes.get('0,3,0')).toBe(VOXEL_SHAPE_SLAB_TOP)
+    })
+
+    it('VoxelCanvas offsetWriter 透传形态，fillBox/clearBox 重置旧形态，flushRegionToWriter 保留形态', () => {
+        const canvas = createVoxelCanvas(8, 8, 8)
+        const slope = encodeVoxelShape('slope_1_1', 2)
+        const ow = canvas.offsetWriter(2, 1, 3)
+        ow.set(1, 0, 0, 'dark_stone', slope)
+        expect(canvas.getShape(3, 1, 3)).toBe(slope)
+
+        const exported = recorder()
+        canvas.flushRegionToWriter(exported.writer, 2, 2, 4, 4)
+        expect(exported.shapes.get('1,1,1')).toBe(slope)
+
+        canvas.fillBox(3, 1, 3, 3, 1, 3, 'rock')
+        expect(canvas.getShape(3, 1, 3)).toBe(VOXEL_SHAPE_CUBE)
+
+        ow.set(1, 0, 0, 'dark_stone', slope)
+        canvas.clearBox(3, 1, 3, 3, 1, 3)
+        canvas.fillBox(3, 1, 3, 3, 1, 3, 'brick')
+        expect(canvas.getShape(3, 1, 3)).toBe(VOXEL_SHAPE_CUBE)
     })
 })

@@ -1,4 +1,5 @@
 import type {SurfaceMaterialId} from '../../../render/materials/index.ts'
+import type {VoxelShapeCode} from '../grid/block_shape.ts'
 import type {BuildingConfig} from '../validation.ts'
 import {corridor, dougong, fillBox, floorSlab, pillar, pitchedRoof, spiralStairs, stairs, wallShell} from './architecture.ts'
 import {writeDungeon} from './dungeon.ts'
@@ -6,9 +7,9 @@ import {generateRoomBuildingLayout, writeRoomBuilding, HOUSE_ROOM_OPTIONS, TOWER
 import {PREFAB_GENERATORS} from './prefabs/index.ts'
 import {writeStormveilComposite, writeStormveilSegment} from './stormveil_castle/index.ts'
 
-/** 体素写入器（生成器以局部坐标写入） */
+/** 体素写入器（生成器以局部坐标写入；shape 省略默认为标准立方体） */
 export interface BlockWriter {
-    set: (x: number, y: number, z: number, material: SurfaceMaterialId) => void
+    set: (x: number, y: number, z: number, material: SurfaceMaterialId, shape?: VoxelShapeCode) => void
     clear: (x: number, y: number, z: number) => void
 }
 

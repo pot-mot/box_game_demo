@@ -6,8 +6,13 @@ import type {EntityPanelInfo} from '../common/types/entity_info.ts'
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_INDEX, type SurfaceMaterialId} from '../../render/materials/index.ts'
 import {removeSceneGlow, setSceneGlow} from '../../render/lighting.ts'
 import {CHUNK_SIZE, MAX_FILL_BLOCKS, VOXEL_SIZE} from './constants.ts'
-import {chunkCoordOf, chunkKey, chunkLocalOf, getBlock, parseChunkKey, setBlock as writeVoxel, type ChunkStore} from './grid/block_world.ts'
-import {decodeWorldChunks, encodeWorldChunks} from './grid/world_codec.ts'
+import {VOXEL_SHAPE_CUBE, type VoxelShapeCode} from './grid/block_shape.ts'
+import {
+    chunkCoordOf, chunkKey, chunkLocalOf, getBlock, getBlockShape, parseChunkKey,
+    setBlock as writeVoxel, setBlockShape as writeVoxelShape,
+    type ChunkStore, type ShapeStore,
+} from './grid/block_world.ts'
+import {decodeWorldChunksWithShapes, encodeWorldChunks} from './grid/world_codec.ts'
 import {generateBuilding, type BlockWriter} from './generators/structures.ts'
 import {getStormveilSegmentProps} from './generators/stormveil_castle/index.ts'
 import {buildingAnchors} from './generators/anchors.ts'
@@ -142,8 +147,14 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         world.colliderDirty.add(key)
     }
 
-    const writeBlock = (world: BuildingWorld, lx: number, ly: number, lz: number, value: number): void => {
+    const writeBlock = (
+        world: BuildingWorld,
+        lx: number, ly: number, lz: number,
+        value: number,
+        shape: VoxelShapeCode = VOXEL_SHAPE_CUBE,
+    ): void => {
         writeVoxel(world.chunks, lx, ly, lz, value)
+        writeVoxelShape(world.shapes, lx, ly, lz, value === 0 ? VOXEL_SHAPE_CUBE : shape)
         const cx = chunkCoordOf(lx)
         const cy = chunkCoordOf(ly)
         const cz = chunkCoordOf(lz)
@@ -197,6 +208,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         const body = shared.world.createRigidBody(bodyDesc)
 
         const chunks: ChunkStore = new Map()
+        const shapes: ShapeStore = new Map()
         const props: BuildingProp[] = []
         const propGroup = new Group()
         group.add(propGroup)
@@ -209,10 +221,10 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         const dirty = new Set<string>()
         const colliderDirty = new Set<string>()
         const world: BuildingWorld = {
-            id, config: {...config}, group, body, chunks, props, propGroup, dirty, colliderDirty, yawQuarter, rowText: '',
+            id, config: {...config}, group, body, chunks, shapes, props, propGroup, dirty, colliderDirty, yawQuarter, rowText: '',
         }
-        renderers.set(id, createWorldMeshRenderer(group, chunks, dirty))
-        colliders.set(id, createWorldColliderManager(shared.world, body, chunks))
+        renderers.set(id, createWorldMeshRenderer(group, chunks, dirty, shapes))
+        colliders.set(id, createWorldColliderManager(shared.world, body, chunks, shapes))
         return world
     }
 
@@ -221,6 +233,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         renderers.get(world.id)?.clear()
         colliders.get(world.id)?.clear()
         world.chunks.clear()
+        world.shapes.clear()
         world.dirty.clear()
         world.colliderDirty.clear()
         bounds.delete(world.id)
@@ -230,7 +243,8 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
     const add = (config: BuildingConfig, x: number, y: number, z: number, yawQuarter = 0): BuildingWorld => {
         const world = createWorld(config, x, y, z, yawQuarter)
         const writer: BlockWriter = {
-            set: (lx, ly, lz, material: SurfaceMaterialId) => writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material]),
+            set: (lx, ly, lz, material: SurfaceMaterialId, shape?: VoxelShapeCode) =>
+                writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material], shape),
             clear: (lx, ly, lz) => writeBlock(world, lx, ly, lz, 0),
         }
         generateBuilding(config, writer)
@@ -259,7 +273,8 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         const world = worlds.find(w => w.id === id)
         if (world === undefined) return
         const writer: BlockWriter = {
-            set: (lx, ly, lz, material: SurfaceMaterialId) => writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material]),
+            set: (lx, ly, lz, material: SurfaceMaterialId, shape?: VoxelShapeCode) =>
+                writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material], shape),
             clear: (lx, ly, lz) => writeBlock(world, lx, ly, lz, 0),
         }
         switch (spec.kind) {
@@ -316,7 +331,8 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         if (!world) return
         clearWorldChunks(world)
         const writer: BlockWriter = {
-            set: (lx, ly, lz, material: SurfaceMaterialId) => writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material]),
+            set: (lx, ly, lz, material: SurfaceMaterialId, shape?: VoxelShapeCode) =>
+                writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material], shape),
             clear: (lx, ly, lz) => writeBlock(world, lx, ly, lz, 0),
         }
         generateBuilding(config, writer)
@@ -394,10 +410,15 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         refreshRowText(world)
     }
 
-    const setBlock = (id: number, x: number, y: number, z: number, material?: SurfaceMaterialId): void => {
+    const setBlock = (
+        id: number,
+        x: number, y: number, z: number,
+        material?: SurfaceMaterialId,
+        shape?: VoxelShapeCode,
+    ): void => {
         const world = worlds.find(w => w.id === id)
         if (!world) return
-        writeBlock(world, x, y, z, material === undefined ? 0 : SURFACE_MATERIAL_INDEX[material])
+        writeBlock(world, x, y, z, material === undefined ? 0 : SURFACE_MATERIAL_INDEX[material], shape)
         refreshRowText(world)
     }
 
@@ -478,7 +499,9 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         for (let x = minX; x <= maxX; x++) {
             for (let y = minY; y <= maxY; y++) {
                 for (let z = minZ; z <= maxZ; z++) {
-                    if (getBlock(world.chunks, x, y, z) === fromIndex) writeBlock(world, x, y, z, toIndex)
+                    if (getBlock(world.chunks, x, y, z) === fromIndex) {
+                        writeBlock(world, x, y, z, toIndex, getBlockShape(world.shapes, x, y, z))
+                    }
                 }
             }
         }
@@ -489,7 +512,8 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         const world = worlds.find(w => w.id === id)
         if (!world) return
         const writer: BlockWriter = {
-            set: (lx, ly, lz, material) => writeBlock(world, lx + x, ly + y, lz + z, SURFACE_MATERIAL_INDEX[material]),
+            set: (lx, ly, lz, material, shape) =>
+                writeBlock(world, lx + x, ly + y, lz + z, SURFACE_MATERIAL_INDEX[material], shape),
             clear: (lx, ly, lz) => writeBlock(world, lx + x, ly + y, lz + z, 0),
         }
         generateBuilding(config, writer)
@@ -568,15 +592,23 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         localPoint.copy(hit.point)
         world.group.worldToLocal(localPoint)
         const faceNormal = hit.face?.normal
-        /* `| 0` 归一化 -0，并保证法线 / 体素坐标为整数 */
-        const normal: [number, number, number] = faceNormal
-            ? [Math.round(faceNormal.x) | 0, Math.round(faceNormal.y) | 0, Math.round(faceNormal.z) | 0]
-            : [0, 1, 0]
-        /* 命中点位于面上：沿 -法线内推半格取样，得到命中面所属的实心体素 */
+        const rawNx = faceNormal ? faceNormal.x : 0
+        const rawNy = faceNormal ? faceNormal.y : 1
+        const rawNz = faceNormal ? faceNormal.z : 0
+        /* 主导轴对齐整数法线（供笔刷邻格放置）；`+ 0` 归一化 -0 */
+        const ax = Math.abs(rawNx)
+        const ay = Math.abs(rawNy)
+        const az = Math.abs(rawNz)
+        const normal: [number, number, number] = ax >= ay && ax >= az
+            ? [(rawNx >= 0 ? 1 : -1) | 0, 0, 0]
+            : ay >= az
+                ? [0, (rawNy >= 0 ? 1 : -1) | 0, 0]
+                : [0, 0, (rawNz >= 0 ? 1 : -1) | 0]
+        /* 用原始面法线轻微内推，兼容斜坡 / 台阶等非轴对齐三角面 */
         const block: [number, number, number] = [
-            Math.floor((localPoint.x - normal[0] * VOXEL_SIZE * 0.5) / VOXEL_SIZE) | 0,
-            Math.floor((localPoint.y - normal[1] * VOXEL_SIZE * 0.5) / VOXEL_SIZE) | 0,
-            Math.floor((localPoint.z - normal[2] * VOXEL_SIZE * 0.5) / VOXEL_SIZE) | 0,
+            Math.floor((localPoint.x - rawNx * VOXEL_SIZE * 0.02) / VOXEL_SIZE) | 0,
+            Math.floor((localPoint.y - rawNy * VOXEL_SIZE * 0.02) / VOXEL_SIZE) | 0,
+            Math.floor((localPoint.z - rawNz * VOXEL_SIZE * 0.02) / VOXEL_SIZE) | 0,
         ]
         return {worldId: world.id, block, normal}
     }
@@ -585,7 +617,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         worlds.map(world => ({
             origin: [world.group.position.x, world.group.position.y, world.group.position.z],
             yawQuarter: world.yawQuarter,
-            ...encodeWorldChunks(world.chunks),
+            ...encodeWorldChunks(world.chunks, world.shapes),
             props: world.props.map(prop => ({
                 kind: prop.kind,
                 material: prop.material,
@@ -601,12 +633,13 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
             const [x, y, z] = data.origin
             const world = createWorld({...DEFAULT_BUILDING_CONFIG, recipe: 'saved'}, x, y, z, data.yawQuarter)
             if (data.owner !== undefined) world.owner = data.owner
-            const decoded = decodeWorldChunks(data.palette, data.chunks)
-            for (const [key, value] of decoded) {
+            const decoded = decodeWorldChunksWithShapes(data.palette, data.chunks)
+            for (const [key, value] of decoded.chunks) {
                 world.chunks.set(key, value)
                 world.dirty.add(key)
                 world.colliderDirty.add(key)
             }
+            for (const [key, value] of decoded.shapes) world.shapes.set(key, value)
             /* 道具：非法种类 / 材质安全跳过 */
             for (const prop of data.props ?? []) {
                 if (!BUILDING_PROP_KINDS.some(kind => kind === prop.kind)) continue

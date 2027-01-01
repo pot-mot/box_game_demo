@@ -1,7 +1,11 @@
 import {CHUNK_SIZE, CHUNK_VOLUME} from '../constants.ts'
+import {VOXEL_SHAPE_CUBE, type VoxelShapeCode} from './block_shape.ts'
 
 /** 稀疏 chunk 存储：chunk 键 → 体素调色板索引数组（0 = 空） */
 export type ChunkStore = Map<string, Uint8Array>
+
+/** 稀疏形态旁路存储：仅当某 chunk 存在非立方体形态时才分配（0 = 立方体） */
+export type ShapeStore = Map<string, Uint8Array>
 
 /** chunk 坐标 → 存储键 */
 export const chunkKey = (cx: number, cy: number, cz: number): string => `${cx},${cy},${cz}`
@@ -39,6 +43,26 @@ export const setBlock = (chunks: ChunkStore, x: number, y: number, z: number, va
         chunks.set(key, data)
     }
     data[chunkIndex(chunkLocalOf(x), chunkLocalOf(y), chunkLocalOf(z))] = value
+}
+
+/** 读取体素形态编码（未分配返回 0 = 立方体） */
+export const getBlockShape = (shapes: ShapeStore | undefined, x: number, y: number, z: number): VoxelShapeCode => {
+    if (shapes === undefined) return VOXEL_SHAPE_CUBE
+    const data = shapes.get(chunkKey(chunkCoordOf(x), chunkCoordOf(y), chunkCoordOf(z)))
+    if (data === undefined) return VOXEL_SHAPE_CUBE
+    return data[chunkIndex(chunkLocalOf(x), chunkLocalOf(y), chunkLocalOf(z))]
+}
+
+/** 写入体素形态编码（0 且 chunk 未分配时不创建数组） */
+export const setBlockShape = (shapes: ShapeStore, x: number, y: number, z: number, shape: VoxelShapeCode): void => {
+    const key = chunkKey(chunkCoordOf(x), chunkCoordOf(y), chunkCoordOf(z))
+    let data = shapes.get(key)
+    if (data === undefined) {
+        if (shape === VOXEL_SHAPE_CUBE) return
+        data = new Uint8Array(CHUNK_VOLUME)
+        shapes.set(key, data)
+    }
+    data[chunkIndex(chunkLocalOf(x), chunkLocalOf(y), chunkLocalOf(z))] = shape
 }
 
 /** chunk 是否含至少一个非空体素 */

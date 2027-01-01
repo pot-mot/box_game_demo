@@ -1,4 +1,5 @@
 import {slopeFootprint, type SlopeRunRatio} from '../../../common/types/slope.ts'
+import {VOXEL_SHAPE_CUBE, type VoxelShapeCode} from '../../grid/block_shape.ts'
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_INDEX, type SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {BlockWriter} from '../structures.ts'
 import type {PlacedElevatorSpec, PlacedLadderSpec, PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
@@ -18,9 +19,10 @@ export interface VoxelCanvas {
     readonly elevators: PlacedElevatorSpec[]
     readonly inBounds: (x: number, y: number, z: number) => boolean
     readonly get: (x: number, y: number, z: number) => number
+    readonly getShape: (x: number, y: number, z: number) => VoxelShapeCode
     readonly isSolid: (x: number, y: number, z: number) => boolean
     readonly isSlopeOccupied: (x: number, y: number, z: number) => boolean
-    readonly set: (x: number, y: number, z: number, material: SurfaceMaterialId) => void
+    readonly set: (x: number, y: number, z: number, material: SurfaceMaterialId, shape?: VoxelShapeCode) => void
     readonly clear: (x: number, y: number, z: number) => void
     readonly fillBox: (
         x0: number, y0: number, z0: number,
@@ -83,6 +85,7 @@ export interface VoxelCanvas {
 export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): VoxelCanvas => {
     const total = sizeX * sizeY * sizeZ
     const data = new Uint8Array(total)
+    let shapeData: Uint8Array | undefined
     const slopeMask = new Uint8Array(total)
     const ladderShaftMask = new Uint8Array(total)
     const landingMask = new Uint8Array(total)
@@ -104,6 +107,15 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         return data[idx(ix, iy, iz)]
     }
 
+    const getShape = (x: number, y: number, z: number): VoxelShapeCode => {
+        if (shapeData === undefined) return VOXEL_SHAPE_CUBE
+        const ix = Math.floor(x)
+        const iy = Math.floor(y)
+        const iz = Math.floor(z)
+        if (!inBounds(ix, iy, iz)) return VOXEL_SHAPE_CUBE
+        return shapeData[idx(ix, iy, iz)]
+    }
+
     const isSolid = (x: number, y: number, z: number): boolean => get(x, y, z) !== 0
 
     const isSlopeOccupied = (x: number, y: number, z: number): boolean => {
@@ -114,7 +126,7 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         return slopeMask[idx(ix, iy, iz)] !== 0
     }
 
-    const set = (x: number, y: number, z: number, material: SurfaceMaterialId): void => {
+    const set = (x: number, y: number, z: number, material: SurfaceMaterialId, shape: VoxelShapeCode = VOXEL_SHAPE_CUBE): void => {
         const ix = Math.floor(x)
         const iy = Math.floor(y)
         const iz = Math.floor(z)
@@ -122,6 +134,12 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const i = idx(ix, iy, iz)
         if (slopeMask[i] !== 0 || ladderShaftMask[i] !== 0) return
         data[i] = SURFACE_MATERIAL_INDEX[material]
+        if (shape !== VOXEL_SHAPE_CUBE) {
+            shapeData ??= new Uint8Array(total)
+            shapeData[i] = shape
+        } else if (shapeData !== undefined) {
+            shapeData[i] = VOXEL_SHAPE_CUBE
+        }
     }
 
     const clear = (x: number, y: number, z: number): void => {
@@ -129,7 +147,9 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const iy = Math.floor(y)
         const iz = Math.floor(z)
         if (!inBounds(ix, iy, iz)) return
-        data[idx(ix, iy, iz)] = 0
+        const i = idx(ix, iy, iz)
+        data[i] = 0
+        if (shapeData !== undefined) shapeData[i] = VOXEL_SHAPE_CUBE
     }
 
     const fillBox = (
@@ -148,7 +168,10 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             for (let y = minY; y <= maxY; y++) {
                 for (let z = minZ; z <= maxZ; z++) {
                     const i = idx(x, y, z)
-                    if (slopeMask[i] === 0 && ladderShaftMask[i] === 0) data[i] = matIdx
+                    if (slopeMask[i] === 0 && ladderShaftMask[i] === 0) {
+                        data[i] = matIdx
+                        if (shapeData !== undefined) shapeData[i] = VOXEL_SHAPE_CUBE
+                    }
                 }
             }
         }
@@ -167,14 +190,16 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         for (let x = minX; x <= maxX; x++) {
             for (let y = minY; y <= maxY; y++) {
                 for (let z = minZ; z <= maxZ; z++) {
-                    data[idx(x, y, z)] = 0
+                    const i = idx(x, y, z)
+                    data[i] = 0
+                    if (shapeData !== undefined) shapeData[i] = VOXEL_SHAPE_CUBE
                 }
             }
         }
     }
 
     const offsetWriter = (ox: number, oy: number, oz: number): BlockWriter => ({
-        set: (x, y, z, mat) => set(ox + x, oy + y, oz + z, mat),
+        set: (x, y, z, mat, shape) => set(ox + x, oy + y, oz + z, mat, shape),
         clear: (x, y, z) => clear(ox + x, oy + y, oz + z),
     })
 
@@ -536,7 +561,9 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
                     const v = data[xyBase + z]
                     if (v === 0) continue
                     const mat = MATERIAL_INDEX_TO_ID[v]
-                    if (mat !== undefined) writer.set(x - sx0, y, z - sz0, mat)
+                    if (mat === undefined) continue
+                    const shape = shapeData !== undefined ? shapeData[xyBase + z] : VOXEL_SHAPE_CUBE
+                    writer.set(x - sx0, y, z - sz0, mat, shape)
                 }
             }
         }
@@ -556,6 +583,7 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         elevators,
         inBounds,
         get,
+        getShape,
         isSolid,
         isSlopeOccupied,
         set,
