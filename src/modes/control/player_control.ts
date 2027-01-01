@@ -6,12 +6,10 @@ import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
 import {ORBIT_SENSITIVITY} from '../constants.ts'
-import {applyFreeFlightMovement} from './free_flight.ts'
+import {advanceFreeFlightSpeed, applyFreeFlightMovement} from './free_flight.ts'
 import {
     CAMERA_ORBIT_FOCUS_DISTANCE,
     CAMERA_ORBIT_FOCUS_LERP,
-    FREE_FLIGHT_ACCEL_DURATION,
-    FREE_FLIGHT_MAX_SPEED_MULTIPLIER,
     PLAYER_CAMERA_COLLISION_MAX_RECOVER_SPEED,
     PLAYER_CAMERA_COLLISION_PULL_IN_FACTOR,
     PLAYER_CAMERA_COLLISION_RECOVER_DELAY,
@@ -190,8 +188,7 @@ export const createPlayerControl = (
     /** 取消聚焦后是否正在回归快照距离 */
     let returning = false
     let returnDistance = distance
-    /** 无玩家兜底自由飞行持续移动计时（秒）：平滑加速至 4× */
-    let freeFlightHoldTime = 0
+    let freeFlightSpeed = 1
     /** 回归过渡已用时长：玩家持续移动时用时间上限保证过渡结束 */
     let returnTimer = 0
 
@@ -257,7 +254,7 @@ export const createPlayerControl = (
         rightDownAt = undefined
         lightButton = undefined
         heavyButton = undefined
-        freeFlightHoldTime = 0
+        freeFlightSpeed = 1
         wallPushAccum = 0
         wallPushSign = 0
         combat?.onLightAttackCancel?.()
@@ -469,12 +466,11 @@ export const createPlayerControl = (
             /* 无玩家：退化为自由飞行（与纯摄像机一致，持续移动平滑加速至 4×） */
             camera.rotation.order = 'YXZ'
             camera.rotation.set(pitch, yaw, 0)
-            const nextHold = Math.min(FREE_FLIGHT_ACCEL_DURATION, freeFlightHoldTime + Math.max(0, dt))
-            const accel = 1 + (FREE_FLIGHT_MAX_SPEED_MULTIPLIER - 1) * (nextHold / FREE_FLIGHT_ACCEL_DURATION)
-            freeFlightHoldTime = applyFreeFlightMovement(camera, input, accel) ? nextHold : 0
+            const speed = advanceFreeFlightSpeed(freeFlightSpeed, input.isActionActive('boost'), dt)
+            freeFlightSpeed = applyFreeFlightMovement(camera, input, speed) ? speed : 1
             return
         }
-        freeFlightHoldTime = 0
+        freeFlightSpeed = 1
 
         const focusK = 1 - Math.exp(-CAMERA_ORBIT_FOCUS_LERP * dt)
         view.update(focusPoint !== null, hasFollowTarget ? focusK : 1)

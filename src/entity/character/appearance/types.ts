@@ -193,6 +193,8 @@ export interface AnimationContext {
     readonly attackGait?: 'air' | 'walking' | 'sprinting'
     /** 垂直速度（m/s，向上为正）：falling / 跳跃参数化 */
     readonly verticalSpeed?: number
+    /** 梯身相邻横档的实际间距（米）。 */
+    readonly rungSpacing?: number
     /** 朝向角速度（rad/s）：转向侧倾参数 */
     readonly turnRate?: number
     /** 瞄准方向（世界水平单位向量）：瞄准偏置参数 */

@@ -6,12 +6,12 @@ import type {BreakableSource} from './kinds.ts'
 import {
     DOOR_OPEN_SPEED,
     GATE_DEFAULT_SPEED,
-    LADDER_CLIMB_SPEED,
     LADDER_DEFAULT_CLEARANCE,
     LADDER_DEPLOY_SPEED,
     LADDER_EXIT_BOTTOM_EXTRA,
     LADDER_EXIT_TOP_OFFSET,
     LADDER_MIN_HALF_DEPTH,
+    ladderLayoutOf,
     ROLL_BREAK_DAMAGE,
     SWITCH_MOMENTARY_HOLD,
 } from './constants.ts'
@@ -394,7 +394,8 @@ export const buildLadderClimbState = (e: InteractableEntity, clearance?: number)
         exitTopZ: e.base.z - frontZ * LADDER_EXIT_TOP_OFFSET,
         exitBottomX: e.base.x + frontX * (climbOffset + LADDER_EXIT_BOTTOM_EXTRA),
         exitBottomZ: e.base.z + frontZ * (climbOffset + LADDER_EXIT_BOTTOM_EXTRA),
-        speed: LADDER_CLIMB_SPEED,
+        sprinting: false,
+        rungSpacing: ladderLayoutOf(e.config.climbHeight).spacing,
         phase: 'mounting',
         entryEnd: 'bottom',
         exitEnd: 'top',

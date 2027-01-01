@@ -2,6 +2,7 @@ import {Group, Mesh, MeshStandardMaterial} from 'three'
 import {getSurfaceMaterial} from '../../render/materials/index.ts'
 import {createMeshBuilder} from '../common/render/mesh_builder.ts'
 import type {InteractableConfig} from './types.ts'
+import {ladderLayoutOf} from './constants.ts'
 
 /** 赐福与传送碑自发光引导材质单例（共享不随单实例释放） */
 const BEACON_FLAME_MAT = new MeshStandardMaterial({
@@ -140,7 +141,7 @@ export const createInteractableMesh = (config: InteractableConfig): Interactable
             break
         }
         case 'ladder': {
-            const climbH = Math.max(1.5, config.climbHeight)
+            const {height: climbH, count: rungCount, spacing} = ladderLayoutOf(config.climbHeight)
             const railW = Math.min(0.08, w * 0.12)
             const halfW = Math.max(0.2, w / 2 - railW / 2)
             /* 顶部挂架固定在 climbH 处（未踢落时顶部仍可见） */
@@ -152,9 +153,8 @@ export const createInteractableMesh = (config: InteractableConfig): Interactable
             root.add(rungs)
             into(rungs, builder.add(builder.box(railW, climbH, Math.max(0.1, d * 0.7)), mat, -halfW, -climbH / 2, 0))
             into(rungs, builder.add(builder.box(railW, climbH, Math.max(0.1, d * 0.7)), mat, halfW, -climbH / 2, 0))
-            const rungCount = Math.max(3, Math.floor(climbH / 0.42))
             for (let i = 1; i <= rungCount; i++) {
-                const ry = -climbH * (i / (rungCount + 1))
+                const ry = -i * spacing
                 into(rungs, builder.add(builder.box(halfW * 2, 0.06, Math.max(0.08, d * 0.5)), accent, 0, ry, 0))
             }
             break

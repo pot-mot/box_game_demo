@@ -54,8 +54,13 @@ export const defaultInteractableConfig = (kind: InteractableKind): InteractableC
 export const DOOR_OPEN_SPEED = 1.6
 export const GATE_DEFAULT_SPEED = 2
 export const LADDER_DEPLOY_SPEED = 2.5
-/** 角色攀爬梯子时的垂直移动速度（米/秒） */
-export const LADDER_CLIMB_SPEED = 3.2
+/** 梯身网格和角色攀爬共用的横档布局。 */
+const LADDER_RUNG_PITCH = 0.42
+export const ladderLayoutOf = (climbHeight: number) => {
+    const height = Math.max(1.5, climbHeight)
+    const count = Math.max(3, Math.floor(height / LADDER_RUNG_PITCH))
+    return {height, count, spacing: height / (count + 1)}
+}
 /** 梯身半厚下限（米）：确保薄梯子也有足够的贴墙净空 */
 export const LADDER_MIN_HALF_DEPTH = 0.11
 /** 默认贴梯净空偏移（米）：调用方未提供角色体型净空时回退 */

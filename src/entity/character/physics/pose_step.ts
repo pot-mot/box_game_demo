@@ -141,7 +141,7 @@ export const createPoseStep = (
         | 'facingAngles' | 'previousFacingAngles' | 'smoothedTurnRates' | 'swimPitchAngles'>,
     view: Pick<ReturnType<typeof createRenderSync>, 'syncCharacterDebug'>,
     collision: Pick<ReturnType<typeof createColliderSync>, 'refreshHurtBlocks' | 'syncCollidersFromNodes'>,
-    player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ' | 'lockYaw'>,
+    player: Pick<ReturnType<typeof createPlayerInput>, 'moveX' | 'moveZ' | 'lockYaw' | 'attackHeld'>,
     getSight: () => LineOfSightChecker | null,
     hitWindows: {
         readonly offhandActive: (entity: CharacterEntity) => boolean
@@ -187,6 +187,10 @@ export const createPoseStep = (
         const hSpeed = Math.hypot(linvel.x, linvel.z)
         /* 计算阶段动画上下文（仅 attacking 状态注入当前段信息） */
         const inAttacking = activeSegment !== undefined
+        const upcoming = inAttacking ? entity.state.combat.bufferedSegment : undefined
+        // 只跳过从戒备姿态重新蓄力的预演，保留输入缓冲和松键后的普通续招。
+        const willCharge = upcoming?.chargeFullTime !== undefined && entity.state.identity.isPlayer
+            && player.attackHeld() && resolvePhases(upcoming.phases)[0]?.chargeable === true
         const phases = inAttacking ? resolvePhases(activeSegment.phases) : []
         const phaseDuration = inAttacking && entity.state.combat.phaseIndex < phases.length
             ? phaseDurationOf(phases[entity.state.combat.phaseIndex], activeSegment.duration, activeSegment.recovery)
@@ -341,6 +345,7 @@ export const createPoseStep = (
             strideProgress: animParams.strideProgress,
             attackGait,
             verticalSpeed: verticalSpeedForAnim,
+            rungSpacing: entity.state.interaction.ladder?.rungSpacing,
             turnRate,
             facingYaw,
             impact,
@@ -354,7 +359,7 @@ export const createPoseStep = (
                 }}
                 : {}),
             attackSegment: inAttacking ? activeSegment : undefined,
-            queuedAttack: inAttacking ? entity.state.combat.bufferedSegment : undefined,
+            queuedAttack: willCharge ? undefined : upcoming,
             attackPhase: ctxPhaseName,
             attackPhaseProgress,
             attackTotalProgress,

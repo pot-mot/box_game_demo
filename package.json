@@ -17,6 +17,7 @@
     "benchmark:stream": "node --expose-gc scripts/benchmark_stream.mjs",
     "benchmark:world": "node --expose-gc scripts/benchmark_stream.mjs --stress",
     "benchmark:world:browser": "node scripts/benchmark_world_browser.mjs",
+    "export:humanoid-rig": "node --experimental-strip-types scripts/blender/export_humanoid_rig.mjs",
     "bake:support-hands": "node --experimental-strip-types scripts/bake_support_hands.mjs",
     "format:attack-clips": "node scripts/format_attack_clips.mjs",
     "check:architecture": "node scripts/check_architecture.mjs",

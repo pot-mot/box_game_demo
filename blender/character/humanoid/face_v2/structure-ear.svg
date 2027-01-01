@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3080" height="340" viewBox="0 50 1540 170" fill="none" stroke="#27333b" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round">
+    <title>冒险者面部结构线初稿，左九十度至右九十度，每格 220 × 220</title>
+    <g id="left90">
+        <path id="left90-outline" d="M40 74 L31 110 L34 120 L19 151 L23 156 L34 158 L31 167 L34 171 L32 175 L36 181 L33 196 Q36 205 43 204 L72 199 L107 179 L114 154"/>
+        <path id="left90-hairline" d="M40 74 L70 69 L77 76 L80 97 L95 108 L100 136 L110 135"/>
+        <path id="left90-brow" stroke-width="1.1" d="M32 110 L55 102 L66 109 L54 107 L35 114 Z"/>
+        <path id="left90-upper" stroke-width="1.8" d="M43 118 Q51 114 61 119"/>
+        <path id="left90-lower" stroke-width="1" d="M43 118 L49 125 Q55 124 61 119"/>
+        <path id="left90-iris" stroke-width="1.15" d="M49 117 Q48 123 52 123 Q55 121 54 117"/>
+        <path id="left90-pupil" stroke-width="3.4" d="M52 119 L52 120"/>
+        <path id="left90-crease" stroke-width="0.7" d="M42 113 L52 111 L61 114"/>
+        <path id="left90-nose" d="M23 154 L37 151 L41 153"/>
+        <path id="left90-mouth" d="M32 168 L51 172"/>
+        <path id="left90-ear" d="M110 135 C117 100 151 109 142 138 Q132 160 114 154"/>
+        <path id="left90-earRoot" stroke-width="0.95" d="M110 135 L113 141 L111 148 L114 154"/>
+        <path id="left90-cheek" stroke-width="0.82" d="M53 127 L66 130 L83 139 L97 132 M83 139 L90 161 L107 179 M51 183 L66 189 L107 179"/>
+        <path id="left90-neck" stroke-width="1" d="M72 199 L78 219 M139 144 L162 157 L168 194 M114 154 L96 213 M96 213 L168 194"/>
+    </g>
+    <g id="left60">
+        <path id="left60-outline" d="M294 73 L274 104 L277 117 M279 122 L277 126 L282 140 M284 153 L286 168 L290 193 L295 198 L310 198 L364 173 L370 151"/>
+        <path id="left60-hairline" d="M294 73 L325 71 L337 79 L342 98 L353 110 L358 133 L368 132"/>
+        <path id="left60-brow" stroke-width="1.1" d="M274 106 L286 112 L285 116 L276 111 Z M294 110 L320 102 L335 110 L319 108 L295 115 Z"/>
+        <path id="left60-upper" stroke-width="1.8" d="M277 117 Q280 113 286 118 M304 120 Q306 114 312 115 Q322 114 328 118"/>
+        <path id="left60-lower" stroke-width="1" d="M277 117 L279 122 L285 123 L286 118 M304 120 L307 123 L317 123 L328 118"/>
+        <path id="left60-iris" stroke-width="1.15" d="M280 116 Q280 123 283 122 Q285 121 285 117 M308 115 Q306 123 312 123 Q317 123 316 115"/>
+        <path id="left60-pupil" stroke-width="3.4" d="M283 118 L283 119 M313 118 L313 119"/>
+        <path id="left60-crease" stroke-width="0.7" d="M303 115 L310 112 L322 113"/>
+        <path id="left60-nose" d="M294 115 L278 149 L287 155 L300 151 L301 145"/>
+        <path id="left60-mouth" d="M285 166 L294 165 L312 168"/>
+        <path id="left60-ear" d="M368 132 C372 106 397 105 398 125 Q391 157 370 151"/>
+        <path id="left60-earRoot" stroke-width="0.95" d="M368 132 L371 139 L368 146 L370 151"/>
+        <path id="left60-cheek" stroke-width="0.82" d="M312 127 L330 140 L358 130 M330 140 L319 165 L311 182 L310 198 M290 182 L305 181 L319 185 L364 173"/>
+        <path id="left60-neck" stroke-width="1" d="M312 198 L321 219 M385 150 L396 203 M364 173 L331 219 M376 153 L386 168"/>
+    </g>
+    <g id="left30">
+        <path id="left30-outline" d="M527 73 L503 105 L506 118 L505 138 L518 186 L522 198 L548 200 L599 175 L604 153"/>
+        <path id="left30-hairline" d="M527 73 L561 71 L578 80 L582 99 L592 109 L596 135 L604 134"/>
+        <path id="left30-brow" stroke-width="1.1" d="M503 103 L523 111 L522 116 L506 109 Z M533 110 L562 102 L576 110 L562 108 L534 115 Z"/>
+        <path id="left30-upper" stroke-width="1.8" d="M506 118 Q509 114 516 116 Q520 117 523 121 M543 121 Q546 114 555 115 Q563 114 569 118"/>
+        <path id="left30-lower" stroke-width="1" d="M506 118 L511 123 L518 123 L523 121 M543 121 L548 124 L557 123 L569 118"/>
+        <path id="left30-iris" stroke-width="1.15" d="M510 116 Q509 123 514 123 Q518 123 517 116 M549 116 Q548 124 553 123 Q558 123 557 115"/>
+        <path id="left30-pupil" stroke-width="3.4" d="M514 118 L514 119 M553 118 L553 119"/>
+        <path id="left30-crease" stroke-width="0.7" d="M507 113 L516 113 M543 116 L551 112 L564 113"/>
+        <path id="left30-nose" d="M526 115 L517 150 L526 156 L540 151 L538 144"/>
+        <path id="left30-mouth" d="M518 170 L525 167 L530 168 L535 167 L551 171"/>
+        <path id="left30-ear" d="M604 134 C609 105 633 108 631 130 Q621 161 604 153"/>
+        <path id="left30-earRoot" stroke-width="0.95" d="M604 134 L607 140 L602 146 L604 153"/>
+        <path id="left30-cheek" stroke-width="0.82" d="M508 127 L515 132 M548 128 L573 141 L596 132 M573 141 L562 162 L552 181 L548 200 M520 183 L535 181 L552 185 L580 181 L599 175"/>
+        <path id="left30-neck" stroke-width="1" d="M518 186 L513 206 M616 152 L621 204 M599 175 L574 219 M549 200 L554 219"/>
+    </g>
+    <g id="front">
+        <path id="front-outline" d="M721 72 L713 102 L720 119 L720 122 M725 159 L729 176 L760 202 L785 202 L796 200 L818 176 L821 159 M824 122 L824 119 L820 98 L811 74"/>
+        <path id="front-hairline" d="M721 72 L743 72 L746 98 L770 73 L811 74"/>
+        <path id="front-brow" stroke-width="1.1" d="M730 109 L739 103 L768 110 L766 115 L740 109 Z M783 110 L810 103 L817 110 L809 109 L785 115 Z"/>
+        <path id="front-upper" stroke-width="1.8" d="M738 121 Q743 116 751 116 Q758 116 762 122 M789 122 Q793 116 800 116 Q808 116 813 121"/>
+        <path id="front-lower" stroke-width="1" d="M738 121 L746 124 L755 124 L762 122 M789 122 L796 124 L805 124 L813 121"/>
+        <path id="front-iris" stroke-width="1.15" d="M746 116 Q745 124 751 124 Q756 124 755 117 M796 117 Q795 124 801 124 Q806 124 805 116"/>
+        <path id="front-pupil" stroke-width="3.4" d="M751 119 L751 120 M801 119 L801 120"/>
+        <path id="front-crease" stroke-width="0.7" d="M739 115 L748 113 L757 114 M794 114 L803 113 L812 115"/>
+        <path id="front-nose" d="M768 119 L764 151 L776 158 L788 151 L784 119"/>
+        <path id="front-mouth" d="M757 173 L769 169 L776 170 L782 169 L795 173"/>
+        <path id="front-ear" d="M720 122 C704 104 703 147 725 159 M824 122 C839 105 837 149 821 159"/>
+        <path id="front-earRoot" stroke-width="0.95" d="M720 122 L722 134 L720 144 L725 159 M824 122 L821 134 L824 144 L821 159"/>
+        <path id="front-cheek" stroke-width="0.82" d="M724 132 L747 143 L759 135 M792 135 L804 143 L822 132 M747 143 L740 160 L748 183 L760 202 M804 143 L811 160 L803 183 L796 200 M729 176 L748 183 L760 186 L767 182 L784 182 L791 186 L803 183 L818 176"/>
+        <path id="front-neck" stroke-width="1" d="M729 176 L728 210 M818 176 L817 219 M742 187 L753 219 M807 187 L797 219"/>
+    </g>
+    <g id="right30">
+        <path id="right30-outline" d="M1038 73 L1048 106 L1043 118 L1044 138 L1032 188 L1027 198 L999 200 L948 175 L943 153"/>
+        <path id="right30-hairline" d="M1038 73 L1026 71 L1016 72 L994 102 L987 89 L967 100 L956 111 L951 135 L943 134"/>
+        <path id="right30-brow" stroke-width="1.1" d="M968 110 L981 102 L1014 110 L1013 115 L982 108 Z M1026 111 L1047 103 L1044 109 L1027 116 Z"/>
+        <path id="right30-upper" stroke-width="1.8" d="M977 118 Q983 114 992 115 Q1000 115 1003 121 M1027 121 Q1031 114 1038 116 Q1042 116 1043 118"/>
+        <path id="right30-lower" stroke-width="1" d="M977 118 L989 123 L998 124 L1003 121 M1027 121 L1032 123 L1039 123 L1043 118"/>
+        <path id="right30-iris" stroke-width="1.15" d="M990 115 Q989 123 994 123 Q999 123 998 116 M1033 116 Q1032 123 1036 123 Q1040 123 1039 116"/>
+        <path id="right30-pupil" stroke-width="3.4" d="M994 118 L994 119 M1036 118 L1036 119"/>
+        <path id="right30-crease" stroke-width="0.7" d="M983 113 L995 112 L1003 116 M1033 113 L1042 113"/>
+        <path id="right30-nose" d="M1023 115 L1031 150 L1020 156 L1008 151 L1007 145"/>
+        <path id="right30-mouth" d="M996 171 L1011 167 L1017 168 L1023 167 L1030 170"/>
+        <path id="right30-ear" d="M943 134 C939 105 911 108 914 130 Q921 161 943 153"/>
+        <path id="right30-earRoot" stroke-width="0.95" d="M943 134 L940 140 L945 146 L943 153"/>
+        <path id="right30-cheek" stroke-width="0.82" d="M951 132 L974 141 L998 128 M1035 133 L1042 127 M974 141 L985 162 L995 181 L999 200 M948 175 L968 181 L995 185 L1012 181 L1030 183"/>
+        <path id="right30-neck" stroke-width="1" d="M930 154 L927 201 M1032 188 L1035 206 M948 175 L973 219 M999 200 L995 219"/>
+    </g>
+    <g id="right60">
+        <path id="right60-outline" d="M1255 74 L1270 105 L1266 117 M1264 122 L1267 126 L1263 139 M1262 153 L1261 168 L1256 193 L1252 198 L1234 198 L1180 173 L1175 151"/>
+        <path id="right60-hairline" d="M1255 74 L1246 72 L1226 99 L1222 86 L1194 105 L1182 133 L1171 131"/>
+        <path id="right60-brow" stroke-width="1.1" d="M1204 110 L1217 102 L1251 110 L1250 115 L1219 108 Z M1259 111 L1270 106 L1269 111 L1260 116 Z"/>
+        <path id="right60-upper" stroke-width="1.8" d="M1214 118 Q1220 114 1230 115 Q1236 114 1238 120 M1259 118 Q1264 113 1266 117"/>
+        <path id="right60-lower" stroke-width="1" d="M1214 118 L1225 123 L1235 123 L1238 120 M1259 118 L1260 123 L1264 122 L1266 117"/>
+        <path id="right60-iris" stroke-width="1.15" d="M1227 115 Q1226 123 1231 123 Q1235 123 1234 115 M1260 117 Q1260 122 1263 122 Q1265 121 1265 116"/>
+        <path id="right60-pupil" stroke-width="3.4" d="M1231 118 L1231 119 M1262 118 L1262 119"/>
+        <path id="right60-crease" stroke-width="0.7" d="M1220 113 L1232 112 L1239 115"/>
+        <path id="right60-nose" d="M1251 115 L1268 149 L1258 155 L1245 151 L1244 145"/>
+        <path id="right60-mouth" d="M1233 169 L1252 165 L1261 166"/>
+        <path id="right60-ear" d="M1171 131 C1168 106 1143 105 1141 125 Q1149 157 1175 151"/>
+        <path id="right60-earRoot" stroke-width="0.95" d="M1171 131 L1168 139 L1177 146 L1175 151"/>
+        <path id="right60-cheek" stroke-width="0.82" d="M1182 130 L1212 140 L1231 127 M1212 140 L1224 165 L1232 182 L1234 198 M1180 173 L1224 185 L1239 181 L1256 182"/>
+        <path id="right60-neck" stroke-width="1" d="M1160 153 L1149 203 M1234 198 L1224 219 M1180 173 L1214 219 M1170 153 L1157 168"/>
+    </g>
+    <g id="right90">
+        <path id="right90-outline" d="M1497 76 L1509 110 L1504 120 L1519 151 L1515 156 L1504 158 L1506 168 L1503 171 L1505 175 L1501 181 L1503 196 Q1499 205 1492 204 L1464 201 L1431 178 L1425 154"/>
+        <path id="right90-hairline" d="M1497 76 L1470 68 L1460 98 L1446 108 L1441 136 L1431 135"/>
+        <path id="right90-brow" stroke-width="1.1" d="M1471 109 L1483 102 L1505 110 L1502 114 L1485 107 Z"/>
+        <path id="right90-upper" stroke-width="1.8" d="M1476 119 Q1485 114 1494 118"/>
+        <path id="right90-lower" stroke-width="1" d="M1476 119 Q1482 124 1488 125 L1494 118"/>
+        <path id="right90-iris" stroke-width="1.15" d="M1484 117 Q1483 122 1487 123 Q1491 122 1490 117"/>
+        <path id="right90-pupil" stroke-width="3.4" d="M1487 118 L1487 119"/>
+        <path id="right90-crease" stroke-width="0.7" d="M1476 114 L1485 111 L1495 113"/>
+        <path id="right90-nose" d="M1515 154 L1502 151 L1498 153"/>
+        <path id="right90-mouth" d="M1487 172 L1506 168"/>
+        <path id="right90-ear" d="M1431 135 C1425 100 1393 109 1400 138 Q1409 160 1425 154"/>
+        <path id="right90-earRoot" stroke-width="0.95" d="M1431 135 L1428 141 L1431 148 L1425 154"/>
+        <path id="right90-cheek" stroke-width="0.82" d="M1444 133 L1461 139 L1480 129 L1487 127 M1461 139 L1450 161 L1431 178 M1431 178 L1472 189 L1489 183"/>
+        <path id="right90-neck" stroke-width="1" d="M1404 145 L1374 159 L1371 194 M1464 201 L1459 219 M1425 154 L1443 213 M1371 194 L1443 213"/>
+    </g>
+</svg>

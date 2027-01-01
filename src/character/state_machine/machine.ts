@@ -124,9 +124,9 @@ export const createCharacterStateMachine = (
         updateGroundTimers(entity, dt)
         /* 格挡保持：统一由输入同步到战斗组件，供 blocking 状态守卫与盾判定读取 */
         entity.state.combat.blockHeld = input.block
-        /* 游泳在确认本步仍有游动输入后结算，避免漂浮、出水或转入攻击时多扣体力。 */
+        /* 游泳和攀爬按本步有效移动结算，避免停下或退出时多扣体力。 */
         const flight = isFlight(data.currentState) ? flightStateOf(input) : undefined
-        if (!isWaterMovement(data.currentState)) {
+        if (!isWaterMovement(data.currentState) && data.currentState !== 'ladder_climb') {
             const freeSprint = data.currentState === 'sprinting' && entity.state.combat.engagementRemaining === 0
             updateStamina(entity.state.stamina, freeSprint ? 'walking' : flight ?? data.currentState, dt)
         }

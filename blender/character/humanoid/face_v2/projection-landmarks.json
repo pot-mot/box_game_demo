@@ -1,0 +1,114 @@
+{
+  "left30": [
+    {
+      "frontX": 91.0,
+      "depth": 465.0,
+      "projected": [
+        85.046,
+        119.5
+      ],
+      "visible": true,
+      "previous": [
+        74.0,
+        118.5
+      ]
+    },
+    {
+      "frontX": 141.0,
+      "depth": 466.0,
+      "projected": [
+        127.847,
+        119.5
+      ],
+      "visible": true,
+      "previous": [
+        113.0,
+        118.5
+      ]
+    }
+  ],
+  "right30": [
+    {
+      "frontX": 91.0,
+      "depth": 465.0,
+      "projected": [
+        102.046,
+        119.5
+      ],
+      "visible": true,
+      "previous": [
+        114.0,
+        118.5
+      ]
+    },
+    {
+      "frontX": 141.0,
+      "depth": 466.0,
+      "projected": [
+        145.847,
+        119.5
+      ],
+      "visible": true,
+      "previous": [
+        156.0,
+        118.5
+      ]
+    }
+  ],
+  "left60": [
+    {
+      "frontX": 91.0,
+      "depth": 465.0,
+      "projected": [
+        86.137,
+        119.5
+      ],
+      "visible": false,
+      "previous": [
+        63.0,
+        118.5
+      ]
+    },
+    {
+      "frontX": 141.0,
+      "depth": 466.0,
+      "projected": [
+        110.271,
+        119.5
+      ],
+      "visible": true,
+      "previous": [
+        93.0,
+        118.5
+      ]
+    }
+  ],
+  "right60": [
+    {
+      "frontX": 91.0,
+      "depth": 465.0,
+      "projected": [
+        114.863,
+        119.5
+      ],
+      "visible": true,
+      "previous": [
+        131.0,
+        118.5
+      ]
+    },
+    {
+      "frontX": 141.0,
+      "depth": 466.0,
+      "projected": [
+        140.729,
+        119.5
+      ],
+      "visible": false,
+      "previous": [
+        162.0,
+        118.5
+      ]
+    }
+  ]
+}

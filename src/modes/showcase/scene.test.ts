@@ -3,7 +3,7 @@ import {PerspectiveCamera, Vector3} from 'three'
 import {createInputRegistry} from '../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
 import {createCameraControl} from '../control/camera_control.ts'
-import {FREE_FLIGHT_BOOST_MULTIPLIER} from '../control/constants.ts'
+import {FREE_FLIGHT_ACCEL_DURATION} from '../control/constants.ts'
 import {MOVE_STEP} from '../constants.ts'
 
 /**
@@ -59,14 +59,18 @@ describe('纯摄像机：自由飞行 + 聚焦', () => {
         expect(orbit.target.y).toBeCloseTo(beforeUp)
     })
 
-    it('按住 boost 时自由飞行加速', () => {
+    it('展示镜头按住加速键从基础速度起步，持续移动后提速', () => {
         const start = orbit.target.clone()
         press('KeyW')
         press('ShiftLeft')
-        orbit.update(1 / 60)
+        orbit.update(0)
+        const first = start.z - orbit.target.z
+        const before = orbit.target.z
+        orbit.update(FREE_FLIGHT_ACCEL_DURATION)
         release('KeyW')
         release('ShiftLeft')
-        expect(orbit.target.z).toBeCloseTo(start.z - MOVE_STEP * FREE_FLIGHT_BOOST_MULTIPLIER)
+        expect(first).toBeCloseTo(MOVE_STEP)
+        expect(before - orbit.target.z).toBeGreaterThan(first)
     })
 
     it('焦点进入输入控件后停止键盘自由飞行（原生下拉吞 keyup 回归）', () => {

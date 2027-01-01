@@ -70,8 +70,11 @@ export const WALK_SPEED_MIN_SCALE = 0.5
 export const WALK_SPEED_MAX_SCALE = 2
 
 /** 行走速度 → 播放变速比例 */
-export const walkSpeedScale = (speed: number): number =>
-    Math.max(WALK_SPEED_MIN_SCALE, Math.min(WALK_SPEED_MAX_SCALE, speed / WALK_BASE_SPEED))
+export const walkSpeedScale = (speed: number, reference: number = WALK_BASE_SPEED): number =>
+    Math.max(WALK_SPEED_MIN_SCALE, Math.min(WALK_SPEED_MAX_SCALE, speed / reference))
+
+/** 无实物梯子的动作展示使用的横档间距（米）。 */
+export const PREVIEW_RUNG_SPACING = 0.42
 
 /** 游泳俯卧前倾角（绕本地 X 轴，face-down；供世界根姿态与展示台共用） */
 export const SWIM_PRONE_PITCH = Math.PI * 0.38
@@ -117,3 +120,5 @@ export const SWIM_KICK_CLIP_DURATION = 0.4
 
 /** 加速飞行的动作频率倍率。 */
 export const FAST_FLIGHT_FREQUENCY_SCALE = 1.35
+/** 兽形的划水和升降共用周期倍率，漂浮、蹬水不参与。 */
+export const CREATURE_SWIM_FREQUENCY_SCALE = 1.25

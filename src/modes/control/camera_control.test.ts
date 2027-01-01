@@ -28,6 +28,26 @@ describe('纯摄像机：setOrientation / 缩放门控', () => {
         return {camera, control}
     }
 
+    it('自由镜头加速键只改变目标速度，起步和中途松按均不跳速', () => {
+        const {control} = make()
+        const step = (dt: number) => {
+            const z = control.target.z
+            control.update(dt)
+            return z - control.target.z
+        }
+        window.dispatchEvent(new KeyboardEvent('keydown', {code: 'ShiftLeft'}))
+        window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyW'}))
+        expect(step(0)).toBeCloseTo(MOVE_STEP)
+        const boosted = step(FREE_FLIGHT_ACCEL_DURATION)
+        window.dispatchEvent(new KeyboardEvent('keyup', {code: 'ShiftLeft'}))
+        expect(step(0)).toBeCloseTo(boosted)
+        const normal = step(FREE_FLIGHT_ACCEL_DURATION)
+        expect(normal).toBeLessThan(boosted)
+        window.dispatchEvent(new KeyboardEvent('keydown', {code: 'ShiftLeft'}))
+        expect(step(0)).toBeCloseTo(normal)
+        expect(step(FREE_FLIGHT_ACCEL_DURATION / 2)).toBeGreaterThan(normal)
+    })
+
     it('setOrientation 保持相机位置不动（第一人称）', () => {
         const {camera, control} = make()
         camera.position.set(1, 2, 3)

@@ -254,6 +254,7 @@ export const createPlayerInput = (
             playerInteractTargetZ += dz
         },
         setPlayerMove, setPlayerAttack, beginPlayerAttackHold, endPlayerAttackHold, cancelPlayerAttackHold,
+        attackHeld: () => playerAttackHeld,
         setPlayerInteract, getPlayerCharacter, applyInput, finishStep, moveX, moveZ, lockYaw: () => lockedYaw,
     }
 }

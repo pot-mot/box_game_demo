@@ -145,8 +145,8 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
             lift = step.lift * stride / step.stride
         }
         const mirror = form.editor.handedness && entity.state.animation.params.handedness === 'left'
-        if (gait?.pelvis && progress !== undefined) {
-            // 单脚承重时重心移向支撑侧。行走经过支撑脚时升高，跑步承重时下沉。
+        // 普通走跑的骨盆轨迹由基础动作提供。移动攻击只混合腿部，需单独叠加承重偏移。
+        if (attacking && gait?.pelvis && progress !== undefined) {
             const angle = (progress + (mirror ? 0.5 : 0)) * Math.PI * 2
             const support = Math.cos(angle)
             const extension = travel.length() / (entity.state.config.scale * (sprint ? gait.sprinting : gait.walking).stride)
@@ -201,7 +201,9 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                     const u = Math.max(0, (phase - stance) / (1 - stance))
                     const profile = def.swingProfile
                     const intensity = sprint ? 1 : GAIT_WALK_PROFILE_INTENSITY
-                    const recovery = profile ? swing[i] * intensity * (profile.advance + GAIT_SWING_ADVANCE_WEIGHT * (1 - 2 * u)) : 0
+                    // 人形在摆动中段收脚，避免离地与落地前过度伸腿，把骨盆向下拉。
+                    const recovery = profile || gait.pelvis
+                        ? swing[i] * intensity * ((profile?.advance ?? 0) + GAIT_SWING_ADVANCE_WEIGHT * (1 - 2 * u)) : 0
                     const advance = recovery + stance / 2 - phase + u * u * (3 - 2 * u)
                     const path = pathWork[i].copy(travel).multiplyScalar(advance)
                     // 摆动前半段先收腿，后半段再放下，脚尖在落地前回正。
@@ -211,7 +213,9 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
                         path.y *= profile.height * (1 + profile.bias * (1 - 2 * u)) * (GAIT_SWING_LIFT_BASE - GAIT_SWING_LIFT_SWING_SCALE * swing[i])
                         footPitch[i] = profile.curl * intensity * swing[i] * (GAIT_FOOT_CURL_OFFSET + Math.cos(Math.PI * u))
                     } else if (gait.pelvis) {
-                        path.y *= GAIT_HUMANOID_LIFT_BASE - GAIT_HUMANOID_LIFT_SLOPE * u
+                        // 先提踵再送脚，保留起落点的零垂直速度。末段延后放低，避免脚跟提前触地。
+                        const clearance = 1 - (1 - swing[i]) ** 3
+                        path.y = lift * clearance * (GAIT_HUMANOID_LIFT_BASE - GAIT_HUMANOID_LIFT_SLOPE * u)
                         // 蹬离时提踵，落脚前脚尖微抬。角度随净空收敛，承重期由地形法线定向。
                         footPitch[i] = swing[i] * (sprint ? GAIT_HUMANOID_PITCH_SPRINT : GAIT_HUMANOID_PITCH_WALK) * (GAIT_HUMANOID_PITCH_OFFSET + Math.cos(Math.PI * u))
                     }

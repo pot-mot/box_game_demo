@@ -1,0 +1,1251 @@
+{
+    "scale": 793.3333333333333,
+    "views": {
+        "front": {
+            "label": "正面",
+            "size": [
+                736,
+                1536
+            ],
+            "points": {
+                "root": [
+                    368,
+                    1482
+                ],
+                "pelvis": [
+                    368,
+                    730
+                ],
+                "spine": [
+                    368,
+                    608
+                ],
+                "chest": [
+                    368,
+                    442
+                ],
+                "headNeck": [
+                    368,
+                    264
+                ],
+                "head": [
+                    368,
+                    202
+                ],
+                "headTop": [
+                    368,
+                    68
+                ],
+                "backWeaponMount": [
+                    368,
+                    468
+                ],
+                "rightClavicle": [
+                    338,
+                    306
+                ],
+                "rightArmShoulder": [
+                    226,
+                    362
+                ],
+                "rightArmElbow": [
+                    164,
+                    518
+                ],
+                "rightWristPivot": [
+                    86,
+                    728
+                ],
+                "rightHandPivot": [
+                    76,
+                    792
+                ],
+                "rightWeaponMount": [
+                    100,
+                    800
+                ],
+                "rightWaistMount": [
+                    256,
+                    616
+                ],
+                "rightLegHip": [
+                    294,
+                    734
+                ],
+                "rightLegKnee": [
+                    260,
+                    1006
+                ],
+                "rightFoot": [
+                    214,
+                    1386
+                ],
+                "rightToe": [
+                    200,
+                    1452
+                ],
+                "rightToeTip": [
+                    196,
+                    1482
+                ],
+                "rightHeel": [
+                    214,
+                    1482
+                ],
+                "leftClavicle": [
+                    398,
+                    306
+                ],
+                "leftArmShoulder": [
+                    510,
+                    362
+                ],
+                "leftArmElbow": [
+                    572,
+                    518
+                ],
+                "leftWristPivot": [
+                    650,
+                    728
+                ],
+                "leftHandPivot": [
+                    660,
+                    792
+                ],
+                "leftWeaponMount": [
+                    636,
+                    800
+                ],
+                "leftWaistMount": [
+                    480,
+                    616
+                ],
+                "leftLegHip": [
+                    442,
+                    734
+                ],
+                "leftLegKnee": [
+                    476,
+                    1006
+                ],
+                "leftFoot": [
+                    522,
+                    1386
+                ],
+                "leftToe": [
+                    536,
+                    1452
+                ],
+                "leftToeTip": [
+                    540,
+                    1482
+                ],
+                "leftHeel": [
+                    522,
+                    1482
+                ]
+            }
+        },
+        "back": {
+            "label": "背面",
+            "size": [
+                736,
+                1536
+            ],
+            "points": {
+                "root": [
+                    368,
+                    1482
+                ],
+                "pelvis": [
+                    368,
+                    730
+                ],
+                "spine": [
+                    368,
+                    608
+                ],
+                "chest": [
+                    368,
+                    442
+                ],
+                "headNeck": [
+                    368,
+                    264
+                ],
+                "head": [
+                    368,
+                    202
+                ],
+                "headTop": [
+                    368,
+                    68
+                ],
+                "backWeaponMount": [
+                    368,
+                    468
+                ],
+                "rightClavicle": [
+                    398,
+                    306
+                ],
+                "rightArmShoulder": [
+                    510,
+                    362
+                ],
+                "rightArmElbow": [
+                    572,
+                    518
+                ],
+                "rightWristPivot": [
+                    650,
+                    728
+                ],
+                "rightHandPivot": [
+                    660,
+                    792
+                ],
+                "rightWeaponMount": [
+                    636,
+                    800
+                ],
+                "rightWaistMount": [
+                    480,
+                    616
+                ],
+                "rightLegHip": [
+                    442,
+                    734
+                ],
+                "rightLegKnee": [
+                    476,
+                    1006
+                ],
+                "rightFoot": [
+                    522,
+                    1386
+                ],
+                "rightToe": [
+                    536,
+                    1452
+                ],
+                "rightToeTip": [
+                    540,
+                    1482
+                ],
+                "rightHeel": [
+                    522,
+                    1482
+                ],
+                "leftClavicle": [
+                    338,
+                    306
+                ],
+                "leftArmShoulder": [
+                    226,
+                    362
+                ],
+                "leftArmElbow": [
+                    164,
+                    518
+                ],
+                "leftWristPivot": [
+                    86,
+                    728
+                ],
+                "leftHandPivot": [
+                    76,
+                    792
+                ],
+                "leftWeaponMount": [
+                    100,
+                    800
+                ],
+                "leftWaistMount": [
+                    256,
+                    616
+                ],
+                "leftLegHip": [
+                    294,
+                    734
+                ],
+                "leftLegKnee": [
+                    260,
+                    1006
+                ],
+                "leftFoot": [
+                    214,
+                    1386
+                ],
+                "leftToe": [
+                    200,
+                    1452
+                ],
+                "leftToeTip": [
+                    196,
+                    1482
+                ],
+                "leftHeel": [
+                    214,
+                    1482
+                ]
+            }
+        },
+        "left": {
+            "label": "左侧",
+            "size": [
+                736,
+                1536
+            ],
+            "points": {
+                "root": [
+                    368,
+                    1482
+                ],
+                "pelvis": [
+                    350,
+                    730
+                ],
+                "spine": [
+                    352,
+                    608
+                ],
+                "chest": [
+                    348,
+                    442
+                ],
+                "headNeck": [
+                    354,
+                    264
+                ],
+                "head": [
+                    340,
+                    202
+                ],
+                "headTop": [
+                    332,
+                    68
+                ],
+                "backWeaponMount": [
+                    438,
+                    468
+                ],
+                "rightClavicle": [
+                    324,
+                    306
+                ],
+                "rightArmShoulder": [
+                    360,
+                    362
+                ],
+                "rightArmElbow": [
+                    384,
+                    518
+                ],
+                "rightWristPivot": [
+                    364,
+                    728
+                ],
+                "rightHandPivot": [
+                    350,
+                    792
+                ],
+                "rightWeaponMount": [
+                    326,
+                    800
+                ],
+                "rightWaistMount": [
+                    334,
+                    616
+                ],
+                "rightLegHip": [
+                    350,
+                    734
+                ],
+                "rightLegKnee": [
+                    340,
+                    1006
+                ],
+                "rightFoot": [
+                    368,
+                    1386
+                ],
+                "rightToe": [
+                    262,
+                    1452
+                ],
+                "rightToeTip": [
+                    194,
+                    1482
+                ],
+                "rightHeel": [
+                    424,
+                    1482
+                ],
+                "leftClavicle": [
+                    324,
+                    306
+                ],
+                "leftArmShoulder": [
+                    360,
+                    362
+                ],
+                "leftArmElbow": [
+                    384,
+                    518
+                ],
+                "leftWristPivot": [
+                    364,
+                    728
+                ],
+                "leftHandPivot": [
+                    350,
+                    792
+                ],
+                "leftWeaponMount": [
+                    326,
+                    800
+                ],
+                "leftWaistMount": [
+                    334,
+                    616
+                ],
+                "leftLegHip": [
+                    350,
+                    734
+                ],
+                "leftLegKnee": [
+                    340,
+                    1006
+                ],
+                "leftFoot": [
+                    368,
+                    1386
+                ],
+                "leftToe": [
+                    262,
+                    1452
+                ],
+                "leftToeTip": [
+                    194,
+                    1482
+                ],
+                "leftHeel": [
+                    424,
+                    1482
+                ]
+            }
+        },
+        "right": {
+            "label": "右侧",
+            "size": [
+                736,
+                1536
+            ],
+            "points": {
+                "root": [
+                    368,
+                    1482
+                ],
+                "pelvis": [
+                    386,
+                    730
+                ],
+                "spine": [
+                    384,
+                    608
+                ],
+                "chest": [
+                    388,
+                    442
+                ],
+                "headNeck": [
+                    382,
+                    264
+                ],
+                "head": [
+                    396,
+                    202
+                ],
+                "headTop": [
+                    404,
+                    68
+                ],
+                "backWeaponMount": [
+                    298,
+                    468
+                ],
+                "rightClavicle": [
+                    412,
+                    306
+                ],
+                "rightArmShoulder": [
+                    376,
+                    362
+                ],
+                "rightArmElbow": [
+                    352,
+                    518
+                ],
+                "rightWristPivot": [
+                    372,
+                    728
+                ],
+                "rightHandPivot": [
+                    386,
+                    792
+                ],
+                "rightWeaponMount": [
+                    410,
+                    800
+                ],
+                "rightWaistMount": [
+                    402,
+                    616
+                ],
+                "rightLegHip": [
+                    386,
+                    734
+                ],
+                "rightLegKnee": [
+                    396,
+                    1006
+                ],
+                "rightFoot": [
+                    368,
+                    1386
+                ],
+                "rightToe": [
+                    474,
+                    1452
+                ],
+                "rightToeTip": [
+                    542,
+                    1482
+                ],
+                "rightHeel": [
+                    312,
+                    1482
+                ],
+                "leftClavicle": [
+                    412,
+                    306
+                ],
+                "leftArmShoulder": [
+                    376,
+                    362
+                ],
+                "leftArmElbow": [
+                    352,
+                    518
+                ],
+                "leftWristPivot": [
+                    372,
+                    728
+                ],
+                "leftHandPivot": [
+                    386,
+                    792
+                ],
+                "leftWeaponMount": [
+                    410,
+                    800
+                ],
+                "leftWaistMount": [
+                    402,
+                    616
+                ],
+                "leftLegHip": [
+                    386,
+                    734
+                ],
+                "leftLegKnee": [
+                    396,
+                    1006
+                ],
+                "leftFoot": [
+                    368,
+                    1386
+                ],
+                "leftToe": [
+                    474,
+                    1452
+                ],
+                "leftToeTip": [
+                    542,
+                    1482
+                ],
+                "leftHeel": [
+                    312,
+                    1482
+                ]
+            }
+        },
+        "top": {
+            "label": "俯视",
+            "size": [
+                736,
+                400
+            ],
+            "points": {
+                "root": [
+                    368,
+                    144
+                ],
+                "pelvis": [
+                    368,
+                    162
+                ],
+                "spine": [
+                    368,
+                    160
+                ],
+                "chest": [
+                    368,
+                    164
+                ],
+                "headNeck": [
+                    368,
+                    158
+                ],
+                "head": [
+                    368,
+                    172
+                ],
+                "headTop": [
+                    368,
+                    180
+                ],
+                "backWeaponMount": [
+                    368,
+                    74
+                ],
+                "rightClavicle": [
+                    338,
+                    188
+                ],
+                "rightArmShoulder": [
+                    226,
+                    152
+                ],
+                "rightArmElbow": [
+                    164,
+                    128
+                ],
+                "rightWristPivot": [
+                    86,
+                    148
+                ],
+                "rightHandPivot": [
+                    76,
+                    162
+                ],
+                "rightWeaponMount": [
+                    100,
+                    186
+                ],
+                "rightWaistMount": [
+                    256,
+                    178
+                ],
+                "rightLegHip": [
+                    294,
+                    162
+                ],
+                "rightLegKnee": [
+                    260,
+                    172
+                ],
+                "rightFoot": [
+                    214,
+                    144
+                ],
+                "rightToe": [
+                    200,
+                    250
+                ],
+                "rightToeTip": [
+                    196,
+                    318
+                ],
+                "rightHeel": [
+                    214,
+                    88
+                ],
+                "leftClavicle": [
+                    398,
+                    188
+                ],
+                "leftArmShoulder": [
+                    510,
+                    152
+                ],
+                "leftArmElbow": [
+                    572,
+                    128
+                ],
+                "leftWristPivot": [
+                    650,
+                    148
+                ],
+                "leftHandPivot": [
+                    660,
+                    162
+                ],
+                "leftWeaponMount": [
+                    636,
+                    186
+                ],
+                "leftWaistMount": [
+                    480,
+                    178
+                ],
+                "leftLegHip": [
+                    442,
+                    162
+                ],
+                "leftLegKnee": [
+                    476,
+                    172
+                ],
+                "leftFoot": [
+                    522,
+                    144
+                ],
+                "leftToe": [
+                    536,
+                    250
+                ],
+                "leftToeTip": [
+                    540,
+                    318
+                ],
+                "leftHeel": [
+                    522,
+                    88
+                ]
+            }
+        },
+        "bottom": {
+            "label": "仰视",
+            "size": [
+                736,
+                400
+            ],
+            "points": {
+                "root": [
+                    368,
+                    256
+                ],
+                "pelvis": [
+                    368,
+                    238
+                ],
+                "spine": [
+                    368,
+                    240
+                ],
+                "chest": [
+                    368,
+                    236
+                ],
+                "headNeck": [
+                    368,
+                    242
+                ],
+                "head": [
+                    368,
+                    228
+                ],
+                "headTop": [
+                    368,
+                    220
+                ],
+                "backWeaponMount": [
+                    368,
+                    326
+                ],
+                "rightClavicle": [
+                    338,
+                    212
+                ],
+                "rightArmShoulder": [
+                    226,
+                    248
+                ],
+                "rightArmElbow": [
+                    164,
+                    272
+                ],
+                "rightWristPivot": [
+                    86,
+                    252
+                ],
+                "rightHandPivot": [
+                    76,
+                    238
+                ],
+                "rightWeaponMount": [
+                    100,
+                    214
+                ],
+                "rightWaistMount": [
+                    256,
+                    222
+                ],
+                "rightLegHip": [
+                    294,
+                    238
+                ],
+                "rightLegKnee": [
+                    260,
+                    228
+                ],
+                "rightFoot": [
+                    214,
+                    256
+                ],
+                "rightToe": [
+                    200,
+                    150
+                ],
+                "rightToeTip": [
+                    196,
+                    82
+                ],
+                "rightHeel": [
+                    214,
+                    312
+                ],
+                "leftClavicle": [
+                    398,
+                    212
+                ],
+                "leftArmShoulder": [
+                    510,
+                    248
+                ],
+                "leftArmElbow": [
+                    572,
+                    272
+                ],
+                "leftWristPivot": [
+                    650,
+                    252
+                ],
+                "leftHandPivot": [
+                    660,
+                    238
+                ],
+                "leftWeaponMount": [
+                    636,
+                    214
+                ],
+                "leftWaistMount": [
+                    480,
+                    222
+                ],
+                "leftLegHip": [
+                    442,
+                    238
+                ],
+                "leftLegKnee": [
+                    476,
+                    228
+                ],
+                "leftFoot": [
+                    522,
+                    256
+                ],
+                "leftToe": [
+                    536,
+                    150
+                ],
+                "leftToeTip": [
+                    540,
+                    82
+                ],
+                "leftHeel": [
+                    522,
+                    312
+                ]
+            }
+        }
+    },
+    "joints": [
+        {
+            "id": "root",
+            "name": "物理根",
+            "parent": null,
+            "role": "root",
+            "xyz": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "id": "pelvis",
+            "name": "骨盆",
+            "parent": "root",
+            "role": "joint",
+            "xyz": [
+                0.0,
+                -0.02268908,
+                0.94789916
+            ]
+        },
+        {
+            "id": "spine",
+            "name": "腰椎",
+            "parent": "pelvis",
+            "role": "joint",
+            "xyz": [
+                0.0,
+                -0.02016807,
+                1.10168076
+            ]
+        },
+        {
+            "id": "chest",
+            "name": "胸椎",
+            "parent": "spine",
+            "role": "joint",
+            "xyz": [
+                0.0,
+                -0.02521008,
+                1.31092441
+            ]
+        },
+        {
+            "id": "headNeck",
+            "name": "颈根",
+            "parent": "chest",
+            "role": "joint",
+            "xyz": [
+                0.0,
+                -0.01764706,
+                1.53529418
+            ]
+        },
+        {
+            "id": "head",
+            "name": "头部",
+            "parent": "headNeck",
+            "role": "joint",
+            "xyz": [
+                0.0,
+                -0.03529412,
+                1.6134454
+            ]
+        },
+        {
+            "id": "headTop",
+            "name": "头顶",
+            "parent": "head",
+            "role": "tip",
+            "xyz": [
+                0.0,
+                -0.04537815,
+                1.78235304
+            ]
+        },
+        {
+            "id": "backWeaponMount",
+            "name": "背部挂点",
+            "parent": "chest",
+            "role": "mount",
+            "xyz": [
+                0.0,
+                0.0882353,
+                1.27815127
+            ]
+        },
+        {
+            "id": "rightClavicle",
+            "name": "右锁骨根",
+            "parent": "chest",
+            "role": "joint",
+            "xyz": [
+                -0.03781513,
+                -0.05546219,
+                1.48235297
+            ]
+        },
+        {
+            "id": "rightArmShoulder",
+            "name": "右肩",
+            "parent": "rightClavicle",
+            "role": "joint",
+            "xyz": [
+                -0.1789916,
+                -0.01008403,
+                1.41176474
+            ]
+        },
+        {
+            "id": "rightArmElbow",
+            "name": "右肘",
+            "parent": "rightArmShoulder",
+            "role": "joint",
+            "xyz": [
+                -0.25714287,
+                0.02016807,
+                1.21512604
+            ]
+        },
+        {
+            "id": "rightWristPivot",
+            "name": "右腕",
+            "parent": "rightArmElbow",
+            "role": "joint",
+            "xyz": [
+                -0.35546219,
+                -0.00504202,
+                0.9504202
+            ]
+        },
+        {
+            "id": "rightHandPivot",
+            "name": "右掌心",
+            "parent": "rightWristPivot",
+            "role": "joint",
+            "xyz": [
+                -0.36806723,
+                -0.02268908,
+                0.86974794
+            ]
+        },
+        {
+            "id": "rightWeaponMount",
+            "name": "右握点",
+            "parent": "rightHandPivot",
+            "role": "mount",
+            "xyz": [
+                -0.33781514,
+                -0.05294118,
+                0.8596639
+            ]
+        },
+        {
+            "id": "rightWaistMount",
+            "name": "右腰挂点",
+            "parent": "pelvis",
+            "role": "mount",
+            "xyz": [
+                -0.14117648,
+                -0.04285714,
+                1.09159672
+            ]
+        },
+        {
+            "id": "rightLegHip",
+            "name": "右髋",
+            "parent": "pelvis",
+            "role": "joint",
+            "xyz": [
+                -0.09327731,
+                -0.02268908,
+                0.94285715
+            ]
+        },
+        {
+            "id": "rightLegKnee",
+            "name": "右膝",
+            "parent": "rightLegHip",
+            "role": "joint",
+            "xyz": [
+                -0.13613446,
+                -0.03529412,
+                0.60000002
+            ]
+        },
+        {
+            "id": "rightFoot",
+            "name": "右踝",
+            "parent": "rightLegKnee",
+            "role": "joint",
+            "xyz": [
+                -0.19411765,
+                0.0,
+                0.12100841
+            ]
+        },
+        {
+            "id": "rightToe",
+            "name": "右前脚掌",
+            "parent": "rightFoot",
+            "role": "joint",
+            "xyz": [
+                -0.21176471,
+                -0.13361345,
+                0.03781513
+            ]
+        },
+        {
+            "id": "rightToeTip",
+            "name": "右脚尖",
+            "parent": "rightToe",
+            "role": "contact",
+            "xyz": [
+                -0.21680672,
+                -0.21932773,
+                0.0
+            ]
+        },
+        {
+            "id": "rightHeel",
+            "name": "右脚跟",
+            "parent": "rightFoot",
+            "role": "contact",
+            "xyz": [
+                -0.19411765,
+                0.07058824,
+                0.0
+            ]
+        },
+        {
+            "id": "leftClavicle",
+            "name": "左锁骨根",
+            "parent": "chest",
+            "role": "joint",
+            "xyz": [
+                0.03781513,
+                -0.05546219,
+                1.48235297
+            ]
+        },
+        {
+            "id": "leftArmShoulder",
+            "name": "左肩",
+            "parent": "leftClavicle",
+            "role": "joint",
+            "xyz": [
+                0.1789916,
+                -0.01008403,
+                1.41176474
+            ]
+        },
+        {
+            "id": "leftArmElbow",
+            "name": "左肘",
+            "parent": "leftArmShoulder",
+            "role": "joint",
+            "xyz": [
+                0.25714287,
+                0.02016807,
+                1.21512604
+            ]
+        },
+        {
+            "id": "leftWristPivot",
+            "name": "左腕",
+            "parent": "leftArmElbow",
+            "role": "joint",
+            "xyz": [
+                0.35546219,
+                -0.00504202,
+                0.9504202
+            ]
+        },
+        {
+            "id": "leftHandPivot",
+            "name": "左掌心",
+            "parent": "leftWristPivot",
+            "role": "joint",
+            "xyz": [
+                0.36806723,
+                -0.02268908,
+                0.86974794
+            ]
+        },
+        {
+            "id": "leftWeaponMount",
+            "name": "左握点",
+            "parent": "leftHandPivot",
+            "role": "mount",
+            "xyz": [
+                0.33781514,
+                -0.05294118,
+                0.8596639
+            ]
+        },
+        {
+            "id": "leftWaistMount",
+            "name": "左腰挂点",
+            "parent": "pelvis",
+            "role": "mount",
+            "xyz": [
+                0.14117648,
+                -0.04285714,
+                1.09159672
+            ]
+        },
+        {
+            "id": "leftLegHip",
+            "name": "左髋",
+            "parent": "pelvis",
+            "role": "joint",
+            "xyz": [
+                0.09327731,
+                -0.02268908,
+                0.94285715
+            ]
+        },
+        {
+            "id": "leftLegKnee",
+            "name": "左膝",
+            "parent": "leftLegHip",
+            "role": "joint",
+            "xyz": [
+                0.13613446,
+                -0.03529412,
+                0.60000002
+            ]
+        },
+        {
+            "id": "leftFoot",
+            "name": "左踝",
+            "parent": "leftLegKnee",
+            "role": "joint",
+            "xyz": [
+                0.19411765,
+                0.0,
+                0.12100841
+            ]
+        },
+        {
+            "id": "leftToe",
+            "name": "左前脚掌",
+            "parent": "leftFoot",
+            "role": "joint",
+            "xyz": [
+                0.21176471,
+                -0.13361345,
+                0.03781513
+            ]
+        },
+        {
+            "id": "leftToeTip",
+            "name": "左脚尖",
+            "parent": "leftToe",
+            "role": "contact",
+            "xyz": [
+                0.21680672,
+                -0.21932773,
+                0.0
+            ]
+        },
+        {
+            "id": "leftHeel",
+            "name": "左脚跟",
+            "parent": "leftFoot",
+            "role": "contact",
+            "xyz": [
+                0.19411765,
+                0.07058824,
+                0.0
+            ]
+        }
+    ]
+}

@@ -4,6 +4,8 @@
 
 ## 约定
 
+- `interaction.ladder` 记录梯身横档间距、本步实际垂直速度和连续加速标志。走跑速度每步按角色配置与装备计算，梯子状态不入档。
+
 - 连续腾空峰值、离台和输入缓冲、已用额外跳跃次数保存在 `stateMachine.air`。传送重置该数据，Y 峰值不受仅平移 XZ 的浮动原点影响。
 - `animation.params` 的 `strideProgress`、`forwardSpeed`、`drive` 和 `landing` 由物理步维护，分别记录步相、前向速度、起停和落地响应。仅用于运行时，不入档。
 

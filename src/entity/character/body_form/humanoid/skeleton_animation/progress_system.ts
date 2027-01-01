@@ -10,7 +10,7 @@ import {IMPACT_BLEND_DURATION, STATE_BLEND_DURATION} from '../../../appearance/c
 import type {SkeletonSceneBridge} from '../../../../skeleton/render/bridge.ts'
 import {createPoseWriter} from '../../common/skeleton_animation/progress_pose.ts'
 import {evaluateProgressComposition, type ProgressAnimationEvent} from '../../common/skeleton_animation/progress_composition.ts'
-import {createLocomotionProgress} from '../../common/skeleton_animation/locomotion_progress.ts'
+import {advanceClimbProgress, createLocomotionProgress} from '../../common/skeleton_animation/locomotion_progress.ts'
 import {BASE_CLIP_META} from './pose_fns.ts'
 import {createComboMotion} from './combo_motion.ts'
 import {chargeSeekScale, resolveHumanoidFrame} from './progress_graph.ts'
@@ -62,13 +62,7 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
         get attackPoseProgress() { return attackPoseProgress },
         get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
-            if (state === 'ladder_climb') {
-                const vSpeed = ctx.verticalSpeed ?? 0
-                climbProgress += vSpeed * dt * 0.45
-                climbProgress = climbProgress - Math.floor(climbProgress)
-            } else {
-                climbProgress = 0
-            }
+            climbProgress = state === 'ladder_climb' ? advanceClimbProgress(climbProgress, ctx, dt) : 0
             if (bridge === undefined || currentModel !== model) {
                 bridge = createCharacterSkeletonBridge(model, buildCharacterSkeletonDefinition())
                 currentModel = model

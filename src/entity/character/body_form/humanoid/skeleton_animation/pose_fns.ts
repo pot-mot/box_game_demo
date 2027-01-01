@@ -85,7 +85,7 @@ const BOW_IDLE_SHOULDER: JointEulerState = {rx: 0.15, ry: 0.45, rz: 0}
 const BOW_IDLE_ELBOW_RX = -2.1
 const BOW_IDLE_MOUNT: JointEulerState = {rx: -2.747647, ry: -0.065046, rz: 0.445593}
 
-/** 生成器上下文（horizontalSpeed 用于 falling 腿张开随速度；行走步频由播放器 setSpeed 变速） */
+/** 生成器上下文。行走步相由移动距离决定，水平速度用于下落姿态。 */
 export interface PoseContext {
     readonly weaponHeld: boolean
     readonly twoHanded?: boolean
@@ -97,9 +97,6 @@ export interface PoseContext {
     /** 格挡举盾手（blocking 姿态决定抬起哪只手臂；undefined = 默认主手 / 右臂） */
     readonly blockArm?: 'right' | 'left'
 }
-
-/** 固定步频（rad/s）：原式在 3.6 m/s 匀速时频率 ≈5.9，取整 6 保持基准视觉 */
-
 
 const clamp01 = (v: number): number => Math.min(Math.max(v, 0), 1)
 
@@ -141,71 +138,49 @@ const idlePose = (t: number, ctx: PoseContext): PoseState => {
     }
 }
 
-const walkingPose = (t: number, ctx: PoseContext): PoseState => {
-    const legSwing = Math.sin(t) * 0.42
-    const stride = STRIDE.walk
+/** 右脚承重中点为零相位。触地屈膝吸收冲击，离地后先收小腿，再伸膝前送。 */
+const groundPose = (t: number, ctx: PoseContext, stride: typeof STRIDE.walk | typeof STRIDE.run): PoseState => {
+    const swing = Math.sin(t)
     const transfer = Math.cos(t)
-    const rightBend = STRIDE.supportBend + Math.max(0, -transfer) ** 2 * stride.knee
-    const leftBend = STRIDE.supportBend + Math.max(0, transfer) ** 2 * stride.knee
-    const twist = Math.sin(t) * stride.twist
-    const armSwing = -Math.sin(t - stride.armLag) * 0.24
-    const elbowSwing = 0.07 * Math.sin(t - stride.armLag)
+    const fold = Math.cos(t + stride.foldLead)
+    const load = Math.cos(t + stride.loadPhase * Math.PI * 2)
+    const rightBend = STRIDE.supportBend + Math.max(0, -fold) ** 2 * stride.knee + Math.max(0, load) ** 4 * stride.load
+    const leftBend = STRIDE.supportBend + Math.max(0, fold) ** 2 * stride.knee + Math.max(0, -load) ** 4 * stride.load
+    const legSwing = stride.swing * swing
+    // 肩带先转，摆臂和屈肘依次跟进。持械手沿用戒备姿势，保留弓和长柄武器的挂点。
+    const twist = Math.sin(t + STRIDE.shoulderLead) * stride.twist
+    const armSwing = -Math.sin(t - stride.armLag) * stride.arm
+    const elbowSwing = Math.sin(t - stride.armLag - STRIDE.elbowLag) * stride.flex
     const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
-    const walkShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - Math.sin(t) * WEAPON_WALK_ARM_SWING : armSwing
-    const walkElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -0.18 - elbowSwing
+    const shoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - swing * WEAPON_WALK_ARM_SWING * stride.carry : armSwing
+    const elbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -stride.elbow - elbowSwing
+    const nod = stride.nod * Math.cos(2 * t)
+    const sway = transfer * stride.sway
+    // 走路通过承重脚时最高，跑步在承重中段压低、腾空时升起。骨盆左右换重不移动物理根。
+    const sink = Math.cos(t - stride.sinkPhase)
+    const hipY = HIP_Y - stride.drop - stride.compression * sink ** 2
+    const hipZ = -stride.depth * Math.sin(2 * t)
     return {
-        rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: walkShoulder, ry: 0, rz: 0},
-        rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : walkElbow, ry: 0, rz: 0},
+        rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: shoulder, ry: 0, rz: ctx.weaponHeld ? 0 : -stride.spread},
+        rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : elbow, ry: 0, rz: 0},
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
-        ...haftReady(ctx, -Math.sin(t) * 0.045),
-        leftArmShoulder: {rx: -armSwing, ry: 0, rz: 0},
-        leftArmElbow: {rx: -0.18 + elbowSwing, ry: 0, rz: 0},
+        ...haftReady(ctx, -swing * stride.haft),
+        leftArmShoulder: {rx: -armSwing, ry: 0, rz: stride.spread},
+        leftArmElbow: {rx: -stride.elbow + elbowSwing, ry: 0, rz: 0},
         leftHandPivot: ZERO,
         leftWristPivot: ZERO,
         leftWeaponMount: ctx.weaponHeld ? GRIP_BONE_POSE : ZERO,
-        rightLegHip: {rx: legSwing - rightBend * STRIDE.hipFlex, ry: 0, rz: 0},
+        rightLegHip: {rx: legSwing - rightBend * stride.hipFlex, ry: 0, rz: 0},
         rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
-        leftLegHip: {rx: -legSwing - leftBend * STRIDE.hipFlex, ry: 0, rz: 0},
+        leftLegHip: {rx: -legSwing - leftBend * stride.hipFlex, ry: 0, rz: 0},
         leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
-        headNeck: {rx: -Math.cos(t * 2) * 0.012, ry: -twist, rz: transfer * stride.sway},
-        spine: {rotation: {rx: 0.045, ry: twist, rz: -transfer * stride.sway}, position: [0, HIP_Y, 0]},
-        root: {rotation: ZERO},
-    }
-}
-
-/** 跑步：更大步幅与摆臂、躯干前倾；武器仍保持戒备握持 */
-const sprintingPose = (t: number, ctx: PoseContext): PoseState => {
-    const legSwing = Math.sin(t) * 0.64
-    const stride = STRIDE.run
-    const transfer = Math.cos(t)
-    const rightBend = STRIDE.supportBend + Math.max(0, -transfer) ** 2 * stride.knee
-    const leftBend = STRIDE.supportBend + Math.max(0, transfer) ** 2 * stride.knee
-    const twist = Math.sin(t) * stride.twist
-    const armSwing = -Math.sin(t - stride.armLag) * 0.62
-    const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
-    const elbowSwing = 0.21 * Math.sin(t - stride.armLag)
-    const runShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - Math.sin(t) * WEAPON_WALK_ARM_SWING * 1.5 : armSwing
-    const runElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -0.92 - elbowSwing
-    return {
-        rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: runShoulder, ry: 0, rz: 0},
-        rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : runElbow, ry: 0, rz: 0},
-        rightHandPivot: ZERO,
-        rightWristPivot: ZERO,
-        rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
-        ...haftReady(ctx, -Math.sin(t) * 0.072),
-        leftArmShoulder: {rx: -armSwing, ry: 0, rz: 0},
-        leftArmElbow: {rx: -0.92 + elbowSwing, ry: 0, rz: 0},
-        leftHandPivot: ZERO,
-        leftWristPivot: ZERO,
-        leftWeaponMount: ctx.weaponHeld ? GRIP_BONE_POSE : ZERO,
-        rightLegHip: {rx: legSwing - rightBend * STRIDE.hipFlex, ry: 0, rz: 0},
-        rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
-        leftLegHip: {rx: -legSwing - leftBend * STRIDE.hipFlex, ry: 0, rz: 0},
-        leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
-        headNeck: {rx: -0.105 - Math.cos(t * 2) * 0.015, ry: -twist, rz: transfer * stride.sway},
-        spine: {rotation: {rx: 0.19, ry: twist, rz: -transfer * stride.sway}, position: [0, HIP_Y, 0]},
+        headNeck: {rx: stride.head - nod * STRIDE.headDamping, ry: -twist * STRIDE.headDamping, rz: sway},
+        spine: {
+            rotation: {rx: stride.lean + nod, ry: twist, rz: -sway},
+            position: [-transfer * stride.lateral, hipY, hipZ],
+        },
         root: {rotation: ZERO},
     }
 }
@@ -862,8 +837,8 @@ const ladderDismountPose = (t: number, ctx: PoseContext): PoseState => {
 /** 基础状态 → 姿态采样器（falling 腿张开随速度，行走步频由播放器变速） */
 export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
     idle: (t, ctx) => idlePose(t, ctx),
-    walking: (t, ctx) => walkingPose(t * WALK_CYCLE_FREQ, ctx),
-    sprinting: (t, ctx) => sprintingPose(t * WALK_CYCLE_FREQ * 1.4, ctx),
+    walking: (t, ctx) => groundPose(t * WALK_CYCLE_FREQ, ctx, STRIDE.walk),
+    sprinting: (t, ctx) => groundPose(t * WALK_CYCLE_FREQ * 1.4, ctx, STRIDE.run),
     jumping: (t, ctx) => jumpingPose(t, ctx),
     falling: (t, ctx) => fallingPose(t, ctx),
     flying: (t, ctx) => flyingPose(t, ctx),

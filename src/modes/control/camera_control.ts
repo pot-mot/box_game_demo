@@ -3,6 +3,7 @@ import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
 import {MOVE_STEP} from '../constants.ts'
+import {advanceFreeFlightSpeed} from './free_flight.ts'
 import {
     CAMERA_FREE_PITCH_MAX,
     CAMERA_FREE_PITCH_MIN,
@@ -21,9 +22,6 @@ import {
     CAMERA_ORBIT_ROTATE_SENSITIVITY,
     CAMERA_ORBIT_WHEEL_SENSITIVITY,
     CAMERA_ZOOM_SMOOTH_FACTOR,
-    FREE_FLIGHT_ACCEL_DURATION,
-    FREE_FLIGHT_BOOST_MULTIPLIER,
-    FREE_FLIGHT_MAX_SPEED_MULTIPLIER,
 } from './constants.ts'
 
 /** 聚焦控制最小接口（`setupClickFocus` 与玩家相机 / 纯摄像机均实现它） */
@@ -245,13 +243,12 @@ export const createCameraControl = (
 
     const getYaw = (): number => yaw
 
-    /** 自由浏览持续移动计时（秒）：用于从 1× 平滑加速至 4× */
-    let moveHoldTime = 0
+    let flightSpeed = 1
 
     /** 键盘自由飞行式平移（第一人称语义）：按相机偏航角计算世界位移，施加到 target（相机随 applyCamera 跟随）。 */
     const applyKeyboardFreeFlight = (dt: number): void => {
         if (!enabled || !keyboardFreeFlight || focusPoint !== null || followPoint !== null) {
-            moveHoldTime = 0
+            flightSpeed = 1
             return
         }
         const fwd = input.isActionActive('move_forward')
@@ -260,18 +257,17 @@ export const createCameraControl = (
         const right = input.isActionActive('move_right')
         const up = input.isActionActive('move_up')
         const down = input.isActionActive('move_down')
-        if (!fwd && !bwd && !left && !right && !up && !down) {
-            moveHoldTime = 0
+        if (fwd === bwd && left === right && up === down) {
+            flightSpeed = 1
             return
         }
-        moveHoldTime = Math.min(FREE_FLIGHT_ACCEL_DURATION, moveHoldTime + Math.max(0, dt))
-        const accel = 1 + (FREE_FLIGHT_MAX_SPEED_MULTIPLIER - 1) * (moveHoldTime / FREE_FLIGHT_ACCEL_DURATION)
+        flightSpeed = advanceFreeFlightSpeed(flightSpeed, input.isActionActive('boost'), dt)
         /* 水平前向 = 相机看向 target 的方向 (-sin, -cos)，右向 = (cos, -sin) */
         const fwdX = -Math.sin(yaw)
         const fwdZ = -Math.cos(yaw)
         const rightX = Math.cos(yaw)
         const rightZ = -Math.sin(yaw)
-        const step = MOVE_STEP * accel * (input.isActionActive('boost') ? FREE_FLIGHT_BOOST_MULTIPLIER : 1)
+        const step = MOVE_STEP * flightSpeed
 
         let dx = 0
         let dz = 0
@@ -315,7 +311,7 @@ export const createCameraControl = (
     let dragging: 'orbit' | 'pan' | null = null
     const clearDragging = (): void => {
         dragging = null
-        moveHoldTime = 0
+        flightSpeed = 1
     }
     domElement.addEventListener('mousedown', (e: MouseEvent) => {
         if (!enabled) return
@@ -325,7 +321,7 @@ export const createCameraControl = (
         else if (panEnabled && input.matchesMouseButton('mouse_pan', e.button)
             && !input.isMouseButtonOverridden(e.button, pointerActions, 'mouse_pan')) dragging = 'pan'
     }, {signal})
-    window.addEventListener('mouseup', clearDragging, {signal})
+    window.addEventListener('mouseup', () => { dragging = null }, {signal})
     /* 窗口失焦 / 切后台时释放拖拽：在窗口外或原生弹层上松开鼠标可能收不到 mouseup，
      * 否则之后仅移动鼠标也会继续旋转 / 平移 */
     window.addEventListener('blur', clearDragging, {signal})

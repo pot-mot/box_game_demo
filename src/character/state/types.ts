@@ -34,7 +34,9 @@ export interface LadderClimbState {
     readonly exitTopZ: number
     readonly exitBottomX: number
     readonly exitBottomZ: number
-    readonly speed: number
+    readonly rungSpacing: number
+    /** 本次连续攀爬是否已通过加速体力门槛。 */
+    sprinting: boolean
     phase: 'mounting' | 'climbing' | 'dismounting'
     entryEnd: 'bottom' | 'middle' | 'top'
     exitEnd: 'bottom' | 'top'

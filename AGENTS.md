@@ -25,6 +25,7 @@
 - 存档测试默认读取受版本控制的 `src/save_load/fixtures/`，个人目录另用 `pnpm vitest run src/save_load/saved_files.test.ts --mode local-saves` 检查。
 - `pnpm check:architecture` — 依赖检查覆盖 TypeScript 与 Vue 单文件组件的普通脚本和 `script setup`。
 - `pnpm vitest run <测试文件>` — 只跑指定单元测试（开发期首选）
+- `pnpm export:humanoid-rig [文件.json]` — 导出人形 V2 静止骨架、部位和挂点，省略路径时写入标准输出
 - `pnpm bake:support-hands` — 重新生成人形双手共持支撑手离线烘焙数据（修改 `pose_fns` / 武器网格 / 基础状态时长 / 近战攻速后必须运行）
 - `pnpm format:attack-clips` — 压缩人形攻击作者数据的 `times` / 每关节 `joints` / `positions` 数组为单行
 
@@ -148,6 +149,8 @@
 
 ## 项目结构
 
+建模、修形、蒙皮或美术验收前，先读[建模实施手册](docs/design/gameplay/modeling_workflow.md)。给其他实施者派单时一并提供手册路径、允许修改的对象与本轮停止条件。实施者须亲自查看阶段自检拼图，默认只向使用者展示一张成品合图。
+
 Blender 源工程按体形存放在 `blender/character/<form>/`，导出工具放在 `scripts/blender/`。运行时只读取体形外观包内的导出数据。
 
 ```
@@ -178,7 +181,7 @@ src/
 └── main.ts
 ```
 
-展示模式由启动屏第三个按钮进入（共享主页渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
+正式人形由 `scripts/blender/export_humanoid_base.py` 合并原身体与 V2 头颈、发型。展示模式的 V2 全身关节预览通过 `scripts/blender/export_humanoid_preview.py` 单独导出。展示模式由启动屏第三个按钮进入（共享主页渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
 
 编辑模式与「AI 与复杂地形」展示共用实体侧栏，其中显示控制和实体列表均可折叠。调试显示范围可限制到当前选中角色，展示聚焦使用只读详情卡。
 
@@ -198,7 +201,7 @@ src/
 | 角色状态（模块） | [`src/character/state/state.md`](src/character/state/state.md) | state 子域、所有权 |
 | 武器 | [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) | 武器类/模型、攻击模组、攻击段、蓄力、空中攻击、动作 |
 | 战斗运行时 | [`src/character/combat/combat.md`](src/character/combat/combat.md) | 伤害类别、防御、无敌帧 |
-| 体力 | [`src/character/stamina/stamina.md`](src/character/stamina/stamina.md) | 体力配置、最后一次透支、格挡受击、战斗跑步 / 加速游泳 / 飞行资源 |
+| 体力 | [`src/character/stamina/stamina.md`](src/character/stamina/stamina.md) | 体力配置、最后一次透支、格挡受击、战斗跑步 / 加速游泳 / 加速攀爬 / 飞行资源 |
 | 护甲 / 肢体 | [`src/character/armor/armor.md`](src/character/armor/armor.md) | 护甲槽位、防御/加成 |
 | 装备模型 | [`src/character/equipment/types.ts`](src/character/equipment/types.ts) | `EquipSlotDef` / `EquipmentDef` / `EquipmentState` / `kind:bodyPart` 槽位键 |
 | 交互领域 | [`src/character/interaction/interaction.md`](src/character/interaction/interaction.md) | 交互类型层、时长 |

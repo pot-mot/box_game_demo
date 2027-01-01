@@ -6,10 +6,11 @@ import type {AppearanceSystem} from '../../entity/character/appearance/types.ts'
 import {createActorDebug} from './actor_debug.ts'
 import type {EquipmentState} from '../../character/equipment/types.ts'
 import type {WeaponConfig} from '../../character/weapon/catalog.ts'
-import {ACTOR_JUMP_HEIGHT, ACTOR_SCALE, ACTOR_SPEED, DIMMED_OPACITY} from './constants.ts'
+import {ACTOR_JUMP_HEIGHT, ACTOR_SCALE, DIMMED_OPACITY} from './constants.ts'
+import {movementDefaults} from '../../character/movement.ts'
 import type {NameLabel} from './label.ts'
 import type {ShowcaseActorHandle, ShowcaseAction} from './actor_handle.ts'
-import {applyShowcaseRootPosture, showcaseHorizontalSpeed} from './root_posture.ts'
+import {applyShowcaseRootPosture, showcaseHorizontalSpeed, showcaseVerticalSpeed} from './root_posture.ts'
 
 /** 体形展示角色：在通用展示角色接口上暴露当前动作与标签高度 */
 export interface CreatureShowcaseActor extends ShowcaseActorHandle {
@@ -55,9 +56,10 @@ export const createCreatureActor = (init: CreatureActorInit): CreatureShowcaseAc
     const {id, scene, x, z, name, subtitle, bodyFormId} = init
 
     const form = bodyFormOf(bodyFormId)
+    const pace = movementDefaults(form.id)
     /* 体形固定调色板与阵营无关；faction 仅人形使用，传 0 */
     const model: CreatureModel = form.createModel(
-        {speed: ACTOR_SPEED, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE},
+        {speed: pace.speed, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE},
         0,
     )
     const system: AppearanceSystem = form.animation.createSystem({})
@@ -95,8 +97,8 @@ export const createCreatureActor = (init: CreatureActorInit): CreatureShowcaseAc
     const applyAnimation = (dt: number): void => {
         const ctx: AnimationContext = {
             stateTime,
-            horizontalSpeed: showcaseHorizontalSpeed(currentState),
-            verticalSpeed: currentState === 'falling' ? -8 : currentState === 'ladder_climb' ? 2.0 : 0,
+            horizontalSpeed: showcaseHorizontalSpeed(currentState, pace),
+            verticalSpeed: showcaseVerticalSpeed(currentState, pace),
             attackSegment: undefined,
             attackPhase: undefined,
             attackPhaseProgress: 0,

@@ -212,6 +212,8 @@ export interface BuildMeleeAttacksOptions {
     readonly poseRef?: (ownPoseId: string) => string
     /** 动作时间倍率（缺省 1；盾牌等重型动作可整体放慢，阶段比例不变） */
     readonly timeScale?: number
+    /** 地面挥击阶段时长倍率。多次发力的招式可延长挥击，不挤占蓄势或收招。 */
+    readonly groundStrikeScale?: number
     /**
      * 重击蓄力配置：提供后，本模式的重击段声明为可蓄力（`chargeFullTime` + windup `chargeable`），
      * 按住攻击键即冻结在重击抬手起始帧蓄力、松开从已蓄力进度续播挥斩；伤害按蓄力值连续缩放，蓄力值 > 0 时挂冷却。
@@ -254,6 +256,8 @@ export const buildMeleeAttacks = (
     const make = (segmentKey: MeleeSegmentKey): AttackSegment => {
         const meta = SEGMENT_META[segmentKey]
         const heavy = meta.heavy
+        const windup = heavy ? MELEE_HEAVY_WINDUP : MELEE_LIGHT_WINDUP
+        const strike = (heavy ? MELEE_HEAVY_ATTACK : MELEE_LIGHT_ATTACK) * (options.groundStrikeScale ?? 1)
         const id = meleeSegmentId(classId, moduleId, segmentKey)
         const impactOverride = options.impact?.[segmentKey]
         const base: AttackSegment = {
@@ -261,14 +265,10 @@ export const buildMeleeAttacks = (
             moduleId,
             key: meta.key,
             step: meta.step,
-            duration: (heavy ? MELEE_HEAVY_DURATION : MELEE_LIGHT_DURATION) * timeScale,
+            duration: (windup + strike) * timeScale,
             recovery: (heavy ? MELEE_HEAVY_RECOVERY : MELEE_LIGHT_RECOVERY) * timeScale,
             /* 重击段可蓄力：按住攻击键冻结在 windup 起始帧蓄力，松开从已蓄力进度继续抬手并挥出 */
-            phases: groundSegmentPhases(
-                heavy ? MELEE_HEAVY_WINDUP : MELEE_LIGHT_WINDUP,
-                heavy ? MELEE_HEAVY_ATTACK : MELEE_LIGHT_ATTACK,
-                heavy && heavyCharge !== undefined,
-            ),
+            phases: groundSegmentPhases(windup, strike, heavy && heavyCharge !== undefined),
             /* 动作组合：默认单层（段 id 即 pose 资产 id），可继续追加分层 pose 与权重 */
             poseId: poseRef(id),
             damageMultiplier: heavy ? MELEE_HEAVY_DAMAGE_MULTIPLIER : 1,

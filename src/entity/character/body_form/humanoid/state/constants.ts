@@ -31,7 +31,7 @@ export const CLIP_SAMPLE_FPS = 60
 export const WALK_CYCLE_FREQ = 6
 
 /** 游泳划水周期频率（rad/s）：clip 时长与姿态采样共用，保证一个 clip 正好一个完整划水周期 */
-export const SWIM_CYCLE_FREQ = 2
+export const SWIM_CYCLE_FREQ = 2 * Math.PI / 1.12
 
 /** 跳跃伸展动作结束时长（秒） */
 export const JUMP_EXTEND_END = 0.3
@@ -105,9 +105,19 @@ export const SHIELD_STOW_TILT_X = -Math.PI / 2
 export const DRINK_FLASK = {glass: 0x438568, radius: 0.055, neckRadius: 0.022, neckHeight: 0.035, gripOffset: 0.035} as const
 /** 交替屈膝、肩带反扭与手臂滞后，角度单位为弧度。 */
 export const STRIDE = {
-    walk: {knee: 0.48, twist: 0.085, sway: 0.034, armLag: 0.17},
-    run: {knee: 0.88, twist: 0.14, sway: 0.055, armLag: 0.24},
-    supportBend: 0.065, hipFlex: 0.38,
+    walk: {
+        swing: 0.49, knee: 0.67, foldLead: 0.32, load: 0.16, loadPhase: 0.16, hipFlex: 0.43,
+        twist: 0.1, sway: 0.029, lean: 0.055, nod: 0.014, head: -0.035,
+        arm: 0.3, armLag: 0.14, elbow: 0.25, flex: 0.12, spread: 0.067, carry: 1, haft: 0.045,
+        lateral: 0.03, depth: 0.006, drop: 0.02, compression: 0.065, sinkPhase: Math.PI / 2,
+    },
+    run: {
+        swing: 0.72, knee: 1.27, foldLead: 0.63, load: 0.44, loadPhase: 0.035, hipFlex: 0.36,
+        twist: 0.155, sway: 0.043, lean: 0.227, nod: 0.035, head: -0.161,
+        arm: 0.74, armLag: 0.19, elbow: 1.15, flex: 0.29, spread: 0.126, carry: 1.5, haft: 0.072,
+        lateral: 0.015, depth: 0.008, drop: 0.018, compression: 0.063, sinkPhase: 0.09,
+    },
+    supportBend: 0.075, elbowLag: 0.26, shoulderLead: 0.12, headDamping: 0.8,
 } as const
 
 /** 固定步惯性响应与组合层姿态幅度。 */

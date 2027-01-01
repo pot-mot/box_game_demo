@@ -449,6 +449,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
      */
     const applyAnimation = (dt: number): void => {
         const inAttacking = mode === 'attacking'
+        const upcoming = inAttacking ? nextInChain() : undefined
         const inCharging = mode === 'charging'
         const segment = currentSegment()
         const phases = resolvePhases(segment.phases)
@@ -477,7 +478,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             },
             /* 蓄力前置同样携带 attackSegment（外观据此取该段攻击 clip 的抬手段） */
             attackSegment: (inAttacking || inCharging) ? segment : undefined,
-            queuedAttack: inAttacking ? nextInChain() : undefined,
+            // 蓄力从戒备姿态开始，提前混入下一段抬手会在切段时折返。
+            queuedAttack: upcoming && chargeRatio(upcoming) === 0 ? upcoming : undefined,
             attackPhase: ctxPhaseName,
             attackPhaseProgress: inAttacking && phaseDuration > 0 ? phaseTimer / phaseDuration : 0,
             /* 总进度分母 = 动作时间 + 恢复时间（镜像 world.ts totalDuration） */

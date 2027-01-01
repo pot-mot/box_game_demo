@@ -26,7 +26,7 @@ import {
     type ProgressWeight,
     type ProgressAnimationParams,
 } from './progress_composition.ts'
-import {createLocomotionProgress, DEFAULT_WALK_STATES, locomotionScale} from './locomotion_progress.ts'
+import {advanceClimbProgress, createLocomotionProgress, DEFAULT_WALK_STATES, locomotionScale} from './locomotion_progress.ts'
 import {createProgressClipLeaf} from './progress_clip_leaf.ts'
 import {createPoseWriter} from './progress_pose.ts'
 import type {FormAnimation, FormPreviewRequest} from './form_animation.ts'
@@ -181,7 +181,7 @@ const baseProgress = (
     const raw = duration > 0
         ? (isWalk && locomotionProgress !== undefined
             ? locomotionProgress
-            : (ctx.stateTime * (isWalk ? locomotionScale(state, ctx.horizontalSpeed) : 1)) / duration)
+            : (ctx.stateTime * (isWalk ? locomotionScale(state, ctx.horizontalSpeed, config.gait) : 1)) / duration)
         : 0
     return clip.loop ? raw - Math.floor(raw) : clamp01(raw)
 }
@@ -432,12 +432,7 @@ export const createCreatureProgressSystem = (
     return {
         get supportProgress() { return supportProgress },
         update: (dt, model, state, ctx): void => {
-            if (state === 'ladder_climb') {
-                climbProgress += (ctx.verticalSpeed ?? 0) * dt * 0.45
-                climbProgress = climbProgress - Math.floor(climbProgress)
-            } else {
-                climbProgress = 0
-            }
+            climbProgress = state === 'ladder_climb' ? advanceClimbProgress(climbProgress, ctx, dt) : 0
             if (bridge === undefined || currentModel !== model) {
                 bridge = createCharacterSkeletonBridge(model, config.skeleton())
                 currentModel = model

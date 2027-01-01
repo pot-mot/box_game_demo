@@ -36,6 +36,17 @@ export type ShowcaseLocale = {
     'showcase.module.catalog.desc': string
     'showcase.module.inventory.title': string
     'showcase.module.inventory.desc': string
+    'showcase.module.humanoid_v2.title': string
+    'showcase.module.humanoid_v2.desc': string
+    'showcase.v2.rest': string
+    'showcase.v2.elbow': string
+    'showcase.v2.squat': string
+    'showcase.v2.sword': string
+    'showcase.v2.explore': string
+    'showcase.v2.combat': string
+    'showcase.v2.close': string
+    'showcase.v2.loading': string
+    'showcase.v2.error': string
 
     /* ── 主面板 ── */
     'showcase.title': string
@@ -288,6 +299,17 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.module.catalog.desc': '浏览物品，试穿不同体形的装备',
     'showcase.module.inventory.title': '背包与格子交互',
     'showcase.module.inventory.desc': '俄罗斯方块背包交互 + 可操作玩家走近开箱',
+    'showcase.module.humanoid_v2.title': '人形 V2 关节预览',
+    'showcase.module.humanoid_v2.desc': '对照静止、屈肘、深蹲与双手持剑',
+    'showcase.v2.rest': '静止',
+    'showcase.v2.elbow': '右肘',
+    'showcase.v2.squat': '深蹲',
+    'showcase.v2.sword': '双手持剑',
+    'showcase.v2.explore': '探索 30%',
+    'showcase.v2.combat': '战斗 40%',
+    'showcase.v2.close': '近看',
+    'showcase.v2.loading': '正在加载人形模型',
+    'showcase.v2.error': '模型加载失败，请返回重试',
 
     /* ── 主面板 ── */
     'showcase.title': '攻击动作展示台',
@@ -539,6 +561,17 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.module.catalog.desc': 'Browse items and try on equipment for each body form',
     'showcase.module.inventory.title': 'Inventory Grid',
     'showcase.module.inventory.desc': 'Tetris inventory interactions + a controllable player to open a chest',
+    'showcase.module.humanoid_v2.title': 'Humanoid V2 joints',
+    'showcase.module.humanoid_v2.desc': 'Inspect the rest pose, elbow, squat and sword grip',
+    'showcase.v2.rest': 'Rest',
+    'showcase.v2.elbow': 'Right elbow',
+    'showcase.v2.squat': 'Squat',
+    'showcase.v2.sword': 'Two-handed sword',
+    'showcase.v2.explore': 'Explore 30%',
+    'showcase.v2.combat': 'Combat 40%',
+    'showcase.v2.close': 'Close up',
+    'showcase.v2.loading': 'Loading model',
+    'showcase.v2.error': 'Unable to load model. Return and retry.',
 
     /* ── Main panel ── */
     'showcase.title': 'Attack Showcase',

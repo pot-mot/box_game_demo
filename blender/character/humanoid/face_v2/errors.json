@@ -1,0 +1,32 @@
+{
+    "front": {
+        "error": 9.7904,
+        "silhouette": 4.3124,
+        "points": {}
+    },
+    "back": {
+        "error": 9.0198,
+        "silhouette": 4.1568,
+        "points": {}
+    },
+    "left": {
+        "error": 9.2498,
+        "silhouette": 3.4468,
+        "points": {}
+    },
+    "right": {
+        "error": 9.3357,
+        "silhouette": 3.029,
+        "points": {}
+    },
+    "top": {
+        "error": 9.8516,
+        "silhouette": 4.0293,
+        "points": {}
+    },
+    "bottom": {
+        "error": 8.4447,
+        "silhouette": 4.0435,
+        "points": {}
+    }
+}

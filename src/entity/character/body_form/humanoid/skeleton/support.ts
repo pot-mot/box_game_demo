@@ -75,12 +75,12 @@ export const GAIT: GroundGait = {
         out.lift = 4 * (lift * plant * (1 - plant) + Math.min(0.035, step.reach * 0.18) * recover * (1 - recover))
         return true
     },
-    walking: {speed: pace.speed, stride: 0.72, lift: 0.067},
-    sprinting: {speed: pace.sprintSpeed, stride: 1.44, lift: 0.15},
+    walking: {speed: pace.speed, stride: 1.04, lift: 0.067},
+    sprinting: {speed: pace.sprintSpeed, stride: 1.44, lift: 0.18},
 }
 
 /** 相位对应本体形步态轨道，偏移使用末端关节局部坐标。 */
 export const SUPPORT_CHAINS = [
-    {joints: ['rightLegHip', 'rightLegKnee', 'rightFoot'], walk: 0.275, run: 0.15, stance: 0.55, sprintStance: 0.3, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
-    {joints: ['leftLegHip', 'leftLegKnee', 'leftFoot'], walk: 0.775, run: 0.65, stance: 0.55, sprintStance: 0.3, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
+    {joints: ['rightLegHip', 'rightLegKnee', 'rightFoot'], walk: 0.26, run: 0.13, stance: 0.52, sprintStance: 0.26, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
+    {joints: ['leftLegHip', 'leftLegKnee', 'leftFoot'], walk: 0.76, run: 0.63, stance: 0.52, sprintStance: 0.26, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
 ] as const satisfies readonly SupportDefinition[]

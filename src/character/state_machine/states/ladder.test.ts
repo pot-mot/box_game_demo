@@ -6,7 +6,8 @@ import {createCombatComponent} from '../../combat/types.ts'
 import {createWeaponRuntime} from '../../weapon/weapon_runtime.ts'
 import type {CharacterEntity} from '../../types.ts'
 import type {LadderClimbState} from '../../state/types.ts'
-import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION} from '../constants.ts'
+import {LADDER_DISMOUNT_DURATION, LADDER_MOUNT_DURATION, LADDER_SPEED_RATIO} from '../constants.ts'
+import {sprintSpeedOf, walkSpeedOf} from '../../types.ts'
 
 const DT = 1 / 60
 
@@ -59,7 +60,8 @@ const makeClimb = (entryEnd: 'bottom' | 'top', startY: number): LadderClimbState
     exitTopZ: 0,
     exitBottomX: 1.0,
     exitBottomZ: 0,
-    speed: 3.2,
+    sprinting: false,
+    rungSpacing: 0.4,
     phase: 'mounting',
     entryEnd,
     exitEnd: entryEnd === 'top' ? 'bottom' : 'top',
@@ -74,6 +76,38 @@ const makeClimb = (entryEnd: 'bottom' | 'top', startY: number): LadderClimbState
 })
 
 describe('梯子攀爬三态（ladder_mount / ladder_climb / ladder_dismount）', () => {
+    it('按有效走跑速度上下梯，加速按跑步费率结算，停步与耗尽时取消加速', () => {
+        const {entity, pos} = makeLadderMock()
+        const {state, stateMachine} = entity
+        const ladder = makeClimb('bottom', 0)
+        state.interaction.ladder = ladder
+        state.config.speed = 1
+        state.config.sprintSpeed = 3
+        for (let i = 0; i < Math.ceil(LADDER_MOUNT_DURATION / DT) + 4; i++) stateMachine.update(DT, entity)
+        const climb = (direction: number, sprint: boolean) => {
+            const y = pos.y
+            stateMachine.setInput(0, direction, false, false, false, undefined, 0, false, false, false, 0, sprint, false, 0, 0, 1)
+            stateMachine.update(DT, entity)
+            expect(ladder.verticalSpeed).toBeCloseTo((pos.y - y) / DT)
+            return ladder.verticalSpeed
+        }
+        const normal = climb(1, false)
+        expect(normal).toBeCloseTo(walkSpeedOf(entity) * LADDER_SPEED_RATIO)
+        state.config.speed *= 2
+        expect(climb(1, false)).toBeCloseTo(2 * normal)
+        const full = state.stamina.current
+        expect(climb(-1, true)).toBeCloseTo(-sprintSpeedOf(entity) * LADDER_SPEED_RATIO)
+        const remaining = state.stamina.current
+        expect(remaining).toBeCloseTo(full - state.stamina.drainPerSec.sprinting * DT)
+        expect(climb(0, true)).toBeCloseTo(0)
+        expect(state.stamina.current).toBeCloseTo(remaining)
+        climb(1, true)
+        state.stamina.current = state.stamina.drainPerSec.sprinting * DT / 2
+        expect(climb(1, true)).toBeCloseTo(2 * normal)
+        expect(state.stamina.current).toBe(0)
+        expect(ladder.sprinting).toBe(false)
+    })
+
     it('底部上梯 → 攀爬向上 → 顶部 L 型翻上平台并恢复重力', () => {
         const {entity, pos, getGravityScale} = makeLadderMock()
         entity.state.interaction.ladder = makeClimb('bottom', 0)

@@ -9,7 +9,7 @@ import {wolfAttackClip, wolfBaseClip} from '../../wolf/skeleton_animation/clips.
 import type {JointPose} from '../creature_runtime/pose.ts'
 import {sampleClip} from '../../../../../skeleton/anim/sampling.ts'
 import {GAIT} from '../../wolf/skeleton/support.ts'
-import {createLocomotionProgress, groundStride} from './locomotion_progress.ts'
+import {advanceClimbProgress, createLocomotionProgress, groundStride} from './locomotion_progress.ts'
 import {evaluateProgressComposition} from './progress_composition.ts'
 import {createCreatureProgressSystem, resolveCreatureFrame, type CreatureProgressConfig} from './progress_creature.ts'
 
@@ -61,6 +61,14 @@ it('装备控制的口部挂点在动作切换和换装后保留当前局部姿�
 })
 
 describe('resolveCreatureFrame', () => {
+    it('爬过一档换手，停止保持相位，按不同速度退回原位时恢复原相位', () => {
+        const rungSpacing = 0.36
+        const up = advanceClimbProgress(0.7, ctx({verticalSpeed: rungSpacing * 2, rungSpacing}), 0.5)
+        expect(up).toBeCloseTo(0.2)
+        expect(advanceClimbProgress(up, ctx({verticalSpeed: 0, rungSpacing}), 1)).toBe(up)
+        expect(advanceClimbProgress(up, ctx({verticalSpeed: -rungSpacing, rungSpacing}), 1)).toBeCloseTo(0.7)
+    })
+
     it.each([
         ['flying', 'fast_flying'],
         ['swimming', 'fast_swimming'],

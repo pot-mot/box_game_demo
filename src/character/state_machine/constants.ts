@@ -83,6 +83,8 @@ export const FLY_TAKEOFF_SPEED = 2.5
 export const FLY_TAKEOFF_TIME = 0.3
 
 /* ── 攀爬梯子（上梯 / 爬梯 / 下梯） ── */
+/** 普通与加速攀爬分别取有效行走、奔跑速度的一半。 */
+export const LADDER_SPEED_RATIO = 0.5
 /** 上梯过渡动画时长（秒） */
 export const LADDER_MOUNT_DURATION = 0.38
 /** 下梯过渡动画时长（秒） */

@@ -173,7 +173,7 @@ const MELEE_CLASSES: Record<string, MeleeWeaponClassConfig> = {
     }, {
         one_handed: {},
         two_handed: {},
-        dual_wield: {},
+        dual_wield: {groundStrikeScale: 3},
     }),
     war_hammer: meleeClass({
         id: 'war_hammer', type: 'melee',

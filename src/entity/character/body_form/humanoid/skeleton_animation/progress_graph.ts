@@ -34,7 +34,8 @@ import {
 } from './clips/base_clips.ts'
 import {getAttackBodyClipById, getAttackSupportHandClip} from './clips/attack_clips.ts'
 import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from './pose_fns.ts'
-import {isHorizontalSwim} from '../../../../../character/state_machine/state_names.ts'
+import {locomotionScale} from '../../common/skeleton_animation/locomotion_progress.ts'
+import {GAIT} from '../skeleton/support.ts'
 import {walkSpeedScale} from '../../../appearance/constants.ts'
 import {BODY_MOTION as MOTION, ENGAGED_WALK_MIN_SPEED, SUSPENSION} from '../state/constants.ts'
 
@@ -106,7 +107,8 @@ const baseProgress = (state: BaseClipState, ctx: AnimationContext, cycleProgress
     if ((state === 'walking' || state === 'sprinting') && ctx.strideProgress !== undefined) return ctx.strideProgress
     const meta = BASE_CLIP_META[state]
     const duration = ctx.stateDuration ?? meta.duration
-    const speedScale = state === 'walking' || state === 'sprinting' || isHorizontalSwim(state) ? walkSpeedScale(ctx.horizontalSpeed) : 1
+    const speedScale = state === 'walking' || state === 'sprinting' || state === 'swimming' || state === 'fast_swimming'
+        ? locomotionScale(state, ctx.horizontalSpeed, GAIT) : 1
     const raw = duration > 0 ? (ctx.stateTime * speedScale) / duration : 0
     return meta.loop ? raw - Math.floor(raw) : clamp01(raw)
 }

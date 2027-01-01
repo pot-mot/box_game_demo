@@ -32,7 +32,7 @@ export const CAMERA_ORBIT_FOCUS_DISTANCE = 3.6
 /** 聚焦 / 回归 / 跟随过渡速率（1/s，越大越快） */
 export const CAMERA_ORBIT_FOCUS_LERP = 6
 
-/** 纯摄像机自由飞行加速倍率（按住 boost 动作时叠加到每帧步长） */
+/** 按住 boost 时自由飞行的速度上限倍率。 */
 export const FREE_FLIGHT_BOOST_MULTIPLIER = 3
 /** 自由浏览持续移动时的最高渐进加速倍率 */
 export const FREE_FLIGHT_MAX_SPEED_MULTIPLIER = 4

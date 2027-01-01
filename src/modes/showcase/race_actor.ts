@@ -11,10 +11,11 @@ import {createActorDebug} from './actor_debug.ts'
 import {DEFAULT_HANDEDNESS} from '../../character/handedness.ts'
 import {resolveLimbLoadout, resolveArmorLoadout} from '../../character/armor/catalog.ts'
 import type {LimbLoadout, ArmorLoadout} from '../../character/armor/types.ts'
-import {ACTOR_JUMP_HEIGHT, ACTOR_SCALE, ACTOR_SPEED, DIMMED_OPACITY} from './constants.ts'
+import {ACTOR_JUMP_HEIGHT, ACTOR_SCALE, DIMMED_OPACITY} from './constants.ts'
+import {movementDefaults} from '../../character/movement.ts'
 import type {NameLabel} from './label.ts'
 import type {ShowcaseActorHandle, ShowcaseAction} from './actor_handle.ts'
-import {applyShowcaseRootPosture, showcaseHorizontalSpeed} from './root_posture.ts'
+import {applyShowcaseRootPosture, showcaseHorizontalSpeed, showcaseVerticalSpeed} from './root_posture.ts'
 
 /** 种族 / 套装展示角色：在通用展示角色接口上暴露当前动作，便于面板 / 测试校验 */
 export interface RaceShowcaseActor extends ShowcaseActorHandle {
@@ -59,8 +60,9 @@ interface MaterialSnapshot {
 export const createRaceActor = (init: RaceActorInit): RaceShowcaseActor => {
     const {id, scene, x, z, name, subtitle, faction} = init
 
+    const pace = movementDefaults('humanoid')
     const model: CharacterModel = createHumanoidModel(
-        {speed: ACTOR_SPEED, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE},
+        {speed: pace.speed, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE},
         faction,
     )
     /* 装备：肢体默认 replace（空 = 人类肢体），护甲叠加；换阵营时肢体颜色随调色板重建 */
@@ -86,8 +88,8 @@ export const createRaceActor = (init: RaceActorInit): RaceShowcaseActor => {
     const applyAnimation = (dt: number): void => {
         const ctx: AnimationContext = {
             stateTime,
-            horizontalSpeed: showcaseHorizontalSpeed(currentState),
-            verticalSpeed: currentState === 'falling' ? -8 : currentState === 'ladder_climb' ? 2.0 : 0,
+            horizontalSpeed: showcaseHorizontalSpeed(currentState, pace),
+            verticalSpeed: showcaseVerticalSpeed(currentState, pace),
             /* 空手：持握模式对基础姿态无影响（无武器），取单持 */
             humanoid: {holdMode: 'one_handed', handedness: DEFAULT_HANDEDNESS, shieldHands: {main: false, off: false}},
             attackSegment: undefined,

@@ -1,5 +1,7 @@
 import type {StateHandler} from '../types.ts'
-import {LADDER_EXIT_INPUT_THRESHOLD} from '../constants.ts'
+import {LADDER_EXIT_INPUT_THRESHOLD, LADDER_SPEED_RATIO} from '../constants.ts'
+import {sprintSpeedOf, walkSpeedOf} from '../../types.ts'
+import {canEnterSustainedStamina, isStaminaExhausted, updateStamina} from '../../stamina/runtime.ts'
 
 /**
  * 爬梯状态（ladder_climb）：
@@ -13,6 +15,7 @@ export const ladderClimbHandler: StateHandler = {
         const ladder = entity.state.interaction.ladder
         if (ladder !== undefined) {
             ladder.phase = 'climbing'
+            ladder.sprinting = false
             ladder.verticalSpeed = 0
         }
     },
@@ -26,10 +29,18 @@ export const ladderClimbHandler: StateHandler = {
         const climbInput = Math.max(-1, Math.min(1, rawInput))
         const curPos = entity.body.translation()
         const curFootY = curPos.y - ladder.centerOffsetY
-        const nextFootY = curFootY + climbInput * ladder.speed * dt
-        ladder.verticalSpeed = climbInput * ladder.speed
+        const stamina = entity.state.stamina
+        const walking = walkSpeedOf(entity)
+        const running = sprintSpeedOf(entity)
+        const accelerating = input.sprint && Math.abs(climbInput) > LADDER_EXIT_INPUT_THRESHOLD
+            && running > walking && (ladder.sprinting || canEnterSustainedStamina(stamina))
+        updateStamina(stamina, accelerating ? 'sprinting' : 'ladder_climb', dt)
+        ladder.sprinting = accelerating && !isStaminaExhausted(stamina)
+        const speed = (ladder.sprinting ? running : walking) * LADDER_SPEED_RATIO
+        const nextFootY = curFootY + climbInput * speed * dt
 
         if (nextFootY >= ladder.topY && climbInput > LADDER_EXIT_INPUT_THRESHOLD) {
+            ladder.sprinting = false
             ladder.phase = 'dismounting'
             ladder.exitEnd = 'top'
             ladder.transitionStartX = ladder.x
@@ -42,6 +53,7 @@ export const ladderClimbHandler: StateHandler = {
             return
         }
         if (nextFootY <= ladder.bottomY && climbInput < -LADDER_EXIT_INPUT_THRESHOLD) {
+            ladder.sprinting = false
             ladder.phase = 'dismounting'
             ladder.exitEnd = 'bottom'
             ladder.transitionStartX = ladder.x
@@ -54,6 +66,7 @@ export const ladderClimbHandler: StateHandler = {
             return
         }
         const clampedY = Math.max(ladder.bottomY, Math.min(ladder.topY, nextFootY))
+        ladder.verticalSpeed = dt > 0 ? (clampedY - curFootY) / dt : 0
         entity.body.setTranslation({x: ladder.x, y: clampedY + ladder.centerOffsetY, z: ladder.z}, true)
         entity.body.setLinvel({x: 0, y: 0, z: 0}, true)
     },

@@ -1,17 +1,20 @@
-import {ACTOR_SPEED} from './constants.ts'
-import {SWIM_BOOST_MULTIPLIER, SWIM_SPEED_MULTIPLIER} from '../../character/state_machine/constants.ts'
+import type {movementDefaults} from '../../character/movement.ts'
+import {LADDER_SPEED_RATIO, SWIM_BOOST_MULTIPLIER, SWIM_SPEED_MULTIPLIER} from '../../character/state_machine/constants.ts'
 import {isHorizontalSwim} from '../../character/state_machine/state_names.ts'
 import {Quaternion, Vector3} from 'three'
 import type {Group} from 'three'
 import {SWIM_PRONE_PITCH} from '../../entity/character/appearance/constants.ts'
 import type {ShowcaseAction} from './actor_handle.ts'
 
-export const showcaseHorizontalSpeed = (action: ShowcaseAction): number => {
+export const showcaseHorizontalSpeed = (action: ShowcaseAction, pace: ReturnType<typeof movementDefaults>): number => {
     if (isHorizontalSwim(action)) {
-        return ACTOR_SPEED * SWIM_SPEED_MULTIPLIER * (action === 'fast_swimming' ? SWIM_BOOST_MULTIPLIER : 1)
+        return pace.speed * SWIM_SPEED_MULTIPLIER * (action === 'fast_swimming' ? SWIM_BOOST_MULTIPLIER : 1)
     }
-    return action === 'walking' || action === 'sprinting' ? ACTOR_SPEED : 0
+    return action === 'walking' ? pace.speed : action === 'sprinting' ? pace.sprintSpeed : 0
 }
+
+export const showcaseVerticalSpeed = (action: ShowcaseAction, pace: ReturnType<typeof movementDefaults>): number =>
+    action === 'falling' ? -8 : action === 'ladder_climb' ? pace.speed * LADDER_SPEED_RATIO : 0
 
 const SWIM_AXIS_X = new Vector3(1, 0, 0)
 const _pitch = new Quaternion()
