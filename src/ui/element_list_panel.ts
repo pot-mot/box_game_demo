@@ -25,6 +25,7 @@ const snapshotsEqual = (a: readonly ElementRowSnapshot[], b: readonly ElementRow
         if (
             x.key !== y.key ||
             x.parentId !== y.parentId ||
+            x.ownerNodeId !== y.ownerNodeId ||
             x.badgeLabel !== y.badgeLabel ||
             x.badgeColor !== y.badgeColor ||
             x.rowText !== y.rowText ||
@@ -47,10 +48,12 @@ export const refreshElementRows = (
         const selId = source.getSelectedId()
         const list: readonly EntityPanelInfo[] = source.panelInfo
         for (const entry of list) {
-            const owner = entry.type === 'diorama' ? undefined
-                : options.ownership?.get({type: entry.type, runtimeId: entry.id})
+            const owner = options.ownership?.get({type: entry.type, runtimeId: entry.id})
+            const rawParentId = owner && options.dioramaIdToEntityId?.(owner.dioramaId)
+            const parentId = entry.type === 'diorama' && rawParentId === entry.id ? undefined : rawParentId
             next.push({
-                parentId: owner && options.dioramaIdToEntityId?.(owner.dioramaId),
+                parentId,
+                ownerNodeId: parentId === undefined ? undefined : owner?.nodeId,
                 key: `${entry.type}-${entry.id}`,
                 id: entry.id,
                 type: entry.type,

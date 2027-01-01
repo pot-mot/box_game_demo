@@ -7,7 +7,7 @@ import {cloneBlueprint, hasErrors, validateBlueprint} from './blueprint.ts'
 import {canMaterialize, solveDioramaPlan} from './plan.ts'
 import {generatePopulation} from './population.ts'
 import {materializeDiorama} from './materialize.ts'
-import {deleteOwnedEntities, transformOwnedEntities} from './ownership.ts'
+import {deleteOwnedEntities, ownedEntriesOf, transformOwnedEntities} from './ownership.ts'
 import {createVerifiedPathOverlay} from './path_overlay.ts'
 import {createDioramaBlueprint, findDioramaRecipe} from './recipes/index.ts'
 import {
@@ -240,7 +240,13 @@ export const setupDioramas = (scene: Scene, ports: DioramaPorts, options: Dioram
 
     return {
         ...ctxWithoutPanel,
-        panel: createDioramaPanel(ctxWithoutPanel, options),
+        panel: createDioramaPanel(ctxWithoutPanel, {
+            ...options,
+            getChildCount: (id) => {
+                const entity = byId.get(id)
+                return entity === undefined ? 0 : ownedEntriesOf(ports.ownership, ports, entity.dioramaId).length
+            },
+        }),
     }
 }
 

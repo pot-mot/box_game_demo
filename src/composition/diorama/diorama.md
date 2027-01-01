@@ -33,10 +33,13 @@
   - `DioramaPorts` 由 `main.ts` 装配（`building` / `terrain` / `area` / `slopeBlock` / `box` / `interactable` / `item` / `character` / `ownership`）。依赖方向见根 `AGENTS.md` 架构规则。
   - 批量加载端口（`loadSaveWorlds` / `interactable.loadSave` / `item.loadSave`）返回与输入等长的运行时 id 列表，供反序列化按顺序恢复归属。
   - `clearWorld()` 与快照还原时清空归属索引；访问索引时裁剪已被手动删除的失效 id。
-- **编辑模式集成**（`ui/panel.ts`、`ui/DioramaPanel.vue`）：
+- **编辑模式集成**（`ui/panel.ts`、`ui/panel_controls.ts`、`ui/node_editor.ts`、`ui/population_editor.ts`、`ui/DioramaPanel.vue`）：
   - 生成类型 `diorama` 按整数格点对齐（`src/modes/edit/spawn_alignment.ts`）；自身无拾取网格（`getMeshes()` 为空），经元素列表选中，根 `Group` 供 Gizmo 跟随。
-  - 面板提供配方/种子/尺寸重建、删除（级联删除归属子实体）、结构节点与人口规则草稿编辑（「应用修改」显式提交，不被逐帧刷新覆盖）及高级 JSON 折叠区（经 `parseDioramaBlueprintJson` 注入，避免依赖存档模块）。
-  - 元素列表把归属子实体嵌套在箱庭行下方的 `.dc-list-children` 容器；归属失效时自动回退原类型分组。
+  - 面板采用单列紧凑的 4-Tab 分栏布局（概览 / 节点 / 规则 / 高级 JSON）+ 底部固定「应用修改」与诊断栏：
+    - 概览：配方/种子/尺寸重建、验证路径开关、节点/规则/子实体规模摘要、级联删除。
+    - 节点 / 规则：带轻量筛选输入框与数量角标，草稿编辑（「应用修改」显式提交，不被逐帧刷新覆盖）；角色规则内部将战斗与 AI 参数分组折叠。
+    - 高级 JSON：经 `parseDioramaBlueprintJson` 注入避免依赖存档模块，仅在激活该 Tab 且蓝图引用变化时执行惰性 `JSON.stringify`。
+  - 元素列表把归属子实体按 `箱庭 → owner.nodeId → 实体类型分组 → 实体` 递归嵌套在 `.dc-list-children` 容器；归属失效或成环时自动回退顶层类型分组。
   - 命名区分：`diorama` 为本组合层实体；`src/modes/play/hakoniwa.ts` 是游玩模式的背包/装备/地图/传送子系统，两者无关。
 
 ## 设计记录（未实现）

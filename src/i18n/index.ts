@@ -80,6 +80,12 @@ type CoreLocale = {
     'element.group.diorama': string
     'element.group.slope': string
     'element.group.other': string
+    'element.search_placeholder': string
+    'element.search_clear': string
+    'element.expand_all': string
+    'element.collapse_all': string
+    'element.node.root': string
+    'element.no_match': string
 
     /* ── 生成类型选择 ── */
     'spawn.box': string
@@ -144,6 +150,17 @@ type CoreLocale = {
     'diorama.panel.apply_draft': string
     'diorama.panel.unsaved': string
     'diorama.panel.advanced': string
+    'diorama.panel.tab.overview': string
+    'diorama.panel.tab.nodes': string
+    'diorama.panel.tab.population': string
+    'diorama.panel.tab.json': string
+    'diorama.panel.summary_nodes': string
+    'diorama.panel.summary_rules': string
+    'diorama.panel.summary_children': string
+    'diorama.panel.filter_nodes': string
+    'diorama.panel.filter_rules': string
+    'diorama.panel.character_combat': string
+    'diorama.panel.character_ai': string
     'diorama.panel.group_note': string
     'diorama.panel.body_form': string
     'diorama.panel.scale': string

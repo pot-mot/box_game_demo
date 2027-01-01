@@ -108,7 +108,8 @@ const changeAxis = (e: Event) => {
     .dc-icon-btn:disabled { opacity: .55; }
     .danger { color: var(--dc-danger); }
     .dc-select { width: 4.75rem; min-width: 0; padding-inline: var(--dc-space-1); }
-    :global(body:has(.edit-touch:not([data-panel="list"])) .entity-sidebar--below-toolbar),
-    :global(body:has(.edit-touch:not([data-panel="inspector"])) #entity-control-panel) { display: none; }
+    :global(body:has(.edit-touch:not([data-panel="list"])) .entity-sidebar),
+    :global(body:has(.edit-touch:not([data-panel="inspector"])) #entity-control-panel),
+    :global(body:has(.edit-touch__tools) #spawn-mode-panel) { display: none; }
 }
 </style>

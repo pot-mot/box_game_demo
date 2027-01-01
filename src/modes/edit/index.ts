@@ -133,7 +133,7 @@ export const setupEditMode = (
 
     // UI 面板
     const spawnModePanelUpdate = setupSpawnModePanel(spawnMode.getSpawnMode, spawnMode.setSpawnMode)
-    const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, belowToolbar: true, ...elementListOptions})
+    const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, ...elementListOptions})
 
     signal.addEventListener('abort', () => {
         closeDialog()

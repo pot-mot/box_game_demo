@@ -115,6 +115,20 @@ export const ICON_NAMES = [
     'item-breath-laser',
     'item-stone',
     'item-key',
+    /* ── 实体与箱庭种类图标（实体列表 / 箱庭编辑器用） ── */
+    'entity-character',
+    'entity-box',
+    'entity-area',
+    'entity-terrain',
+    'entity-building',
+    'entity-fragment',
+    'entity-interactable',
+    'entity-item',
+    'entity-diorama',
+    'entity-slope',
+    'diorama-connection',
+    'diorama-group',
+    'diorama-decor',
 ] as const
 
 export type IconName = typeof ICON_NAMES[number]
@@ -232,6 +246,19 @@ const ICON_PATHS: Record<IconName, string> = {
     'item-breath-laser': 'M3 12h4M17 12h4M12 3v4M12 17v4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8',
     'item-stone': 'M6 17l2-8 5-3 5 4-1 7zM8 11l5 2 5-2M13 8v5',
     'item-key': 'M15 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0M11 12v9M11 16h3M11 19h3',
+    'entity-character': 'M12 4a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M5 20a7 7 0 0 1 14 0',
+    'entity-box': 'M12 3L4 7.5v9L12 21l8-4.5v-9L12 3M4 7.5L12 12l8-4.5M12 12v9',
+    'entity-area': 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+    'entity-terrain': 'M3 19l6-10l4 6l3-4l5 8H3',
+    'entity-building': 'M4 20V8h4V4h8v4h4v12H4M9 20v-5h6v5M10 10h.01M14 10h.01',
+    'entity-fragment': 'M4 9l5-5l6 2l5 5l-3 9l-8-1L4 9M9 4l3 7l8 0M12 11l-3 8',
+    'entity-interactable': 'M5 17h14M8 17v-3a4 4 0 0 1 8 0v3M12 10V4M9 7l3-3l3 3',
+    'entity-item': 'M12 3l7 6l-7 12L5 9l7-6M5 9h14M9 9l3 12l3-12',
+    'entity-diorama': 'M3 15l9 5l9-5M3 15l9-5l9 5M9 11V6h6v5M12 4v2',
+    'entity-slope': 'M4 19h16V5L4 19M12 19v-5h8',
+    'diorama-connection': 'M4 15a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5M20 15a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5M6.5 12.5h11M9 9l3-3l3 3',
+    'diorama-group': 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7',
+    'diorama-decor': 'M12 3v3M8 7h8l1 8H7l1-8M9 15l1 5h4l1-5M12 10v2',
 }
 
 /** 生成 sprite 的完整 SVG 标记（隐藏展示，供 <use> 引用） */

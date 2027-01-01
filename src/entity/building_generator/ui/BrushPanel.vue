@@ -97,6 +97,7 @@ const onEnableInput = (e: Event): void => {
     <div
         v-show="props.visible.value"
         id="building-brush-panel"
+        :data-visible="String(props.visible.value)"
         class="dc-panel brush-panel"
     >
         <div class="dc-panel__title">
@@ -161,11 +162,20 @@ const onEnableInput = (e: Event): void => {
 <style scoped>
 .brush-panel {
     position: fixed;
-    bottom: var(--dc-space-6);
-    left: var(--dc-space-4);
+    bottom: calc(var(--dc-edge-bottom) + var(--dc-toolbar-offset) + var(--dc-space-2));
+    left: var(--dc-edge-left);
     padding: var(--dc-space-compact) var(--dc-space-roomy);
     min-width: 12.5rem;
+    max-height: calc(var(--dc-usable-height) - 2 * var(--dc-toolbar-offset) - var(--dc-space-4));
+    overflow-y: auto;
     user-select: none;
+    z-index: 95;
+}
+
+@media (max-width: 51.25em), (pointer: coarse) {
+    .brush-panel {
+        bottom: calc(var(--dc-edge-bottom) + 2 * var(--dc-toolbar-offset) + var(--dc-space-2));
+    }
 }
 
 .brush-panel__stamp {

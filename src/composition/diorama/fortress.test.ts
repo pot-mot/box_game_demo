@@ -130,7 +130,14 @@ describe('要塞庭院示例配方', () => {
         document.querySelector<HTMLButtonElement>('#diorama-apply-draft')!.click()
         expect(boxes.getAll().length).toBe(6)
 
-        /* 高级节点编辑：JSON 替换蓝图后重建，旧产物清零 */
+        /* 高级节点编辑：切到 JSON Tab 后才惰性填充，并支持 JSON 替换蓝图重建 */
+        const jsonTab = document.querySelector<HTMLButtonElement>('[data-tab="json"]')
+        expect(jsonTab).not.toBeNull()
+        const textarea = document.querySelector<HTMLTextAreaElement>('#diorama-blueprint-json')
+        expect(textarea).not.toBeNull()
+        expect(textarea!.value).toBe('')
+        jsonTab!.click()
+        expect(textarea!.value).toContain('"recipeId"')
         const jsonBlueprint = {
             version: DIORAMA_BLUEPRINT_VERSION,
             recipeId: 'test',
@@ -144,12 +151,11 @@ describe('要塞庭院示例配方', () => {
             }],
             population: [],
         }
-        const textarea = document.querySelector<HTMLTextAreaElement>('#diorama-blueprint-json')
-        expect(textarea).not.toBeNull()
-        textarea!.value = JSON.stringify(jsonBlueprint)
-        textarea!.dispatchEvent(new Event('input'))
+        const textareaCheck = textarea!
+        textareaCheck.value = JSON.stringify(jsonBlueprint)
+        textareaCheck.dispatchEvent(new Event('input'))
         dioramas.panel.update?.()
-        expect(textarea!.value).toBe(JSON.stringify(jsonBlueprint))
+        expect(textareaCheck.value).toBe(JSON.stringify(jsonBlueprint))
         document.querySelector<HTMLButtonElement>('#diorama-apply-json')!.click()
         expect(building.getAll().length).toBe(1)
         expect(boxes.getAll().length).toBe(0)

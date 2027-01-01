@@ -1,52 +1,13 @@
 <script setup lang="ts">
 import {computed, ref, type Ref} from 'vue'
 import type {EntityType} from '../entity/constants.ts'
-import type {StringLocaleKey} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
+import Icon from './icons/Icon.vue'
 import PanelDisclosure from './PanelDisclosure.vue'
-import ElementListRow from './ElementListRow.vue'
+import ElementListGroup from './ElementListGroup.vue'
+import {buildElementTree, type ElementRowSnapshot} from './element_list_tree.ts'
 
-/** 实体列表分组标识（与展示名解耦，展示名走本地化） */
-const ENTITY_GROUPS = ['character', 'box', 'area', 'terrain', 'building', 'fragment', 'interactable', 'item', 'diorama', 'slope', 'other'] as const
-type EntityGroup = typeof ENTITY_GROUPS[number]
-
-const TYPE_GROUPS: Record<EntityType, EntityGroup> = {
-    character: 'character',
-    'box': 'box',
-    'area': 'area',
-    terrain: 'terrain',
-    'building_generator': 'building',
-    'fragment/common': 'fragment',
-    'interactable': 'interactable',
-    item: 'item',
-    diorama: 'diorama',
-    slope_block: 'slope',
-}
-
-const GROUP_LABELS: Record<EntityGroup, StringLocaleKey> = {
-    character: 'element.group.character',
-    box: 'element.group.box',
-    area: 'element.group.area',
-    terrain: 'element.group.terrain',
-    building: 'element.group.building',
-    fragment: 'element.group.fragment',
-    interactable: 'element.group.interactable',
-    item: 'element.group.item',
-    diorama: 'element.group.diorama',
-    slope: 'element.group.slope',
-    other: 'element.group.other',
-}
-
-export interface ElementRowSnapshot {
-    readonly parentId?: number
-    readonly key: string
-    readonly id: number
-    readonly type: EntityType
-    readonly badgeLabel: string
-    readonly badgeColor: string
-    readonly rowText: string
-    readonly selected: boolean
-}
+export type {ElementRowSnapshot} from './element_list_tree.ts'
 
 const props = defineProps<{
     readonly rows: Ref<readonly ElementRowSnapshot[]>
@@ -57,42 +18,41 @@ const props = defineProps<{
 
 const {t} = useI18n()
 const collapsed = ref(false)
+const searchQuery = ref('')
+const expandedState = ref<Record<string, boolean>>({})
 
 const toggleCollapsed = (): void => {
     collapsed.value = !collapsed.value
     if (collapsed.value) props.onHover?.(undefined, undefined)
 }
 
-const groupedRows = computed(() => {
-    const children = new Map<number, ElementRowSnapshot[]>()
-    for (const row of props.rows.value) {
-        if (row.type === 'diorama') children.set(row.id, [])
-    }
-    const map = new Map<EntityGroup, ElementRowSnapshot[]>()
-    for (const row of props.rows.value) {
-        const nested = row.parentId === undefined ? undefined : children.get(row.parentId)
-        if (nested) {
-            nested.push(row)
-            continue
-        }
-        const group = TYPE_GROUPS[row.type] ?? 'other'
-        let list = map.get(group)
-        if (list === undefined) {
-            list = []
-            map.set(group, list)
-        }
-        list.push(row)
-    }
-    return ENTITY_GROUPS.map(group => ({
-        group,
-        labelKey: GROUP_LABELS[group],
-        items: (map.get(group) ?? []).map(row => ({
-            row, children: row.type === 'diorama' ? children.get(row.id) : undefined,
-        })),
-    })).filter(section => section.items.length > 0)
-})
+const tree = computed(() =>
+    buildElementTree(props.rows.value, searchQuery.value, t, t('element.node.root')),
+)
 
+const isSearching = computed(() => searchQuery.value.trim().length > 0)
 const isEmpty = computed(() => props.rows.value.length === 0)
+const isNoMatch = computed(() => !isEmpty.value && tree.value.groups.length === 0)
+
+const isExpanded = (key: string, defaultExpanded: boolean): boolean =>
+    expandedState.value[key] ?? defaultExpanded
+
+const toggleNode = (key: string, defaultExpanded: boolean): void => {
+    const current = isExpanded(key, defaultExpanded)
+    expandedState.value = {...expandedState.value, [key]: !current}
+}
+
+const setAllExpanded = (expanded: boolean): void => {
+    const next: Record<string, boolean> = {...expandedState.value}
+    for (const key of tree.value.collapsibleKeys) {
+        next[key] = expanded
+    }
+    expandedState.value = next
+}
+
+const clearSearch = (): void => {
+    searchQuery.value = ''
+}
 </script>
 
 <template>
@@ -101,26 +61,56 @@ const isEmpty = computed(() => props.rows.value.length === 0)
             {{ t('element.title') }} ({{ props.rows.value.length }})
         </PanelDisclosure>
         <div v-show="!collapsed" id="element-list-content" class="dc-list dc-scroll element-list-content" @mouseleave="props.onHover?.(undefined, undefined)">
-            <div
-                v-for="(section, index) in groupedRows"
-                :key="section.group"
-                class="dc-list"
-            >
-                <div
-                    class="dc-list-group-title"
-                    :class="{'dc-list-group-title--first': index === 0}"
-                >
-                    {{ t(section.labelKey) }}
+            <div v-if="!isEmpty" class="element-list-toolbar">
+                <div class="element-list-search">
+                    <input
+                        v-model="searchQuery"
+                        type="search"
+                        class="dc-input element-list-search__input"
+                        :placeholder="t('element.search_placeholder')"
+                        :aria-label="t('element.search_placeholder')"
+                    />
+                    <button
+                        v-if="isSearching"
+                        type="button"
+                        class="element-list-search__clear"
+                        :title="t('element.search_clear')"
+                        :aria-label="t('element.search_clear')"
+                        @click="clearSearch"
+                    >
+                        <Icon name="close" size="sm" />
+                    </button>
                 </div>
-                <template v-for="{row, children} in section.items" :key="row.key">
-                    <ElementListRow :row="row" :actions="props" />
-                    <div v-if="children?.length" class="dc-list dc-list-children">
-                        <ElementListRow v-for="child in children" :key="child.key" :row="child" :actions="props" />
-                    </div>
-                </template>
+                <div class="element-list-toolbar__actions">
+                    <button
+                        type="button"
+                        class="dc-btn element-list-toolbar__btn"
+                        @click="setAllExpanded(true)"
+                    >
+                        {{ t('element.expand_all') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="dc-btn element-list-toolbar__btn"
+                        @click="setAllExpanded(false)"
+                    >
+                        {{ t('element.collapse_all') }}
+                    </button>
+                </div>
             </div>
+            <ElementListGroup
+                :groups="tree.groups"
+                :depth="0"
+                :force-expand="isSearching"
+                :is-expanded="isExpanded"
+                :on-toggle="toggleNode"
+                :actions="props"
+            />
             <div v-if="isEmpty" class="dc-list-empty">
                 {{ t('element.empty') }}
+            </div>
+            <div v-else-if="isNoMatch" class="dc-list-empty">
+                {{ t('element.no_match') }}
             </div>
         </div>
     </div>
@@ -128,6 +118,7 @@ const isEmpty = computed(() => props.rows.value.length === 0)
 
 <style scoped>
 .element-list-panel {
+    font-family: var(--dc-font-body);
     user-select: none;
 }
 
@@ -135,24 +126,54 @@ const isEmpty = computed(() => props.rows.value.length === 0)
     max-height: 36vh;
 }
 
-.dc-list-group-title {
-    font-size: var(--dc-fs-11);
-    font-weight: 700;
+.element-list-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dc-space-1);
+    padding-bottom: var(--dc-space-1);
+    margin-bottom: var(--dc-space-1);
+    border-bottom: 1px solid var(--dc-border);
+}
+
+.element-list-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.element-list-search__input {
+    width: 100%;
+    padding-right: var(--dc-space-5);
+    font-family: inherit;
+    font-size: var(--dc-fs-12);
+}
+
+.element-list-search__clear {
+    position: absolute;
+    right: var(--dc-space-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--dc-text-mute);
-    padding: var(--dc-space-1) var(--dc-space-1) 0;
-    margin-top: var(--dc-space-1);
-    border-top: 1px solid var(--dc-border);
+    cursor: pointer;
 }
 
-.dc-list-group-title--first {
-    border-top: none;
-    margin-top: 0;
-    padding-top: 0;
+.element-list-search__clear:hover {
+    color: var(--dc-text);
 }
 
-.dc-list-children {
-    margin-left: var(--dc-space-2);
-    padding-left: var(--dc-space-2);
-    border-left: 1px solid var(--dc-border);
+.element-list-toolbar__actions {
+    display: flex;
+    gap: var(--dc-space-1);
+}
+
+.element-list-toolbar__btn {
+    flex: 1;
+    padding: var(--dc-space-half) var(--dc-space-1);
+    font-family: inherit;
+    font-size: var(--dc-fs-12);
 }
 </style>
