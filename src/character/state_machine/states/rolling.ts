@@ -1,8 +1,7 @@
 import type {StateHandler} from '../types.ts'
-import {ROLL_SPEED_MULTIPLIER, SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SWIM_ENTER_FLUID} from '../constants.ts'
+import {ROLL_BASE_SPEED, SLOPE_WALK_THRESHOLD, SLOPE_TRANSIENT_MIN_NY, SWIM_ENTER_FLUID} from '../constants.ts'
 import {shouldFall, isSupportedOn, projectToSlopeAtSpeed, applySlopeSink} from '../ground.ts'
 import {fluidFractionOf} from '../fluid.ts'
-import {moveSpeedOf} from '../../types.ts'
 import {spendStaminaEntry} from '../../stamina/runtime.ts'
 
 /**
@@ -36,7 +35,7 @@ export const rollingHandler: StateHandler = {
         entity.state.combat.invincibleTimer = ctx.stateTime >= config.iframeStart && ctx.stateTime < config.iframeEnd
             ? config.iframeEnd - ctx.stateTime
             : 0
-        const speed = moveSpeedOf(entity) * ROLL_SPEED_MULTIPLIER
+        const speed = ROLL_BASE_SPEED * entity.state.combat.moveSpeedMultiplier
         if (!projectToSlopeAtSpeed(entity, dirX, dirZ, speed, SLOPE_WALK_THRESHOLD)) {
             /* 瞬态棱法线伪影时限速投影（同 walking），防止水平速度把角色甩离近平垂直墙面 */
             if (!projectToSlopeAtSpeed(entity, dirX, dirZ, speed, SLOPE_TRANSIENT_MIN_NY)) {

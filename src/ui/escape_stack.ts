@@ -9,7 +9,7 @@ type EscapeHandler = () => void
 
 const stack: EscapeHandler[] = []
 let fallbackListening = false
-let registryHooked = false
+let hookedRegistry: ReturnType<typeof getInputRegistry> | undefined
 
 /** 触发栈顶关闭器（若有），返回是否消费了本次关闭。 */
 export const closeTopEscape = (): boolean => {
@@ -26,18 +26,18 @@ const onFallbackKeyDown = (event: KeyboardEvent): void => {
 }
 
 const tryHookRegistry = (): boolean => {
-    if (registryHooked) return true
     try {
-        getInputRegistry().onActionDown('close_panel', () => {
-            closeTopEscape()
-        })
-        registryHooked = true
+        const registry = getInputRegistry()
+        if (hookedRegistry === registry) return true
+        registry.onActionDown('close_panel', closeTopEscape)
+        hookedRegistry = registry
         if (fallbackListening && typeof window !== 'undefined') {
             window.removeEventListener('keydown', onFallbackKeyDown)
             fallbackListening = false
         }
         return true
     } catch {
+        hookedRegistry = undefined
         return false
     }
 }

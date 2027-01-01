@@ -75,7 +75,9 @@ export const createPlayerHUD = (bottomRight = false, touch?: PlayerTouchInput): 
         charging: false,
     })
 
-    const handle = mountVue(PlayerHudView, {visible, data, bottomRight, touch, inventoryOpen})
+    const consumableHost = document.createElement('div')
+    consumableHost.style.display = 'contents'
+    const handle = mountVue(PlayerHudView, {visible, data, bottomRight, touch, inventoryOpen, consumableHost})
 
     const update = (next: PlayerHUDData): void => {
         if (!hudDataEqual(data.value, next)) {
@@ -91,10 +93,5 @@ export const createPlayerHUD = (bottomRight = false, touch?: PlayerTouchInput): 
         handle.unmount()
     }
 
-    const consumableHost = handle.host.querySelector<HTMLElement>('#player-consumables')
-    if (!consumableHost) {
-        handle.unmount()
-        throw new Error('玩家快捷栏挂载点缺失')
-    }
     return {consumableHost, update, setVisible, destroy, setInventoryOpen: open => { inventoryOpen.value = open }}
 }

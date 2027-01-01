@@ -223,7 +223,12 @@ export const setupPlayMode = (
     _terrainSources: TerrainContext[],
     characterSystem: CharacterEntitySystem,
     boxSpawner: SpawnBoxCallback,
-    options: {readonly signal?: AbortSignal; readonly worldOrigin?: PlayWorldOrigin; readonly occluders?: OcclusionSources} = {},
+    options: {
+        readonly signal?: AbortSignal
+        readonly worldOrigin?: PlayWorldOrigin
+        readonly occluders?: OcclusionSources
+        readonly onReturnHome: () => void
+    },
 ): PlayModeController => {
     characterSystem.setAIEnabled(true)
     characterSystem.activateAI()
@@ -248,10 +253,7 @@ export const setupPlayMode = (
     let playerDied = false
     let hadPlayer = false
     let disposed = false
-    const deathScreen = createDeathScreen(
-        () => { location.reload() },
-        () => { location.reload() },
-    )
+    const deathScreen = createDeathScreen(options.onReturnHome, options.onReturnHome)
 
     const renderUpdate = (dt: number): void => {
         if (disposed) return

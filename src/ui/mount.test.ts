@@ -1,6 +1,6 @@
 import {describe, it, expect, beforeEach, afterEach} from 'vitest'
-import {defineComponent, h, nextTick} from 'vue'
-import {mountVue} from './mount.ts'
+import {defineComponent, h, inject, nextTick, onUnmounted, provide, render} from 'vue'
+import {clearPanels, mountVue, PanelOutlet} from './mount.ts'
 import {useI18n} from '../i18n/vue.ts'
 import Icon from './icons/Icon.vue'
 import {getLocale, setLocale} from '../i18n/index.ts'
@@ -16,6 +16,45 @@ describe('UI 挂载与响应式底座', () => {
 
     afterEach(() => {
         setLocale(initialLocale)
+    })
+
+    it('传送面板继承应用上下文，离开模式时统一卸载且保留外部容器', async () => {
+        const root = document.createElement('div')
+        const target = document.createElement('div')
+        document.body.append(root, target)
+        const provider = defineComponent({
+            setup: () => {
+                provide('session', 'active')
+                return () => h(PanelOutlet)
+            },
+        })
+        let disposed = 0
+        const child = defineComponent({
+            setup: () => {
+                const session = inject<string>('session')
+                onUnmounted(() => { disposed++ })
+                return () => h('span', session)
+            },
+        })
+        render(h(provider), root)
+        try {
+            const first = mountVue(child)
+            mountVue(child, undefined, target)
+            await nextTick()
+            expect(first.host.textContent).toBe('active')
+            expect(target.textContent).toBe('active')
+            clearPanels()
+            await nextTick()
+            first.unmount()
+            expect(disposed).toBe(2)
+            expect(first.host.isConnected).toBe(false)
+            expect(target.isConnected).toBe(true)
+            expect(target.textContent).toBe('')
+        } finally {
+            render(null, root)
+            root.remove()
+            target.remove()
+        }
     })
 
     it('mountVue 支持自建宿主挂载与幂等卸载', () => {

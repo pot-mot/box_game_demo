@@ -24,8 +24,8 @@ export const GROUND_DAMPING = 0.85
 export const AIR_DAMPING = 0.95
 /** 空中转向速度（每帧向目标方向靠拢的比例，0~1，越小越迟缓） */
 export const AIR_CONTROL_FACTOR = 0.15
-/** 翻滚位移速度倍率 */
-export const ROLL_SPEED_MULTIPLIER = 1.55
+/** 翻滚基础速度（米/秒），沿用走跑分离前的默认翻滚速度 */
+export const ROLL_BASE_SPEED = 4.65
 /** 斜坡行走法线 Y 分量下限（cos 坡度角）。0.06 → 约 86.6°，覆盖 85° 以下斜坡；90° 垂直面（ny=0）不算着地 */
 export const SLOPE_WALK_THRESHOLD = 0.06
 /** 行走瞬态棱法线容忍下限：胶囊单点接触跨过 trimesh 网格棱线时，接触法线会瞬时读成

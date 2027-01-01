@@ -12,6 +12,8 @@ export const setupRefractionPass = (
     scene: Scene,
     camera: PerspectiveCamera,
     renderer: RefractionRenderer,
+    prepareEffects?: (water?: Mesh) => void,
+    signal?: AbortSignal,
 ): {
     /** 双 Pass 渲染（水方块折射；无可见水面进入视锥时自动退化为单 Pass） */
     renderFrame: (waterMeshes: Mesh[]) => void
@@ -22,6 +24,7 @@ export const setupRefractionPass = (
     const targetWidth = (): number => Math.max(1, Math.floor(canvas.width * REFRACTION_RESOLUTION_SCALE))
     const targetHeight = (): number => Math.max(1, Math.floor(canvas.height * REFRACTION_RESOLUTION_SCALE))
     const backgroundRT = new WebGLRenderTarget(targetWidth(), targetHeight())
+    signal?.addEventListener('abort', () => backgroundRT.dispose(), {once: true})
     /** 折射背景渲染时需临时隐藏的对象 */
     const excludedObjects: Object3D[] = []
     /** 帧内复用缓冲对象，避免每帧分配 */
@@ -48,10 +51,15 @@ export const setupRefractionPass = (
         return false
     }
 
+    const renderTo = (target: WebGLRenderTarget | null, water?: Mesh): void => {
+        renderer.setRenderTarget(target)
+        prepareEffects?.(water)
+        renderer.render(scene, camera)
+    }
+
     const renderFrame = (waterMeshes: Mesh[]): void => {
         if (!hasVisibleWaterInFrustum(waterMeshes)) {
-            renderer.setRenderTarget(null)
-            renderer.render(scene, camera)
+            renderTo(null)
             return
         }
         // 折射 RT 按倍率缩放到主缓冲区的半分辨率，避免高分屏像素翻倍。
@@ -70,8 +78,7 @@ export const setupRefractionPass = (
                 obj.visible = false
             }
         }
-        renderer.setRenderTarget(backgroundRT)
-        renderer.render(scene, camera)
+        renderTo(backgroundRT)
 
         for (let i = 0; i < waterMeshes.length; i++) {
             const m = waterMeshes[i]
@@ -86,8 +93,7 @@ export const setupRefractionPass = (
         }
         for (let i = 0; i < shownScratch.length; i++) shownScratch[i].visible = true
         shownScratch.length = 0
-        renderer.setRenderTarget(null)
-        renderer.render(scene, camera)
+        renderTo(null, waterMeshes[0])
     }
 
     const excludeFromBackground = (obj: Object3D): void => {

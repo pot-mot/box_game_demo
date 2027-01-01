@@ -213,6 +213,7 @@ class InputRegistryImpl implements InputRegistry {
     }
 
     readonly destroy = (): void => {
+        if (instance === this) instance = undefined
         this.destroyed = true
         window.removeEventListener('keydown', this.onKeyDownBound)
         window.removeEventListener('keyup', this.onKeyUpBound)

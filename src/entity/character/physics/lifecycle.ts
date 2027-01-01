@@ -32,7 +32,7 @@ import {createAttackVfx} from '../appearance/attack_vfx.ts'
 import {DEFAULT_CHARACTER_CONFIG} from '../validation.ts'
 import {CHARACTER_LINEAR_DAMPING} from './constants.ts'
 import type {CharacterSaveConfig} from '../../../save_load/types.ts'
-import {createMaterialEffects} from '../combat_vfx/material_effects.ts'
+import {createMaterialEffects, prepareFlashMaterials} from '../combat_vfx/material_effects.ts'
 import {createCharacterDebugView} from '../render/debug_view.ts'
 import {cleanupWireframe} from '../../common/render/index.ts'
 import {FLINCH_DURATION, HEAVY_FLINCH_DURATION} from '../../../character/combat/attack_phases.ts'
@@ -441,6 +441,7 @@ export const createCharacterLifecycle = (
         const model = appearanceModels.get(entity.state.identity.id)
         if (model) {
             applyEquipmentVisuals(model, entity)
+            prepareFlashMaterials(entity)
         }
         if (quat) {
             entity.body.setRotation(quat, true)

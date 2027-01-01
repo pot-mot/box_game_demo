@@ -47,12 +47,13 @@ interface ModeSnapshot {
  * 上方渲染视窗（轨道相机 + 键盘相机 + 指针交互），下方动画关键帧轨道面板；
  * 物理世界冻结；不注册存档快捷键（独立资产 JSON 导入导出）。
  */
-export const setupBoneEditMode = (
+export const setupBoneEditMode = async (
     camera: PerspectiveCamera,
     renderer: WebGLRenderer,
     scene: Scene,
     excludeFromBackground: (obj: Object3D) => void,
-): BoneEditModeController => {
+    signal: AbortSignal,
+): Promise<BoneEditModeController> => {
     /* 骨架来源：全部体形预设（人形/狼/马/飞龙），骨骼层不依赖具体身体 */
     const presetById = new Map(BONE_EDIT_FORM_PROFILES.map(profile => [profile.formId, profile.preset]))
     const fallbackPreset = boneEditFormProfileOf(DEFAULT_BONE_EDIT_FORM_ID).preset
@@ -72,6 +73,7 @@ export const setupBoneEditMode = (
 
     /* 相机（共享模块：modes/control/camera_control.ts） */
     const cameraControl = createCameraControl(camera, renderer.domElement, {
+        signal,
         pointerActions: MOUSE_ACTIONS_BY_MODE.bone_edit,
         keyboardFreeFlight: true,
         panEnabled: true,
@@ -129,7 +131,7 @@ export const setupBoneEditMode = (
     }
     const history: BoneEditHistory = setupBoneEditHistory(snapshotOf, applySnapshot)
 
-    timeline = setupTimelinePanel(world, stores, history, {onFormChange})
+    timeline = await setupTimelinePanel(world, stores, history, {onFormChange})
 
     /** 初始取景：按包围盒把聚焦骨架放到视窗中心。
      *  时间轴面板遮挡画布底部，可见区域中心高于画布中心，故相机需额外下压等同偏移角。 */
@@ -244,7 +246,9 @@ export const setupBoneEditMode = (
         window.removeEventListener('blur', gizmoPointer.handlePointerCancel)
         viewPanel.destroy()
         gizmo.dispose()
-        window.location.reload()
+        timeline.destroy()
+        const focus = world.getFocus()
+        if (focus) world.remove(focus.id)
     }
 
     const updater = (dt: number): void => {

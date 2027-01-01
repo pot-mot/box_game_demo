@@ -1,4 +1,4 @@
-import {Scene, PerspectiveCamera, PlaneGeometry, ShadowMaterial, ShaderMaterial, Mesh, Color, DoubleSide, Vector2} from 'three'
+import {type WebGLRenderer, Scene, PerspectiveCamera, PlaneGeometry, ShadowMaterial, ShaderMaterial, Mesh, Color, DoubleSide, Vector2} from 'three'
 import {
     GRID_SHADOW, GRID_CELL_SIZE, GRID_RADIUS, GRID_PLANE_SIZE, GRID_COLOR, GRID_CENTER_COLOR, GRID_CENTER_MULTIPLIER, GRID_LINE_HALF_WIDTH,
 } from './constants.ts'
@@ -59,7 +59,7 @@ void main() {
 }
 `
 
-export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera) => {
+const createGrid = (signal: AbortSignal) => {
     const worldOrigin = new Vector2()
     const geo = new PlaneGeometry(GRID_PLANE_SIZE, GRID_PLANE_SIZE)
     geo.rotateX(-Math.PI / 2)
@@ -86,8 +86,30 @@ export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera) => {
     const receiver = new Mesh(geo, new ShadowMaterial({...GRID_SHADOW, depthWrite: false}))
     receiver.receiveShadow = true
     mesh.add(receiver)
-    scene.add(mesh)
+    signal.addEventListener('abort', () => {
+        receiver.material.dispose()
+        mat.dispose()
+        geo.dispose()
+    }, {once: true})
 
+    return {mesh, worldOrigin}
+}
+
+// 同一渲染器的网格共享几何和着色器。每个舞台仅持有自己的网格变换，绘制前更新原点。
+const grids = new WeakMap<WebGLRenderer, ReturnType<typeof createGrid>>()
+
+export const retainGrid = (renderer: WebGLRenderer, signal: AbortSignal): void => {
+    grids.set(renderer, createGrid(signal))
+    signal.addEventListener('abort', () => grids.delete(renderer), {once: true})
+}
+
+export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera, renderer: WebGLRenderer, signal: AbortSignal) => {
+    const grid = grids.get(renderer) ?? createGrid(signal)
+    const mesh = grid.mesh.clone()
+    const worldOrigin = new Vector2()
+    mesh.onBeforeRender = () => { grid.worldOrigin.copy(worldOrigin) }
+    scene.add(mesh)
+    signal.addEventListener('abort', () => mesh.removeFromParent(), {once: true})
     return (offset?: {readonly x: number; readonly z: number}): void => {
         worldOrigin.set(offset?.x ?? 0, offset?.z ?? 0)
         mesh.position.x = camera.position.x

@@ -1,7 +1,7 @@
 import {createTestCharacterState} from '../state/test_state.ts'
 import {describe, it, expect} from 'vitest'
 import type RAPIER from '@dimforge/rapier3d-compat'
-import {FALL_SPEED_LIMIT} from './constants.ts'
+import {FALL_SPEED_LIMIT, ROLL_BASE_SPEED} from './constants.ts'
 import {createCharacterStateMachine} from './machine.ts'
 import {isAirborneAttackState} from './states/air_attacking.ts'
 import {CHARACTER_STATES, type CharacterStateMachine} from './types.ts'
@@ -443,6 +443,16 @@ describe('攻击/翻滚在陡坡结束', () => {
         /* 翻滚时长 0.6s → 36 帧，留余量 */
         run(e.stateMachine, e, 40)
         expect(e.stateMachine.currentState).toBe('falling')
+    })
+
+    it('平地翻滚使用独立速度并保留装备移速修正', () => {
+        const e = makeMock()
+        e.state.combat.moveSpeedMultiplier = 0.75
+        e.stateMachine.setInput(1, 0, false, false, true)
+        run(e.stateMachine, e, 3)
+        expect(e.stateMachine.currentState).toBe('rolling')
+        const {x, z} = e.body.linvel()
+        expect(Math.hypot(x, z)).toBeCloseTo(ROLL_BASE_SPEED * e.state.combat.moveSpeedMultiplier)
     })
 
     it('rolling 在平地翻滚结束进入 walking，起手即挂翻滚冷却', () => {

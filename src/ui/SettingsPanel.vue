@@ -32,11 +32,7 @@ const toggle = (): void => {
 
 const handleReturnHome = (): void => {
     close()
-    if (props.onReturnHome !== undefined) {
-        props.onReturnHome()
-    } else {
-        window.location.reload()
-    }
+    props.onReturnHome?.()
 }
 
 const handleOpenOperations = (): void => {
@@ -92,7 +88,7 @@ onBeforeUnmount(() => {
         ref="menuRef"
         class="dc-panel settings-menu"
     >
-        <div class="dc-menu-item" @click="handleReturnHome">
+        <div v-if="props.onReturnHome" class="dc-menu-item" @click="handleReturnHome">
             {{ t('settings.return_home') }}
         </div>
         <div class="dc-menu-item" @click="handleOpenOperations">

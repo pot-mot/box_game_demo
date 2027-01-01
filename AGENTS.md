@@ -123,6 +123,8 @@
 
 ### Vue 响应式边界
 
+- 全页只由 `src/modes/router.ts` 创建一个 Vue 应用，Vue Router 使用哈希路由管理启动页和各模式。面板由 `mountVue` 通过统一的 `PanelOutlet` 传送，读取新挂载子节点前等待 `nextTick`。路由离开时终止会话，清理场景、监听器、物理世界和面板，返回启动页不得刷新网页或销毁页面级主渲染器。
+
 1. **普通变量优先**。无需驱动 UI 更新的数据禁止响应式化，包括仅用于暂存、计算、缓存或向业务层转交的数据。
 2. **UI 状态统一使用 `ref`**。需要驱动界面更新的可变状态统一用 `ref` 整体管理，派生值可用 `computed`。保留合理的共享关系、对象身份和更新粒度。
 3. **允许 UI 与业务层共享数据**。UI 可以直接读取业务对象，也可以向业务方法传递响应式对象。业务层保持框架无关，不依赖 Vue 管理状态。仅在导出、持久化、深拷贝、Worker 传输等边界按目标接口要求处理数据，禁止为形式统一而复制对象。见 [UI 模块](src/ui/ui.md)。
@@ -158,7 +160,7 @@ src/
 ├── world/                       # 世界坐标、规划与共享边界、分片事务、分级调度、区域状态与离屏演化；仅依赖自身和通用类型，save_load 仅引用其类型，实体与组合层不反向依赖
 ├── types/                       # 通用类型定义
 ├── physics/                     # 共享物理世界（rapier3d-compat）
-├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库，lighting.ts 管理可切换光照与阴影，faceted_geometry.ts 生成低多面体截面）
+├── render/                      # Three.js 渲染（宿主统一调整画布尺寸，各场景通过 bindViewport 同步相机，materials/ 为基础表面材质库，lighting.ts 管理可切换光照与阴影，effect_programs.ts 预编译特效程序，faceted_geometry.ts 生成低多面体截面）
 ├── input/                       # 输入注册表（键盘 + 鼠标动作抽象、绑定、操作设置面板）
 ├── i18n/                        # 国际化（强类型文案表 MainLocale + 领域片段 locales/）
 ├── skeleton/                    # 骨骼领域层（关节树 / IK / 组合动画）
@@ -181,7 +183,7 @@ src/
 └── main.ts
 ```
 
-正式人形由 `scripts/blender/export_humanoid_base.py` 合并原身体与 V2 头颈、发型。展示模式的 V2 全身关节预览通过 `scripts/blender/export_humanoid_preview.py` 单独导出。展示模式由启动屏第三个按钮进入（共享主页渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
+正式人形由 `scripts/blender/export_humanoid_base.py` 合并原身体与 V2 头颈、发型。展示模式的 V2 全身关节预览通过 `scripts/blender/export_humanoid_preview.py` 单独导出。展示模式由启动屏进入（各模式共享页面级渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
 
 编辑模式与「AI 与复杂地形」展示共用实体侧栏，其中显示控制和实体列表均可折叠。调试显示范围可限制到当前选中角色，展示聚焦使用只读详情卡。
 

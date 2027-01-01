@@ -12,7 +12,7 @@ import {setupElementListPanel, type ElementListPanelOptions} from '../../ui/elem
 import type {DebugViewSource} from '../../ui/DebugViewPanel.vue'
 import {setupExecutePanel, type ExecutePanel} from './execute_panel.ts'
 import {createTransformGizmo} from './transform_gizmo.ts'
-import {getCurrentPanel} from '../../ui/entity_control_panel.ts'
+import {focusPanel, getCurrentPanel} from '../../ui/entity_control_panel.ts'
 import {createCameraControl} from '../control/camera_control.ts'
 import {setupTerrainSculpt} from '../../entity/terrain/base/edit/sculpt.ts'
 import {setupTerrainSculptPanel} from '../../entity/terrain/base/ui/sculpt_panel.ts'
@@ -40,10 +40,12 @@ export const setupEditMode = (
     building: BuildingGeneratorContext,
     excludeFromBackground: (obj: Object3D) => void,
     characterDebug: DebugViewSource,
-    elementListOptions?: ElementListPanelOptions,
+    elementListOptions: ElementListPanelOptions & {readonly signal: AbortSignal},
 ): EditModeController => {
+    const {signal} = elementListOptions
     // 编辑控制
     const cameraControl = createCameraControl(camera, renderer.domElement, {
+        signal,
         pointerActions: MOUSE_ACTIONS_BY_MODE.edit,
         keyboardFreeFlight: true,
         panEnabled: true,
@@ -63,13 +65,13 @@ export const setupEditMode = (
 
     /* 建造笔刷：启用时关闭实体选中 / 生成交互（相机旋转仍可用，拖拽不触发放置） */
     const brush = createBuildingBrush(building, camera, renderer.domElement)
-    setupBuildingBrushPanel(brush, building, (enabled) => {
+    const closeBrush = setupBuildingBrushPanel(brush, building, (enabled) => {
         pointer.setEnabled(!enabled)
     })
 
     /* 地形雕刻：仅在选中地形且主动勾选时拦截滚轮，勾选期间只关闭相机缩放、保留旋转 / 平移与实体选中 */
     const terrainSculpt = setupTerrainSculpt(camera, renderer.domElement, terrainSources)
-    setupTerrainSculptPanel(terrainSculpt, terrainSources, (enabled) => {
+    const closeSculpt = setupTerrainSculptPanel(terrainSculpt, terrainSources, (enabled) => {
         cameraControl.setZoomEnabled(!enabled)
     })
 
@@ -79,6 +81,16 @@ export const setupEditMode = (
     // UI 面板
     const spawnModePanelUpdate = setupSpawnModePanel(spawnMode.getSpawnMode, spawnMode.setSpawnMode)
     const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, belowToolbar: true, ...elementListOptions})
+
+    signal.addEventListener('abort', () => {
+        pointer.destroy()
+        closeBrush()
+        closeSculpt()
+        brush.dispose()
+        terrainSculpt.dispose()
+        gizmo.dispose()
+        if (getCurrentPanel()) focusPanel(undefined)
+    }, {once: true})
 
     const updater = (dt: number): void => {
         cameraControl.update(dt)

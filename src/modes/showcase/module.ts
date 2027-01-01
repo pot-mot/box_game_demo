@@ -15,6 +15,8 @@ export interface ShowcaseModuleHost {
 
 /** 运行中的子模块句柄：由展示模式控制器每帧调度、退出时释放 */
 export interface ShowcaseModuleRuntime {
+    /** 异步资产加载期间保持遮罩，完成或已有可展示的错误提示后解除。 */
+    readonly isLoading?: () => boolean
     /** 每帧调用：推进本模块时间线并完成渲染 */
     readonly updater: (dt: number) => void
     /** 释放本模块自建的全部场景 / 面板 / 监听资源 */

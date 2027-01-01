@@ -22,6 +22,9 @@ export const localeZhCn: MainLocale = {
     'common.none': '无',
 
     /* ── 启动屏 ── */
+    'startup.scene_loading': '正在加载场景…',
+    'startup.scene_failed': '场景加载失败，请重新加载。',
+    'startup.reload': '重新加载',
     'startup.title': 'Box Demo',
     'startup.subtitle': '3D 物理沙盒',
     'startup.mode.edit': '编辑模式',

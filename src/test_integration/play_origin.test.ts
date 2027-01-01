@@ -301,7 +301,7 @@ it('游玩控制器固定步内连续正负越界，飞行高度、相机跟随�
     character.add({...STORMVEIL_PLAYER_CONFIG, flightEnabled: true}, 0, 100, 0)
     const player = character.getPlayerCharacter()!
     const controller = setupPlayMode(scene, camera, {domElement: document.createElement('canvas')}, shared,
-        [sources.terrain], character, vi.fn(), {worldOrigin: origin})
+        [sources.terrain], character, vi.fn(), {worldOrigin: origin, onReturnHome: vi.fn()})
     shiftControls.mockImplementation(controller.shiftOrigin!)
     try {
         const step = createFixedStepStepper(shared, [character], {beforeStep: controller.beforePhysicsStep})

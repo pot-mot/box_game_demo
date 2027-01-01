@@ -127,7 +127,7 @@ it('真实展示场景的列表聚焦、退出聚焦和零角色重开共用选�
         expect(details).toContain(`${DEFAULT_CHARACTER_MAX_HEALTH}/${DEFAULT_CHARACTER_MAX_HEALTH}`)
         expect(details).toContain(`${DEFAULT_STAMINA_MAX}/${DEFAULT_STAMINA_MAX}`)
 
-        window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))
+        window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape'}))
         stage.updater(1 / 60)
         await nextTick()
         expect(row.classList.contains('is-selected')).toBe(false)

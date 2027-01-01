@@ -22,6 +22,9 @@ export const localeEn: MainLocale = {
     'common.none': 'None',
 
     /* ── Startup screen ── */
+    'startup.scene_loading': 'Loading scene…',
+    'startup.scene_failed': 'The scene could not be loaded. Please reload.',
+    'startup.reload': 'Reload',
     'startup.title': 'Box Demo',
     'startup.subtitle': '3D Physics Sandbox',
     'startup.mode.edit': 'Edit Mode',

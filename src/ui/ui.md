@@ -19,6 +19,7 @@
 
 - **样式与文案规范**：遵循 [`docs/ui/ui_style_guide.md`](../../docs/ui/ui_style_guide.md) 与 [`docs/ui/css_style_guide.md`](../../docs/ui/css_style_guide.md)（四层样式组织、禁止硬编码令牌/颜色/字体/圆角/间距、功能滚动容器统一 `.dc-scroll`、图标统一 `src/ui/icons/Icon.vue`）。文案一律经 `src/i18n/vue.ts` 的 `useI18n()` 或 `src/i18n/index.ts` 的 `translate()` 取用。
 - **DOM 契约**：修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。箱庭子实体在元素列表中使用 `.dc-list-children` 缩进容器（归属关系来自 `OwnershipStore`）。
+- **统一挂载**：页面根组件同时提供 `RouterView` 和 `PanelOutlet`，动态面板通过 Teleport 继承根应用的注入上下文。外部容器归调用方所有，模式退出时统一卸载遗留面板。独立组件环境无出口时直接渲染虚拟节点，不创建应用。面板挂载后读取 DOM 应等待 `nextTick` 或使用模板引用。
 - **挂载桥接与组件**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)` 保持原有 `setupXxx` / `createXxx` / `showXxx` 签名。通用复合组件位于 `src/ui/components/`（`EntityPanelShell` / `PanelCloseButton` / `Section` / `NumberField` / `ActionRow` / `InlineNotice` / `MessageDialog`）。
 - **统一面板关闭机制**：`src/ui/escape_stack.ts` 维护全局 LIFO 关闭栈（后开先关），接入输入注册表的 `close_panel` 动作（默认 `Escape`，支持在操作设置中改绑；输入注册表未初始化时临时回退至 `Escape`）。`use_escape_close.ts` 绑定可见态自动入栈/出栈，`PanelCloseButton.vue` 统一右上角纯叉 SVG 关闭按钮。`EntityPanelShell`、`MapPanel`、`InventoryPanel`、`ContainerPanel`、`ItemDetail`、`MessageDialog` 与 `OperationsPanel` 均复用该机制；`entity_control_panel.ts` 监听 `dc-panel-close` 冒泡事件。
 - **共享侧栏与浮层**：
@@ -29,6 +30,7 @@
 
 ## 响应式状态与业务交互
 
+- 启动页选择模式后，`SceneLoading.vue` 以不透明模态层覆盖场景装配与首帧渲染，游玩时等待物理开始推进。加载失败时提供重新加载入口。
 - 启动页用普通变量保存解析后的存档，仅用 `ref` 管理文件名、导入结果等展示状态。
 - 高频面板可以直接读取共享对象。已有版本号或刷新信号时，用它驱动界面，避免重复代理整个业务对象。表单按需共享数据，需要取消、校验或延迟提交时再维护草稿。
 - JSON 导出与缓存以序列化结果为准。使用 `structuredClone` 或 Worker 传输时，提交的数据及其嵌套成员必须可克隆。读取 `.value` 或浅拷贝外层不能保证嵌套代理已消除。

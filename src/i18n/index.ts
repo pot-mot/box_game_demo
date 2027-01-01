@@ -30,6 +30,9 @@ type CoreLocale = {
     'common.none': string
 
     /* ── 启动屏 ── */
+    'startup.scene_loading': string
+    'startup.scene_failed': string
+    'startup.reload': string
     'startup.title': string
     'startup.subtitle': string
     'startup.mode.edit': string

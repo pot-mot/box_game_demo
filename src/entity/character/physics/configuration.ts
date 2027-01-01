@@ -23,7 +23,7 @@ import {isHandedness} from '../../../character/handedness.ts'
 import {sanitizeLockPoints, type LockPointConfig} from '../../../character/lock_point.ts'
 import {updateCharacterMesh} from '../render/index.ts'
 import {SELECT_PALETTE} from '../appearance/constants.ts'
-import {createMaterialEffects} from '../combat_vfx/material_effects.ts'
+import {createMaterialEffects, prepareFlashMaterials} from '../combat_vfx/material_effects.ts'
 import {cleanupWireframe, createWireframe} from '../../common/render/index.ts'
 import {applyEquipmentVisuals, holdModeOf, primaryWeaponSlotOf, resolveWeaponLoadout, sheathedFallbackForPlan, syncWeaponAppearanceForEntity, weaponRuntimeOf, weaponSlotsOfPlan} from './equipment_runtime.ts'
 import {WEAPON_SWITCH_DURATION, WEAPON_SWITCH_SWAP_PROGRESS} from './constants.ts'
@@ -65,6 +65,7 @@ export const createCharacterConfiguration = (
         const model = appearanceModels.get(entity.state.identity.id)
         if (model === undefined) return
         syncWeaponAppearanceForEntity(model, entity, overrideVisualModule)
+        prepareFlashMaterials(entity)
     }
 
     const setTransform = (id: number, pos: {x: number; y: number; z: number}, rotDeg: {x: number; y: number; z: number}): void => {

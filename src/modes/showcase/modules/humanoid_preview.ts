@@ -42,6 +42,7 @@ export const humanoidPreviewModule: ShowcaseModule = {
             if (!stage.signal.aborted) status.value = 'error'
         })
         return {
+            isLoading: () => status.value === 'loading',
             updater: dt => {
                 orbit.update(dt)
                 stage.followGrid()

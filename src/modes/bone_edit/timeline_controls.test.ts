@@ -12,18 +12,18 @@ describe('时间轴缩放输入', () => {
         expect(normalizeTimelineZoom('abc')).toBeUndefined()
     })
 
-    it('控制条提供缩放输入框', () => {
+    it('控制条提供缩放输入框', async () => {
         const container = document.createElement('div')
-        const controls = createTimelineControls(container, 240, () => {})
+        const controls = await createTimelineControls(container, 240, () => {})
         const input = container.querySelector('input[type="number"][step="10"]')
         expect(input).toBe(controls.zoomInput)
         expect(input).toBeInstanceOf(HTMLInputElement)
         expect((input as HTMLInputElement).type).toBe('number')
     })
 
-    it('不提供删除动画入口', () => {
+    it('不提供删除动画入口', async () => {
         const container = document.createElement('div')
-        createTimelineControls(container, 240, () => {})
+        await createTimelineControls(container, 240, () => {})
         expect([...container.querySelectorAll('button')].some(button => button.textContent?.includes('动画') && button.textContent?.includes('−'))).toBe(false)
     })
 })

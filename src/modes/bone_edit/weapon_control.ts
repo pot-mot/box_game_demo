@@ -1,4 +1,4 @@
-import {ref} from 'vue'
+import {nextTick, ref} from 'vue'
 import {DEFAULT_WEAPON_ID, defaultAttackModule, findWeaponLike, type WeaponConfig} from '../../character/weapon/catalog.ts'
 import type {HoldMode} from '../../character/weapon/hold_mode.ts'
 import {DEFAULT_HANDEDNESS, type Handedness} from '../../character/handedness.ts'
@@ -77,11 +77,11 @@ export interface BoneEditWeaponControl {
     readonly dispose: () => void
 }
 
-export const createBoneEditWeaponControl = (
+export const createBoneEditWeaponControl = async (
     world: SkeletonEntitiesContext,
     getFormId: () => string,
     getDefaultWeaponId: () => string,
-): BoneEditWeaponControl => {
+): Promise<BoneEditWeaponControl> => {
     const formIdRef = ref(getFormId())
     const modeRef = ref<string>(ANIM_OPTION_WEAPON_AUTO)
     const enabledRef = ref(true)
@@ -143,6 +143,7 @@ export const createBoneEditWeaponControl = (
         },
         mountContainer,
     )
+    await nextTick()
     const select = mountContainer.querySelector<HTMLSelectElement>(`#${WEAPON_SELECT_ID}`)!
 
     const syncForClip = (next: ClipWeaponSource): void => {

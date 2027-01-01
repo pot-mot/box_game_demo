@@ -2,7 +2,7 @@ import type {CharacterEntity} from '../../../character/types.ts'
 import {readInventoryStats, type InventoryStats} from './stats.ts'
 import type {UnequipResult} from '../../../inventory/inventory.ts'
 import type {SlotAnchors} from '../equipment_ui/layout.ts'
-import {ref} from 'vue'
+import {nextTick, ref} from 'vue'
 import type {EquipSlot, InventoryState, Placement} from '../../../inventory/types.ts'
 import type {EquipSlotDef} from '../../../character/equipment/types.ts'
 import {mountVue} from '../../../ui/mount.ts'
@@ -71,8 +71,6 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
         anchors,
         layoutAnchors,
     })
-    const host = handle.host.querySelector<HTMLElement>('.inv-panel__preview-host')
-    if (!host) throw new Error('装备预览挂载点缺失')
 
     return {
         toggle: () => setVisible(!visible.value),
@@ -87,7 +85,9 @@ export const createInventoryPanel = (cb: InventoryPanelCallbacks): InventoryPane
             layoutAnchors.value = initial
             anchors.value = value
         },
-        attachPreview: canvas => host.prepend(canvas),
+        attachPreview: canvas => {
+            void nextTick(() => handle.host.querySelector('.inv-panel__preview-host')?.prepend(canvas))
+        },
         destroy: () => {
             cb.onVisibleChange?.(false)
             handle.unmount()

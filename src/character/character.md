@@ -34,4 +34,4 @@
 - AI 原点运行时：[`../entity/character/ai/ai.md`](../entity/character/ai/ai.md)
 - 外观：[`../entity/character/appearance/appearance.md`](../entity/character/appearance/appearance.md)
 
-`movement.ts` 维护四体形地面走跑默认速度。走速 `speed` 继续作为翻滚、游泳等动作的速度基准，独立的 `sprintSpeed` 只影响地面跑步。
+`movement.ts` 维护四体形地面走跑默认速度。走速 `speed` 继续作为游泳等动作的速度基准，独立的 `sprintSpeed` 只影响地面跑步。

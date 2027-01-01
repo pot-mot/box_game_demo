@@ -1,5 +1,6 @@
 import {PerspectiveCamera, Scene, WebGLRenderer} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {setupEffectPrograms} from '../src/render/effect_programs.ts'
 import {setupLighting} from '../src/render/lighting.ts'
 import {createSharedWorld} from '../src/physics/world.ts'
 import {createFixedStepStepper} from '../src/physics/fixed_step.ts'
@@ -32,7 +33,9 @@ const run = async () => {
     const renderer = new WebGLRenderer()
     renderer.setSize(1280, 720)
     document.body.append(renderer.domElement)
-    const light = setupLighting(scene, camera, renderer, new AbortController().signal)
+    const host = new AbortController()
+    const light = setupLighting(scene, camera, renderer, host.signal)
+    const prepareEffects = setupEffectPrograms(renderer, host.signal)
     const gl = renderer.getContext()
     const debug = gl.getExtension('WEBGL_debug_renderer_info')
     const gpu = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
@@ -94,6 +97,7 @@ const run = async () => {
         const simulated = performance.now()
         building.updateView(camera, 2 * FIXED_TIME_STEP)
         light()
+        prepareEffects(scene, camera)
         renderer.render(scene, camera)
         const submitted = performance.now()
         // 读一个像素等候 GPU 完成，测同步耗时，不把提交速度当作显示帧率。

@@ -8,6 +8,7 @@ import {
     TIMELINE_MAX_PX_PER_SEC,
     TIMELINE_MIN_PX_PER_SEC,
 } from './constants.ts'
+import {nextTick} from 'vue'
 import {mountVue} from '../../ui/mount.ts'
 import TimelineControlsView from './TimelineControls.vue'
 
@@ -53,11 +54,11 @@ export const normalizeTimelineZoom = (raw: string): number | undefined => {
 /**
  * 创建时间轴控制条（含可拖拽顶边手柄）：底层由 `TimelineControls.vue` 渲染。
  */
-export const createTimelineControls = (
+export const createTimelineControls = async (
     container: HTMLElement,
     initialHeight: number,
     onHeightChange: (height: number) => void,
-): TimelineControls => {
+): Promise<TimelineControls> => {
     let panelHeight = initialHeight
 
     const host = document.createElement('div')
@@ -85,6 +86,7 @@ export const createTimelineControls = (
         host,
     )
 
+    await nextTick()
     return {
         bar: host.querySelector<HTMLElement>('[data-timeline-bar]')!,
         formSelect: host.querySelector<HTMLSelectElement>(`#${BONE_FORM_SELECT_ID}`)!,

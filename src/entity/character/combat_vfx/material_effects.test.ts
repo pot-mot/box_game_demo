@@ -1,5 +1,5 @@
 import {describe, it, expect, beforeAll, afterAll, beforeEach, vi} from 'vitest'
-import {Mesh, MeshStandardMaterial, Scene} from 'three'
+import {Mesh, MeshStandardMaterial, NormalBlending, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createFixedStepStepper} from '../../../physics/fixed_step.ts'
 import {FIXED_TIME_STEP} from '../../../physics/constants.ts'
@@ -136,7 +136,9 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
         const {id} = system.add(meleeSaveConfig(), 0, 0, 0)
         const entity = system.getAll().find(e => e.state.identity.id === id)!
         const baseColors = collectColors(entity)
-        const baseOpacities = collectMaterials(entity).map(mat => mat.opacity)
+        const snapshots = collectMaterials(entity).map(mat => ({
+            mat, opacity: mat.opacity, blending: mat.blending, version: mat.version,
+        }))
 
         for (let i = 0; i < 12; i++) step(FIXED_TIME_STEP, 0)
         startRoll(entity)
@@ -149,7 +151,9 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
         /* 推进到中段窗口（无敌帧 0.15s ~ 0.45s；第 12 帧 stateTime≈0.183s） */
         for (let i = 0; i < 11; i++) updatePose()
         expect(entity.state.combat.invincibleTimer).toBeGreaterThan(0)
-        for (const mat of collectMaterials(entity)) {
+        for (const {mat, version} of snapshots) {
+            expect(mat.version).toBe(version)
+            expect(mat.blending).toBe(NormalBlending)
             expect(mat.color.getHex()).toBe(INVINCIBLE_FLASH_COLOR)
             expect(mat.transparent).toBe(true)
             expect(mat.opacity).toBeCloseTo(INVINCIBLE_FLASH_OPACITY)
@@ -168,7 +172,11 @@ describe('翻滚无敌帧材质表现与伤害免疫', () => {
             expect(mat.transparent).toBe(false)
         }
         expect(collectColors(entity)).toEqual(baseColors)
-        collectMaterials(entity).forEach((mat, i) => expect(mat.opacity).toBe(baseOpacities[i]))
+        for (const {mat, opacity, blending, version} of snapshots) {
+            expect(mat.opacity).toBe(opacity)
+            expect(mat.blending).toBe(blending)
+            expect(mat.version).toBe(version)
+        }
 
         applyDamage(entity.state.combat, hitEvent(id))
         expect(entity.state.combat.health).toBe(healthBefore - 5)

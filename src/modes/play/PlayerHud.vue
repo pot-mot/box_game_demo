@@ -7,6 +7,7 @@ import PlayerTouch from './PlayerTouch.vue'
 import HudBar from './HudBar.vue'
 
 const props = defineProps<{
+    readonly consumableHost: HTMLElement
     readonly inventoryOpen: Ref<boolean>
     readonly touch?: PlayerTouchInput
     readonly bottomRight?: boolean
@@ -15,6 +16,9 @@ const props = defineProps<{
 }>()
 
 const {t} = useI18n()
+const bindConsumables = (node: unknown): void => {
+    if (node instanceof HTMLElement && props.consumableHost.parentNode !== node) node.appendChild(props.consumableHost)
+}
 
 const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.charge)))
 </script>
@@ -59,7 +63,7 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
                 <span class="player-hud__bar-value">{{ `${Math.round(props.data.value.guard)} / ${Math.round(props.data.value.guardMax)}` }}</span>
             </HudBar>
         </div>
-        <div id="player-consumables" class="player-hud__consumables">
+        <div id="player-consumables" :ref="bindConsumables" class="player-hud__consumables">
             <PlayerTouch v-if="props.touch && props.visible.value && !props.inventoryOpen.value"
                 :touch="props.touch" :flying="props.data.value.flying" :swimming="props.data.value.swimming"
                 :locked="props.data.value.locked" :heavy-charge="props.data.value.heavyHolding ? chargeRatio : 0" />

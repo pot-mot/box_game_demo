@@ -15,6 +15,8 @@
 
 ## 约定
 
+- 路由离开时终止相机控制与指针交互，释放建造、雕刻、变换工具和当前属性面板。
+
 - **操作与光照**：使用纯摄像机方案（见 [control.md](../control/control.md)）。右上角设置支持即时切换场景光照（暖阳 / 阴天 / 戏剧光影），默认暖阳，不写入世界存档。
 - **主循环协作**：`main.ts` 中 `simActive = mode === 'play' || executing`；未执行且无排队步数时不调用 `world.step()` 与 `syncPositions()`。执行 / 暂停 / 还原状态与世界快照基线由 `main.ts` 持有，`execute_panel.ts` 仅维护面板交互并上报 `onToggle` / `onReset`。
 - **执行面板语义**：

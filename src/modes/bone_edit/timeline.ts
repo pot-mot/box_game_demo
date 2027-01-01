@@ -56,12 +56,12 @@ export interface TimelinePanel {
 
 /** 时间轴面板装配：控制条（timeline_controls）+ 轨道视图（timeline_tracks）+ 动画库（timeline_library）
  *  + 曲线编辑器（curve_editor）+ 洋葱皮（onion_skin），主装配只负责状态与事件接线。 */
-export const setupTimelinePanel = (
+export const setupTimelinePanel = async (
     world: SkeletonEntitiesContext,
     stores: FormAnimationStores,
     history: BoneEditHistory,
     host: TimelineHost,
-): TimelinePanel => {
+): Promise<TimelinePanel> => {
     const store = stores.store
     const container = document.createElement('div')
     container.id = 'bone-timeline'
@@ -71,13 +71,13 @@ export const setupTimelinePanel = (
 
     /* 布局回调：控制条拖拽顶边后调用（在轨道视图创建后赋值） */
     let layout: () => void = () => {}
-    const controls = createTimelineControls(container, TIMELINE_HEIGHT, (height) => {
+    const controls = await createTimelineControls(container, TIMELINE_HEIGHT, (height) => {
         container.style.height = `${height}px`
         layout()
     })
 
     /* ── 武器控制（自动跟随动画来源 / 手动覆盖；双手贴合开关，默认关）── */
-    const weaponControl = createBoneEditWeaponControl(
+    const weaponControl = await createBoneEditWeaponControl(
         world,
         () => stores.activeFormId,
         () => boneEditFormProfileOf(stores.activeFormId).defaultWeaponId,

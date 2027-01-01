@@ -31,12 +31,10 @@ export const setupShowcaseStage = (renderer: WebGLRenderer): ShowcaseStage => {
     const scene = new Scene()
 
     const camera = new PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR)
-    /* 提升展示场景清晰度（共享渲染器默认 DPR=1；退出时渲染器随宿主销毁，不影响其他模式） */
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
     const events = new AbortController()
     const updateLighting = setupLighting(scene, camera, renderer, events.signal)
-    const updateGrid = setupInfiniteGrid(scene, camera)
+    const updateGrid = setupInfiniteGrid(scene, camera, renderer, events.signal)
     const followGrid = (): void => {
         updateGrid()
         updateLighting()

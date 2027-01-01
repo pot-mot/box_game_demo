@@ -1,4 +1,4 @@
-import {Mesh, MeshStandardMaterial} from 'three'
+import {Mesh, MeshStandardMaterial, NoBlending, NormalBlending, type Blending} from 'three'
 import type {CharacterEntity} from '../../../character/types.ts'
 import {
     DAMAGE_FLASH_COLOR,
@@ -17,7 +17,7 @@ import {
  * - **惰性快照**：首个效果激活时收集材质并快照 color / emissive / opacity / transparent，
  *   这样阵营改色（recolor）与换装（材质重建）后开始的效果能以当时外观为基准恢复；
  * - **优先级**：受击闪红 > 无敌闪白；半透明只由无敌控制，效果叠加时不会来回切换 transparent；
- * - **统一还原**：最后一个效果结束时写回快照并清空缓存（不透明状态仅在真正变化时置 needsUpdate）。
+ * - **统一还原**：最后一个效果结束时写回快照并清空缓存。
  */
 export interface MaterialEffects {
     /** 每帧推进：受击闪红倒计时结束自动回落（无效果时安全空转） */
@@ -34,29 +34,35 @@ interface MaterialSnapshot {
     readonly emissive: number
     readonly opacity: number
     readonly transparent: boolean
+    readonly blending: Blending
 }
 
-/** 遍历 Group 收集所有 MeshStandardMaterial（含护甲与武器子节点） */
-const collectMaterials = (entity: CharacterEntity): MeshStandardMaterial[] => {
-    const materials: MeshStandardMaterial[] = []
-    entity.appearanceGroup.traverse((obj) => {
+const visitMaterials = (entity: CharacterEntity, visit: (material: MeshStandardMaterial) => void): void => {
+    entity.appearanceGroup.traverse(obj => {
         if (!(obj instanceof Mesh)) return
-        const list = Array.isArray(obj.material) ? obj.material : [obj.material]
-        for (const mat of list) {
-            if (mat instanceof MeshStandardMaterial) materials.push(mat)
+        if (Array.isArray(obj.material)) {
+            for (const mat of obj.material) if (mat instanceof MeshStandardMaterial) visit(mat)
+        } else if (obj.material instanceof MeshStandardMaterial) {
+            visit(obj.material)
         }
     })
-    return materials
 }
 
-/** 仅在透明状态真正变化时请求着色器重编译（避免每帧切换触发无谓重建） */
-const setTransparent = (material: MeshStandardMaterial, transparent: boolean): void => {
-    if (material.transparent === transparent) return
-    material.transparent = transparent
-    material.needsUpdate = true
+/**
+ * 在外观装配后、首次绘制前准备。Three.js 对不透明的 NormalBlending 强制输出不透明色，
+ * 显式禁用混合可保持不透明队列和深度写入，同时与翻滚共用支持透明度的着色器。
+ * 双面网格保持单次绘制，避免半透明时拆成正反面两个新程序。
+ */
+export const prepareFlashMaterials = (entity: CharacterEntity): void => {
+    visitMaterials(entity, mat => {
+        if (mat.transparent || mat.blending !== NormalBlending) return
+        mat.blending = NoBlending
+        mat.forceSinglePass = true
+    })
 }
 
 export const createMaterialEffects = (entity: CharacterEntity): MaterialEffects => {
+    prepareFlashMaterials(entity)
     let entries: MaterialSnapshot[] = []
     let damageTimer = 0
     let invincible = false
@@ -64,12 +70,13 @@ export const createMaterialEffects = (entity: CharacterEntity): MaterialEffects 
     /** 首个效果激活时快照当前外观（阵营改色/换装后不会被旧颜色覆盖） */
     const capture = (): void => {
         if (entries.length > 0) return
-        entries = collectMaterials(entity).map((mat) => ({
+        visitMaterials(entity, mat => entries.push({
             material: mat,
             color: mat.color.getHex(),
             emissive: mat.emissive.getHex(),
             opacity: mat.opacity,
             transparent: mat.transparent,
+            blending: mat.blending,
         }))
     }
 
@@ -79,7 +86,8 @@ export const createMaterialEffects = (entity: CharacterEntity): MaterialEffects 
             e.material.color.setHex(e.color)
             e.material.emissive.setHex(e.emissive)
             e.material.opacity = e.opacity
-            setTransparent(e.material, e.transparent)
+            e.material.transparent = e.transparent
+            e.material.blending = e.blending
         }
         entries = []
     }
@@ -96,7 +104,8 @@ export const createMaterialEffects = (entity: CharacterEntity): MaterialEffects 
             e.material.color.setHex(flash ? DAMAGE_FLASH_COLOR : INVINCIBLE_FLASH_COLOR)
             e.material.emissive.setHex(flash ? DAMAGE_FLASH_EMISSIVE : INVINCIBLE_FLASH_EMISSIVE)
             e.material.opacity = invincible ? INVINCIBLE_FLASH_OPACITY : e.opacity
-            setTransparent(e.material, invincible)
+            e.material.transparent = invincible || e.transparent
+            e.material.blending = invincible ? NormalBlending : e.blending
         }
     }
 
