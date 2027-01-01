@@ -26,7 +26,6 @@
 - `pnpm check:architecture` — 依赖检查覆盖 TypeScript 与 Vue 单文件组件的普通脚本和 `script setup`。
 - `pnpm vitest run <测试文件>` — 只跑指定单元测试（开发期首选）
 - `pnpm export:humanoid-rig [文件.json]` — 导出人形 V2 静止骨架、部位和挂点，省略路径时写入标准输出
-- `pnpm bake:support-hands` — 重新生成人形双手共持支撑手离线烘焙数据（修改 `pose_fns` / 武器网格 / 基础状态时长 / 近战攻速后必须运行）
 - `pnpm format:attack-clips` — 压缩人形攻击作者数据的 `times` / 每关节 `joints` / `positions` 数组为单行
 
 ## 测试与验证
@@ -115,7 +114,7 @@
 4. **常量集中** — 各分包的 magic number 必须提取到对应的 `constants.ts`，禁止散落在函数体内。
 5. **状态机驱动角色** — `entity/character/physics/world.ts` 保留物理步编排，play / 展示模式在 `syncTrueTransforms()` 写入真实位置后按固定步推进，角色顿帧只缩放角色逻辑的 `dt`。`stateMachine.update(dt, entity)`（编辑模式由 `tick` 按渲染 delta 调用）→ 状态直接操作 `entity.body`（`setLinvel` 等）→ 动画与碰撞同步 → 渲染帧 `syncPositions(alpha)` 写插值后的可视变换。输入注入链路：`input/` 注册表动作抽象（`getInputRegistry()`）→ `modes/control/player_control.ts` 的 `move()` 每渲染帧读取动作并调用 `characterSystem.setPlayerMove()`（跳跃与蹬水锁存首次按下边沿，地面短按松开翻滚，空中按下登记落地卸力，忽略长按重复事件，游泳和飞行共用升降键，水平游泳、上浮、下潜、飞行各有普通和加速状态，蹬水为独立单次动作）→ `physics/player_input.ts` 与 `physics/ai_bridge.ts` 分别将玩家和 AI 意图转成 `stateMachine.setInput()`，不直接调 move/jump。详见 [`src/character/state_machine/state_machine.md`](src/character/state_machine/state_machine.md)。
 6. **两套操作方案** — 所有具备操作能力的模式只归入 `modes/control/` 的两套共享方案（玩家主控 `createPlayerControl` / 纯摄像机 `createCameraControl`），新增模式不得另写相机/移动逻辑。展示模式的可操控角色与游玩模式共用 `setupPlayPlayer` 和多目标交互选择，镜头只淡出登记的独立物体，建筑体块拦截镜头环绕但不淡出也不触发镜头缩放，范围内交互物与掉落物统一列出，仅激活选中目标；背包展示与游玩模式共用实体丢弃、拾取、实时角色属性栏、消耗品快捷栏和饮用结算。详见 [`src/modes/control/control.md`](src/modes/control/control.md)。
-7. **惯用手 canonical 右撇子** — 骨架与全部动作数据（含存档姿势）恒定表示右撇子（主手 = 解剖右 = `-X`、副手/支撑手 = 解剖左 = `+X`）；左撇子（`CharacterConfig.handedness = 'left'`）只是**取用时镜像**视图：clip 经 `skeleton/anim/mirror.ts` 的 `mirrorClip` 派生（缓存键含 handedness，逐帧零开销）、武器/护甲/肢体挂点与网格（`scale.x=-1`）随 `mainHandSide`/`offHandSide` 切换、支撑手烘焙侧换到相反侧。**禁止**新增左撇子专有动作数据或按「屏幕左右」写死关节映射。见 [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) 与 [`src/entity/character/appearance/appearance.md`](src/entity/character/appearance/appearance.md)。
+7. **惯用手 canonical 右撇子** — 骨架与全部动作数据（含存档姿势）恒定表示右撇子（主手 = 解剖右 = `-X`、副手/支撑手 = 解剖左 = `+X`）；左撇子（`CharacterConfig.handedness = 'left'`）只是**取用时镜像**视图：clip 经 `skeleton/anim/mirror.ts` 的 `mirrorClip` 派生（缓存键含 handedness，逐帧零开销）、武器/护甲/肢体挂点与网格（`scale.x=-1`）随 `mainHandSide`/`offHandSide` 切换。**禁止**新增左撇子专有动作数据或按「屏幕左右」写死关节映射。见 [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) 与 [`src/entity/character/appearance/appearance.md`](src/entity/character/appearance/appearance.md)。
 8. **body_form 五子包** — 每个体形拥有 `state/`（静态 `base` + 具体 `CharacterState` 实现 + 装备槽/bodyState/动画状态时长）、`skeleton/`（唯一关节/碰撞/受击节点）、`skeleton_animation/`（动画组合/模组/叶子烘焙）、`appearance/`（mesh/材质/外观/装备外观）、`equipment/`（limb/armor/weapon 模组）。静态体形定义统一叫 `BodyForm.base`（原 `state`）；运行时角色数据只存在于 `CharacterState`。`skeleton` 与 `State` 分别是骨架/碰撞/受击与数值/运行数据的**唯一真源**：碰撞/受击箱以骨架数据为基础，只允许装备通过声明式数组**扩展**（禁止读取 appearance 几何）；装备不增删骨骼节点、不修改动画；动画不能增删骨骼节点；父级可经 `connectJoint` 显式重连（禁止自环 / 后代挂到祖先）。
 9. **武器按体形分包** — 每个武器**只属于一种体形**（`WeaponModelConfig.formId`），数据声明在 `body_form/<form>/equipment/weapons.ts`（只复用 `appearance/weapon_mesh.ts` 的网格生成器）；体形 `BodyForm.weapons` 暴露其武器表，`body_form/index.ts` 装配时经 `catalog.ts` 的 `registerFormWeapons` 注册。**禁止**跨体形直接复用武器条目；切体形一律按新体形 `defaultWeaponLoadout` 回填全部武器槽。天然武器同样是装备槽中的近战武器，可写入角色装备存档。见 [`src/character/weapon/weapon.md`](src/character/weapon/weapon.md) 与 [`src/entity/character/body_form/body_form.md`](src/entity/character/body_form/body_form.md)。
 10. **state 单一真源** — `character/state` 声明基础接口，每个 `body_form/<form>/state` 实现具体 state。state 是角色**唯一权威数据存储**：属性、装备、全部计时器、状态机信息、物理量、AI、交互、环境、动画参数与动画当前信息都只存于 state。Rapier / Three 等引擎句柄放在 `CharacterRuntime`，不得进入 state。`CharacterEntity` 只保留 state、引擎句柄与状态机逻辑对象，不得再暴露游戏数据访问器；一律 `entity.state.*`。详见 [`docs/design/character_state.md`](docs/design/character_state.md)。
@@ -135,7 +134,7 @@
 
 - **浮动原点** — 游玩模式通过 `src/modes/play/scene_origin.ts` 装配。新增绝对坐标根、逻辑位置缓存或入档位置时，必须同步检查换原点和存档往返。子节点、局部锚点、速度与方向不得重复平移。存档只使用世界坐标。
 
-- **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图，双手持握继续离线烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。展示聚焦与游玩共用姿态任务，逐帧录制使用真实坡面。见 [贴地设计](docs/design/character_grounding.md)。
+- **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图；双手共持与双持动作均由各段动画独立编写双臂关键帧，不再做离线支撑手烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。展示聚焦与游玩共用姿态任务，逐帧录制使用真实坡面。见 [贴地设计](docs/design/character_grounding.md)。
 - **每帧瞬态施力 / 单一步进器** — Rapier `addForce` 不在 `step` 后自动清除。任何自建 `SharedWorld` 必须逐物理子步 `clearAllForces`；**独立持世界一律经 `physics/fixed_step.ts` 的 `createFixedStepStepper`**，严禁手写 `world.step` / `eventBus.drain` 子步循环（曾因漏清力导致角色跳跃后无限升空）。见 [`src/physics/physics.md`](src/physics/physics.md)。
 - **地面接触法线** — 必须经 `physics/contact_tracking.ts` 的 `queryColliderContacts` 取，禁止直接用 `Collider.contactCollider`（同时接触地面与箱/交互物会返回被污染法线）。
 - **角色主碰撞体是胶囊（禁用平底 cuboid 触地）**；补形碰撞体可用横胶囊 / 悬空盒（平底 cuboid 跨 trimesh 棱线会被幽灵法线卡死）；地形一律 `RAPIER.ColliderDesc.trimesh`；**heightfield 与 `FIX_INTERNAL_EDGES` 禁用**。
@@ -146,7 +145,7 @@
 - **存档兼容** — 启动页向模式传递普通存档对象，避免 Vue 深层代理进入实体恢复流程。改存档结构必须同步 `save_load/types.ts` / `validation.ts` / `serialize.ts`，可选字段旧档缺失一律安全回退默认、未知 id 安全丢弃，不得抛错。见 [`src/save_load/save_load.md`](src/save_load/save_load.md)。
 - **箱庭只经公开端口** — 组合层不得直接操作其它实体内部：生成 / 删除 / 变换子实体一律经实体公开上下文；建筑世界归属按运行时 world id 记录。读档时箱庭只恢复蓝图与根变换（`materialize=false`），子实体以显式存档为准，禁止自动重生。见 [`src/composition/diorama/diorama.md`](src/composition/diorama/diorama.md)。
 - **state 唯一权威** — 角色游戏数据只能存在 `CharacterState`；禁止在 `CharacterEntity`、动画、骨骼、战斗、AI 中另存副本。引擎句柄只在 `CharacterRuntime`。动画系统只写 `state.animation.current`，不得回写参数。见 [`docs/design/character_state.md`](docs/design/character_state.md)。
-- **动画组合禁止时间与整身变体** — 动画组合只能使用 progress，禁止出现时间/时长/倍速；禁止整身离散变体烘焙（falling 档、盾臂、武器类、持握模式、支撑手合并）与播放倍速步态。所有体形共用组合树，动作按关节权重与移动/跳跃共存。见 [`docs/design/animation_composition.md`](docs/design/animation_composition.md)。
+- **动画组合禁止时间与整身变体** — 动画组合只能使用 progress，禁止出现时间/时长/倍速；禁止整身离散变体烘焙（falling 档、盾臂、武器类、持握模式）与播放倍速步态。所有体形共用组合树，动作按关节权重与移动/跳跃共存。见 [`docs/design/animation_composition.md`](docs/design/animation_composition.md)。
 - **状态过渡根关节** — `snapshotJoints` / `applyJointBlend` 禁止包含或混合 `root` 根关节：根位移由物理 body / 展示根姿态管理，根旋转由世界朝向管理。把根纳入快照会与位置同步互相拉扯，编辑模式连续战斗时表现为模型闪回出生点 / 原地抖动；所有体形与动作共用同一快照函数。见 [`src/entity/character/appearance/appearance.md`](src/entity/character/appearance/appearance.md)。
 
 ## 项目结构
@@ -215,7 +214,7 @@ src/
 | 通用体形进度动画 | [`src/entity/character/body_form/common/skeleton_animation/progress_creature.ts`](src/entity/character/body_form/common/skeleton_animation/progress_creature.ts) | wolf/horse/wyvern 基础/攻击组合树、步态速度、转向瞄准、falling 收腿 |
 | 角色 AI | [`src/entity/character/ai/ai.md`](src/entity/character/ai/ai.md) | 寻路索敌、导航避障、朝向 |
 | 方块人外观（共享工具） | [`src/entity/character/appearance/appearance.md`](src/entity/character/appearance/appearance.md) | 跨体形网格构建器、武器网格、桥接 |
-| 人形分包 | [`src/entity/character/body_form/humanoid/humanoid.md`](src/entity/character/body_form/humanoid/humanoid.md) | 人形骨架、人型基础模型导出与肘膝蒙皮、进度组合树、支撑手烘焙 |
+| 人形分包 | [`src/entity/character/body_form/humanoid/humanoid.md`](src/entity/character/body_form/humanoid/humanoid.md) | 人形骨架、人型基础模型导出与肘膝蒙皮、进度组合树 |
 | 体形计划 | [`src/entity/character/body_form/body_form.md`](src/entity/character/body_form/body_form.md) | 基础模组（骨架/碰撞布局/受击子块/装备槽/武器策略）、运行时切换 |
 | 弹丸 | [`src/entity/character/projectile/projectile.md`](src/entity/character/projectile/projectile.md) | 弹丸物理/视觉/对象池 |
 | 角色物理 | [`src/entity/character/physics/physics.md`](src/entity/character/physics/physics.md) | body/mesh 同步、移动平台载客 |

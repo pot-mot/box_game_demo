@@ -122,8 +122,6 @@ export interface CreatureModel {
 
     /** 原始几何中的主握把 Y 坐标（未装备 = 0），用于检视实际模型握点 */
     readonly weaponGripY: number
-    /** 武器模型原点对齐主握把后，副握点沿本地 +Y 相对主握点的距离 */
-    readonly weaponSupportGripOffset: number
 
     /** 副手武器命中检测标记点（null = 无副手；无副手能力的体形可省略） */
     readonly offhandWeaponMesh?: Mesh | null

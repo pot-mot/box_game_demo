@@ -8,8 +8,6 @@ import {getAttackClipById} from './attack_clips.ts'
 import {CHARACTER_JOINT_IDS} from './base_clips.ts'
 import {compileAuthoredAttackClip} from '../../../common/skeleton_animation/authored_attack.ts'
 import {buildCharacterSkeletonDefinition} from '../../skeleton/skeleton.ts'
-import {SUPPORT_HAND_ATTACKS} from './generated/support_hand_attacks.ts'
-import {needsBakedSupportHand, weaponOfClip} from './support_hand_bake.ts'
 
 const segments = weaponsOfForm(HUMANOID_BODY_FORM_ID).flatMap(weapon =>
     weapon.attackModules.flatMap(module => orderedSegments(weaponAttacksOf(weapon, module.id))),
@@ -59,15 +57,11 @@ describe('攻击段作者数据', () => {
         }
     })
 
-    it('编译后的 clip 只包含作者显式声明的关节与支撑手轨', () => {
+    it('编译后的 clip 只包含作者显式声明的关节', () => {
         for (const segment of segments) {
             const clipId = clipIdOf(segment)
             const authored = ATTACK_CLIPS[clipId]!
             const expected = new Set(Object.keys(authored.joints))
-            if (SUPPORT_HAND_ATTACKS[clipId] !== undefined) {
-                expected.add('leftArmShoulder')
-                expected.add('leftArmElbow')
-            }
             const clip = getAttackClipById(clipId)
             expect(new Set(clip.jointTracks.map(track => track.targetId)), clipId).toEqual(expected)
         }
@@ -79,15 +73,6 @@ describe('攻击段作者数据', () => {
             times: [0, 1],
             joints: {notAJoint: [[0, 0, 0], [0, 0, 0]]},
         }, buildCharacterSkeletonDefinition(), CHARACTER_JOINT_IDS)).toThrow(/不存在的关节/)
-    })
-
-    it('双手段有支撑手数据，非双手段没有', () => {
-        for (const segment of segments) {
-            const clipId = clipIdOf(segment)
-            const baked = needsBakedSupportHand(clipId)
-            expect(SUPPORT_HAND_ATTACKS[clipId] !== undefined, clipId).toBe(baked)
-            if (baked) expect(weaponOfClip(clipId), clipId).toBeDefined()
-        }
     })
 
     it('事件轨落在段内，主/副手 on/off 成对', () => {

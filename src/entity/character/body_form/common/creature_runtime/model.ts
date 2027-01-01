@@ -101,7 +101,6 @@ interface WeaponSlot {
     /** 主挂载之外的逐关节武器模型（多肢体天然武器） */
     extraGroups: {readonly group: Group; readonly cleanup: () => void}[]
     gripY: number
-    supportGripOffset: number
     meshConfig: WeaponMeshConfig | undefined
     mountsConfig: readonly EquipmentMountSpec<WeaponMeshConfig>[] | undefined
 }
@@ -490,7 +489,7 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
     }
 
     const createSlot = (mountJoint: Group, mountJointId: string | undefined): WeaponSlot => ({
-        mountJoint, defaultMountJoint: mountJoint, mountJointId, mountRotation: [WEAPON_GRIP_FLEX, 0, 0], group: null, hitCenter: null, tip: null, attackBoxes: [], cleanup: null, extraGroups: [], gripY: 0, supportGripOffset: 0, meshConfig: undefined, mountsConfig: undefined,
+        mountJoint, defaultMountJoint: mountJoint, mountJointId, mountRotation: [WEAPON_GRIP_FLEX, 0, 0], group: null, hitCenter: null, tip: null, attackBoxes: [], cleanup: null, extraGroups: [], gripY: 0, meshConfig: undefined, mountsConfig: undefined,
     })
     const mainSlot = createSlot(requireGroup(groups, spec.mainMountId, 'CreatureModel'), spec.mainMountId)
     const offSlot = spec.offMountId !== undefined ? createSlot(requireGroup(groups, spec.offMountId, 'CreatureModel'), spec.offMountId) : undefined
@@ -506,7 +505,7 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         }
         slot.extraGroups = []
         slot.group = null; slot.hitCenter = null; slot.tip = null; slot.attackBoxes = []; slot.cleanup = null
-        slot.gripY = 0; slot.supportGripOffset = 0; slot.meshConfig = undefined; slot.mountsConfig = undefined
+        slot.gripY = 0; slot.meshConfig = undefined; slot.mountsConfig = undefined
         slot.mountJoint.rotation.set(0, 0, 0)
     }
     const equipSlot = (
@@ -540,7 +539,6 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
             slot.tip = primary.result.tip
             slot.cleanup = primary.result.cleanup
             slot.gripY = primary.result.gripY
-            slot.supportGripOffset = primary.result.supportGripOffset
             slot.meshConfig = primary.mount.mesh
             slot.mountsConfig = mounts
             slot.mountJoint = primary.joint
@@ -553,7 +551,7 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         if (meshConfig === undefined) return
         const result = createWeaponMesh(meshConfig)
         slot.group = result.group; slot.hitCenter = result.hitCenter; slot.tip = result.tip
-        slot.cleanup = result.cleanup; slot.gripY = result.gripY; slot.supportGripOffset = result.supportGripOffset
+        slot.cleanup = result.cleanup; slot.gripY = result.gripY
         slot.meshConfig = meshConfig
         slot.mountsConfig = undefined
         /* 挂点覆盖：武器可指定专属挂点关节（如马踢击挂前蹄、飞龙爪击挂翼爪）；
@@ -745,7 +743,6 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         get weaponGroup() { return mainSlot.group },
         get weaponAttackBoxes() { return mainSlot.attackBoxes },
         get weaponGripY() { return mainSlot.gripY },
-        get weaponSupportGripOffset() { return mainSlot.supportGripOffset },
         get offhandWeaponMesh() { return offSlot?.hitCenter ?? null },
         get offhandWeaponTip() { return offSlot?.tip ?? null },
         get offhandWeaponGroup() { return offSlot?.group ?? null },

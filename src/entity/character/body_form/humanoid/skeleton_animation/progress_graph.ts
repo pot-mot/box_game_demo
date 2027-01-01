@@ -32,7 +32,7 @@ import {
     getHumanoidOverlayClip,
     getWalkLegsClip,
 } from './clips/base_clips.ts'
-import {getAttackBodyClipById, getAttackSupportHandClip} from './clips/attack_clips.ts'
+import {getAttackClipById} from './clips/attack_clips.ts'
 import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from './pose_fns.ts'
 import {locomotionScale} from '../../common/skeleton_animation/locomotion_progress.ts'
 import {GAIT} from '../skeleton/support.ts'
@@ -377,7 +377,7 @@ const baseGraph = (
     const blockArm = state === 'blocking'
         ? (shieldArms.includes('right') ? 'right' : shieldArms.includes('left') ? 'left' : undefined)
         : undefined
-    const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, variant.weaponClassId, false, blockArm, holdMode === 'two_handed')
+    const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, variant.weaponClassId, blockArm, holdMode === 'two_handed')
     const impact = impactLayer(state, IMPACT_JOINTS, humanoidImpact, bodyJointWeights)
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`humanoid:body:${key}`, bodyClip),
@@ -456,14 +456,11 @@ const attackGraph = (
     const cached = attackGraphCache.get(cacheKey)
     if (cached !== undefined) return {...cached, key}
 
-    const bodyClip = getAttackBodyClipById(segment.poseId, handedness)
-    const supportClip = getAttackSupportHandClip(segment.poseId, handedness)
+    const bodyClip = getAttackClipById(segment.poseId, handedness)
     const legsClip = inWater
         ? getCanonicalBaseClip('floating', false, 0, handedness)
         : sprint ? getCanonicalBaseClip('sprinting', false, 0, handedness) : getWalkLegsClip(handedness)
-    const supportJoints = supportClip?.jointTracks.map(track => track.targetId) ?? []
     const bodyJointWeights: Record<string, ProgressWeight> = {}
-    for (const jointId of supportJoints) bodyJointWeights[jointId] = 0
     const legWeight = (params: ProgressAnimationParams) => numberParam(params, 'attackMove', 0)
     if (inWater) {
         for (const jointId of WALK_LEG_JOINTS) bodyJointWeights[jointId] = 0
@@ -479,15 +476,6 @@ const attackGraph = (
         jointWeights: bodyJointWeights,
         mode: 'normal',
     }]
-    if (supportClip !== undefined) {
-        layers.push({
-            source: createProgressClipLeaf(`humanoid:attack_support:${segment.poseId}`, supportClip),
-            from: 0,
-            to: 1,
-            weight: 1,
-            mode: 'normal',
-        })
-    }
     layers.push({
         source: createProgressClipLeaf(
             inWater ? `humanoid:swim_attack_legs:${segment.poseId}` : `humanoid:attack_legs:${segment.poseId}`,

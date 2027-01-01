@@ -7,9 +7,6 @@ import {DEFAULT_HANDEDNESS, type Handedness} from '../../../../../../character/h
 import {mirrorClip} from '../../../../../../skeleton/anim/mirror.ts'
 import {CLIP_SAMPLE_FPS} from '../../state/constants.ts'
 import {BASE_CLIP_META, BASE_POSE_SAMPLERS, adjustArmsForHoldMode, orientShieldArms, type PoseState} from '../pose_fns.ts'
-import {applySupportHandTracks} from './support_hand_merge.ts'
-import {createSupportHandClip} from './support_hand_clip.ts'
-import {SUPPORT_HAND_BASE} from './generated/support_hand_base.ts'
 import {CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS, WALK_LEG_JOINTS, type CharacterJointId} from './rest_pose.ts'
 export {CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS, WALK_LEG_JOINTS, type CharacterJointId} from './rest_pose.ts'
 
@@ -123,27 +120,21 @@ const HOLD_ARM_JOINTS: readonly CharacterJointId[] = [
     'leftArmShoulder', 'leftArmElbow', 'leftHandPivot', 'leftWristPivot', 'leftWeaponMount',
 ]
 
-/** 双手支撑手已覆盖左肩/左肘时，仍需复制到副手的手部链 */
-const HOLD_SUPPORT_HAND_JOINTS: readonly CharacterJointId[] = [
-    'leftHandPivot', 'leftWristPivot', 'leftWeaponMount',
-]
-
 const canonicalClipCache = new Map<string, BoneAnimationClip>()
 
-/** 规范基础 clip：只含基础姿态 + 双手支撑手烘焙；持握/盾臂由覆盖组合提供 */
+/** 规范基础 clip：只含基础姿态；持握/盾臂由覆盖组合提供 */
 export const getCanonicalBaseClip = (
     state: keyof typeof BASE_POSE_SAMPLERS,
     weaponHeld: boolean,
     horizontalSpeed = 0,
     handedness: Handedness = DEFAULT_HANDEDNESS,
     weaponClassId?: string,
-    includeSupport = true,
     blockArm?: 'right' | 'left',
-    twoHanded = includeSupport,
+    twoHanded = false,
 ): BoneAnimationClip => {
     const speedKey = state === 'falling' ? `:${fallingSpeedTier(horizontalSpeed)}` : ''
     const weaponKey = weaponHeld && weaponClassId !== undefined ? `:w${weaponClassId}` : ''
-    const key = `${handedness}:${state}:${twoHanded}:${weaponHeld ? 'w' : 'n'}${speedKey}${weaponKey}:${includeSupport ? 's' : 'x'}:${blockArm ?? ''}`
+    const key = `${handedness}:${state}:${twoHanded}:${weaponHeld ? 'w' : 'n'}${speedKey}${weaponKey}:${blockArm ?? ''}`
     const cached = canonicalClipCache.get(key)
     if (cached !== undefined) return cached
     const canonical = buildBaseClipWithJoints(
@@ -158,37 +149,19 @@ export const getCanonicalBaseClip = (
         weaponClassId,
         twoHanded,
     )
-    const support = includeSupport && weaponHeld && weaponClassId !== undefined
-        ? SUPPORT_HAND_BASE[weaponClassId]?.[state]
-        : undefined
-    const posable = applySupportHandTracks(canonical, support, CHARACTER_JOINT_REST_POSITIONS)
-    const clip = handedness === DEFAULT_HANDEDNESS ? posable : mirrorClip(posable)
+    const clip = handedness === DEFAULT_HANDEDNESS ? canonical : mirrorClip(canonical)
     canonicalClipCache.set(key, clip)
     return clip
 }
 
-const baseSupportHandClipCache = new Map<string, BoneAnimationClip>()
+const holdShieldClipCache = new Map<string, BoneAnimationClip>()
 
-/** 基础状态支撑手只含左肩/左肘的 clip（双手共持；无数据返回 undefined） */
-export const getBaseSupportHandClip = (
-    state: keyof typeof BASE_POSE_SAMPLERS,
-    weaponClassId: string,
-    handedness: Handedness = DEFAULT_HANDEDNESS,
-): BoneAnimationClip | undefined => {
-    const data = SUPPORT_HAND_BASE[weaponClassId]?.[state]
-    if (data === undefined) return undefined
-    const key = `${handedness}:${state}:${weaponClassId}`
-    const cached = baseSupportHandClipCache.get(key)
-    if (cached !== undefined) return cached
-    const meta = BASE_CLIP_META[state]
-    const clip = createSupportHandClip(`support_${state}_${weaponClassId}`, meta.duration, meta.loop, data, handedness)
-    baseSupportHandClipCache.set(key, clip)
-    return clip
-}
-
-const humanoidOverlayClipCache = new Map<string, BoneAnimationClip>()
-
-/** 基础状态覆盖合辑：支撑手 + 持握/盾臂（目标关节互不重叠） */
+/**
+ * 基础状态覆盖 clip（只含需要覆盖的关节）：
+ * - 攀爬与收起武器状态不叠加；
+ * - 双手/双持持握：左臂；
+ * - 盾臂：对应 weaponMount，大盾待机和移动时同步覆盖持盾肩。
+ */
 export const getHumanoidOverlayClip = (
     state: keyof typeof BASE_POSE_SAMPLERS,
     weaponHeld: boolean,
@@ -197,60 +170,19 @@ export const getHumanoidOverlayClip = (
     handedness: Handedness = DEFAULT_HANDEDNESS,
     weaponClassId?: string,
 ): BoneAnimationClip | undefined => {
-    /* 攀爬三状态与收起武器状态不叠加武器持握 / 双手支撑手 / 盾臂覆盖 */
     if (holdMode === 'sheathed' || state === 'ladder_mount' || state === 'ladder_climb' || state === 'ladder_dismount') return undefined
-    const support = weaponHeld && holdMode === 'two_handed' && weaponClassId !== undefined
-        ? getBaseSupportHandClip(state, weaponClassId, handedness)
-        : undefined
-    const holdShield = getHoldShieldOverlayClip(state, weaponHeld, holdMode, shieldArms, handedness, weaponClassId)
-    if (support === undefined) return holdShield
-    if (holdShield === undefined) return support
-    const key = `${handedness}:${state}:${weaponHeld ? holdMode : 'n'}:${shieldArms.map(arm => arm[0]).join('')}:${weaponClassId ?? ''}`
-    const cached = humanoidOverlayClipCache.get(key)
-    if (cached !== undefined) return cached
-    const meta = BASE_CLIP_META[state]
-    const clip: BoneAnimationClip = {
-        name: `humanoid_overlay_${state}`,
-        duration: meta.duration,
-        loop: meta.loop,
-        jointTracks: [...support.jointTracks, ...holdShield.jointTracks],
-        boneTracks: [],
-        eventTracks: [],
-    }
-    humanoidOverlayClipCache.set(key, clip)
-    return clip
-}
-
-const holdShieldClipCache = new Map<string, BoneAnimationClip>()
-
-/**
- * 持握 / 盾臂覆盖 clip（只含需要覆盖的关节）：
- * - 双手/双持持握：左臂；
- * - 盾臂：对应 weaponMount，大盾待机和移动时同步覆盖持盾肩；
- * - 已由支撑手烘焙覆盖的双手状态不再重复生成左臂。
- */
-export const getHoldShieldOverlayClip = (
-    state: keyof typeof BASE_POSE_SAMPLERS,
-    weaponHeld: boolean,
-    holdMode: HoldMode,
-    shieldArms: readonly ('right' | 'left')[],
-    handedness: Handedness = DEFAULT_HANDEDNESS,
-    weaponClassId?: string,
-): BoneAnimationClip | undefined => {
-    const hasSupport = weaponHeld && holdMode === 'two_handed' && weaponClassId !== undefined
-        && SUPPORT_HAND_BASE[weaponClassId]?.[state] !== undefined
     const includeHold = weaponHeld && holdMode !== 'one_handed' && !shieldArms.includes('left')
-    const holdJointIds = hasSupport ? HOLD_SUPPORT_HAND_JOINTS : HOLD_ARM_JOINTS
     const shieldJointIds: CharacterJointId[] = shieldArms.map(arm => arm === 'right' ? 'rightWeaponMount' : 'leftWeaponMount')
     // 大盾下缘接近脚底，走跑屈膝时先抬肩，再由同一姿态反解盾面朝向。
     const liftShield = weaponClassId === 'shield_large' && shieldArms.includes('right')
         && (state === 'idle' || state === 'walking' || state === 'sprinting')
     if (liftShield) shieldJointIds.push('rightArmShoulder')
-    const jointIds = [...(includeHold ? holdJointIds : []), ...shieldJointIds]
+    const jointIds = [...(includeHold ? HOLD_ARM_JOINTS : []), ...shieldJointIds]
     if (jointIds.length === 0) return undefined
 
     const shieldKey = shieldArms.length > 0 ? `:s${shieldArms.map(arm => arm[0]).join('')}` : ''
-    const key = `${handedness}:${state}:${weaponHeld ? holdMode : 'n'}${shieldKey}${liftShield ? ':lift' : ''}${hasSupport ? ':sup' : ''}`
+    const weaponKey = includeHold && weaponClassId !== undefined ? `:w${weaponClassId}` : ''
+    const key = `${handedness}:${state}:${weaponHeld ? holdMode : 'n'}${shieldKey}${weaponKey}${liftShield ? ':lift' : ''}`
     const cached = holdShieldClipCache.get(key)
     if (cached !== undefined) return cached
 
@@ -267,6 +199,8 @@ export const getHoldShieldOverlayClip = (
             const sampled = sampler(t, {
                 weaponHeld,
                 horizontalSpeed: 0,
+                twoHanded: holdMode === 'two_handed',
+                ...(weaponClassId !== undefined ? {weaponClassId} : {}),
                 ...(blockArm !== undefined ? {blockArm} : {}),
             })
             const held = includeHold

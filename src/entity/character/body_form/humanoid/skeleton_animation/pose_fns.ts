@@ -983,13 +983,14 @@ export const adjustArmsForHoldMode = (
         }
     }
     if (!HOLD_PERSISTENT_STATES.has(state)) return pose
+    const mirrorEuler = (j: JointEulerState): JointEulerState => ({rx: j.rx, ry: -j.ry, rz: -j.rz})
     return {
         ...pose,
-        leftArmShoulder: pose.rightArmShoulder,
-        leftArmElbow: pose.rightArmElbow,
-        leftHandPivot: pose.rightHandPivot,
-        leftWristPivot: pose.rightWristPivot,
-        leftWeaponMount: pose.rightWeaponMount,
+        leftArmShoulder: mirrorEuler(pose.rightArmShoulder),
+        leftArmElbow: mirrorEuler(pose.rightArmElbow),
+        leftHandPivot: mirrorEuler(pose.rightHandPivot),
+        leftWristPivot: mirrorEuler(pose.rightWristPivot),
+        leftWeaponMount: mirrorEuler(pose.rightWeaponMount),
     }
 }
 

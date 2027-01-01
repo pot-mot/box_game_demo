@@ -2,8 +2,8 @@ import {buildCharacterSkeletonDefinition} from '../../skeleton/skeleton.ts'
 import {describe, it, expect} from 'vitest'
 import {Euler, Quaternion, Vector3} from 'three'
 import {BASE_CLIP_STATES} from '../../../../../../character/state_machine/state_names.ts'
-import {buildBaseClip, CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS} from './base_clips.ts'
-import {BASE_CLIP_META} from '../pose_fns.ts'
+import {buildBaseClip, getHumanoidOverlayClip, CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS} from './base_clips.ts'
+import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from '../pose_fns.ts'
 import {sampleClip} from '../../../../../../skeleton/anim/sampling.ts'
 import {createCharacterSkeletonBridge} from '../../../../appearance/skeleton_bridge.ts'
 import {createHumanoidModel} from '../../body_form.ts'
@@ -44,6 +44,19 @@ describe('基础状态 clip 生成器', () => {
             expect(pos.y).toBeCloseTo(rest[1])
             expect(pos.z).toBeCloseTo(rest[2])
         }
+    })
+
+    it('双手共持覆盖左肩按矢状面镜像内收，收刀返回 undefined', () => {
+        expect(getHumanoidOverlayClip('idle', true, 'sheathed', [], 'right', 'heavy_sword')).toBeUndefined()
+        const overlay = getHumanoidOverlayClip('idle', true, 'two_handed', [], 'right', 'heavy_sword')
+        expect(overlay).toBeDefined()
+        const left = new Euler().setFromQuaternion(sampleClip(overlay!, 0).jointPoses.get('leftArmShoulder')!.rotation)
+        const right = BASE_POSE_SAMPLERS.idle(0, {weaponHeld: true, twoHanded: true, weaponClassId: 'heavy_sword', horizontalSpeed: 0}).rightArmShoulder
+        expect(left.x).toBeCloseTo(right.rx)
+        expect(left.y).toBeCloseTo(-right.ry)
+        expect(left.z).toBeCloseTo(-right.rz)
+        expect(left.y).toBeLessThanOrEqual(0)
+        expect(left.z).toBeLessThanOrEqual(0)
     })
 })
 

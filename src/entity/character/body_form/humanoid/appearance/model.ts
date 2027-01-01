@@ -32,7 +32,6 @@ interface WeaponSlot {
     /** 原始几何中的主握把 Y 坐标（供骨骼编辑器校验主握点） */
     heldPosition: Vector3
     gripY: number
-    supportGripOffset: number
     /** 当前装配的网格配置引用（同引用时跳过重建，只做挂背/回手换父节点） */
     meshConfig: WeaponMeshConfig | undefined
 }
@@ -112,7 +111,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     const backWeaponMount = requireGroup(groups, 'backWeaponMount')
 
     const createSlot = (mountJoint: Group): WeaponSlot => ({
-        mountJoint, heldPosition: new Vector3(), group: null, hitCenter: null, tip: null, attackBoxes: [], cleanup: null, gripY: 0, supportGripOffset: 0, meshConfig: undefined,
+        mountJoint, heldPosition: new Vector3(), group: null, hitCenter: null, tip: null, attackBoxes: [], cleanup: null, gripY: 0, meshConfig: undefined,
     })
     const rightSlot = createSlot(rightWeaponMount)
     const leftSlot = createSlot(leftWeaponMount)
@@ -138,7 +137,6 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         slot.attackBoxes = []
         slot.cleanup = null
         slot.gripY = 0
-        slot.supportGripOffset = 0
         slot.meshConfig = undefined
         /* 武器骨骼回到默认（无握持）角：未播放动画的静止姿态下空手不带动武器朝向 */
         slot.mountJoint.rotation.set(0, 0, 0)
@@ -162,7 +160,6 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         slot.attackBoxes = resolveAttackBoxes(result, slot.mountJoint.name, resolveHumanoidAttackBoxJoints(attackBoxes, slot.mountJoint.name))
         slot.cleanup = result.cleanup
         slot.gripY = result.gripY
-        slot.supportGripOffset = result.supportGripOffset
         slot.meshConfig = meshConfig
         /* 左撇子：武器网格跨矢状面镜像（仅 x 翻转；武器挂点本地系与 canonical 同向，故局部翻转 = 全局反射） */
         result.group.scale.set(mirrorScale(), 1, 1)
@@ -372,7 +369,6 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         const c = a.cleanup; a.cleanup = b.cleanup; b.cleanup = c
         const held = a.heldPosition; a.heldPosition = b.heldPosition; b.heldPosition = held
         const gy = a.gripY; a.gripY = b.gripY; b.gripY = gy
-        const s = a.supportGripOffset; a.supportGripOffset = b.supportGripOffset; b.supportGripOffset = s
         const mc = a.meshConfig; a.meshConfig = b.meshConfig; b.meshConfig = mc
     }
 
@@ -528,7 +524,6 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         get weaponGroup() { return mainSlot().group },
         get weaponAttackBoxes() { return mainSlot().attackBoxes },
         get weaponGripY() { return mainSlot().gripY },
-        get weaponSupportGripOffset() { return mainSlot().supportGripOffset },
         get offhandWeaponMesh() { return offSlot().hitCenter },
         get offhandWeaponTip() { return offSlot().tip },
         get offhandWeaponGroup() { return offSlot().group },

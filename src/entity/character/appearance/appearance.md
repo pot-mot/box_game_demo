@@ -16,7 +16,7 @@
   - `weapon_trail.ts`：刀光拖尾（世界系采样；换原点时同步平移已有顶点与采样队列，后续更新写入同一几何缓冲）。
   - `skeleton_bridge.ts`：场景 `Group` 与领域骨架桥接。
   - 通用程序化几何/材质工厂位于 `src/entity/common/render/mesh_builder.ts`。
-- **渲染模型契约**（`CreatureModel`）：暴露 `group` / `jointGroups` / `jointParts` / `colliderMeshes`、`equipWeapon` / `setOffhandStowed` / `setHandedness` / `removeWeapon`、`equipArmor` / `equipLimbs`、`equipEquipmentState`、`weaponGroup` / `weaponAttackBoxes` / `weaponSupportGripOffset` / `offhandWeaponGroup` / `offhandWeaponAttackBoxes`、`updateDeform?` / `recolor` / `dispose`。`jointParts` 仅用于外观与拾取，受击块只读 `BodyForm.skeleton.hurtProfile`。
+- **渲染模型契约**（`CreatureModel`）：暴露 `group` / `jointGroups` / `jointParts` / `colliderMeshes`、`equipWeapon` / `setOffhandStowed` / `setHandedness` / `removeWeapon`、`equipArmor` / `equipLimbs`、`equipEquipmentState`、`weaponGroup` / `weaponAttackBoxes` / `offhandWeaponGroup` / `offhandWeaponAttackBoxes`、`updateDeform?` / `recolor` / `dispose`。`jointParts` 仅用于外观与拾取，受击块只读 `BodyForm.skeleton.hurtProfile`。
 - `weaponGroups` 由装配层返回当前所有武器根节点，覆盖主副手、多挂点侧刃和非激活槽位，换装后重新读取。主副手单独的挂点接口继续用于战斗与轨迹采样。装备独占部件的 `visible`，展示筛选不改写遮盖、投掷和收纳状态。
 - **武器网格**：
   - 中盾、大盾的可见部件以原局部包围盒中心为轴心等比缩至 75%，小盾维持原尺寸。缩放在添加隐藏采样点前完成，不改变挂点、盾击判定或格挡遮挡体。
