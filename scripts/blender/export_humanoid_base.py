@@ -10,7 +10,7 @@ OUTPUT = (Path(__file__).resolve().parents[2] /
 # 沿用游戏端既有纵向比例常数（厘米），运行时由 humanoid_base.ts 乘实际骨架段长。
 NECK, CROWN = 151, 183.8
 
-V2_SOURCE = Path(bpy.data.filepath).with_name('humanoid_calibrated_v2.blend')
+V2_SOURCE = Path(bpy.data.filepath).with_name('humanoid_base.blend')
 V2_FACE = '面部 · 眉弓与口鼻'
 V2_CROWN, V2_NECK, V2_CENTER = 1.801, 1.505, -.046
 # 颈根下沿伸入领口，戴盔缩回标准头高时也要覆盖颈根。

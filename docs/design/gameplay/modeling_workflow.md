@@ -88,10 +88,10 @@
 | 工具脚本 | 输出 / 用途 | 当前状态 |
 |---|---|---|
 | `scripts/blender/export_humanoid_rig.mjs` | 导出人形 V2 静止骨架、部位与挂点（`pnpm export:humanoid-rig`） | 可用 |
-| `scripts/blender/export_humanoid_preview.py` | 从 `humanoid_calibrated_v2.blend` 只读导出 `src/entity/character/body_form/humanoid/appearance/preview_v2.json`，内置单向相邻权重校验 | 独立预览验收用 |
-| `scripts/blender/export_humanoid_base.py` | 导出正式运行时资产 `src/entity/character/body_form/humanoid/appearance/humanoid_base.json` | **最新版已接入 V2 眼部、头颈与发型，身体仍沿用旧版 `humanoid_base.blend`** |
+| `scripts/blender/export_humanoid_preview.py` | 从 `humanoid_base.blend` 只读导出 `src/entity/character/body_form/humanoid/appearance/preview_v2.json`，内置单向相邻权重校验 | 独立预览验收用 |
+| `scripts/blender/export_humanoid_base.py` | 从 `humanoid_base.blend` 导出正式运行时资产 `src/entity/character/body_form/humanoid/appearance/humanoid_base.json` | 已统一为完整 V2 全身 + 头颈发型正式导出 |
 
-正式导出从 `humanoid_base.blend` 启动，自动读取同目录 V2 工程。见[正式命令](../../../src/entity/character/body_form/humanoid/humanoid.md#人型基础模型外观导出)与[预览命令](blender_pipeline.md#当前-v2-预览)。其他体形不能套用人形导出器。核对导出前后未授权部件数据不变。
+正式导出从 `humanoid_base.blend` 启动。见[正式命令](../../../src/entity/character/body_form/humanoid/humanoid.md#人型基础模型外观导出)与[预览命令](blender_pipeline.md#当前-v2-预览)。其他体形不能套用人形导出器。核对导出前后未授权部件数据不变。
 
 接入后验收：运行 `pnpm type-check` 与受影响模块测试；涉及导出与展示链路改动时在展示模式检查 **30% 探索 / 40% 战斗镜头**、待机/走跑/深蹲/屈肘/双手持剑及基础穿甲换色。纯造型调整走人工看图验收，**不新增固定姿势/颜色/顶点数的自动化测试**。
 

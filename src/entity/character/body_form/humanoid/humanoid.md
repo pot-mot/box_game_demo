@@ -51,7 +51,7 @@
 blender --background --factory-startup blender/character/humanoid/humanoid_base.blend --python-exit-code 1 --python scripts/blender/export_humanoid_base.py
 ```
 
-- [源模型](../../../../../blender/character/humanoid/humanoid_base.blend)保留第五版身体。导出器自动读取同目录的 [V2 工程](../../../../../blender/character/humanoid/humanoid_calibrated_v2.blend)替换头颈与头发。脸部的 `palette` 面属性按 0、1、2 分别表示肤色、固定色和发色。眼白、虹膜、瞳孔与上眼睑使用固定色。颈部下缘仅在正式角色导出时延长至领口内。[导出器](../../../../../scripts/blender/export_humanoid_base.py)按对象名与材质名识别部位，求值修改器，将 Blender 的负 Y 朝前、Z 向上转换为游戏的正 Z 朝前、Y 向上。变更部件名、材质、比例或膝部边环时同步复核导出规则。
+- [源模型](../../../../../blender/character/humanoid/humanoid_base.blend)为统一的人形主工程，包含完整全身、头颈与发型。脸部的 `palette` 面属性按 0、1、2 分别表示肤色、固定色和发色。眼白、虹膜、瞳孔与上眼睑使用固定色。颈部下缘仅在正式角色导出时延长至领口内。[导出器](../../../../../scripts/blender/export_humanoid_base.py)按骨骼层级与对象名识别部位，求值修改器，将 Blender 的负 Y 朝前、Z 向上转换为游戏的正 Z 朝前、Y 向上。变更部件名、材质、比例或膝部边环时同步复核导出规则。
 - `appearance/humanoid_base.json` 为生成文件。各部位记录定点化的三维位置、法线、线性顶点颜色与按材质分组的三角形索引。纵向位置按骨骼段归一化，横向尺寸由 `appearance/constants.ts` 与预设骨架尺寸适配。眼睛等固定配色保留，衣裤、皮肤与头发按角色调色板着色。
 - `appearance/humanoid_base.ts` 按需建立共享几何，最后一个角色或编辑预览销毁时释放。角色独占材质和蒙皮骨骼。修改后检查 `appearance/humanoid_base.test.ts`、抬肩屈髋、双手持握、种族替换和戴盔卸盔。
 

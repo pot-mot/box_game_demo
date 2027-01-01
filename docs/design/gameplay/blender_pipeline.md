@@ -65,7 +65,7 @@
 
 ### 校准后的人形工程
 
-[整理版工程](../../../blender/character/humanoid/humanoid_calibrated_v2.blend)按骨架、头部、身体、穿戴与装备、观察机位、灯光划分六个集合。保留 89 个独立网格的单骨骼绑定和原有机位，重开后 34 × 6 个点位偏移均为 0 px。面部和颈部、发型可分开查看。
+[整理版工程](../../../blender/character/humanoid/humanoid_base.blend)按骨架、头部、身体、穿戴与装备、观察机位、灯光划分六个集合。保留 89 个独立网格的单骨骼绑定和原有机位，重开后 34 × 6 个点位偏移均为 0 px。面部和颈部、发型可分开查看。
 
 [布线图](../../../blender/character/humanoid/calibrated_v2/wire.png)显示脸部及耳根。整理颏底、后脑和两耳汇点，单点最多连接 8 条边。面部由 410 顶点、468 面改为 434 顶点、450 面，其中四边面 414 个、三角面 36 个。三角化由 816 增至 864，全身合计 5,494。检查未发现面部开放边、非流形边、退化面和非相邻面相交。未验收关节变形或跨部件穿插。
 
@@ -128,11 +128,11 @@ Blender 基础工程（历史快照已归档）包含分部件体块、骨架、
 
 ## 当前 V2 预览
 
-只维护 [V2 主工程](../../../blender/character/humanoid/humanoid_calibrated_v2.blend)。旧版 `humanoid_base.blend` 仍供正式角色维护。体块、对齐、减面和结构线四个阶段的工程快照已移出仓库。上述历史测量均保留。
+只维护 [V2 主工程（已更名为 `humanoid_base.blend`）](../../../blender/character/humanoid/humanoid_base.blend)。旧版 `humanoid_base.blend` 已移除，体块、对齐、减面和结构线四个阶段的工程快照及旧对比渲染已移出仓库。上述历史测量均保留。
 
 本次按[大切面设计](../../../blender/character/humanoid/face_v2/major-planes.png)重建面部。眼睑、虹膜和瞳孔直接接入同一面网格，头颈和发型接入[正式人形导出](../../../src/entity/character/body_form/humanoid/humanoid.md#人型基础模型外观导出)，身体和动作仍沿用原系统。旧版结构线测量仅为历史记录，新脸尚未完成七角度像素验收。两个腰挂点开启变形，使腰部七件配件跟随骨盆。
 
-在仓库根目录运行 `blender -b blender/character/humanoid/humanoid_calibrated_v2.blend --python-exit-code 1 -P scripts/blender/export_humanoid_preview.py`。后台进程按静止、右肘 90° 和 130°、深蹲与持剑姿态对照 Blender 求值和逐顶点线性蒙皮结果，导出到人形外观包的 `preview_v2.json`。可追加 `-- <临时文件路径>` 输出 Blender 求值坐标供对照。不会保存检查姿态。持剑使用标准挂点与示意剑，手指尚未独立弯曲。
+在仓库根目录运行 `blender -b blender/character/humanoid/humanoid_base.blend --python-exit-code 1 -P scripts/blender/export_humanoid_preview.py`。后台进程按静止、右肘 90° 和 130°、深蹲与持剑姿态对照 Blender 求值和逐顶点线性蒙皮结果，导出到人形外观包的 `preview_v2.json`。可追加 `-- <临时文件路径>` 输出 Blender 求值坐标供对照。不会保存检查姿态。持剑使用标准挂点与示意剑，手指尚未独立弯曲。
 
 ### 关节分件与权重
 
