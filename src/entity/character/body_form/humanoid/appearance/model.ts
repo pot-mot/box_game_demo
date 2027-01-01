@@ -161,8 +161,12 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         slot.cleanup = result.cleanup
         slot.gripY = result.gripY
         slot.meshConfig = meshConfig
-        /* 左撇子：武器网格跨矢状面镜像（仅 x 翻转；武器挂点本地系与 canonical 同向，故局部翻转 = 全局反射） */
-        result.group.scale.set(mirrorScale(), 1, 1)
+        /* 左撇子：武器网格跨矢状面镜像（同步翻转 x 缩放、持握 x 偏移与固有握持 ry/rz，使局部倾斜与镜像动作一致） */
+        const mirror = mirrorScale()
+        result.group.scale.set(mirror, 1, 1)
+        result.group.position.x *= mirror
+        result.group.rotation.y *= mirror
+        result.group.rotation.z *= mirror
         slot.mountJoint.add(result.group)
         /* 默认（未播放动画的静止姿态，如装备预览）：武器骨骼即为持械握持屈角，
          * 与待机 / 行走等常规状态一致，避免武器贴合前臂穿模（有动画时由 clip 轨道覆盖） */
@@ -198,10 +202,11 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
                 group.quaternion.setFromEuler(new Euler(grip?.rx ?? 0, grip?.ry ?? 0, (grip?.rz ?? 0) + 0.92))
             }
         } else {
-            // 回手时还原构建器对握点的平移，否则掌心会落在几何原点。
+            // 回手时还原构建器对握点的平移，否则掌心会落在几何原点；左撇子同步镜像 x 偏移与固有握持 ry/rz。
+            const mirror = mirrorScale()
             if (stowed) group.position.set(0, 0, 0)
-            else group.position.copy(slot.heldPosition)
-            group.quaternion.setFromEuler(new Euler((grip?.rx ?? 0) + tilt, grip?.ry ?? 0, grip?.rz ?? 0))
+            else group.position.set(slot.heldPosition.x * mirror, slot.heldPosition.y, slot.heldPosition.z)
+            group.quaternion.setFromEuler(new Euler((grip?.rx ?? 0) + tilt, (grip?.ry ?? 0) * mirror, (grip?.rz ?? 0) * mirror))
         }
     }
 

@@ -97,18 +97,9 @@ const GRIP_BONE_POSE: JointEulerState = {rx: WEAPON_GRIP_FLEX, ry: 0, rz: 0}
 const weaponMountPose = (ctx: PoseContext): JointEulerState =>
     ctx.weaponHeld ? GRIP_BONE_POSE : ZERO
 
-/* 弓的待机 / 行走持握：右手（持弦手）收在身前中线，弓身竖直、箭向朝前；
- * 左支撑手可自然搭到弓把（离线烘焙无需拉长手臂）。 */
-const BOW_IDLE_SHOULDER: JointEulerState = {rx: 0.15, ry: 0.45, rz: 0}
-const BOW_IDLE_ELBOW_RX = -2.1
-const BOW_IDLE_MOUNT: JointEulerState = {rx: -2.747647, ry: -0.065046, rz: 0.445593}
-
 /** 生成器上下文。行走步相由移动距离决定，水平速度用于下落姿态。 */
 export interface PoseContext {
     readonly weaponHeld: boolean
-    readonly twoHanded?: boolean
-    /** 当前武器 classId（用于弓等武器固有持握姿态；空手 / 未提供 = 通用握持） */
-    readonly weaponClassId?: string
     readonly horizontalSpeed: number
     /** 垂直速度（m/s，向上为正）：falling 收腿 / 抬头参数 */
     readonly verticalSpeed?: number
@@ -118,29 +109,15 @@ export interface PoseContext {
 
 const clamp01 = (v: number): number => Math.min(Math.max(v, 0), 1)
 
-/** 长柄共持时主手收在躯干前方，给支撑手留出可达距离。 */
-const haftReady = (ctx: PoseContext, sway: number): Partial<PoseState> | undefined => {
-    if (!ctx.weaponHeld || !ctx.twoHanded) return
-    const spear = ctx.weaponClassId === 'spear'
-    if (!spear && !ctx.weaponClassId?.endsWith('_sword') && ctx.weaponClassId !== 'dual_axe' && ctx.weaponClassId !== 'war_hammer') return
-    return {
-        rightArmShoulder: {rx: 0.17 + sway, ry: spear ? 0.05 : 0.54, rz: spear ? -0.08 : 0.1},
-        rightArmElbow: {rx: -2.04, ry: 0, rz: 0},
-        rightWeaponMount: {rx: (spear ? 2.95 : 2.41) - sway, ry: 0, rz: spear ? -0.61 : 0.2},
-    }
-}
-
 const idlePose = (t: number, ctx: PoseContext): PoseState => {
-    const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
     const idleShoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER + Math.sin(t * 1.8) * WEAPON_READY_SWAY : Math.sin(t * 1.8) * 0.06
     const idleElbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -0.08
     return {
-        rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: idleShoulder, ry: 0, rz: 0},
-        rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : idleElbow, ry: 0, rz: 0},
+        rightArmShoulder: {rx: idleShoulder, ry: 0, rz: 0},
+        rightArmElbow: {rx: idleElbow, ry: 0, rz: 0},
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
-        rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
-        ...haftReady(ctx, Math.sin(t * 1.8) * 0.018),
+        rightWeaponMount: weaponMountPose(ctx),
         leftArmShoulder: {rx: -Math.sin(t * 1.8) * 0.06, ry: 0, rz: 0},
         leftArmElbow: {rx: -0.08, ry: 0, rz: 0},
         leftHandPivot: ZERO,
@@ -172,7 +149,6 @@ const groundPose = (t: number, ctx: PoseContext, stride: typeof STRIDE.walk | ty
     const twist = Math.sin(t + STRIDE.shoulderLead) * stride.twist
     const armSwing = -Math.sin(t - stride.armLag) * stride.arm
     const elbowSwing = Math.sin(t - stride.armLag - STRIDE.elbowLag) * stride.flex
-    const bow = ctx.weaponHeld && ctx.weaponClassId === 'longbow'
     const shoulder = ctx.weaponHeld ? WEAPON_READY_SHOULDER - swing * WEAPON_WALK_ARM_SWING * stride.carry : armSwing
     const elbow = ctx.weaponHeld ? WEAPON_READY_ELBOW : -stride.elbow - elbowSwing
     const nod = stride.nod * Math.cos(2 * t)
@@ -182,12 +158,11 @@ const groundPose = (t: number, ctx: PoseContext, stride: typeof STRIDE.walk | ty
     const hipY = L.hip - stride.drop - stride.compression * sink ** 2
     const hipZ = -stride.depth * Math.sin(2 * t)
     return {
-        rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: shoulder, ry: 0, rz: ctx.weaponHeld ? 0 : -stride.spread},
-        rightArmElbow: {rx: bow ? BOW_IDLE_ELBOW_RX : elbow, ry: 0, rz: 0},
+        rightArmShoulder: {rx: shoulder, ry: 0, rz: ctx.weaponHeld ? 0 : -stride.spread},
+        rightArmElbow: {rx: elbow, ry: 0, rz: 0},
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
-        rightWeaponMount: bow ? {...BOW_IDLE_MOUNT} : weaponMountPose(ctx),
-        ...haftReady(ctx, -swing * stride.haft),
+        rightWeaponMount: weaponMountPose(ctx),
         leftArmShoulder: {rx: -armSwing, ry: 0, rz: stride.spread},
         leftArmElbow: {rx: -stride.elbow + elbowSwing, ry: 0, rz: 0},
         leftHandPivot: ZERO,
@@ -220,7 +195,6 @@ const flyingPose = (t: number, ctx: PoseContext): PoseState => {
         rightHandPivot: ZERO,
         rightWristPivot: ZERO,
         rightWeaponMount: grip,
-        ...haftReady(ctx, 0),
         leftArmShoulder: {rx: -0.35 - bob * 0.4, ry: 0, rz: armZ},
         leftArmElbow: {rx: -0.25, ry: 0, rz: 0},
         leftHandPivot: ZERO,
@@ -263,7 +237,7 @@ const CROUCH_END = 0.1
 
 const airborneGrip = (ctx: PoseContext): Partial<PoseState> | undefined => {
     if (!ctx.weaponHeld) return
-    return haftReady(ctx, 0) ?? {
+    return {
         rightArmShoulder: {rx: -0.42, ry: 0, rz: -0.18},
         rightArmElbow: {rx: -0.83, ry: 0, rz: 0},
     }
@@ -947,9 +921,9 @@ export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
     guard_broken: (t, ctx) => guardBrokenPose(t, ctx),
 }
 
-/** 持握必须保持的基础状态（死亡 / 倒地 / 起身 / 格挡除外：前者松手，后者由盾臂姿态接管） */
-const HOLD_PERSISTENT_STATES: ReadonlySet<BaseClipState> = new Set<BaseClipState>([
-    'idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'fast_flying', ...WATER_MOVEMENT_STATES, 'rolling', 'flinching', 'interacting', 'guard_broken',
+/** 持握必须保持的基础状态（死亡 / 倒地 / 起身 / 受击 / 格挡除外：前者由受击层接管，后者由盾臂姿态接管） */
+export const HOLD_PERSISTENT_STATES: ReadonlySet<BaseClipState> = new Set<BaseClipState>([
+    'idle', 'walking', 'sprinting', 'jumping', 'falling', 'flying', 'fast_flying', ...WATER_MOVEMENT_STATES, 'rolling', 'interacting', 'guard_broken',
 ])
 
 /** 双持副手持握戒备位：仅常态生效；falling / rolling / flinching 保留各自姿态 */
@@ -960,9 +934,8 @@ const DUAL_WIELD_READY_STATES: ReadonlySet<BaseClipState> = new Set<BaseClipStat
 /**
  * 持握模式对上半身手臂姿态的调整：
  * - 单持 / 空手：维持基础姿态（右臂持械、左臂自然下垂）；
- * - 双手共持：左臂与右臂同向前伸/挥摆（双手握同一把武器）；
- * - 双持：左右手各握一把武器，左臂保持自身姿态，禁止复制主手。
- * 持握在跳跃 / 下落 / 受击等瞬态保持。
+ * - 双手共持：由 `base_clips.ts` 经 `TWO_HANDED_HOLD_POSES` 独立覆盖双臂，此处不做修改；
+ * - 双持：左右手各握一把武器，左臂置于双持戒备位。
  */
 export const adjustArmsForHoldMode = (
     pose: PoseState,
@@ -970,27 +943,15 @@ export const adjustArmsForHoldMode = (
     weaponHeld: boolean,
     state: BaseClipState,
 ): PoseState => {
-    if (!weaponHeld || holdMode === undefined || holdMode === 'one_handed') return pose
-    if (holdMode === 'dual_wield') {
-        if (!DUAL_WIELD_READY_STATES.has(state)) return pose
-        return {
-            ...pose,
-            leftArmShoulder: {rx: WEAPON_READY_SHOULDER, ry: 0, rz: 0},
-            leftArmElbow: {rx: WEAPON_READY_ELBOW, ry: 0, rz: 0},
-            leftHandPivot: ZERO,
-            leftWristPivot: ZERO,
-            leftWeaponMount: GRIP_BONE_POSE,
-        }
-    }
-    if (!HOLD_PERSISTENT_STATES.has(state)) return pose
-    const mirrorEuler = (j: JointEulerState): JointEulerState => ({rx: j.rx, ry: -j.ry, rz: -j.rz})
+    if (!weaponHeld || holdMode !== 'dual_wield') return pose
+    if (!DUAL_WIELD_READY_STATES.has(state)) return pose
     return {
         ...pose,
-        leftArmShoulder: mirrorEuler(pose.rightArmShoulder),
-        leftArmElbow: mirrorEuler(pose.rightArmElbow),
-        leftHandPivot: mirrorEuler(pose.rightHandPivot),
-        leftWristPivot: mirrorEuler(pose.rightWristPivot),
-        leftWeaponMount: mirrorEuler(pose.rightWeaponMount),
+        leftArmShoulder: {rx: WEAPON_READY_SHOULDER, ry: 0, rz: 0},
+        leftArmElbow: {rx: WEAPON_READY_ELBOW, ry: 0, rz: 0},
+        leftHandPivot: ZERO,
+        leftWristPivot: ZERO,
+        leftWeaponMount: GRIP_BONE_POSE,
     }
 }
 

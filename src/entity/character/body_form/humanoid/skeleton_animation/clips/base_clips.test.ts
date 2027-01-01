@@ -2,8 +2,10 @@ import {buildCharacterSkeletonDefinition} from '../../skeleton/skeleton.ts'
 import {describe, it, expect} from 'vitest'
 import {Euler, Quaternion, Vector3} from 'three'
 import {BASE_CLIP_STATES} from '../../../../../../character/state_machine/state_names.ts'
-import {buildBaseClip, getHumanoidOverlayClip, CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS} from './base_clips.ts'
-import {BASE_CLIP_META, BASE_POSE_SAMPLERS} from '../pose_fns.ts'
+import {buildBaseClip, getCanonicalBaseClip, getHumanoidOverlayClip, CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS} from './base_clips.ts'
+import {BASE_CLIP_META} from '../pose_fns.ts'
+import {TWO_HANDED_HOLD_POSES} from '../two_handed_hold.ts'
+import {HUMANOID_WEAPONS} from '../../equipment/weapons.ts'
 import {sampleClip} from '../../../../../../skeleton/anim/sampling.ts'
 import {createCharacterSkeletonBridge} from '../../../../appearance/skeleton_bridge.ts'
 import {createHumanoidModel} from '../../body_form.ts'
@@ -46,17 +48,38 @@ describe('基础状态 clip 生成器', () => {
         }
     })
 
-    it('双手共持覆盖左肩按矢状面镜像内收，收刀返回 undefined', () => {
+    it('双手共持基础状态按武器默认持握覆盖双臂，贴合副握点且随躯干不变形', () => {
         expect(getHumanoidOverlayClip('idle', true, 'sheathed', [], 'right', 'heavy_sword')).toBeUndefined()
-        const overlay = getHumanoidOverlayClip('idle', true, 'two_handed', [], 'right', 'heavy_sword')
-        expect(overlay).toBeDefined()
-        const left = new Euler().setFromQuaternion(sampleClip(overlay!, 0).jointPoses.get('leftArmShoulder')!.rotation)
-        const right = BASE_POSE_SAMPLERS.idle(0, {weaponHeld: true, twoHanded: true, weaponClassId: 'heavy_sword', horizontalSpeed: 0}).rightArmShoulder
-        expect(left.x).toBeCloseTo(right.rx)
-        expect(left.y).toBeCloseTo(-right.ry)
-        expect(left.z).toBeCloseTo(-right.rz)
-        expect(left.y).toBeLessThanOrEqual(0)
-        expect(left.z).toBeLessThanOrEqual(0)
+        expect(getHumanoidOverlayClip('dying', true, 'two_handed', [], 'right', 'heavy_sword')).toBeUndefined()
+        const holdStates = ['idle', 'walking', 'sprinting', 'jumping'] as const
+        for (const classId of Object.keys(TWO_HANDED_HOLD_POSES)) {
+            const weapon = HUMANOID_WEAPONS.find(w => w.classId === classId)!
+            const supportOffset = weapon.mesh.supportGripOffset ?? 0
+            for (const handedness of ['right', 'left'] as const) {
+                const model = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
+                model.setHandedness(handedness)
+                model.equipWeapon({main: weapon.mesh})
+                const bridge = createCharacterSkeletonBridge(model)
+                const supportMount = handedness === 'right' ? model.leftWeaponMount : model.rightWeaponMount
+                for (const state of holdStates) {
+                    const body = getCanonicalBaseClip(state, true, 0, handedness)
+                    const overlay = getHumanoidOverlayClip(state, true, 'two_handed', [], handedness, classId)
+                    expect(overlay, `${classId}/${handedness}/${state}`).toBeDefined()
+                    const pose = sampleClip(body, 0.2)
+                    const overlayPose = sampleClip(overlay!, 0.2)
+                    const jointPoses = new Map(pose.jointPoses)
+                    for (const [id, value] of overlayPose.jointPoses) jointPoses.set(id, value)
+                    bridge.applyPose({...pose, jointPoses})
+                    model.group.updateMatrixWorld(true)
+                    const target = model.weaponGroup!.localToWorld(new Vector3(0, model.weaponGripY + supportOffset, 0))
+                    const hand = supportMount.getWorldPosition(new Vector3())
+                    expect(hand.distanceTo(target), `${classId}/${handedness}/${state}`).toBeLessThan(0.025)
+                    expect(model.rightArmElbow.rotation.x, `${classId}/${handedness}/${state}:R`).toBeLessThan(0)
+                    expect(model.leftArmElbow.rotation.x, `${classId}/${handedness}/${state}:L`).toBeLessThan(0)
+                }
+                model.dispose()
+            }
+        }
     })
 })
 

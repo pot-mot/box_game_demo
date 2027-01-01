@@ -377,7 +377,7 @@ const baseGraph = (
     const blockArm = state === 'blocking'
         ? (shieldArms.includes('right') ? 'right' : shieldArms.includes('left') ? 'left' : undefined)
         : undefined
-    const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, variant.weaponClassId, blockArm, holdMode === 'two_handed')
+    const bodyClip = getCanonicalBaseClip(state, weaponHeld, 0, handedness, blockArm)
     const impact = impactLayer(state, IMPACT_JOINTS, humanoidImpact, bodyJointWeights)
     const layers: ProgressAnimationLayer[] = [{
         source: createProgressClipLeaf(`humanoid:body:${key}`, bodyClip),

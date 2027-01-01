@@ -26,7 +26,7 @@
   - 运行时由 `skeleton_animation/progress_system.ts` 求值 `progress_graph.ts` 单一进度组合树；`previewClip` 仅服务骨骼编辑器动作库。
   - 走跑、飞行、水平游泳和直立升降由运行时传入连续周期进度，走跑支撑脚与骨骼共用该进度，切换加速时不随状态计时归零。
   - 走跑基础动作通过脊柱根和双髋同步平移表现重心。行走时移向承重腿，经过支撑脚时升高，换脚时下沉。奔跑在承重中段屈膝压低，蹬离后升起。肩带先转，手臂和肘部依次跟进，颈部反向补偿。跑步频率保持独立。
-  - 基础状态由 `pose_fns.ts` → `clips/base_clips.ts` 烘焙为规范基础 clip；持握、盾臂与参数化 `falling` 腿部均为组合层。`sprinting` 与 `flying` 已纳入 `HUMANOID_CLIP_STATE_META` 与 `BASE_POSE_SAMPLERS`。
+  - 基础状态由 `pose_fns.ts` → `clips/base_clips.ts` 烘焙为规范基础 clip；持握、盾臂与参数化 `falling` 腿部均为组合层。双手共持基础状态按 `weaponClassId` 读取 `two_handed_hold.ts` 的武器默认双手持握姿态，整体覆盖 10 个双臂关节并随 `chest` 运动保持持握。`sprinting` 与 `flying` 已纳入 `HUMANOID_CLIP_STATE_META` 与 `BASE_POSE_SAMPLERS`。
   - 攻击作者数据位于 `skeleton_animation/attack_clips/`（稀疏格式：未声明关节进入攻击时回骨架静止姿态，编译器禁止补恒等轨道），由 `attack_clips/index.ts` 按近战攻速统一换算近战段的时长、关键帧与命中事件，远程段维持自身时序，再经 `clips/attack_clips.ts` 编译。
   - **双臂独立驱动**：双手共持与双持均不再使用离线支撑手烘焙，各动作直接在其作者数据或基础姿态中独立编排双臂轨道。
 - **腰胯连接**：混合动作与切换状态后，左右髋继承脊柱根的平移，并保留横向髋距。前倾与转体只改变躯干方向。贴地修正对三者施加相同的位移。
