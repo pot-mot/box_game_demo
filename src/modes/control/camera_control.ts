@@ -341,10 +341,11 @@ export const createCameraControl = (
         e.preventDefault()
         zoomBy(e.deltaY)
     }, {passive: false, signal})
-    /* Esc 解除聚焦（全模块统一）：恢复自由飞行；动作 / 外观模块另有监听以复位高亮环与变暗 */
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && focusPoint !== null) focusTo(null)
-    }, {signal})
+    /* 关闭面板动作（默认 Escape，支持改绑）解除聚焦：恢复自由飞行 */
+    const offCloseFocus = getInputRegistry().onActionDown('close_panel', () => {
+        if (focusPoint !== null) focusTo(null)
+    })
+    signal?.addEventListener('abort', offCloseFocus, {once: true})
 
     return {
         target,

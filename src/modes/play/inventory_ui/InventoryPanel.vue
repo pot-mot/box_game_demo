@@ -9,6 +9,8 @@ import Icon from '../../../ui/icons/Icon.vue'
 import ConsumableSlot from './ConsumableSlot.vue'
 import ItemDetail from './ItemDetail.vue'
 import ItemSilhouette from './ItemSilhouette.vue'
+import PanelCloseButton from '../../../ui/components/PanelCloseButton.vue'
+import {useEscapeClose} from '../../../ui/components/use_escape_close.ts'
 import {INVENTORY_DOUBLE_CLICK_MS} from './constants.ts'
 import {useGridDrag} from './drag.ts'
 import GridPiece from './GridPiece.vue'
@@ -32,6 +34,7 @@ const props = defineProps<{
 }>()
 
 const {locale, t} = useI18n()
+useEscapeClose(props.visible, props.onRequestClose)
 
 const selectedId = ref<string>()
 const gridWrapRef = ref<HTMLDivElement | null>(null)
@@ -362,11 +365,6 @@ const onDropSelected = (): void => {
     bump()
 }
 
-const onCloseClick = (e: MouseEvent): void => {
-    props.onRequestClose()
-    if (e.currentTarget instanceof HTMLButtonElement) e.currentTarget.blur()
-}
-
 </script>
 
 <template>
@@ -387,6 +385,7 @@ const onCloseClick = (e: MouseEvent): void => {
             <span v-if="unequipBlocked" class="dc-text-warning inv-panel__warning" role="alert">
                 {{ t('play.inventory.unequip_full') }}
             </span>
+            <PanelCloseButton class="inv-panel__close-btn" @click="props.onRequestClose" />
         </div>
         <div class="inv-panel__body dc-scroll">
             <div class="inv-panel__right">
@@ -499,14 +498,6 @@ const onCloseClick = (e: MouseEvent): void => {
                 </ItemDetail>
             </div>
         </div>
-        <button
-            type="button"
-            class="dc-btn inv-panel__close"
-            @pointerdown.stop
-            @click="onCloseClick"
-        >
-            {{ t('play.container.close') }}
-        </button>
     </div>
 
     <GridPiece
@@ -750,15 +741,11 @@ const onCloseClick = (e: MouseEvent): void => {
     align-items: center;
     flex-wrap: wrap;
     gap: var(--dc-space-2);
-    padding-inline-end: 6em;
 }
 
-.inv-panel__close {
-    position: absolute;
-    top: var(--dc-space-2);
-    right: var(--dc-space-3);
+.inv-panel__close-btn {
+    margin-inline-start: auto;
 }
-
 
 .inv-panel__slot-label > :last-child, .inv-pages, .inv-open, .inv-use { display: none; }
 @media (pointer: coarse) {
@@ -818,8 +805,7 @@ const onCloseClick = (e: MouseEvent): void => {
     .inv-panel__toolbar { padding: 0 5rem var(--dc-space-1) 0; margin: 0; flex: none; }
     .inv-title, .inv-consumables--assign > span, .inv-panel__links { display: none; }
     .inv-pages { display: flex; gap: var(--dc-space-1); }
-    .inv-pages button, .inv-panel__close { padding-inline: var(--dc-space-2); white-space: nowrap; }
-    .inv-panel__close { right: var(--dc-space-2); }
+    .inv-pages button { padding-inline: var(--dc-space-2); white-space: nowrap; }
     .inv-panel__body {
         flex: 1;
         min-height: 0;

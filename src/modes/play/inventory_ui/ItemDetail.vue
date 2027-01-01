@@ -6,6 +6,8 @@ import {useI18n} from '../../../i18n/vue.ts'
 import {findItemDef, itemDisplayDescription, itemDisplayName, itemStackLabel, itemWithFootprint} from '../../../inventory/items.ts'
 import {itemDetailRows} from './detail.ts'
 import ItemSilhouette from './ItemSilhouette.vue'
+import PanelCloseButton from '../../../ui/components/PanelCloseButton.vue'
+import {useEscapeClose} from '../../../ui/components/use_escape_close.ts'
 
 const props = defineProps<{
     defId: string
@@ -35,16 +37,15 @@ const detail = computed(() => {
         rows: itemDetailRows(itemWithFootprint(def, props.legacyFootprint)),
     }
 })
+useEscapeClose(() => detail.value !== undefined, () => emit('close'))
 </script>
 
 <template>
     <section v-if="detail" class="dc-panel inv-panel__detail"
-        role="dialog" :aria-label="detail.title" @pointerdown.stop @keydown.esc.stop="emit('close')">
+        role="dialog" :aria-label="detail.title" @pointerdown.stop>
         <header class="inv-panel__detail-header">
             <div class="inv-panel__detail-title">{{ detail.title }}</div>
-            <button type="button" class="dc-btn inv-panel__close" @click="emit('close')">
-                {{ t('play.container.close') }}
-            </button>
+            <PanelCloseButton @click="emit('close')" />
         </header>
         <div class="dc-scroll inv-panel__detail-content">
             <ItemSilhouette class="inv-panel__detail-model" :def="detail.def" rotatable />
@@ -144,10 +145,6 @@ const detail = computed(() => {
     align-items: center;
     gap: var(--dc-space-2);
     margin-top: var(--dc-space-2);
-}
-
-.inv-panel__close {
-    flex: none;
 }
 
 </style>

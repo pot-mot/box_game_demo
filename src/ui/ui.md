@@ -19,7 +19,8 @@
 
 - **样式与文案规范**：遵循 [`docs/ui/ui_style_guide.md`](../../docs/ui/ui_style_guide.md) 与 [`docs/ui/css_style_guide.md`](../../docs/ui/css_style_guide.md)（四层样式组织、禁止硬编码令牌/颜色/字体/圆角/间距、功能滚动容器统一 `.dc-scroll`、图标统一 `src/ui/icons/Icon.vue`）。文案一律经 `src/i18n/vue.ts` 的 `useI18n()` 或 `src/i18n/index.ts` 的 `translate()` 取用。
 - **DOM 契约**：修改存量 UI 必须保留既有 `id` / 语义类名 / `data-*` / i18n 文案（单测依赖）。箱庭子实体在元素列表中使用 `.dc-list-children` 缩进容器（归属关系来自 `OwnershipStore`）。
-- **挂载桥接与组件**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)` 保持原有 `setupXxx` / `createXxx` / `showXxx` 签名。通用复合组件位于 `src/ui/components/`（`EntityPanelShell` / `Section` / `NumberField` / `ActionRow` / `InlineNotice` / `MessageDialog`）。
+- **挂载桥接与组件**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)` 保持原有 `setupXxx` / `createXxx` / `showXxx` 签名。通用复合组件位于 `src/ui/components/`（`EntityPanelShell` / `PanelCloseButton` / `Section` / `NumberField` / `ActionRow` / `InlineNotice` / `MessageDialog`）。
+- **统一面板关闭机制**：`src/ui/escape_stack.ts` 维护全局 LIFO 关闭栈（后开先关），接入输入注册表的 `close_panel` 动作（默认 `Escape`，支持在操作设置中改绑；输入注册表未初始化时临时回退至 `Escape`）。`use_escape_close.ts` 绑定可见态自动入栈/出栈，`PanelCloseButton.vue` 统一右上角纯叉 SVG 关闭按钮。`EntityPanelShell`、`MapPanel`、`InventoryPanel`、`ContainerPanel`、`ItemDetail`、`MessageDialog` 与 `OperationsPanel` 均复用该机制；`entity_control_panel.ts` 监听 `dc-panel-close` 冒泡事件。
 - **共享侧栏与浮层**：
   - `EntitySidebar.vue` 由编辑模式与「AI 与复杂地形」展示模式复用（显示控制、实体列表与生成参数共用 `PanelDisclosure.vue`）；折叠显示控制保留勾选，折叠列表保留选择并清除悬停。展示列表由宿主提供聚焦回调，编辑列表提供删除与属性面板回调。
   - `SettingsPanel.vue` 仅在宿主提供 `onLightingChange` 时显示场景光照选项（编辑与展示共用国际化选项），仅在提供保存回调时显示保存入口；提供原地返回主页回调时先卸载面板并移除文档点击监听再回调宿主。

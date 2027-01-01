@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type {LocalKeyParam} from '../../i18n/index.ts'
 import {useI18n} from '../../i18n/vue.ts'
-import Icon from '../icons/Icon.vue'
+import PanelCloseButton from './PanelCloseButton.vue'
+import {useEscapeClose} from './use_escape_close.ts'
 
 const props = defineProps<{
     readonly titleKey: LocalKeyParam
@@ -16,6 +17,7 @@ const {t} = useI18n()
 const handleOverlayClick = (e: MouseEvent): void => {
     if (e.target === e.currentTarget) props.onClose()
 }
+useEscapeClose(() => true, props.onClose)
 </script>
 
 <template>
@@ -29,13 +31,7 @@ const handleOverlayClick = (e: MouseEvent): void => {
                 <div class="dc-panel__title message-dialog-title">
                     {{ t(props.titleKey) }}
                 </div>
-                <button
-                    type="button"
-                    class="dc-btn dc-btn--ghost"
-                    @click="props.onClose"
-                >
-                    <Icon name="close" />
-                </button>
+                <PanelCloseButton @click="props.onClose" />
             </div>
             <div
                 v-if="props.message !== undefined && props.message.length > 0"

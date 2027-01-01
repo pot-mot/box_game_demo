@@ -5,6 +5,7 @@ import {segmentDisplayName} from '../../character/weapon/attack_chain.ts'
 import {previewChains, type PreviewSource} from './preview_track.ts'
 import {canPreviewCharge, type SegmentCharge} from './actor.ts'
 import AttackTreeSelect from './AttackTreeSelect.vue'
+import PanelCloseButton from '../../ui/components/PanelCloseButton.vue'
 import PreviewScrubber from './PreviewScrubber.vue'
 import {createPreviewController} from './preview_controller.ts'
 import {createCombatTrack} from './combat_preview.ts'
@@ -168,7 +169,7 @@ onBeforeUnmount(() => {
         @cancel.prevent="emit('close')" @pointerdown.stop @click.stop @wheel.stop>
         <header>
             <strong>{{ title }}</strong>
-            <button @click="emit('close')">{{ t('showcase.preview.close') }} ×</button>
+            <PanelCloseButton @click="emit('close')" />
         </header>
         <nav class="settings">
             <AttackTreeSelect :chains="chains" :index="chainIndex" :segment="segment" @choose="choose" />

@@ -372,10 +372,11 @@ export const createPlayerControl = (
         zoomBy(Math.exp(e.deltaY * PLAYER_CAMERA_WHEEL_SENSITIVITY))
     }, {signal})
 
-    /* Esc 解除聚焦（与纯摄像机一致）：恢复跟随玩家 */
-    window.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && focusPoint !== null) focusTo(null)
-    }, {signal})
+    /* 关闭面板动作（默认 Escape，支持改绑）解除聚焦：恢复跟随玩家 */
+    const offCloseFocus = input.onActionDown('close_panel', () => {
+        if (focusPoint !== null) focusTo(null)
+    })
+    signal?.addEventListener('abort', offCloseFocus, {once: true})
 
     const readMove = (): void => {
         /* 以相机偏航角为移动基准（水平前向 = -sin/-cos，右向 = cos/-sin） */

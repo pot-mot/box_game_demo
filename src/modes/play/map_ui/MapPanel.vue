@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {onMounted, ref, type Ref} from 'vue'
 import {useI18n} from '../../../i18n/vue.ts'
+import PanelCloseButton from '../../../ui/components/PanelCloseButton.vue'
+import {useEscapeClose} from '../../../ui/components/use_escape_close.ts'
 
 const props = defineProps<{
     readonly width: number
@@ -11,10 +13,12 @@ const props = defineProps<{
     readonly onCanvasReady: (canvas: HTMLCanvasElement) => void
     readonly onCanvasMouseMove: (e: MouseEvent) => void
     readonly onCanvasClick: (e: MouseEvent) => void
+    readonly onRequestClose: () => void
 }>()
 
 const {t} = useI18n()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+useEscapeClose(props.visible, props.onRequestClose)
 
 onMounted(() => {
     if (canvasRef.value !== null) props.onCanvasReady(canvasRef.value)
@@ -23,8 +27,9 @@ onMounted(() => {
 
 <template>
     <div v-show="props.visible.value" class="dc-panel map-panel">
-        <div class="dc-panel__title">
-            {{ t('play.map.title') }}
+        <div class="dc-panel__title map-panel__header">
+            <span>{{ t('play.map.title') }}</span>
+            <PanelCloseButton @click="props.onRequestClose" />
         </div>
         <canvas
             ref="canvasRef"
@@ -67,5 +72,6 @@ onMounted(() => {
 }
 
 .map-panel { width: max-content; overflow-y: auto; scrollbar-gutter: stable; }
+.map-panel__header { display: flex; align-items: center; justify-content: space-between; gap: var(--dc-space-2); }
 .map-canvas { max-width: 100%; height: auto; }
 </style>

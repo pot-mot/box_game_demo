@@ -8,6 +8,8 @@ import {useI18n} from '../../../i18n/vue.ts'
 import ItemDetail from '../inventory_ui/ItemDetail.vue'
 import {CONTAINER_DETAIL_DELAY_MS} from '../inventory_ui/constants.ts'
 import InventoryGrid from '../inventory_ui/InventoryGrid.vue'
+import PanelCloseButton from '../../../ui/components/PanelCloseButton.vue'
+import {useEscapeClose} from '../../../ui/components/use_escape_close.ts'
 import type {ContainerPanelCallbacks} from './panel.ts'
 
 const sides = ['player', 'chest'] as const
@@ -23,6 +25,7 @@ const props = defineProps<{
 }>()
 
 const {t} = useI18n()
+useEscapeClose(props.visible, props.onRequestClose)
 
 const grids: Record<PaneSide, HTMLElement | null> = {player: null, chest: null}
 const setGrid = (side: PaneSide, el: unknown): void => {
@@ -127,8 +130,9 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
 
 <template>
     <div v-show="props.visible.value" class="dc-panel container-panel" @pointerdown="clearSelection">
-        <div class="dc-panel__title">
-            {{ titleText }}
+        <div class="dc-panel__title container-panel__header">
+            <span>{{ titleText }}</span>
+            <PanelCloseButton @click="props.onRequestClose" />
         </div>
         <div class="container-panel__body">
             <section v-for="side in sides" :key="side" class="container-panel__col" :data-side="side"
@@ -166,9 +170,6 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
         <div class="dc-dim container-panel__hint">
             {{ t('play.container.hint') }}
         </div>
-        <button type="button" class="dc-btn container-panel__close" @click="props.onRequestClose">
-            {{ t('play.container.close') }}
-        </button>
     </div>
 
     <GridPiece
@@ -245,12 +246,12 @@ const startDrag = (ev: PointerEvent, instanceId: string, from: PaneSide): void =
     min-height: 1.125rem;
 }
 
-.container-panel__close {
-    position: absolute;
-    top: var(--dc-space-2);
-    right: var(--dc-space-3);
+.container-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dc-space-2);
 }
-
 
 @media (max-width: 47.5em), (max-height: 32.5em) {
     .container-panel__body { overflow: auto; scrollbar-gutter: stable; }

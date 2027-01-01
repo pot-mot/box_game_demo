@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onBeforeUnmount, onMounted, ref} from 'vue'
+import {onBeforeUnmount, ref} from 'vue'
 import {getInputRegistry} from './registry.ts'
 import type {InputAction, KeyCombo, BindingsMap, MouseOperationsMode} from './types.ts'
 import {INPUT_ACTIONS, ACTION_LABELS, ACTION_GROUPS, MOUSE_ACTIONS_BY_MODE, FIXED_MOUSE_OPERATIONS} from './types.ts'
@@ -9,6 +9,8 @@ import type {DeepReadonly} from '../types/readonly.ts'
 import {translate} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
 import Icon from '../ui/icons/Icon.vue'
+import PanelCloseButton from '../ui/components/PanelCloseButton.vue'
+import {useEscapeClose} from '../ui/components/use_escape_close.ts'
 
 const props = defineProps<{
     readonly mode: MouseOperationsMode
@@ -198,8 +200,7 @@ const handleConflictOverlayClick = (e: MouseEvent): void => {
     if (e.target === e.currentTarget) conflictPrompt.value?.onCancel()
 }
 
-const handleEsc = (e: KeyboardEvent): void => {
-    if (e.code !== 'Escape') return
+const handleEsc = (): void => {
     if (capturingAction.value !== undefined) {
         capturingAction.value = undefined
         input.setInputCapture(undefined)
@@ -211,12 +212,9 @@ const handleEsc = (e: KeyboardEvent): void => {
     }
 }
 
-onMounted(() => {
-    window.addEventListener('keydown', handleEsc)
-})
+useEscapeClose(() => true, handleEsc)
 
 onBeforeUnmount(() => {
-    window.removeEventListener('keydown', handleEsc)
     input.setInputCapture(undefined)
     if (toastTimer !== undefined) clearTimeout(toastTimer)
 })
@@ -227,9 +225,7 @@ onBeforeUnmount(() => {
         <div class="bp-panel">
             <div class="bp-header">
                 <span class="bp-title">{{ t('input.operations_title') }}</span>
-                <button type="button" class="bp-close-btn" @click="props.onClose">
-                    <Icon name="close" />
-                </button>
+                <PanelCloseButton @click="props.onClose" />
             </div>
             <div class="bp-content">
                 <div class="bp-group-title">
@@ -393,8 +389,6 @@ onBeforeUnmount(() => {
 .bp-panel { background:var(--dc-bg-2); border:1px solid var(--dc-border); border-radius:var(--dc-radius-lg); box-shadow:var(--dc-shadow-panel), inset 0 0 0 1px var(--dc-hairline); width:30rem; max-height:80vh; display:flex; flex-direction:column; overflow:hidden; }
 .bp-header { display:flex; align-items:center; justify-content:space-between; padding:var(--dc-space-roomy) var(--dc-space-5); border-bottom:1px solid var(--dc-border); }
 .bp-title { font-family:var(--dc-font-display); font-size:var(--dc-fs-16); font-weight:700; color:var(--dc-gold); letter-spacing:var(--dc-tracking-1); }
-.bp-close-btn { display:inline-flex; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; background:none; border:none; color:var(--dc-text-dim); cursor:pointer; }
-.bp-close-btn:hover { color:var(--dc-gold); }
 .bp-content { flex:1; overflow-y:auto; scrollbar-gutter:stable; padding:var(--dc-space-2) var(--dc-space-5) var(--dc-space-4); }
 .bp-group-title { font-size:var(--dc-fs-11); line-height:1.8; font-weight:700; color:var(--dc-text-mute); text-transform:uppercase; letter-spacing:var(--dc-tracking-1); padding:var(--dc-space-3) 0 var(--dc-space-1); border-bottom:1px solid var(--dc-border); margin-bottom:var(--dc-space-1); }
 .bp-group-title:first-child { padding-top:var(--dc-space-1); }

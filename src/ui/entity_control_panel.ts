@@ -1,32 +1,31 @@
 import type {PanelContext} from '../entity/common/ui'
-import {getInputRegistry} from '../input/registry.ts'
+import {pushEscapeHandler} from './escape_stack.ts'
 
 let container: HTMLElement | undefined
 let currentPanel: PanelContext | undefined
-let inputSetup = false
+let unregisterEscape: (() => void) | undefined
 
-const ensureInputHook = (): void => {
-    if (inputSetup) return
-    inputSetup = true
-    const input = getInputRegistry()
-    input.onActionDown('close_panel', () => {
-        if (currentPanel !== undefined) {
-            focusPanel(undefined)
-        }
-    })
+const clearEscape = (): void => {
+    unregisterEscape?.()
+    unregisterEscape = undefined
 }
 
 const getContainer = (): HTMLElement => {
     if (!container) {
         container = document.createElement('div')
         container.id = 'entity-control-panel'
+        container.addEventListener('dc-panel-close', () => {
+            if (currentPanel !== undefined) {
+                focusPanel(undefined)
+            }
+        })
         document.body.appendChild(container)
     }
     return container
 }
 
 export const focusPanel = (panel: PanelContext | undefined): void => {
-    ensureInputHook()
+    clearEscape()
     if (currentPanel) {
         currentPanel.destroy()
     }
@@ -36,6 +35,9 @@ export const focusPanel = (panel: PanelContext | undefined): void => {
     if (panel) {
         c.style.removeProperty('display')
         panel.render(c)
+        unregisterEscape = pushEscapeHandler(() => {
+            if (currentPanel !== undefined) focusPanel(undefined)
+        })
     } else {
         c.style.display = 'none'
     }

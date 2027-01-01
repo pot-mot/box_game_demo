@@ -3,6 +3,11 @@ import {mountVue} from '../mount.ts'
 import NumberField from './NumberField.vue'
 import ActionRow from './ActionRow.vue'
 import InlineNotice from './InlineNotice.vue'
+import PanelCloseButton from './PanelCloseButton.vue'
+import EntityPanelShell from './EntityPanelShell.vue'
+import {getEscapeStackSize, pushEscapeHandler} from '../escape_stack.ts'
+import {focusPanel, getCurrentPanel} from '../entity_control_panel.ts'
+import {createInputRegistry} from '../../input/registry.ts'
 import {setLocale} from '../../i18n/index.ts'
 
 describe('共享面板基础组件', () => {
@@ -77,5 +82,56 @@ describe('共享面板基础组件', () => {
         const alert = mountVue(InlineNotice, {role: 'alert', text: '输入无效'})
         expect(alert.host.querySelector('[role="alert"]')?.textContent).toBe('输入无效')
         alert.unmount()
+    })
+
+    it('Escape 关闭栈按 LIFO 后开先关且注销幂等', () => {
+        const order: string[] = []
+        const offA = pushEscapeHandler(() => order.push('A'))
+        const offB = pushEscapeHandler(() => order.push('B'))
+        expect(getEscapeStackSize()).toBe(2)
+
+        window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', cancelable: true}))
+        expect(order).toEqual(['B'])
+
+        offB()
+        offB()
+        expect(getEscapeStackSize()).toBe(1)
+
+        window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', cancelable: true}))
+        expect(order).toEqual(['B', 'A'])
+
+        offA()
+        expect(getEscapeStackSize()).toBe(0)
+    })
+
+    it('PanelCloseButton 与 EntityPanelShell 统一右上角关闭并支持 Escape', () => {
+        createInputRegistry()
+        const onClick = vi.fn()
+        const btn = mountVue(PanelCloseButton, {onClick})
+        const closeEl = btn.host.querySelector<HTMLButtonElement>('[data-action="close-panel"]')!
+        expect(closeEl.querySelector('svg')).not.toBeNull()
+        closeEl.click()
+        expect(onClick).toHaveBeenCalledOnce()
+        btn.unmount()
+
+        let inner: ReturnType<typeof mountVue> | undefined
+        const panel = {
+            render: (container: HTMLElement) => {
+                inner = mountVue(EntityPanelShell, {id: 'test-entity-panel', titleKey: 'panel.x'}, container)
+            },
+            destroy: () => {
+                inner?.unmount()
+                inner = undefined
+            },
+            update: () => {},
+        }
+        focusPanel(panel)
+        expect(getCurrentPanel()).toBe(panel)
+        document.querySelector<HTMLButtonElement>('#test-entity-panel [data-action="close-panel"]')!.click()
+        expect(getCurrentPanel()).toBeUndefined()
+
+        focusPanel(panel)
+        window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', cancelable: true}))
+        expect(getCurrentPanel()).toBeUndefined()
     })
 })

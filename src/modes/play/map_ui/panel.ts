@@ -180,6 +180,7 @@ export const createMapPanel = (
                 const m = pickAt(e.clientX, e.clientY)
                 if (m !== undefined) onPick?.(m.key)
             },
+            onRequestClose: () => setVisible(false),
         })
     }
 
