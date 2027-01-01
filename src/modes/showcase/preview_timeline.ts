@@ -1,3 +1,4 @@
+import type {ShowcaseDebugKind} from './actor_debug.ts'
 import type {ActorStatus} from './actor.ts'
 
 export const PREVIEW_HZ = 120
@@ -10,13 +11,14 @@ export interface PreviewSpan {
     last: number
 }
 
+export type PreviewDebug = boolean | Readonly<Record<ShowcaseDebugKind, boolean>>
 export interface PreviewTrack {
     readonly spans: readonly PreviewSpan[]
     readonly rate: PreviewRate
     readonly count: number
     readonly impacts: readonly number[]
     setRate(hz: PreviewRate): void
-    seek(frame: number, debug: boolean): void
+    seek(frame: number, debug: PreviewDebug): void
     dispose(): void
 }
 

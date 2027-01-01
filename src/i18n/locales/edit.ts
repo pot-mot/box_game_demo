@@ -36,6 +36,22 @@ export type EditLocale = {
     'edit.debug.hurt': string
     'edit.debug.detect': string
     'edit.debug.vision': string
+    'edit.gen.diorama.title': string
+    'edit.gen.randomize': string
+    'edit.gen.preset_compact': string
+    'edit.gen.preset_default': string
+    'edit.gen.preset_grand': string
+    'edit.gen.min_size_hint': (x: string, y: string, z: string) => string
+    'edit.gen.invalid_seed': string
+    'edit.gen.invalid_size': string
+    'edit.gen.brawl.title': string
+    'edit.gen.brawl.faction_count': string
+    'edit.gen.brawl.min': string
+    'edit.gen.brawl.max': string
+    'edit.gen.brawl.random_equipment': string
+    'edit.gen.brawl.random_limbs': string
+    'edit.gen.brawl.random_body_form': string
+    'edit.gen.brawl.invalid': (capacity: number) => string
 }
 
 export const editZh: EditLocale = {
@@ -72,6 +88,22 @@ export const editZh: EditLocale = {
     'edit.debug.hurt': '受击箱',
     'edit.debug.detect': '攻击检测区',
     'edit.debug.vision': '视线扇形',
+    'edit.gen.diorama.title': '箱庭生成器',
+    'edit.gen.randomize': '随机种子',
+    'edit.gen.preset_compact': '紧凑',
+    'edit.gen.preset_default': '标准原型',
+    'edit.gen.preset_grand': '宏大',
+    'edit.gen.min_size_hint': (x, y, z) => `最小尺寸限制：${x} × ${y} × ${z}`,
+    'edit.gen.invalid_seed': '请输入有效的整数种子',
+    'edit.gen.invalid_size': '请输入有效的整数尺寸（X / Y / Z）',
+    'edit.gen.brawl.title': '乱斗生成器',
+    'edit.gen.brawl.faction_count': '阵营数量',
+    'edit.gen.brawl.min': '最少人数',
+    'edit.gen.brawl.max': '最多人数',
+    'edit.gen.brawl.random_equipment': '随机装备',
+    'edit.gen.brawl.random_limbs': '随机肢体',
+    'edit.gen.brawl.random_body_form': '随机体型',
+    'edit.gen.brawl.invalid': (capacity) => `阵营数量或人数范围无效（总上限 ${capacity}）`,
 }
 
 export const editEn: EditLocale = {
@@ -108,4 +140,20 @@ export const editEn: EditLocale = {
     'edit.debug.hurt': 'Hurt',
     'edit.debug.detect': 'Attack Detect',
     'edit.debug.vision': 'Vision Fan',
+    'edit.gen.diorama.title': 'Diorama Generator',
+    'edit.gen.randomize': 'Randomize',
+    'edit.gen.preset_compact': 'Compact',
+    'edit.gen.preset_default': 'Prototype',
+    'edit.gen.preset_grand': 'Grand',
+    'edit.gen.min_size_hint': (x, y, z) => `Min size: ${x} × ${y} × ${z}`,
+    'edit.gen.invalid_seed': 'Enter a valid integer seed',
+    'edit.gen.invalid_size': 'Enter valid integer dimensions (X / Y / Z)',
+    'edit.gen.brawl.title': 'Brawl Generator',
+    'edit.gen.brawl.faction_count': 'Factions',
+    'edit.gen.brawl.min': 'Min',
+    'edit.gen.brawl.max': 'Max',
+    'edit.gen.brawl.random_equipment': 'Random equipment',
+    'edit.gen.brawl.random_limbs': 'Random limbs',
+    'edit.gen.brawl.random_body_form': 'Random body form',
+    'edit.gen.brawl.invalid': (capacity) => `Invalid faction count or range (max total ${capacity})`,
 }

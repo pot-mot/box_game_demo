@@ -8,7 +8,8 @@ import {canMaterialize, solveDioramaPlan} from './plan.ts'
 import {generatePopulation} from './population.ts'
 import {materializeDiorama} from './materialize.ts'
 import {deleteOwnedEntities, transformOwnedEntities} from './ownership.ts'
-import {createDioramaBlueprint} from './recipes/index.ts'
+import {createVerifiedPathOverlay} from './path_overlay.ts'
+import {createDioramaBlueprint, findDioramaRecipe} from './recipes/index.ts'
 import {
     type DioramaBlueprint,
     type DioramaContext,
@@ -119,7 +120,22 @@ export const setupDioramas = (scene: Scene, ports: DioramaPorts, options: Dioram
     const selected = (): DioramaEntity | undefined =>
         selectedId === undefined ? undefined : byId.get(selectedId)
 
+    let disposePaths: (() => void) | undefined
+    const setPathsVisible = (visible: boolean): void => {
+        if (!visible) {
+            disposePaths?.()
+            disposePaths = undefined
+            return
+        }
+        const entity = selected()
+        if (disposePaths || !entity) return
+        const {recipeId, seed, size} = entity.blueprint
+        const paths = findDioramaRecipe(recipeId)?.getVerifiedPaths?.(seed, size)
+        if (!paths?.length) return
+        disposePaths = createVerifiedPathOverlay(entity.root, paths)
+    }
     const select = (id: number | undefined): void => {
+        if (id !== selectedId) setPathsVisible(false)
         selectedId = id
     }
 
@@ -158,6 +174,7 @@ export const setupDioramas = (scene: Scene, ports: DioramaPorts, options: Dioram
         }
         deleteOwnedEntities(ports.ownership, ports, entity.dioramaId)
         const result = planAndPopulate(copied, entity.origin, entity.yawQuarter, entity.dioramaId)
+        if (selectedId === id) setPathsVisible(false)
         entity.blueprint = copied
         entity.seed = copied.seed
         entity.diagnostics = result.diagnostics
@@ -212,6 +229,8 @@ export const setupDioramas = (scene: Scene, ports: DioramaPorts, options: Dioram
         select,
         getSelectedId,
         getSelected,
+        setPathsVisible,
+        pathsVisible: () => disposePaths !== undefined,
         getMeshes: () => [],
         getEntityList: () => entities.map(entity => ({id: entity.id, mesh: entity.root})),
         spawnAt,

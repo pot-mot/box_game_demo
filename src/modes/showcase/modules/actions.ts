@@ -8,7 +8,6 @@ import {composeWithHeavySlot} from '../../../character/combat/attack_modules.ts'
 import {createWeaponRuntime} from '../../../character/weapon/weapon_runtime.ts'
 import {type HoldMode} from '../../../character/weapon/hold_mode.ts'
 const COMBAT_HOLD_MODES = ['one_handed', 'two_handed', 'dual_wield'] as const satisfies readonly HoldMode[]
-import {factionColorOf} from '../../../entity/character/appearance/constants.ts'
 import type {WeaponConfig} from '../../../character/weapon/catalog.ts'
 import type {WeaponAttacks} from '../../../character/weapon/attack_chain.ts'
 import {translate, type StringLocaleKey} from '../../../i18n/index.ts'
@@ -97,7 +96,6 @@ export const actionsModule: ShowcaseModule = {
                 weapon,
                 attackModule,
                 ...(breathOnly !== undefined ? {attacks: breathOnly, attackWeapons: composed?.attackWeapons} : {}),
-                ...(breathRuntime !== undefined ? {moduleLabel: weaponDisplayName(breathRuntime.weapon)} : {}),
                 faction: id,
                 x,
                 z,
@@ -119,7 +117,6 @@ export const actionsModule: ShowcaseModule = {
                 preview: () => source,
                 nameOf: () => weaponDisplayName(weapon),
                 subOf: moduleLabel,
-                colorHex: `#${factionColorOf(id).toString(16).padStart(6, '0')}`,
             })
         }
 

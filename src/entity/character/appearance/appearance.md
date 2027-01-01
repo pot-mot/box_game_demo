@@ -17,6 +17,7 @@
   - `skeleton_bridge.ts`：场景 `Group` 与领域骨架桥接。
   - 通用程序化几何/材质工厂位于 `src/entity/common/render/mesh_builder.ts`。
 - **渲染模型契约**（`CreatureModel`）：暴露 `group` / `jointGroups` / `jointParts` / `colliderMeshes`、`equipWeapon` / `setOffhandStowed` / `setHandedness` / `removeWeapon`、`equipArmor` / `equipLimbs`、`equipEquipmentState`、`weaponGroup` / `weaponAttackBoxes` / `weaponSupportGripOffset` / `offhandWeaponGroup` / `offhandWeaponAttackBoxes`、`updateDeform?` / `recolor` / `dispose`。`jointParts` 仅用于外观与拾取，受击块只读 `BodyForm.skeleton.hurtProfile`。
+- `weaponGroups` 由装配层返回当前所有武器根节点，覆盖主副手、多挂点侧刃和非激活槽位，换装后重新读取。主副手单独的挂点接口继续用于战斗与轨迹采样。装备独占部件的 `visible`，展示筛选不改写遮盖、投掷和收纳状态。
 - **武器网格**：
   - 中盾、大盾的可见部件以原局部包围盒中心为轴心等比缩至 75%，小盾维持原尺寸。缩放在添加隐藏采样点前完成，不改变挂点、盾击判定或格挡遮挡体。
   - 每个模型为独立参数化 `gen` 函数（切面构建器）；派发表仅做 `id → gen` 映射。中盾含交叉辐条与低盾凸；塔盾由中央面与后折两翼闭合截面挤出（仅上下包边，无盾凸）；剑/重剑共用收尖刃面轮廓，剑格饰件与握点分离；长枪含套筒与握带，霰弹枪含准星与护木箍，投掷物复用手持模型。

@@ -21,7 +21,6 @@ import {
     type PopulationRule,
 } from '../../types.ts'
 import {
-    STORMVEIL_PLAYER_CONFIG,
     STORMVEIL_SIZE_BOUNDS,
     stormveilBossConfig,
     stormveilGuardConfig,
@@ -225,41 +224,34 @@ export const createStormveilBlueprint = (
     const population: PopulationRule[] = []
     const lootRng = createLootRng((seed ^ 0x51a7c3d1) >>> 0)
 
-    /* 6. 角色（玩家出生点置顶，随后为 Boss、钥匙守卫、巡逻兵与高处弩手） */
-    const orderedChars = [
-        ...layout.characters.filter(c => c.role === 'player'),
-        ...layout.characters.filter(c => c.role !== 'player'),
-    ]
-    for (const ch of orderedChars) {
-        const baseConfig = ch.role === 'player'
-            ? STORMVEIL_PLAYER_CONFIG
-            : ch.role === 'boss'
-                ? stormveilBossConfig()
-                : ch.role === 'key_guard'
-                    ? stormveilKeyGuardConfig(ch.keyDropId ?? 'key_stormveil_tower')
-                    : ch.role === 'sniper'
-                        ? stormveilSniperConfig()
-                        : ch.role === 'ambush'
-                            ? stormveilGuardConfig('aggressive')
-                            : stormveilGuardConfig((seed & 1) === 0 ? 'tactical' : 'aggressive')
-        const config = ch.role === 'player'
-            ? baseConfig
-            : {
-                ...baseConfig,
-                drops: [
-                    ...(baseConfig.drops ?? []),
-                    ...rollEnemyBonusDrops(
-                        ch.role === 'boss'
-                            ? 'boss'
-                            : ch.role === 'key_guard'
-                                ? 'key_guard'
-                                : ch.role === 'sniper'
-                                    ? 'sniper'
-                                    : 'guard',
-                        lootRng,
-                    ),
-                ],
-            }
+    /* 6. 布局中的玩家起点只供通路验证，玩家由宿主世界提供。 */
+    for (const ch of layout.characters) {
+        if (ch.role === 'player') continue
+        const baseConfig = ch.role === 'boss'
+            ? stormveilBossConfig()
+            : ch.role === 'key_guard'
+                ? stormveilKeyGuardConfig(ch.keyDropId ?? 'key_stormveil_tower')
+                : ch.role === 'sniper'
+                    ? stormveilSniperConfig()
+                    : ch.role === 'ambush'
+                        ? stormveilGuardConfig('aggressive')
+                        : stormveilGuardConfig((seed & 1) === 0 ? 'tactical' : 'aggressive')
+        const config = {
+            ...baseConfig,
+            drops: [
+                ...(baseConfig.drops ?? []),
+                ...rollEnemyBonusDrops(
+                    ch.role === 'boss'
+                        ? 'boss'
+                        : ch.role === 'key_guard'
+                            ? 'key_guard'
+                            : ch.role === 'sniper'
+                                ? 'sniper'
+                                : 'guard',
+                    lootRng,
+                ),
+            ],
+        }
         population.push({
             id: `rule_char_${ch.id}`,
             kind: 'character',

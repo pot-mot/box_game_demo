@@ -519,6 +519,12 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         recolor,
         get weaponMesh() { return mainSlot().hitCenter },
         get weaponTip() { return mainSlot().tip },
+        get weaponGroups() {
+            const groups: Group[] = []
+            if (rightSlot.group) groups.push(rightSlot.group)
+            if (leftSlot.group) groups.push(leftSlot.group)
+            return groups
+        },
         get weaponGroup() { return mainSlot().group },
         get weaponAttackBoxes() { return mainSlot().attackBoxes },
         get weaponGripY() { return mainSlot().gripY },

@@ -732,6 +732,16 @@ export const createCreatureModel = (spec: CreatureModelSpec): CreatureModel => {
         removeWeapon,
         get weaponMesh() { return mainSlot.hitCenter },
         get weaponTip() { return mainSlot.tip },
+        get weaponGroups() {
+            const roots: Group[] = []
+            for (const slot of [mainSlot, offSlot]) {
+                if (!slot) continue
+                if (slot.group) roots.push(slot.group)
+                for (const extra of slot.extraGroups) roots.push(extra.group)
+            }
+            for (const entry of extraSlotEntries.values()) roots.push(...entry.groups)
+            return roots
+        },
         get weaponGroup() { return mainSlot.group },
         get weaponAttackBoxes() { return mainSlot.attackBoxes },
         get weaponGripY() { return mainSlot.gripY },

@@ -90,16 +90,19 @@ export const createAttackHitBoxes = (scene: Scene): AttackHitBoxes => {
         const weaponBox = new LineSegments(_unitEdges, attackMat)
         weaponBox.matrixAutoUpdate = false
         weaponBox.visible = false
+        weaponBox.userData.debugKind = 'attack'
         scene.add(weaponBox)
         weaponBoxes.push(weaponBox)
         const offhandBox = new LineSegments(_unitEdges, attackMat)
         offhandBox.matrixAutoUpdate = false
         offhandBox.visible = false
+        offhandBox.userData.debugKind = 'attack'
         scene.add(offhandBox)
         offhandWeaponBoxes.push(offhandBox)
         const detectBox = new LineSegments(_unitEdges, _detectBoxMat)
         detectBox.matrixAutoUpdate = false
         detectBox.visible = false
+        detectBox.userData.debugKind = 'detect'
         scene.add(detectBox)
         detectBoxes.push(detectBox)
     }
@@ -107,9 +110,11 @@ export const createAttackHitBoxes = (scene: Scene): AttackHitBoxes => {
     const projectileBox = new LineSegments(_unitEdges, attackMat)
     projectileBox.matrixAutoUpdate = false
     projectileBox.visible = false
+    projectileBox.userData.debugKind = 'attack'
     scene.add(projectileBox)
 
     const targetBox = new LineSegments(_unitEdges, _targetBoxMat)
+    targetBox.userData.debugKind = 'hurt'
 
     /* 受击子块线框池（青色，与 targetBox 同材质）：逐块矩阵驱动 */
     const hurtBoxes: LineSegments[] = []
@@ -117,18 +122,22 @@ export const createAttackHitBoxes = (scene: Scene): AttackHitBoxes => {
         const box = new LineSegments(_unitEdges, _targetBoxMat)
         box.matrixAutoUpdate = false
         box.visible = false
+        box.userData.debugKind = 'hurt'
         scene.add(box)
         hurtBoxes.push(box)
     }
     /* 射程圆环与检测箱同为「AI 出招触发区」语义，共用橙色材质 */
     const rangeRing = new LineLoop(_ringGeo, _detectBoxMat)
+    rangeRing.userData.debugKind = 'detect'
 
     const visionRangeRing = new LineLoop(_ringGeo, _visionMat)
+    visionRangeRing.userData.debugKind = 'vision'
     const visionPositions = new Float32Array(VISION_DEBUG_VERTEX_COUNT * 3)
     const visionGeo = new BufferGeometry()
     const visionAttr = new BufferAttribute(visionPositions, 3)
     visionGeo.setAttribute('position', visionAttr)
     const visionLines = new LineSegments(visionGeo, _visionMat)
+    visionLines.userData.debugKind = 'vision'
     /* 顶点逐帧改写，禁用视锥剔除避免包围盒滞后误剔除 */
     visionLines.frustumCulled = false
 

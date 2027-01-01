@@ -1,11 +1,15 @@
+import {defaultShowcaseDebugState, SHOWCASE_DEBUG_BOX_KINDS} from './actor_debug.ts'
 import {beforeAll, expect, it} from 'vitest'
 import {createPreviewController} from './preview_controller.ts'
-import {Mesh, Scene} from 'three'
+import {LineSegments, Mesh, Object3D, Scene, Vector3} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createWeaponRuntime} from '../../character/weapon/weapon_runtime.ts'
-import {composeWithHeavySlot} from '../../character/combat/attack_modules.ts'
+import {composeWithHeavySlot, resolveAttackModules} from '../../character/combat/attack_modules.ts'
 import {findWeaponPreset, weaponAttacksOf} from '../../character/weapon/catalog.ts'
 import {previewChains} from './preview_track.ts'
+import {BODY_FORMS} from '../../entity/character/body_form/index.ts'
+import {placeFloor} from './floor.ts'
+import {previewWeaponLoadout} from './preview_simulation.ts'
 import {createCombatTrack} from './combat_preview.ts'
 beforeAll(async () => { await RAPIER.init() })
 
@@ -276,4 +280,93 @@ it.each(['breath_fireball', 'breath_lightning', 'breath_laser'])('%s 释放全�
         track.seek(0, false)
         expect(scene.getObjectByName('wyvern-breath')?.visible).toBe(false)
     } finally { track.dispose() }
+})
+
+it('逐帧回退与同帧切换时，空击和实战各自只显示选定的框和模型', async () => {
+    const source = {id: 0, weapon: findWeaponPreset('war_hammer')!, weaponName: '', faction: 1,
+        bodyFormId: 'humanoid', x: 0, z: 0, attackModule: 'two_handed'}
+    const segments = previewChains(source).find(c => c.key === 'heavy')!.combo
+    const live = new Scene(), empty = new Scene()
+    const track = await createCombatTrack(live, empty, {source, segments, distance: 0.96, charges: {}, hz: 60})
+    try {
+        const kinds = [...SHOWCASE_DEBUG_BOX_KINDS, 'weapon_model', 'character_model'] as const
+        track.seek(track.count - 1, false)
+        for (const selection of [...kinds.map(kind => [kind]), ['hurt', 'attack'], [], ['attack']]) {
+            const debug = defaultShowcaseDebugState()
+            for (const kind of kinds) debug[kind] = selection.includes(kind)
+            track.seek(track.impacts[0], debug)
+            for (const side of [empty, live]) {
+                const shown = new Set<string>()
+                side.traverseVisible(node => {
+                    for (const kind of kinds) if (node.userData.debugKind === kind) shown.add(kind)
+                })
+                expect(shown).toEqual(new Set(selection))
+            }
+        }
+    } finally {
+        track.dispose()
+    }
+})
+
+it('注册武器的预览装配可由生产模组解析器还原，主槽与双持均来自体形允许槽', () => {
+    for (const form of Object.values(BODY_FORMS)) {
+        for (const weapon of form.weapons) {
+            for (const module of weapon.attackModules) {
+                const loadout = previewWeaponLoadout({
+                    id: 0, x: 0, z: 0, faction: 1, weaponName: '', weapon, attackModule: module.id,
+                })
+                const runtimes = new Map(Object.entries(loadout).map(([slot, id]) => [slot, createWeaponRuntime(id)]))
+                for (const [slot, runtime] of runtimes) {
+                    expect(form.equipSlots.some(s => s.kind === 'weapon' && s.bodyPart === slot)).toBe(true)
+                    expect(runtime.weapon.equipBodyParts).toContain(slot)
+                }
+                const resolved = resolveAttackModules(runtimes).get(module.id)
+                expect(resolved?.primaryWeapon.id, weapon.id + '/' + module.id).toBe(weapon.id)
+            }
+        }
+    }
+})
+
+it('逐帧两侧按实际支撑点显示坡面法线，半帧、回退及同帧开关不改变接触位置', async () => {
+    const weapon = findWeaponPreset('long_sword')!
+    const source = {id: 0, weapon, weaponName: '', faction: 1, x: 0, z: 0, attackModule: 'one_handed'}
+    const segments = previewChains(source).find(c => c.key === 'light')!.combo
+    const live = new Scene(), empty = new Scene()
+    const floor = new Object3D()
+    placeFloor(floor, 10, 30)
+    const up = new Vector3(0, 1, 0).applyQuaternion(floor.quaternion)
+    const track = await createCombatTrack(live, empty, {
+        source, segments, floorTiltDeg: 10, floorYawDeg: 30, distance: 1, charges: {}, hz: 120,
+    })
+    const debug = {...defaultShowcaseDebugState(), ground_normals: true}
+    const contacts = (scene: Scene) => {
+        const points: number[][] = []
+        scene.traverseVisible(node => {
+            if (!(node instanceof LineSegments) || node.userData.debugKind !== 'ground_normals') return
+            const {attributes, drawRange} = node.geometry
+            for (let i = 0; i < drawRange.count; i += 2) {
+                const start = new Vector3().fromBufferAttribute(attributes.position, i)
+                const end = new Vector3().fromBufferAttribute(attributes.position, i + 1)
+                expect(start.dot(up)).toBeCloseTo(0, 4)
+                expect(end.sub(start).normalize().dot(up)).toBeCloseTo(1, 4)
+                points.push(start.toArray())
+            }
+        })
+        return points
+    }
+    try {
+        track.seek(0, debug)
+        const initial = [empty, live].map(contacts)
+        expect(initial[0].length).toBeGreaterThan(1)
+        expect(initial[1].length).toBeGreaterThan(initial[0].length)
+        track.seek(track.count - 1, debug)
+        track.seek(1, debug)
+        expect([empty, live].map(contacts)).toEqual(initial)
+        track.seek(1, {...debug, ground_normals: false})
+        expect([empty, live].map(contacts)).toEqual([[], []])
+        track.seek(1, debug)
+        expect([empty, live].map(contacts)).toEqual(initial)
+    } finally {
+        track.dispose()
+    }
 })

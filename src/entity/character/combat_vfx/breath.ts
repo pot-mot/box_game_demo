@@ -29,6 +29,7 @@ export const createBreathVisual = (scene: Scene) => {
     mesh.visible = false
     mesh.frustumCulled = false
     mesh.renderOrder = 3
+    mesh.userData.debugKind = 'vfx'
     scene.add(mesh)
     const side = new Vector3(), vertical = new Vector3(), axis = new Vector3()
     const a = new Vector3(), b = new Vector3(), c = new Vector3(), end = new Vector3()

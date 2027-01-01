@@ -1,8 +1,9 @@
-import {Raycaster, Vector2, Vector3, Euler, type PerspectiveCamera, type WebGLRenderer, type Object3D} from 'three'
+import {Plane, Raycaster, Vector2, Vector3, Euler, type PerspectiveCamera, type WebGLRenderer, type Object3D} from 'three'
 import type {SpawnMode} from '../../types/spawnMode.ts'
 import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
 import {setupEditTouch} from './edit_touch.ts'
 import type {Selection} from './touch_transform.ts'
+import {GROUND_Y} from '../../physics/constants.ts'
 import {SPAWN_DIST, CLICK_THRESHOLD} from './constants.ts'
 import {getInputRegistry} from '../../input/registry.ts'
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
@@ -35,6 +36,7 @@ export const setupPointerInteraction = (
     gizmo?: TransformGizmo,
     setOrbitEnabled?: (v: boolean) => void,
     signal?: AbortSignal,
+    onGeneratorTrigger?: (mode: 'diorama_generator' | 'brawl_generator', position: Vector3) => void,
 ): {
     setEnabled: (v: boolean) => void
     syncSelection: (source?: EntityInfoSource, id?: number) => void
@@ -46,6 +48,7 @@ export const setupPointerInteraction = (
     const sourcesByType = new Map(sources.map(s => [s.type, s]))
     const input = getInputRegistry()
     const raycaster = new Raycaster()
+    const groundPlane = new Plane(new Vector3(0, 1, 0), -GROUND_Y)
     const pointer = new Vector2()
     let pointerDownPos = {x: 0, y: 0}
     /** 最近一次 pointerdown 是否发生在 canvas 内（window 上的 pointerup 据此过滤外部点击） */
@@ -183,16 +186,21 @@ export const setupPointerInteraction = (
         touch.syncSelection(target?.source, target?.id)
     }
 
-    /** 在给定屏幕坐标处生成一个当前类型的实体 */
+    /** 在给定屏幕坐标处生成一个当前类型的实体（或触发生成器对话框） */
     const spawnAtScreen = (clientX: number, clientY: number, selectNew = false): void => {
         const mode = getSpawnMode()
-        const source = sourcesByType.get(mode)
-        if (!source) return
+        const isGenerator = mode === 'diorama_generator' || mode === 'brawl_generator'
+        const source = isGenerator ? undefined : sourcesByType.get(mode)
+        if (!isGenerator && !source) return
 
         const hits = hitsAt(clientX, clientY)
         let spawnPos: Vector3
 
-        if (hits.length > 0 && hits[0].distance <= SPAWN_DIST) {
+        if (isGenerator) {
+            // 生成器以点击处为原点。空场景的网格没有拾取网格体，按真实地面求交。
+            spawnPos = hits[0]?.point ?? raycaster.ray.intersectPlane(groundPlane, new Vector3())
+                ?? raycaster.ray.at(SPAWN_DIST, new Vector3())
+        } else if (hits.length > 0 && hits[0].distance <= SPAWN_DIST) {
             spawnPos = hits[0].point
         } else {
             spawnPos = new Vector3()
@@ -201,6 +209,11 @@ export const setupPointerInteraction = (
 
         /* 生成坐标按模式对齐：角色 / 交互物 0.5 格，其余 1 格；命中与射线远点共用此路径 */
         const [x, y, z] = alignSpawnPosition(mode, spawnPos.x, spawnPos.y, spawnPos.z)
+        if (isGenerator) {
+            onGeneratorTrigger?.(mode, new Vector3(x, y, z))
+            return
+        }
+        if (!source) return
         const previous = selectNew ? new Set(source.getEntityList().map(entry => entry.id)) : undefined
         source.spawnAt(x, y, z)
         if (previous) {

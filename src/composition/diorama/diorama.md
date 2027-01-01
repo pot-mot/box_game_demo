@@ -4,11 +4,14 @@
 
 ## 约定
 
+- 新建箱庭不生成玩家。史东薇尔布局中的玩家起点只服务通路校验，旧存档的显式角色照常恢复。
+- 选中箱庭后，可在属性面板显示配方根据种子与尺寸提供的验证路径。路径挂在箱庭根下，随整体变换。关闭、切换选中项、删除或成功重建时释放，不入档。没有路径数据的配方禁用开关。
+
 - 现有精英守卫与首领配置分别提供中回复药和大回复药，死亡后由游玩装配写入战利品箱。没有指定药水的敌人按最大生命划档。
 
-- 新人口规则与新生成的玩家、普通守卫和弩手共用默认 1.25 格跳高，已有蓝图和精英配置保留显式跳高。
+- 新人口规则与新生成的普通守卫和弩手共用默认 1.25 格跳高，已有蓝图和精英配置保留显式跳高。
 
-- 新建人口规则与新生成的玩家、普通守卫和弩手共用默认生命与体力。精英骑士及首领有专属生命上限。已有蓝图中的显式配置保留。
+- 新建人口规则与新生成的普通守卫和弩手共用默认生命与体力。精英骑士及首领有专属生命上限。已有蓝图中的显式配置保留。
 
 - **实体形态**：`diorama` 保存蓝图与根变换（`DioramaBlueprint`、`origin`、`yawQuarter`），子实体由各实体系统显式保存并携带可选 `owner: {dioramaId, nodeId}`。**读档不自动重生**（见根 `AGENTS.md` 高危红线）。
 - **蓝图结构**（定义见 `types.ts`、`DIORAMA_BLUEPRINT_VERSION = 1`，与存档版本解耦）：
@@ -17,7 +20,7 @@
   - 布局求解（`plan.ts`）使用 **3D AABB 足迹**（允许不同标高层垂直叠放与 `allowOverlap` 标记，边界贴合不算重叠）。
   - `connection` 通过 `fromNodeId/fromSlotId` 与 `toNodeId/toSlotId` 引用锚点（来自 `buildingAnchors(config)` 或显式 `slots`），禁止手填世界端点。`stairs` 要求两端在宿主局部 X 或 Z 轴对齐且终点更高；`corridor` 沿宿主局部曼哈顿折线生成。
 - **参数化配方**（注册表见 `recipes/index.ts`）：
-  - `DioramaRecipe` 声明 `labelKey`（编辑面板与箱庭游玩唯一文案真源）、`themeId`、`generatorKind`（`'composite_voxel' | 'multi_building' | 'dungeon'`）、可选三轴 `sizeBounds`、`getVerifiedPaths` 与对外接驳口 `externalPortals`。
+  - `DioramaRecipe` 声明 `labelKey`（编辑面板与生成器共用文案）、`themeId`、`generatorKind`（`'composite_voxel' | 'multi_building' | 'dungeon'`）、可选三轴 `sizeBounds`、`getVerifiedPaths` 与对外接驳口 `externalPortals`。
   - 内置配方：`fortress`（台地 + 平房 + 主楼 + 廊桥）、`dungeon`（多层不规则房间 / 廊道 / 楼梯 / 门闸 / 升降梯）、`loot`、`stormveil`（类史东薇尔城，尺寸范围定义见 `recipes/stormveil/constants.ts` 的 `STORMVEIL_SIZE_BOUNDS`：最小 `64×36×64`、默认 `112×56×128`、最大 `176×80×176`）。
   - `stormveil` 融合环崖 FBM 地形、浮力水体与高空风暴区域、统一 3D 体素画布建筑（经 `building_generator/generators/stormveil_castle/` 动态紧致宏格节点图生成）、1:1、1:2、1:3 的 `slope_block` 主坡道（蓝图可分别编辑高度和宽度，按实际坡长和宽度计算旋转后的占地）、复用 `boxPresetConfig` 的可破坏/燃烧/重石物理箱与屋顶掉落物，并执行双轨（步行 / 跑酷）真实 3D 体素连通性校验与通用 `progression.ts` 锁钥/单向门进度闭环校验。
 - **规则式人口**（`population.ts`）：按 `seed + nodeId + ruleId` 确定性派生，支持 `character` / `interactable` / `item` / `box` / `decor`；控制最小间距、避开建筑/区域足迹；未指定 `count` 而给 `density` 时按分区面积 `/ 16` 估算。`placement: 'roof' | 'interior'` 缺省回退分区建筑配方默认锚点。

@@ -1,8 +1,9 @@
 import {beforeAll, expect, it} from 'vitest'
-import {Mesh, Scene} from 'three'
+import {LineSegments, Mesh, Scene} from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {findWeaponPreset} from '../../character/weapon/catalog.ts'
 import {previewChains} from './preview_track.ts'
+import {defaultShowcaseDebugState} from './actor_debug.ts'
 import {createFrameCache} from './preview_cache.ts'
 import {createDuel} from './preview_simulation.ts'
 
@@ -14,6 +15,10 @@ const snapshot = (scene: Scene) => {
     const objects: number[][] = []
     scene.traverseVisible(node => {
         const row = [node.id, ...node.matrixWorld.elements]
+        if (node instanceof LineSegments && node.userData.debugKind === 'ground_normals') {
+            const {drawRange, attributes} = node.geometry
+            row.push(drawRange.count, ...attributes.position.array.slice(0, drawRange.count * 3))
+        }
         if (node instanceof Mesh) {
             const g = node.geometry
             row.push(g.drawRange.start, g.drawRange.count)
@@ -49,10 +54,11 @@ it.each([
             cache.record()
         }
         cache.seal()
+        const debug = {...defaultShowcaseDebugState(), attack: true, hurt: true, collision: true, ground_normals: true}
         let worst = 0
         for (let i = frames.length - 1; i >= 0; i--) {
-            cache.apply(i, true, true)
-            cache.apply(i, false, true)
+            cache.apply(i, true, debug)
+            cache.apply(i, false, debug)
             const actual = snapshot(duel.scene)
             const expected = frames[i]
             expect(actual.length).toBe(expected.length)

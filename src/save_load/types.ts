@@ -275,9 +275,6 @@ export interface ModeInfoJSON {
         teleports?: string[]
         simulation?: import('../world').SimulationSave
     }
-    boneEdit?: {
-        cameraInfo?: CameraInfoJSON
-    }
 }
 
 /** 完整存档数据结构 */

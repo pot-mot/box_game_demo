@@ -14,9 +14,9 @@ describe('城堡箱庭多种子压力验证', () => {
             expect(bp.nodes.some(n => n.kind === 'area' && n.config.fields.wind !== undefined)).toBe(true)
             expect(bp.population.some(r => r.kind === 'box')).toBe(true)
             expect(bp.population.some(r => r.kind === 'item')).toBe(true)
-            /* 开箱即玩：含玩家出生点、多处赐福、单向门、锁钥门、踢落梯、宝箱与 Boss 掉落密道钥匙 */
+            /* 保留多处赐福、单向门、锁钥门、踢落梯、宝箱与 Boss 掉落密道钥匙 */
             const player = bp.population.find(r => r.kind === 'character' && r.config.isPlayer)
-            expect(player).toBeDefined()
+            expect(player).toBeUndefined()
             const boss = bp.population.find(r => r.kind === 'character' && r.config.drops?.some(d => d.defId === 'key_stormveil_undercroft'))
             expect(boss).toBeDefined()
             const oneWay = bp.population.find(r => r.kind === 'interactable' && (r.config.kind === 'push_door_single' || r.config.kind === 'push_door_double') && r.config.oneWaySide !== undefined)

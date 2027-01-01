@@ -49,6 +49,9 @@ describe('展示角色取景', () => {
         hidden.visible = false
         actor.add(label, hidden)
         expect(framing.fit(actor, area).distance).toBeCloseTo(initial)
+        hidden.visible = true
+        hidden.layers.disableAll()
+        expect(framing.fit(actor, area).distance).toBeCloseTo(initial)
         wing.scale.x = 5
         const spread = framing.fit(actor, area).distance
         expect(spread).toBeGreaterThan(initial)

@@ -67,7 +67,7 @@ it('树状选择切换整段与单招，蓄力按招保存，空中攻击默认�
     await switchMode('flight')
     expect(host.querySelector('.phases button b')?.textContent).not.toBe(takeoff)
     await pick(0, 0)
-    await switchMode('swim')
+    expect(host.querySelector<HTMLSelectElement>('.environment')).toBeNull()
     await pick(2, 0)
     expect(host.querySelector<HTMLSelectElement>('.environment')?.value).toBe('flight')
 }, 15000)
@@ -84,12 +84,12 @@ it('视角切换只重绘双视口，保留播放状态、暂停帧、阶段和�
         select.value = value
         select.dispatchEvent(new Event('change', {bubbles: true}))
         await nextTick()
-        expect(draw).toHaveBeenCalledWith(value, 1, 0.9, false)
+        expect(draw).toHaveBeenCalledWith(value, 1, 0.9, false, undefined, 0, 0)
         expect(host.querySelector('[role=status]')).toBeNull()
     }
     const play = host.querySelector<HTMLButtonElement>('dialog nav:last-child button')!
     expect(select.value).toBe('angle')
-    expect(draw).toHaveBeenCalledWith('angle', 1, 0.9, false)
+    expect(draw).toHaveBeenCalledWith('angle', 1, 0.9, false, undefined, 0, 0)
     expect(play.textContent).toMatch(/暂停|Pause/)
     await change('front')
     expect(play.textContent).toMatch(/暂停|Pause/)

@@ -1,4 +1,4 @@
-import {type PerspectiveCamera, type Scene, type WebGLRenderer, type Object3D} from 'three'
+import {type PerspectiveCamera, type Scene, type WebGLRenderer, type Object3D, type Vector3} from 'three'
 import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
 import type {TerrainContext} from '../../entity/terrain/base/types'
 import type {BuildingGeneratorContext} from '../../entity/building_generator/types/index.ts'
@@ -19,6 +19,16 @@ import {setupTerrainSculptPanel} from '../../entity/terrain/base/ui/sculpt_panel
 import {MOUSE_ACTIONS_BY_MODE} from '../../input/types.ts'
 import {GIZMO_SCALE_FACTOR} from './constants.ts'
 import {CHARACTER_ENTITY_TYPE} from '../../entity/constants.ts'
+import {mountVue, type VueMountHandle} from '../../ui/mount.ts'
+import DioramaGeneratorDialog from './DioramaGeneratorDialog.vue'
+import BrawlGeneratorDialog from './BrawlGeneratorDialog.vue'
+import type {DioramaGeneratorParams} from './diorama_generator.ts'
+import type {BrawlGenerationConfig} from './brawl_generator.ts'
+
+export interface EditGeneratorHooks {
+    readonly onGenerateDiorama: (params: DioramaGeneratorParams, position: Vector3) => void
+    readonly onGenerateBrawl: (config: BrawlGenerationConfig, position: Vector3) => void
+}
 
 export interface EditModeController {
     updater: (dt: number) => void
@@ -41,6 +51,7 @@ export const setupEditMode = (
     excludeFromBackground: (obj: Object3D) => void,
     characterDebug: DebugViewSource,
     elementListOptions: ElementListPanelOptions & {readonly signal: AbortSignal},
+    generatorHooks?: EditGeneratorHooks,
 ): EditModeController => {
     const {signal} = elementListOptions
     // 编辑控制
@@ -61,7 +72,49 @@ export const setupEditMode = (
     /* 折射背景渲染时排除 gizmo，避免水面上出现残影镜像 */
     excludeFromBackground(gizmo.group)
 
-    const pointer = setupPointerInteraction(camera, renderer, systems, spawnMode.getSpawnMode, gizmo, cameraControl.setEnabled)
+    let activeDialog: VueMountHandle | undefined
+    const closeDialog = (): void => {
+        if (activeDialog === undefined) return
+        activeDialog.unmount()
+        activeDialog = undefined
+        pointer.setEnabled(true)
+        cameraControl.setEnabled(true)
+    }
+
+    const openGeneratorDialog = (mode: 'diorama_generator' | 'brawl_generator', position: Vector3): void => {
+        if (generatorHooks === undefined) return
+        closeDialog()
+        pointer.setEnabled(false)
+        cameraControl.setEnabled(false)
+        if (mode === 'diorama_generator') {
+            activeDialog = mountVue(DioramaGeneratorDialog, {
+                onConfirm: (params: DioramaGeneratorParams) => {
+                    closeDialog()
+                    generatorHooks.onGenerateDiorama(params, position)
+                },
+                onCancel: closeDialog,
+            })
+        } else {
+            activeDialog = mountVue(BrawlGeneratorDialog, {
+                onConfirm: (config: BrawlGenerationConfig) => {
+                    closeDialog()
+                    generatorHooks.onGenerateBrawl(config, position)
+                },
+                onCancel: closeDialog,
+            })
+        }
+    }
+
+    const pointer = setupPointerInteraction(
+        camera,
+        renderer,
+        systems,
+        spawnMode.getSpawnMode,
+        gizmo,
+        cameraControl.setEnabled,
+        signal,
+        openGeneratorDialog,
+    )
 
     /* 建造笔刷：启用时关闭实体选中 / 生成交互（相机旋转仍可用，拖拽不触发放置） */
     const brush = createBuildingBrush(building, camera, renderer.domElement)
@@ -83,6 +136,7 @@ export const setupEditMode = (
     const elementListPanelUpdate = setupElementListPanel(systems, {debug: characterDebug, belowToolbar: true, ...elementListOptions})
 
     signal.addEventListener('abort', () => {
+        closeDialog()
         pointer.destroy()
         closeBrush()
         closeSculpt()

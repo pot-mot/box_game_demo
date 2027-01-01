@@ -1,19 +1,10 @@
 import {describe, it, expect} from 'vitest'
-import type {SpawnMode} from '../../types/spawnMode.ts'
+import {SPAWN_MODES} from '../../types/spawnMode.ts'
 import {alignSpawnPosition, alignSpawnValue, spawnAlignmentStep} from './spawn_alignment.ts'
-
-const ALL_MODES: SpawnMode[] = [
-    'box',
-    'area',
-    'character',
-    'terrain',
-    'building_generator',
-    'interactable',
-]
 
 describe('生成坐标对齐', () => {
     it('角色 / 交互物使用 1/2 格，其余使用整数格', () => {
-        for (const mode of ALL_MODES) {
+        for (const mode of SPAWN_MODES) {
             const expected = mode === 'character' || mode === 'interactable' ? 0.5 : 1
             expect(spawnAlignmentStep(mode)).toBe(expected)
         }

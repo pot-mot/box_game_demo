@@ -1,3 +1,4 @@
+import {type PoseSubject, poseVelocity} from './subject.ts'
 import {attackMoveWeight, runningAttack} from '../body_form/common/support.ts'
 import {Vector3} from 'three'
 import type {CharacterEntity} from '../../../character/types.ts'
@@ -21,7 +22,7 @@ import {
 import {groundStride} from '../body_form/common/skeleton_animation/locomotion_progress.ts'
 import {sampleSupport} from './support_curve.ts'
 
-const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: SharedWorld) => {
+export const createPoseProcessor = (entity: PoseSubject, model: CreatureModel, shared: SharedWorld) => {
     const form = bodyFormOf(entity.state.config.bodyFormId)
     const tasks = compilePoseTasks((form.skeleton.support ?? []).map(def => ({
         id: def.joints[def.joints.length - 1], scope: 'visual' as const, priority: 0, writes: def.joints, def,
@@ -135,7 +136,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         airborneStrike = state === 'air_attacking' && !active && form.skeleton.gait?.pelvis === true
         let lift = 0
         if (gait) {
-            const velocity = entity.body.linvel()
+            const velocity = poseVelocity(entity)
             const speed = Math.hypot(velocity.x, velocity.z)
             const scale = entity.state.config.scale
             const stride = groundStride(gait, sprint, speed, scale)
@@ -337,17 +338,17 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         }
         model.updateDeform?.()
     }
-    return {model, scale: entity.state.config.scale, restore, restoreGameplay, updateBody, finish, render, levelFor, cost: chains.length}
+    return {model, contacts: ground.contacts, scale: entity.state.config.scale, restore, restoreGameplay, updateBody, finish, render, levelFor, cost: chains.length}
 }
 
 /** 运行时缓冲按角色世界隔离。重建体形或传送后重新采样。 */
 export const createPoseProcessing = (shared: SharedWorld) => {
-    const processors = new WeakMap<CharacterEntity, ReturnType<typeof createProcessor>>()
+    const processors = new WeakMap<CharacterEntity, ReturnType<typeof createPoseProcessor>>()
     const prepare = (entity: CharacterEntity, model: CreatureModel): void => {
         let processor = processors.get(entity)
         if (processor?.model !== model || processor.scale !== entity.state.config.scale) {
             processor?.restore()
-            processor = createProcessor(entity, model, shared)
+            processor = createPoseProcessor(entity, model, shared)
             processors.set(entity, processor)
         }
         processor.restore()

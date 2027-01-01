@@ -221,7 +221,7 @@ export const collectWorldState = (
     const character = getSource('character')
     if (character?.getAll) {
         for (const e of character.getAll()) {
-            if ((mode === 'play' || mode === 'diorama_play') && !e.state.identity.isPlayer
+            if (mode === 'play' && !e.state.identity.isPlayer
                 && (e.state.timers.dropsSpawned || e.state.combat.isDead)) continue
             /* position 存脚底原点（实体原点语义）：物理身体中心回退半高 */
             const bodyPos = e.body.translation()
@@ -303,7 +303,9 @@ export const collectWorldState = (
     }
 
     // ── 构建 modeInfo（保留另一模式的已有数据）──
-    const modeInfo: ModeInfoJSON = prevModeInfo ? {...prevModeInfo} : {}
+    const modeInfo: ModeInfoJSON = {}
+    if (prevModeInfo?.edit) modeInfo.edit = prevModeInfo.edit
+    if (prevModeInfo?.play) modeInfo.play = prevModeInfo.play
     const cameraInfo: CameraInfoJSON | undefined = cameraPos
         ? {position: vec3ToTuple(cameraPos), rotate: [cameraRot?.x ?? 0, cameraRot?.y ?? 0, cameraRot?.z ?? 0]}
         : undefined
@@ -316,21 +318,12 @@ export const collectWorldState = (
         if (cameraInfo) playEntry.cameraInfo = cameraInfo
         if (playEntry.cameraInfo || playEntry.inventory || playEntry.teleports || playEntry.simulation) modeInfo.play = playEntry
         // 不清除 edit 数据
-    } else if (mode === 'diorama_play') {
-        /* 箱庭模式导出存档同时写入 edit 与 play 相机信息，便于直接导入编辑模式或游玩模式继续使用 */
-        if (cameraInfo) {
-            modeInfo.edit = {cameraInfo}
-            modeInfo.play = {...(modeInfo.play ?? {}), cameraInfo}
-        }
-    } else if (mode === 'bone_edit') {
-        if (cameraInfo) modeInfo.boneEdit = {cameraInfo}
-        // 不清除 edit/play 数据
     }
 
     return {
         version: SAVE_FORMAT_VERSION,
         entities,
-        modeInfo: modeInfo.edit || modeInfo.play || modeInfo.boneEdit ? modeInfo : undefined,
+        modeInfo: modeInfo.edit || modeInfo.play ? modeInfo : undefined,
     }
 }
 

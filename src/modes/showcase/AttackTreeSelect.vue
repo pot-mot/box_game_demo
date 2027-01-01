@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useEscapeClose} from '../../ui/components/use_escape_close.ts'
 import {ref, watch} from 'vue'
 import {useI18n} from '../../i18n/vue.ts'
 import {segmentDisplayName} from '../../character/weapon/attack_chain.ts'
@@ -30,24 +31,20 @@ const choose = (i: number, id: string) => {
     close()
     if (props.index !== i || props.segment !== id) emit('choose', i, id)
 }
-const escape = (event: KeyboardEvent) => {
+const handleNavigationKey = (event: KeyboardEvent) => {
     if (event.code === 'Space' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.stopPropagation()
         return
     }
-    if (open.value && event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        close()
-    }
 }
+useEscapeClose(() => open.value, close)
 const blur = (event: FocusEvent) => {
     if (!root.value?.contains(event.relatedTarget as Node | null)) open.value = false
 }
 </script>
 
 <template>
-    <div ref="root" class="attack-tree" @focusout="blur" @keydown="escape">
+    <div ref="root" class="attack-tree" @focusout="blur" @keydown="handleNavigationKey">
         <button ref="trigger" class="trigger" :aria-expanded="open" :aria-label="t('showcase.preview.segment')"
             @click="open = !open" @keydown.down.prevent="open = true">
             {{ t(`showcase.preview.${chains[index].key}`) }} <span>›</span> {{ label(index, segment) }}　▾

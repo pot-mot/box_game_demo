@@ -56,6 +56,7 @@ export const createAttackVfx = (scene: Scene): AttackVfx => {
     })
     const core = new Mesh(CORE_GEO, coreMat)
     core.visible = false
+    core.userData.debugKind = 'vfx'
     scene.add(core)
 
     const haloMat = new MeshBasicMaterial({
@@ -68,6 +69,7 @@ export const createAttackVfx = (scene: Scene): AttackVfx => {
     })
     const halo = new Mesh(RING_GEO, haloMat)
     halo.visible = false
+    halo.userData.debugKind = 'vfx'
     scene.add(halo)
 
     let chargeSpin = 0
@@ -87,6 +89,7 @@ export const createAttackVfx = (scene: Scene): AttackVfx => {
         const ring = new Mesh(RING_GEO, ringMat)
         ring.rotation.x = -Math.PI / 2
         ring.visible = false
+        ring.userData.debugKind = 'vfx'
         scene.add(ring)
 
         const shards = Array.from({length: SHARD_COUNT}, () => {
@@ -98,6 +101,7 @@ export const createAttackVfx = (scene: Scene): AttackVfx => {
             })
             const mesh = new Mesh(SHARD_GEO, mat)
             mesh.visible = false
+            mesh.userData.debugKind = 'vfx'
             scene.add(mesh)
             return {mesh, mat, vx: 0, vy: 0, vz: 0}
         })

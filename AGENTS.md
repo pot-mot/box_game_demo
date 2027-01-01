@@ -3,7 +3,7 @@
 > 项目定位：一个追求相对轻量设计的游戏项目。
 > 代码、文档、测试与验收一律按生产标准执行——禁止以「demo / 原型 / 先跑起来再说」为由降低质量要求。
 
-基于 Three.js + rapier3d-compat 的游戏项目：物理交互沙盒 + 角色动作战斗 + 编辑 / 游玩 / 展示 / 骨骼动画四套模式。
+基于 Three.js + rapier3d-compat 的游戏项目：物理交互沙盒 + 角色动作战斗 + 编辑 / 游玩 / 展示三套模式。展示模式的「模型与动作」在聚焦后提供只读骨骼时间轴和点位。
 
 > **改动任一模块前，先读该模块根目录下的**同名文档**（如 `src/physics/physics.md`；子文档在其子目录，如 `src/entity/character/body_form/humanoid/skeleton_animation/attack_clips/docs/`）。见文末[模块文档索引](#模块文档索引)。按需惰性加载，不要预读全部。** 本文件只保留全局、跨模块、必须每次在场的规则。
 
@@ -133,9 +133,9 @@
 
 这些规则漏了会引发跨模块、难定位的故障，故始终在场；细节见对应模块文档。
 
-- **浮动原点** — 游玩与箱庭游玩共用 `src/modes/play/scene_origin.ts` 装配。新增绝对坐标根、逻辑位置缓存或入档位置时，必须同步检查换原点和存档往返。子节点、局部锚点、速度与方向不得重复平移。存档只使用世界坐标。
+- **浮动原点** — 游玩模式通过 `src/modes/play/scene_origin.ts` 装配。新增绝对坐标根、逻辑位置缓存或入档位置时，必须同步检查换原点和存档往返。子节点、局部锚点、速度与方向不得重复平移。存档只使用世界坐标。
 
-- **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图，双手持握继续离线烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。编辑器节点 IK 和生产任务分离。见 [贴地设计](docs/design/character_grounding.md)。
+- **允许受限运行时 IK** — 动画组合树只求值基础动作和支撑意图，双手持握继续离线烘焙。运行时 IK 仅通过统一姿态任务执行，声明关节、作用域、优先级及预算。身体修正可影响战斗，视觉肢体修正不得影响逻辑、物理根或下步过渡快照。展示聚焦与游玩共用姿态任务，逐帧录制使用真实坡面。见 [贴地设计](docs/design/character_grounding.md)。
 - **每帧瞬态施力 / 单一步进器** — Rapier `addForce` 不在 `step` 后自动清除。任何自建 `SharedWorld` 必须逐物理子步 `clearAllForces`；**独立持世界一律经 `physics/fixed_step.ts` 的 `createFixedStepStepper`**，严禁手写 `world.step` / `eventBus.drain` 子步循环（曾因漏清力导致角色跳跃后无限升空）。见 [`src/physics/physics.md`](src/physics/physics.md)。
 - **地面接触法线** — 必须经 `physics/contact_tracking.ts` 的 `queryColliderContacts` 取，禁止直接用 `Collider.contactCollider`（同时接触地面与箱/交互物会返回被污染法线）。
 - **角色主碰撞体是胶囊（禁用平底 cuboid 触地）**；补形碰撞体可用横胶囊 / 悬空盒（平底 cuboid 跨 trimesh 棱线会被幽灵法线卡死）；地形一律 `RAPIER.ColliderDesc.trimesh`；**heightfield 与 `FIX_INTERNAL_EDGES` 禁用**。
@@ -176,7 +176,7 @@ src/
 │   ├── box/ fragment/ area/ terrain/   # 统一箱子（可组合特性）/ 碎片 / 区域（几何+材质+物理场）/ Trimesh 地形
 ├── inventory/                   # 背包与物品领域模型（items 目录显式开放堆叠 / 容器转移优先合并同类堆，放不下的余数留在原位 / 详情按钮与拖拽共用旋转规则，grid 旋转占格与 UI 裁剪共用 / 装备预检与实际装配共用负重规则（只计已装备槽位，按换装后的组合判断） / 存档转换）
 ├── composition/                 # 组合层：diorama 箱庭（蓝图 / 布局 / 人口 / 归属 / 场景装配）
-├── modes/                       # control / bone_edit / edit / play / showcase
+├── modes/                       # control / edit / play / showcase
 ├── ui/                          # 面板（相机HUD、属性面板、列表侧栏、设置）
 ├── save_load/                   # 单地图存档序列化 / 反序列化、世界分片存储适配器（内存与 IndexedDB）
 ├── assets/
@@ -185,7 +185,7 @@ src/
 
 正式人形由 `scripts/blender/export_humanoid_base.py` 从 `humanoid_base.blend` 导出全身，展示与游玩共用正式骨架和外观。展示模式由启动屏进入（各模式共享页面级渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
 
-编辑模式与「AI 与复杂地形」展示共用实体侧栏，其中显示控制和实体列表均可折叠。调试显示范围可限制到当前选中角色，展示聚焦使用只读详情卡。
+编辑模式提供箱庭生成器和乱斗生成器。实体侧栏的显示控制和实体列表均可折叠，调试显示范围可限制到当前选中角色。
 
 ## 模块文档索引
 
@@ -234,7 +234,6 @@ src/
 | 游玩模式 | [`src/modes/play/play.md`](src/modes/play/play.md) | 第三人称、锁定、箱庭子系统 |
 | 编辑模式 | [`src/modes/edit/edit.md`](src/modes/edit/edit.md) | 指针、执行面板、雕刻 |
 | 展示模式 | [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md) | 子模块框架与注册 |
-| 骨骼动画编辑 | [`src/modes/bone_edit/bone_edit.md`](src/modes/bone_edit/bone_edit.md) | 轨道编辑、体形切换、导入导出 |
 | 全局 UI 风格 | [`docs/ui/ui_style_guide.md`](docs/ui/ui_style_guide.md)、[`docs/ui/css_style_guide.md`](docs/ui/css_style_guide.md) | 任何面板/HUD |
 | 全局 i18n | [`docs/i18n.md`](docs/i18n.md) | 文案 |
 | 全局动作规范 | [`docs/bone_animation/动作设计规范.md`](docs/bone_animation/动作设计规范.md) | 调动作 |

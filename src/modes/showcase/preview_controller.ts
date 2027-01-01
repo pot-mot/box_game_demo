@@ -1,11 +1,11 @@
 import {computed, ref, shallowRef, triggerRef} from 'vue'
-import type {PreviewRate, PreviewTrack} from './preview_timeline.ts'
+import type {PreviewDebug, PreviewRate, PreviewTrack} from './preview_timeline.ts'
 
 /** 时钟只操作轨道，视口、角色和 DOM 生命周期归弹窗所有。 */
 export const createPreviewController = (draw: () => void) => {
     const track = shallowRef<PreviewTrack>()
     const hz = ref<PreviewRate>(60)
-    const debug = ref(false)
+    const debug = shallowRef<PreviewDebug>(false)
     const isolated = ref<number>()
     const bounds = computed(() => {
         const selected = isolated.value === undefined ? undefined : track.value?.spans[isolated.value]
@@ -17,16 +17,13 @@ export const createPreviewController = (draw: () => void) => {
     const playing = ref(false)
     const span = computed(() => track.value?.spans.find(s => frame.value >= s.first && frame.value <= s.last))
     const start = computed(() => track.value?.spans.find(s => s.phase !== 'ready')?.first ?? 0)
-    let raf = 0
     let remainder = 0
-    let time = 0
 
     const render = () => {
         track.value?.seek(frame.value, debug.value)
         draw()
     }
     const pause = () => {
-        if (raf) cancelAnimationFrame(raf)
         playing.value = false
     }
     const seek = (index: number) => {
@@ -65,10 +62,9 @@ export const createPreviewController = (draw: () => void) => {
         isolated.value = undefined
         seek(index)
     }
-    const tick = (now: number) => {
-        if (!track.value || !span.value) return
-        remainder += Math.min(0.1, (now - time) / 1000) * speed.value * hz.value
-        time = now
+    const tick = (dt: number): void => {
+        if (!playing.value || !track.value || !span.value || dt <= 0) return
+        remainder += dt * speed.value * hz.value
         const delta = Math.floor(remainder)
         remainder -= delta
         if (delta > 0) {
@@ -79,16 +75,13 @@ export const createPreviewController = (draw: () => void) => {
             else frame.value = next
             render()
         }
-        raf = requestAnimationFrame(tick)
     }
     const toggle = () => {
         if (playing.value) return pause()
         if (!track.value) return
         if (frame.value === bounds.value.last) seek(bounds.value.first)
         playing.value = true
-        time = performance.now()
         remainder = 0
-        raf = requestAnimationFrame(tick)
     }
     const dispose = () => {
         pause()
@@ -96,5 +89,5 @@ export const createPreviewController = (draw: () => void) => {
         track.value = undefined
     }
     return {track, hz, frame, start, span, isolated, bounds, loop, speed, playing, debug,
-        render, seek, selectPhase, jumpToHit: seekOutsidePhase, replace, setRate, toggle, pause, dispose}
+        tick, render, seek, selectPhase, jumpToHit: seekOutsidePhase, replace, setRate, toggle, pause, dispose}
 }

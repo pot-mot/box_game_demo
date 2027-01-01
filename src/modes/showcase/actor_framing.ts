@@ -30,7 +30,7 @@ export const createActorFraming = (camera: PerspectiveCamera) => {
     const rotation = new Matrix4()
     let frame: StageFrame | undefined
     const include = (node: Object3D) => {
-        if (!(node instanceof Mesh)) return
+        if (!(node instanceof Mesh) || !node.layers.test(camera.layers)) return
         const geometry = node.geometry
         if (!geometry.boundingBox) geometry.computeBoundingBox()
         envelope.union(meshBox.copy(geometry.boundingBox).applyMatrix4(node.matrixWorld))

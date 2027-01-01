@@ -1,3 +1,13 @@
+import {movementDefaults} from '../../character/movement.ts'
+import {groundStride, locomotionScale} from '../../entity/character/body_form/common/skeleton_animation/locomotion_progress.ts'
+import {snapshotJoints} from '../../entity/character/appearance/joint_blend.ts'
+import {PREVIEW_RUNG_SPACING} from '../../entity/character/appearance/constants.ts'
+import {showcaseHorizontalSpeed, showcaseVerticalSpeed} from './root_posture.ts'
+import {FIXED_TIME_STEP} from '../../physics/constants.ts'
+import type {PoseSubject} from '../../entity/character/pose_processing/subject.ts'
+import {createPoseProcessor} from '../../entity/character/pose_processing/system.ts'
+import {createCharacterSupportState} from '../../character/state/support.ts'
+import type {CharacterStateName} from '../../character/state_machine/types.ts'
 import {createBreathVisual} from '../../entity/character/combat_vfx/breath.ts'
 import {launchAnchor} from '../../entity/character/appearance/launch_anchor.ts'
 import {launchPitch} from '../../entity/character/projectile/trajectory.ts'
@@ -20,6 +30,9 @@ import {attackModuleDefOf, defaultAttackModule, weaponAttacksOf} from '../../cha
 import {DEFAULT_HANDEDNESS} from '../../character/handedness.ts'
 import {translate, type StringLocaleKey} from '../../i18n/index.ts'
 import type {WeaponConfig} from '../../character/weapon/catalog.ts'
+import type {EquipmentState} from '../../character/equipment/types.ts'
+import type {SharedWorld} from '../../physics/world.ts'
+import type {ShowcaseAction} from './actor_handle.ts'
 import {createShowcaseProjectiles} from './projectile.ts'
 import {
     orderedSegments,
@@ -97,6 +110,7 @@ export interface ActorStatus {
     readonly phaseProgress: number
     /** 当前段总进度 0-1 */
     readonly attackProgress: number
+    readonly timeline?: {readonly time: number; readonly duration: number}
     /** 本段的衔接方式 */
     readonly link: LinkLabel
     /** 每段一行的三计时器快照（顺序 = 段展示顺序，与清单/播放顺序同源） */
@@ -105,9 +119,6 @@ export interface ActorStatus {
 
 /** 武器攻击展示驱动器：在通用展示角色接口之上额外提供攻击状态快照 */
 export interface ShowcaseActor extends ShowcaseActorHandle {
-    /** 仅供预览器预读脚本阶段，不生成模型动画和特效。 */
-    advanceClock: (dt: number) => void
-    rewind: () => void
     setSwimming: (enabled: boolean) => void
     status: () => ActorStatus
     /** 展示弹丸在飞数量（测试 / 调试用） */
@@ -123,8 +134,6 @@ export const canPreviewCharge = (segment: AttackSegment): boolean =>
     segment.chargeFullTime !== undefined && resolvePhases(segment.phases)[0]?.chargeable === true
 
 export interface ShowcaseActorInit {
-    /** 详情预览指定一条攻击链或单段，直接挥击时跳过满蓄前置。 */
-    readonly preview?: {readonly segments: readonly AttackSegment[]; readonly charges: Readonly<Record<string, SegmentCharge>>}
     readonly id: number
     readonly scene: Scene
     /** 展示武器模组：攻击链（段/时长/阶段/冷却/倾斜角）+ 模型一并取自它 */
@@ -135,14 +144,14 @@ export interface ShowcaseActorInit {
     readonly attacks?: import('../../character/weapon/attack_chain.ts').WeaponAttacks
     /** 可选：段 id → 实际开火武器（龙吐息等跨槽模组） */
     readonly attackWeapons?: ReadonlyMap<string, WeaponConfig>
-    /** 可选：面板副名覆盖（如具体吐息名称） */
-    readonly moduleLabel?: string
     readonly faction: number
     readonly x: number
     readonly z: number
     readonly weaponName: string
     /** 体形 id（缺省 = 人形；龙 / 马 / 狼等展示其天然 / 允许武器攻击模组） */
     readonly bodyFormId?: string
+    /** 初始装备（护甲 / 肢体；可选） */
+    readonly equipment?: EquipmentState
 }
 
 /** 聚焦变暗前的材质状态快照（恢复时精确还原） */
@@ -185,19 +194,71 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
      * 演示脚本 = 段展示顺序本身（下标 0..n-1 即播放顺序）：
      * 播放顺序、面板计时行顺序与清单顺序三者一致（统一枚举源，无需重排映射）。
      */
-    const regularSegments: readonly AttackSegment[] = init.preview?.segments ?? orderedSegments(init.attacks ?? weaponAttacksOf(init.weapon, attackModule))
+    const regularSegments: readonly AttackSegment[] = orderedSegments(init.attacks ?? weaponAttacksOf(init.weapon, attackModule))
     if (regularSegments.length === 0) {
         throw new Error(`[showcase] actor ${id} 武器 ${init.weapon.id} 没有可展示的攻击段`)
     }
 
     const waterSegments = regularSegments.filter(segment => segment.key !== 'air')
     let swimming = false
+    let showEffects = true
+    let overrideAction: ShowcaseAction | undefined
+    let currentEquipment: EquipmentState = init.equipment ?? {weapon: {}, armor: {}, limb: {}}
     const segments = (): readonly AttackSegment[] => swimming ? waterSegments : regularSegments
-    const model: CreatureModel = bodyFormOf(init.bodyFormId).createModel(
+    const form = bodyFormOf(init.bodyFormId)
+    const model: CreatureModel = form.createModel(
         {speed: ACTOR_SPEED, jumpHeight: ACTOR_JUMP_HEIGHT, scale: ACTOR_SCALE},
         faction,
     )
-    const hurtProfile = bodyFormOf(init.bodyFormId).skeleton.hurtProfile
+    const hurtProfile = form.skeleton.hurtProfile
+    let groundingWorld: SharedWorld | undefined
+    let pose: ReturnType<typeof createPoseProcessor> | undefined
+    const pace = movementDefaults(form.id)
+    const previewVelocity = new Vector3()
+    const playbackState: {currentState: CharacterStateName} = {currentState: 'idle'}
+    const poseInput: PoseSubject = {
+        mesh: model.group,
+        previewVelocity,
+        stateMachine: playbackState,
+        state: {
+            identity: {id},
+            config: {bodyFormId: form.id, scale: ACTOR_SCALE, speed: ACTOR_SPEED},
+            physics: {isOnGround: true},
+            combat: {activeSegment: undefined},
+            animation: {params: {horizontalSpeed: 0, verticalSpeed: 0, attackTotalProgress: 0, handedness: DEFAULT_HANDEDNESS}},
+            support: createCharacterSupportState(0),
+        },
+    }
+    const resetPose = (rewinding = false): void => {
+        pose?.restore()
+        // 新动画桥从当前关节建立初始变换，不能把回退前的姿态当作静止骨架。
+        if (rewinding) {
+            for (const {joint, rotation, px, py, pz} of initialJoints) {
+                joint.position.set(px, py, pz)
+                joint.quaternion.copy(rotation)
+            }
+        }
+        pose = groundingWorld && createPoseProcessor(poseInput, model, groundingWorld)
+    }
+    const noContacts = [] as const
+    const samplePose = (dt: number, state: CharacterStateName, ctx: AnimationContext): void => {
+        pose?.restore()
+        system.update(dt, model, state, ctx)
+        if (!pose) return
+        playbackState.currentState = state
+        poseInput.state.physics.isOnGround = !swimming && state !== 'air_attacking'
+        poseInput.state.combat.activeSegment = ctx.attackSegment
+        previewVelocity.set(0, ctx.verticalSpeed ?? 0, ctx.horizontalSpeed).applyQuaternion(model.group.quaternion)
+        poseInput.state.animation.params.horizontalSpeed = ctx.horizontalSpeed
+        poseInput.state.animation.params.verticalSpeed = ctx.verticalSpeed ?? 0
+        poseInput.state.animation.params.attackTotalProgress = ctx.attackTotalProgress ?? 0
+        model.group.updateWorldMatrix(true, true)
+        // 重建处理器时以零耗时初始化接触，播放和跳转均逐固定步推进。
+        pose.updateBody(dt, system.supportProgress)
+        pose.finish(0, true)
+        pose.render(1)
+    }
+    if (init.equipment !== undefined) model.equipEquipmentState?.(init.equipment)
     /* 近战三模式分开展示副手：
      * - 单持：不装备副手武器（单持模组本身即主手单手使用）；
      * - 双持：同类武器握在左手；
@@ -225,13 +286,14 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         })
     }
 
+    const initialJoints = snapshotJoints(model)
     const anchor = new Group()
     anchor.position.set(x, 0, z)
     anchor.add(model.group)
     scene.add(anchor)
 
     /* 调试箱（物理碰撞箱 / 受击箱 / 攻击箱）：默认全隐 */
-    const debug = createActorDebug(scene, model, hurtProfile)
+    const debug = createActorDebug(scene, model, hurtProfile, form.skeleton.support?.length)
     debug.setOffhandAttackEnabled(holdMode !== 'two_handed')
     /** 展示弹丸：只做视觉与弹道，不结算伤害 / 受击 */
     const projectiles = createShowcaseProjectiles(scene)
@@ -241,7 +303,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /** 当前生效的攻击箱槽位（hitbox_on/off 事件驱动）；非空 = 攻击箱 100%，空 = 30% */
     const activeAttackSlots = new Set<string>()
     const syncAttackWindow = (): void => debug.setAttackActive(activeAttackSlots.size > 0)
-    const newSystem = (): AppearanceSystem => bodyFormOf(init.bodyFormId).animation.createSystem({
+    const newSystem = (): AppearanceSystem => form.animation.createSystem({
         onAttackEvent: (record) => {
             if (record.eventName === 'hitbox_on') {
                 const slot = typeof record.params?.slotKey === 'string' ? record.params.slotKey : 'default'
@@ -270,7 +332,7 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     /* —— 驱动状态（字段语义与生产 CombatComponent 同名一一对应） —— */
     let mode: 'idle' | 'charging' | 'attacking' = 'idle'
     let stateTime = 0
-    let idleDuration = init.preview ? 0.15 : IDLE_LEAD
+    let idleDuration = IDLE_LEAD
     let attackTimer = 0
     let phaseTimer = 0
     let phaseIndex = 0
@@ -296,10 +358,8 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     }
 
     /** 是否为「蓄力重击段」（近战：满蓄力时长 + 抬手→挥斩）→ 展示时先播缓慢蓄力前置 */
-    const chargeRatio = (segment: AttackSegment): number => {
-        if (!init.preview) return segment.chargeFullTime !== undefined && isWindupStrike(resolvePhases(segment.phases)) ? 1 : 0
-        return canPreviewCharge(segment) ? (init.preview.charges[segment.id]?.percent ?? 0) / 100 : 0
-    }
+    const chargeRatio = (segment: AttackSegment): number =>
+        segment.chargeFullTime !== undefined && isWindupStrike(resolvePhases(segment.phases)) ? 1 : 0
 
     /** 蓄力重击段的**有效蓄力时长**（= 段声明的 `chargeFullTime`；缺省回退 `CHARGE_HOLD_DURATION`） */
     const chargeTimeOf = (segment: AttackSegment): number => segment.chargeFullTime ?? CHARGE_HOLD_DURATION
@@ -344,19 +404,17 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         enterAttacking(pos, nextLink)
     }
 
-    /** 部分蓄力后从抬手对应位置继续，满蓄保持结束后直接挥击。 */
+    /** 展台满蓄后从挥击开始，跳过已播过的抬手。 */
     const advanceCharging = (dt: number): void => {
         stateTime += dt
         chargeHoldTimer += dt
         const segment = currentSegment()
-        const ratio = chargeRatio(segment)
-        const hold = ratio === 1 ? init.preview?.charges[segment.id]?.holdSeconds ?? 0 : 0
-        if (chargeHoldTimer + 1e-9 >= chargeTimeOf(segment) * ratio + hold) {
+        if (chargeHoldTimer + 1e-9 >= chargeTimeOf(segment)) {
             const phases = resolvePhases(segment.phases)
             const windupDuration = phases.length > 0
                 ? phaseDurationOf(phases[0], segment.duration, segment.recovery)
                 : 0
-            enterAttacking(scriptPos, link, windupDuration * ratio, ratio === 1)
+            enterAttacking(scriptPos, link, windupDuration, true)
         }
     }
 
@@ -448,6 +506,31 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
      * 段切换触发快照混合）→ 刀光采样。
      */
     const applyAnimation = (dt: number): void => {
+        if (overrideAction !== undefined) {
+            breath?.hide()
+            trail.clear()
+            const ctx: AnimationContext = {
+                stateTime,
+                horizontalSpeed: showcaseHorizontalSpeed(overrideAction, pace),
+                verticalSpeed: showcaseVerticalSpeed(overrideAction, pace),
+                humanoid: {
+                    holdMode: holdMode ?? 'one_handed',
+                    handedness: DEFAULT_HANDEDNESS,
+                    weaponClassId: init.weapon.classId,
+                    shieldHands: {main: isShield, off: false},
+                },
+                attackSegment: undefined,
+                attackPhase: undefined,
+                attackPhaseProgress: 0,
+                attackTotalProgress: 0,
+                attackPhaseIndex: 0,
+                attackCharge: 0,
+                attackHolding: false,
+                weaponHeld: model.weaponMesh !== null,
+            }
+            samplePose(dt, overrideAction, ctx)
+            return
+        }
         const inAttacking = mode === 'attacking'
         const upcoming = inAttacking ? nextInChain() : undefined
         const inCharging = mode === 'charging'
@@ -495,8 +578,9 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         const state = swimming
             ? mode === 'idle' ? 'floating' : 'swim_attacking'
             : mode === 'idle' ? 'idle' : segment.key === 'air' ? 'air_attacking' : 'attacking'
-        system.update(dt, model, state, ctx)
-        if (!dimmed && ctxPhaseName === 'release' && weapon.type === 'ranged' && weapon.breathKind) {
+        samplePose(dt, state, ctx)
+        if (dt === 0) return
+        if (showEffects && !dimmed && ctxPhaseName === 'release' && weapon.type === 'ranged' && weapon.breathKind) {
             breath ??= createBreathVisual(scene)
             const anchor = launchAnchor(model, weapon) ?? model.group
             anchor.getWorldPosition(mouth)
@@ -504,20 +588,31 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             breath.show(weapon.breathKind, mouth, beamDirection, weapon.range, phaseTimer / phaseDuration)
         } else {
             breath?.hide()
-            if (ctxPhaseName === 'release') fireIfNeeded(segment, weapon)
+            if (showEffects && ctxPhaseName === 'release') fireIfNeeded(segment, weapon)
         }
 
         const effect = resolveAttackEffect(weapon, segment.attackEffect)
-        const trailActive = inAttacking
+        const trailActive = showEffects && inAttacking
             && (ctxPhaseName === 'strike' || ctxPhaseName === 'release' || ctxPhaseName === 'spin')
         const dualWield = inAttacking && holdMode === 'dual_wield' && init.weapon.type === 'melee'
-        if (dualWield) {
+        if (!showEffects) {
+            trail.clear()
+            vfx.clear()
+        } else if (dualWield) {
             const mainWin = activeAttackSlots.has('weapon:main_hand') || activeAttackSlots.has('main_hand')
             const offWin = activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand')
             trail.updateSlots(dt, collectTrailSlots(model, segment, mainWin || offWin, offWin, effect, mainWin))
         } else {
             const off = inAttacking && (activeAttackSlots.has('weapon:off_hand') || activeAttackSlots.has('off_hand'))
             trail.updateSlots(dt, collectTrailSlots(model, segment, trailActive, off, effect))
+        }
+
+        if (!showEffects) {
+            prevMainWin = false
+            prevOffWin = false
+            lastBurstKey = ''
+            vfx.clear()
+            return
         }
 
         const charging = inCharging || (inAttacking && (
@@ -578,6 +673,10 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
     }
 
     const advanceClock = (dt: number): void => {
+        if (overrideAction !== undefined) {
+            stateTime += dt
+            return
+        }
         /* 冷却递减（镜像 world.ts 段冷却循环） */
         for (const [segmentId, remaining] of cooldownTimers) {
             cooldownTimers.set(segmentId, Math.max(0, remaining - dt))
@@ -591,18 +690,57 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         }
     }
 
+    let tick = 0
+    let actionStart = 0
+    let initialAttackTime = 0
+    let firstAttackTick = 0
     const update = (dt: number): void => {
+        if (dt <= 0) return
+        const previousMode = mode
+        const previousPos = scriptPos
         advanceClock(dt)
+        tick++
+        if (mode !== previousMode || scriptPos !== previousPos) {
+            // 每轮演示从同一段起手。回退最多重演一轮，保留段间混合、蓄力和事件。
+            if (previousMode === 'idle' && scriptPos === 0) {
+                if (!firstAttackTick) firstAttackTick = tick
+                tick = firstAttackTick
+            }
+            actionStart = tick
+            initialAttackTime = mode === 'attacking' ? attackTimer : 0
+        }
         applyAnimation(dt)
         projectiles.update(dt)
     }
 
+    const actionTime = () => {
+        if (overrideAction !== undefined) {
+            const clip = form.base.animation[overrideAction]
+            const {loop} = clip
+            const speed = showcaseHorizontalSpeed(overrideAction, pace)
+            const gait = form.skeleton.gait
+            let duration = clip.duration
+            if (gait && (overrideAction === 'walking' || overrideAction === 'sprinting')) {
+                duration = groundStride(gait, overrideAction === 'sprinting', speed, ACTOR_SCALE) / speed
+            } else if (overrideAction === 'ladder_climb') {
+                duration = 2 * PREVIEW_RUNG_SPACING / showcaseVerticalSpeed(overrideAction, pace)
+            } else if (speed > 0) {
+                duration /= locomotionScale(overrideAction, speed, gait)
+            }
+            return {duration, time: loop && stateTime > duration ? stateTime % duration : Math.min(stateTime, duration)}
+        }
+        if (mode === 'charging') return {duration: chargeTimeOf(currentSegment()), time: chargeHoldTimer}
+        if (mode === 'idle') return {duration: idleDuration, time: stateTime}
+        const duration = segmentTotalDuration(currentSegment())
+        return {duration, time: Math.min(attackTimer, duration)}
+    }
     const status = (): ActorStatus => {
         const segment = currentSegment()
         const phases = resolvePhases(segment.phases)
         return {
             id,
             swimming,
+            timeline: groundingWorld ? actionTime() : undefined,
             skillId: segment.id,
             skillName: weaponName,
             weaponName,
@@ -643,9 +781,14 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
 
     /* —— 头顶名称标签：sprite 挂锚点、dispose 句柄留存，随 dispose 统一回收 —— */
     let labelDispose: (() => void) | null = null
+    let labelSprite: Sprite | null = null
     const attachLabel = (label: NameLabel): void => {
         anchor.add(label.sprite)
+        labelSprite = label.sprite
         labelDispose = label.dispose
+    }
+    const setLabelVisible = (visible: boolean): void => {
+        if (labelSprite !== null) labelSprite.visible = visible
     }
 
     /* —— 聚焦变暗：遍历锚点下全部 Mesh/Sprite 材质改透明度，恢复时按快照还原 —— */
@@ -694,10 +837,12 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
 
     // 从同一待机姿态重新推进，复用网格和材质，清除上一轮事件与骨骼混合历史。
     const rewind = (): void => {
+        tick = actionStart = initialAttackTime = firstAttackTick = 0
+        resetPose(true)
         model.syncThrownWeapon?.(init.weapon, undefined)
         system = newSystem()
         mode = 'idle'
-        idleDuration = init.preview ? 0.15 : IDLE_LEAD
+        idleDuration = IDLE_LEAD
         stateTime = attackTimer = phaseTimer = phaseIndex = chargeHoldTimer = scriptPos = 0
         link = LINK_NONE
         pendingLink = isMelee ? LINK_FIRST : LINK_NONE
@@ -711,6 +856,12 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         projectiles.clear()
         trail.clear()
         vfx.clear()
+        applyAnimation(0)
+    }
+
+    const debugTick = (): void => {
+        debug.syncGroundNormals(pose?.contacts() ?? noContacts)
+        debug.tick()
     }
 
     const setSwimming = (enabled: boolean) => {
@@ -718,12 +869,63 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
         swimming = enabled
         anchor.position.y = enabled ? SUSPENDED_HEIGHT : 0
         rewind()
-        // 暂停时也要立即刷新浮水姿态与调试箱。
-        applyAnimation(0)
-        debug.tick()
+        debugTick()
     }
 
-    return {id, anchor, advanceClock, rewind, setSwimming, weaponName, attackModuleLabel: init.moduleLabel ?? translate(moduleDef?.nameKey ?? 'character.idle'), factionColor: faction, update, status, projectileCount: () => projectiles.count(), attachLabel, setDimmed, dispose,
+    const setAction = (action: ShowcaseAction | undefined): void => {
+        if (overrideAction === action) return
+        overrideAction = action
+        rewind()
+        debugTick()
+    }
+
+    // 与展台播放共用固定步采样；回退时重建动画、支撑、事件、冷却与弹丸历史。
+    const replayTo = (target: number, stayInAction = false): void => {
+        if (!Number.isSafeInteger(target) || target < 0) return
+        // 回退时需穿过前面的动作，只有从当前帧向前拖动才可能越过本段末端。
+        const stopAtBoundary = stayInAction && target > tick
+        const start = actionStart
+        if (target < tick) rewind()
+        for (let remaining = target - tick; remaining > 0; remaining--) {
+            const previous = tick
+            update(FIXED_TIME_STEP)
+            if (stopAtBoundary && actionStart !== start) {
+                // 末端按真实切段事件截断，保留切段前最后一帧。
+                rewind()
+                replayTo(previous)
+                return
+            }
+        }
+    }
+
+    const seekAction = (time: number): void => {
+        if (!Number.isFinite(time)) return
+        const duration = actionTime().duration
+        const target = Math.max(0, Math.min(duration, time))
+        // 满蓄释放跳过抬手，首个可采样时刻以实际进入该段的时钟为准。
+        const offset = Math.max(0, target - initialAttackTime)
+        const steps = Math.min(Math.round(offset / FIXED_TIME_STEP), Math.floor(duration / FIXED_TIME_STEP))
+        replayTo(actionStart + steps, true)
+        debugTick()
+    }
+
+    return {id, anchor, setSwimming, seekAction,
+        setAction,
+        getAction: () => overrideAction,
+        setEquipment: eq => {
+            currentEquipment = eq
+            model.equipEquipmentState?.(eq)
+            debug.refreshModelVisibility()
+        },
+        getEquipment: () => currentEquipment,
+        setGroundingWorld: (world) => {
+            groundingWorld = world
+            resetPose()
+            applyAnimation(0)
+            debugTick()
+        },
+        update, status, projectileCount: () => projectiles.count(),
+        attachLabel, setLabelVisible, setDimmed, dispose,
         clearProjectiles: () => { breath?.hide(); projectiles.clear() },
         clearEffects: () => {
             prevMainWin = false
@@ -733,9 +935,19 @@ export const createShowcaseActor = (init: ShowcaseActorInit): ShowcaseActor => {
             vfx.clear()
         },
         setDebugVisible: (kind, on) => {
+            if (kind === 'vfx') {
+                showEffects = on
+                if (!on) {
+                    breath?.hide()
+                    projectiles.clear()
+                    trail.clear()
+                    vfx.clear()
+                }
+                return
+            }
             debug.setVisible(kind, on)
             if (kind === 'attack') projectiles.setAttackDebugVisible(on)
         },
-        debugTick: () => debug.tick(),
+        debugTick,
     }
 }

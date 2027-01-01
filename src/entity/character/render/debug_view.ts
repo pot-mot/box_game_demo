@@ -110,7 +110,10 @@ export const createCharacterDebugView = (scene: Scene, model: CreatureModel): Ch
     let offhandAttackEnabled = true
 
     const applyCollisionVisibility = (): void => {
-        for (const mesh of currentModel.colliderMeshes) mesh.visible = visible.collision
+        for (const mesh of currentModel.colliderMeshes) {
+            mesh.userData.debugKind = 'collision'
+            mesh.visible = visible.collision
+        }
     }
     applyCollisionVisibility()
 

@@ -6,7 +6,6 @@ import type {CatalogLocale} from './locales/catalog.ts'
 import type {CharacterLocale} from './locales/character.ts'
 import type {PlayLocale} from './locales/play.ts'
 import type {ShowcaseLocale} from './locales/showcase.ts'
-import type {BoneEditLocale} from './locales/bone_edit.ts'
 import type {EditLocale} from './locales/edit.ts'
 
 /**
@@ -37,9 +36,7 @@ type CoreLocale = {
     'startup.subtitle': string
     'startup.mode.edit': string
     'startup.mode.play': string
-    'startup.mode.diorama_play': string
     'startup.mode.showcase': string
-    'startup.mode.bone_edit': string
     'startup.import_label': string
     'startup.choose_file': string
     'startup.no_file': string
@@ -68,11 +65,6 @@ type CoreLocale = {
     'settings.dramatic': string
     'settings.language': string
 
-    /* ── 相机 HUD ── */
-    'camera.pos': (x: string, y: string, z: string) => string
-    'camera.rot': (x: string, y: string, z: string) => string
-    'camera.zoom': (zoom: string) => string
-
     /* ── 实体列表 ── */
     'element.title': string
     'element.empty': string
@@ -96,11 +88,13 @@ type CoreLocale = {
     'spawn.terrain': string
     'spawn.building': string
     'spawn.interactable': string
-    'spawn.diorama': string
     'spawn.slope_block': string
+    'spawn.diorama_generator': string
+    'spawn.brawl_generator': string
 
     /* ── 箱庭 ── */
     'diorama.panel.recipe': string
+    'diorama.panel.paths': string
     'diorama.panel.seed': string
     'diorama.panel.rebuild': string
     'diorama.panel.delete': string
@@ -173,25 +167,6 @@ type CoreLocale = {
     'diorama.recipe.fortress': string
     'diorama.recipe.dungeon': string
     'diorama.recipe.stormveil': string
-    'diorama_play.title': string
-    'diorama_play.view_overview': string
-    'diorama_play.view_play': string
-    'diorama_play.regenerate_random': string
-    'diorama_play.config': string
-    'diorama_play.apply_regenerate': string
-    'diorama_play.invalid_seed': string
-    'diorama_play.invalid_size': string
-    'diorama_play.preset_compact': string
-    'diorama_play.preset_default': string
-    'diorama_play.preset_grand': string
-    'diorama_play.hint_overview': string
-    'diorama_play.hint_play': string
-    'diorama_play.min_size_hint': (x: string, y: string, z: string) => string
-    'diorama_play.show_paths': string
-    'diorama_play.legend_main': string
-    'diorama_play.legend_parkour': string
-    'diorama_play.legend_key_lock': string
-    'diorama_play.legend_shortcut': string
 
     /* ── 操作设置面板 ── */
     'input.operations_title': string
@@ -229,10 +204,6 @@ type CoreLocale = {
     'input.fixed.key.ctrl_wheel': string
     'input.fixed.label.edit_select': string
     'input.fixed.label.zoom_camera': string
-    'input.fixed.label.bone_select': string
-    'input.fixed.label.bone_transform_gizmo': string
-    'input.fixed.label.bone_add_key': string
-    'input.fixed.label.bone_zoom_timeline': string
     'input.action.move_forward': string
     'input.action.move_backward': string
     'input.action.move_left': string
@@ -324,7 +295,6 @@ export type MainLocale =
     & CharacterLocale
     & PlayLocale
     & ShowcaseLocale
-    & BoneEditLocale
     & EditLocale
 
 /** 值为 `string` 的键（可直接传给 `translate`） */

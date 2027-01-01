@@ -110,9 +110,14 @@ export const setupInfiniteGrid = (scene: Scene, camera: PerspectiveCamera, rende
     mesh.onBeforeRender = () => { grid.worldOrigin.copy(worldOrigin) }
     scene.add(mesh)
     signal.addEventListener('abort', () => mesh.removeFromParent(), {once: true})
-    return (offset?: {readonly x: number; readonly z: number}): void => {
+    const update = (offset?: {readonly x: number; readonly z: number}): void => {
         worldOrigin.set(offset?.x ?? 0, offset?.z ?? 0)
         mesh.position.x = camera.position.x
         mesh.position.z = camera.position.z
     }
+    return Object.assign(update, {
+        setVisible: (visible: boolean): void => {
+            mesh.visible = visible
+        },
+    })
 }

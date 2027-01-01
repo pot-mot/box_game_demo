@@ -1,3 +1,4 @@
+import {TEST_PLAYER_CONFIG} from './player_fixture.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {Color, InstancedMesh, PerspectiveCamera, Scene} from 'three'
 import {beforeAll, expect, it, onTestFinished, vi} from 'vitest'
@@ -25,7 +26,7 @@ import {setupAreas} from '../entity/area/physics/world.ts'
 import {setupSlopeBlocks} from '../entity/slope_block/physics/world.ts'
 import {setupDioramas} from '../composition/diorama/world.ts'
 import {createStormveilBlueprint, STORMVEIL_SIZE_BOUNDS} from '../composition/diorama/recipes/stormveil'
-import {STORMVEIL_PLAYER_CONFIG, stormveilGuardConfig} from '../composition/diorama/recipes/stormveil/constants.ts'
+import {stormveilGuardConfig} from '../composition/diorama/recipes/stormveil/constants.ts'
 import {createLiveSimulation} from '../modes/play/streaming/simulation.ts'
 import {parseSaveData} from '../save_load/validation.ts'
 import {createOwnershipStore} from '../types/ownership_store.ts'
@@ -67,9 +68,9 @@ const setup = () => {
     const systems = new Map<string, EntityInfoSource>(Object.entries(sources))
     const shiftControls = vi.fn()
     const origin = createSceneOrigin(shared, camera, sources, shiftControls)
-    const save = (mode: 'play' | 'diorama_play') => convertPlaySave(
+    const save = (mode: 'play' | 'edit') => convertPlaySave(
         collectWorldState(systems, [terrain], mode, camera.position, camera.rotation, undefined, ownership),
-        origin.coordinates, 'save', mode === 'diorama_play',
+        origin.coordinates, 'save', false,
     )
     onTestFinished(() => {
         shared.eventQueue.free()
@@ -90,7 +91,7 @@ it('缓存持久化截取嵌套响应式数据的当前值，读回后可深拷�
 it.each(['edit', 'play'] as const satisfies readonly GameMode[])('启动页从文件或缓存恢复箱庭导出到 %s', async mode => {
     const first = setup()
     first.sources.diorama.add(createStormveilBlueprint(42, STORMVEIL_SIZE_BOUNDS.min), 0, 0, 0)
-    const raw = JSON.stringify(first.save('diorama_play'))
+    const raw = JSON.stringify(first.save('edit'))
     const parsed = parseSaveData(JSON.parse(raw) as unknown)
     expect(parsed.skipped).toEqual([])
     onTestFinished(clearCachedSaveData)
@@ -115,7 +116,6 @@ it.each(['edit', 'play'] as const satisfies readonly GameMode[])('启动页从�
         const local = mode === 'play' ? preparePlaySave(data, second.origin) : data
         const result = loadWorldFromData(local, second.systems, [second.sources.terrain], second.ownership)
         expect(result.editCameraPos).toBeDefined()
-        expect(result.playCameraPos).toBeDefined()
         expect(second.sources.diorama.getAll()).toHaveLength(1)
         expect(second.sources.character.getAll()).toHaveLength(data.entities.filter(e => e.type === 'character').length)
         expect(second.sources.area.getAll()).toHaveLength(data.entities.filter(e => e.type === 'area').length)
@@ -126,7 +126,7 @@ it('固定步越区死亡落回出生区，保存死亡动画、离屏再占领�
     const {camera, shared, sources, origin, ownership, systems} = setup()
     const {character, terrain} = sources
     const simulation = createLiveSimulation(character, origin.coordinates, shared, camera, ownership, () => 42)
-    character.add(STORMVEIL_PLAYER_CONFIG, 3, 0, 3)
+    character.add(TEST_PLAYER_CONFIG, 3, 0, 3)
     character.add(stormveilGuardConfig(), 10, 0, 10)
     const guard = character.getAll()[1]
     simulation.tick(FIXED_TIME_STEP, new Map([['0,0', 'active']]))
@@ -170,7 +170,7 @@ it('固定步越区死亡落回出生区，保存死亡动画、离屏再占领�
 it('传送等待实际物理步刷新查询，缺少承托时保留玩家位置', () => {
     const {scene, camera, sources, shared, origin} = setup()
     const {character, terrain, building_generator: building} = sources
-    character.add(STORMVEIL_PLAYER_CONFIG, 0, 1, 0)
+    character.add(TEST_PLAYER_CONFIG, 0, 1, 0)
     const player = character.getPlayerCharacter()!
     const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain])
     const step = createFixedStepStepper(shared, [character])
@@ -191,8 +191,8 @@ it('传送等待实际物理步刷新查询，缺少承托时保留玩家位置'
 it('远处角色休眠后不推进状态，移动平台唤醒沿途角色，换原点后恢复不重生', () => {
     const {scene, camera, sources, shared, origin, save} = setup()
     const {character, terrain, building_generator: building} = sources
-    character.add(STORMVEIL_PLAYER_CONFIG, 0, 1, 0)
-    character.add({...STORMVEIL_PLAYER_CONFIG, isPlayer: false}, 1024, 1, 0)
+    character.add(TEST_PLAYER_CONFIG, 0, 1, 0)
+    character.add({...TEST_PLAYER_CONFIG, isPlayer: false}, 1024, 1, 0)
     const npc = character.getAll()[1]
     const update = vi.spyOn(npc.stateMachine, 'update')
     const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain])
@@ -298,7 +298,7 @@ it('游玩控制器固定步内连续正负越界，飞行高度、相机跟随�
     createInputRegistry()
     const {scene, shared, camera, sources, origin, shiftControls, save} = setup()
     const {character} = sources
-    character.add({...STORMVEIL_PLAYER_CONFIG, flightEnabled: true}, 0, 100, 0)
+    character.add({...TEST_PLAYER_CONFIG, flightEnabled: true}, 0, 100, 0)
     const player = character.getPlayerCharacter()!
     const controller = setupPlayMode(scene, camera, {domElement: document.createElement('canvas')}, shared,
         [sources.terrain], character, vi.fn(), {worldOrigin: origin, onReturnHome: vi.fn()})
@@ -344,7 +344,7 @@ it('游玩跨区保留升降梯速度、AI 记忆、锁脚、梯子过渡与相�
     const x = -10240.25
     const z = 8192.5
     camera.position.set(x, 4, z)
-    character.add(STORMVEIL_PLAYER_CONFIG, x, 1, z)
+    character.add(TEST_PLAYER_CONFIG, x, 1, z)
     const player = character.getPlayerCharacter()!
     character.spawnAt(x + 4, 1, z)
     character.activateAI()
@@ -419,7 +419,7 @@ it('休眠箱体、共享碰撞记录和掉落物只平移一次，换原点后�
 it('真实箱庭跨四区固化，未探索片段独立保留，恢复时无需重新生成箱庭', async () => {
     const first = setup()
     first.sources.diorama.add(createStormveilBlueprint(42, STORMVEIL_SIZE_BOUNDS.min), -32, 0, -32)
-    const data = first.save('diorama_play')
+    const data = first.save('edit')
     const root = data.entities.find(e => e.type === 'diorama')!
     const node = planDioramaNode(root, {minX: -128, minZ: -128, maxX: 128, maxZ: 128})
     const plan = planWorld({worldId: 'castle', seed: 42, regionSize: 256, heightAt: () => 0,
@@ -452,18 +452,18 @@ it('真实箱庭跨四区固化，未探索片段独立保留，恢复时无需�
     expect(second.sources.character.getAll()).toHaveLength(first.sources.character.getAll().length)
 })
 
-it('箱庭游玩整座城堡往返换原点，基础布局和两种相机存档保持不变', () => {
+it('整座城堡往返换原点，基础布局和游玩相机存档保持不变', () => {
     const {sources, camera, origin, save} = setup()
     const blueprint = createStormveilBlueprint(42, STORMVEIL_SIZE_BOUNDS.min)
     const castle = sources.diorama.add(blueprint, 0, 0, 0)
-    const before = save('diorama_play')
+    const before = save('play')
     expect(sources.building_generator.getAll().length).toBeGreaterThan(0)
     expect(sources.area.getAll().length).toBeGreaterThan(0)
     const initial = sources.area.getAll()[0].transform.x
     origin.beforePhysicsStep(camera.position, worldPosition(2048, 0, -1024))
     expect(castle.origin).toEqual([-2048, 0, 1024])
     expect(sources.area.getAll()[0].transform.x).toBeCloseTo(initial - 2048)
-    const shifted = save('diorama_play')
+    const shifted = save('play')
     expect(shifted.modeInfo).toEqual(before.modeInfo)
     expect(shifted.entities.map(e => e.type)).toEqual(before.entities.map(e => e.type))
     for (const [index, entry] of shifted.entities.entries()) {

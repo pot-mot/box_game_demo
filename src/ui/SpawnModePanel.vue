@@ -1,20 +1,9 @@
 <script setup lang="ts">
 import {onBeforeUnmount, onMounted, ref, type Ref} from 'vue'
-import type {SpawnMode} from '../types/spawnMode.ts'
+import {SPAWN_MODES, type SpawnMode} from '../types/spawnMode.ts'
 import type {StringLocaleKey} from '../i18n/index.ts'
 import {useI18n} from '../i18n/vue.ts'
 import Icon from './icons/Icon.vue'
-
-const MODES: readonly SpawnMode[] = [
-    'box',
-    'area',
-    'character',
-    'terrain',
-    'building_generator',
-    'interactable',
-    'diorama',
-    'slope_block',
-]
 
 const MODE_LABELS: Record<SpawnMode, StringLocaleKey> = {
     'box': 'spawn.box',
@@ -23,8 +12,9 @@ const MODE_LABELS: Record<SpawnMode, StringLocaleKey> = {
     'terrain': 'spawn.terrain',
     'building_generator': 'spawn.building',
     'interactable': 'spawn.interactable',
-    'diorama': 'spawn.diorama',
     'slope_block': 'spawn.slope_block',
+    'diorama_generator': 'spawn.diorama_generator',
+    'brawl_generator': 'spawn.brawl_generator',
 }
 
 const props = defineProps<{
@@ -85,7 +75,7 @@ onBeforeUnmount(() => {
             class="dc-dropdown__menu"
         >
             <div
-                v-for="mode in MODES"
+                v-for="mode in SPAWN_MODES"
                 :key="mode"
                 class="dc-dropdown__item"
                 :class="{'is-active': props.currentMode.value === mode}"

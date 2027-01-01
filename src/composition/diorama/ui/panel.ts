@@ -273,6 +273,13 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     seedRow.appendChild(seedInput)
     el.appendChild(seedRow)
 
+    const paths = checkboxInput(false, enabled => {
+        ctx.setPathsVisible(enabled)
+        paths.checked = ctx.pathsVisible()
+    })
+    paths.id = 'diorama-show-paths'
+    addRow(el, 'diorama.panel.paths', paths)
+
     /* 可选三轴尺寸行（仅声明了 sizeBounds 的配方可见，自动应用最小/最大限制） */
     const sizeBox = document.createElement('div')
     sizeBox.id = 'diorama-size-box'
@@ -1181,7 +1188,11 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
             const diagnostics = ctx.rebuild(entity.id, draft)
             const failed = diagnostics.some(item => item.severity === 'error')
             draftDirty = failed
-            if (!failed) syncedBlueprint = entity.blueprint
+            if (!failed) {
+                syncedBlueprint = entity.blueprint
+                paths.checked = ctx.pathsVisible()
+                paths.disabled = !findDioramaRecipe(entity.blueprint.recipeId)?.getVerifiedPaths
+            }
         })
         applyRow.appendChild(applyDraft)
         unsavedHint = document.createElement('span')
@@ -1193,6 +1204,8 @@ export const createDioramaPanel = (ctx: Omit<DioramaContext, 'panel'>, options: 
     }
 
     const bindEntity = (entity: NonNullable<ReturnType<DioramaContext['getSelected']>>): void => {
+        paths.disabled = !findDioramaRecipe(entity.blueprint.recipeId)?.getVerifiedPaths
+        paths.checked = ctx.pathsVisible()
         boundEntityId = entity.id
         draft = cloneBlueprint(entity.blueprint)
         syncedBlueprint = entity.blueprint

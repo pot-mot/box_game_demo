@@ -7,8 +7,8 @@
 - 空中按下翻滚键立即登记落地卸力，松开不重复触发。地面短按松开翻滚与长按加速沿用共享输入路由。
 
 - **适用范围**：
-  - 玩家主控（`player_control.ts`）：`play`、`diorama_play`（游玩态）、`showcase/interactables`、`showcase/inventory`。
-  - 纯摄像机（`camera_control.ts`）：`edit`、`bone_edit`、`diorama_play`（全局预览态）、`showcase` 其余子模块、`play` 无玩家兜底。
+  - 玩家主控（`player_control.ts`）：`play`、`showcase/interactables`、`showcase/inventory`。
+  - 纯摄像机（`camera_control.ts`）：`edit`、`showcase` 其余子模块、`play` 无玩家兜底。
   - 自由飞行底层：`free_flight.ts`；常量集中于 `constants.ts`。
 - **行为契约**：
   - 玩家主控：`WASD` 相对相机水平移动、`roll`（默认 `Shift`）短按松开翻滚 / 长按超 `PLAYER_ROLL_SPRINT_HOLD_THRESHOLD`（`0.3s`）进入跑步、加速游泳或加速飞行、`jump`（空格）跳跃且窗口内双击切换飞行、`Z`/`X`（`move_up`/`move_down`）控制飞行升降和水中上浮 / 下潜。游泳时 `WASD` 只控制水平移动，镜头俯仰不影响游动方向，原地升降各有普通和加速动作，保持直立，空格点按蹬水约为地面跳高的一半，长按不连跳。左键拖拽旋转视角、滚轮缩放（多交互目标时切换目标）；可选攻击 / 锁定 / 点击聚焦 / 交互。**不提供右键平移**。

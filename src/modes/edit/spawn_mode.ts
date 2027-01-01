@@ -1,16 +1,5 @@
-import {type SpawnMode} from '../../types/spawnMode.ts'
+import {SPAWN_MODES, type SpawnMode} from '../../types/spawnMode.ts'
 import {getInputRegistry} from '../../input/registry.ts'
-
-const SPAWN_MODES: SpawnMode[] = [
-    'box',
-    'area',
-    'character',
-    'terrain',
-    'building_generator',
-    'interactable',
-    'diorama',
-    'slope_block',
-]
 
 export const setupSpawnModeManager = (): {
     getSpawnMode: () => SpawnMode
@@ -23,7 +12,8 @@ export const setupSpawnModeManager = (): {
     const getSpawnMode = (): SpawnMode => SPAWN_MODES[index]
 
     const setSpawnMode = (mode: SpawnMode): void => {
-        index = SPAWN_MODES.indexOf(mode)
+        const next = SPAWN_MODES.indexOf(mode)
+        if (next !== -1) index = next
     }
 
     const cycleSpawnMode = (direction: -1 | 1): void => {

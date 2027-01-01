@@ -96,7 +96,22 @@
     /* 常用控件与固定工具栏预留高度 */
     --dc-toolbar-offset: 3rem;
     --dc-control-height: 2rem;
+    --dc-config-dialog-width: 26rem;
     --dc-icon-button: 1.625rem;
+
+    /* 模型与动作展台 */
+    --dc-showcase-timeline-width: 36rem;
+    --dc-showcase-controls-width: 21rem;
+    --dc-showcase-details-width: 16.75rem;
+    --dc-showcase-angle-width: 4rem;
+    --dc-showcase-select-width: 8.25rem;
+    --dc-showcase-timer-label-width: 3.5rem;
+    --dc-showcase-compact-panel-width: 24rem;
+    --dc-showcase-focus-width: 5rem;
+    --dc-showcase-form-width: 7.5rem;
+    --dc-showcase-rate-width: 4.2rem;
+    --dc-showcase-landscape-panel-width: 23rem;
+    --dc-showcase-action-width: 8rem;
 
     /* ── 圆角 ── */
     --dc-radius-sm: 0.125rem;

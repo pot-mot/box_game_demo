@@ -519,6 +519,7 @@ const CameraInfo = z.object({
     rotate: Vec3,
 })
 
+// 仅保留现有模式。旧档的 boneEdit 等已退役字段由对象校验按未知键忽略。
 const ModeInfo = z.object({
     edit: z.object({cameraInfo: CameraInfo}).optional(),
     play: z.object({
@@ -532,9 +533,6 @@ const ModeInfo = z.object({
     }).transform(({knownTeleports, ...play}) =>
         // 旧版导出在缓存上叠加当次解锁列表，两键并存时采用当次值。
         knownTeleports === undefined ? play : {...play, teleports: knownTeleports}).optional(),
-    boneEdit: z.object({
-        cameraInfo: CameraInfo.optional(),
-    }).optional(),
 })
 
 /* 顶层壳：entities 以 unknown 保留原数组下标，逐元素安全解析后再收集，

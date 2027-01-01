@@ -1,4 +1,6 @@
 import type {Group} from 'three'
+import type {EquipmentState} from '../../character/equipment/types.ts'
+import type {SharedWorld} from '../../physics/world.ts'
 import type {NameLabel} from './label.ts'
 import type {ActorStatus} from './actor.ts'
 import type {ShowcaseDebugKind} from './actor_debug.ts'
@@ -12,25 +14,24 @@ export type ShowcaseAction = BaseClipState
 export const isShowcaseAction = (value: string): value is ShowcaseAction =>
     SHOWCASE_ACTIONS.some(action => action === value)
 
-/**
- * 展示角色驱动器通用接口：武器攻击展示（`actor.ts`）与种族 / 套装展示（`race_actor.ts`）
- * 都实现它，使 index.ts 可用统一的聚焦 / 变暗 / 标签 / 释放逻辑管理全部展示角色。
- */
+/** 模型与动作展台使用的角色控制接口。 */
 export interface ShowcaseActorHandle {
     readonly id: number
     readonly anchor: Group
-    /** 面板名称行（武器中文名 / 种族名 / 套装名） */
-    readonly weaponName: string
-    /** 面板副名列（持握模式 / 种族 / 装备类别；无则空字符串） */
-    readonly attackModuleLabel: string
-    /** 阵营数值（面板色点取该阵营调色板主色） */
-    readonly factionColor: number
     /** 推进一帧 */
     update: (dt: number) => void
-    /** 攻击状态快照（仅武器攻击角色提供；种族 / 套装展示角色为 undefined） */
+    /** 当前动作与计时器快照 */
     readonly status?: () => ActorStatus
-    /** 切换外观展示动作（仅种族 / 套装 / 体形展示角色；缺省不支持） */
-    readonly setAction?: (action: ShowcaseAction) => void
+    /** 切换基础动作，undefined 恢复攻击循环 */
+    readonly setAction?: (action: ShowcaseAction | undefined) => void
+    /** 只读时间轴拖动，定位当前动作内的秒数。 */
+    readonly seekAction?: (time: number) => void
+    /** 获取当前基础动作覆盖（undefined = 攻击循环） */
+    readonly getAction?: () => ShowcaseAction | undefined
+    /** 更新装备（护甲 / 肢体）；缺省不支持 */
+    readonly setEquipment?: (equipment: EquipmentState) => void
+    /** 获取当前装备状态 */
+    readonly getEquipment?: () => EquipmentState
     /** 切换调试箱可见（物理碰撞箱 / 受击箱 / 攻击箱；缺省不支持） */
     readonly setDebugVisible?: (kind: ShowcaseDebugKind, on: boolean) => void
     /** 清空该角色生成的在飞弹丸（Tab 切换 / 离开展示时调用；缺省不支持） */
@@ -41,6 +42,10 @@ export interface ShowcaseActorHandle {
     readonly debugTick?: () => void
     /** 挂载头顶名称标签（label 资源句柄由本驱动器持有，随 dispose 统一回收） */
     attachLabel: (label: NameLabel) => void
+    /** 控制头顶名称标签显隐（聚焦单角色时隐藏头顶描述） */
+    readonly setLabelVisible?: (visible: boolean) => void
+    /** 绑定足部贴地验证用的物理世界（聚焦时挂载 2×2 地板世界，取消时解绑） */
+    readonly setGroundingWorld?: (world: SharedWorld | undefined) => void
     /** 聚焦模式下变暗/恢复（遍历材质透明度，含武器、标签与刀光） */
     setDimmed: (on: boolean) => void
     dispose: () => void

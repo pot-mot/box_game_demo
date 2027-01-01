@@ -87,8 +87,8 @@ const handleClearCache = (): void => {
 }
 
 const startMode = (mode: GameMode): void => {
-    /* 展示 / 骨骼动画 / 箱庭游玩为独立干净场景，不加载旧编辑存档缓存 */
-    const saveData = mode === 'showcase' || mode === 'bone_edit' || mode === 'diorama_play'
+    /* 展示模式为独立干净场景，不加载旧编辑存档缓存 */
+    const saveData = mode === 'showcase'
         ? undefined
         : importedData ?? cachedData
     props.onStart(mode, saveData)
@@ -120,14 +120,8 @@ onMounted(() => {
                 <button type="button" class="dc-btn dc-btn--lg dc-btn--primary" @click="startMode('play')">
                     {{ t('startup.mode.play') }}
                 </button>
-                <button type="button" class="dc-btn dc-btn--lg dc-btn--primary" @click="startMode('diorama_play')">
-                    {{ t('startup.mode.diorama_play') }}
-                </button>
                 <button type="button" class="dc-btn dc-btn--lg" @click="startMode('showcase')">
                     {{ t('startup.mode.showcase') }}
-                </button>
-                <button type="button" class="dc-btn dc-btn--lg" @click="startMode('bone_edit')">
-                    {{ t('startup.mode.bone_edit') }}
                 </button>
             </div>
             <div class="dc-label startup-row startup-lang-row">

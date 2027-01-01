@@ -1,4 +1,6 @@
-import {Scene} from 'three'
+import {createFloorBody, duelFloorHeight, duelFloorSize, placeFloor} from './floor.ts'
+import {visitModelMeshes} from './model_visibility.ts'
+import {Object3D, Scene} from 'three'
 import {ATTACK_FOOTWORK} from '../../character/state_machine/constants.ts'
 import {alignAirStrikeToGround} from '../../entity/character/physics/attack_alignment.ts'
 import {ACTOR_JUMP_HEIGHT, SUSPENDED_HEIGHT} from './constants.ts'
@@ -7,6 +9,9 @@ import {resolvePhases} from '../../character/combat/attack_phases.ts'
 import {movementDefaults} from '../../character/movement.ts'
 import type {AttackSegment} from '../../character/weapon/attack_chain.ts'
 import {bodyFormOf} from '../../entity/character/body_form/index.ts'
+import {attackModuleDefOf} from '../../character/weapon/catalog.ts'
+import {resolveWeaponIdForSlot, weaponSlotsOfPlan} from '../../entity/character/physics/equipment_runtime.ts'
+import {createGroundNormals} from './actor_debug.ts'
 import {setupCharacterEntities} from '../../entity/character/physics/world.ts'
 import {FIXED_TIME_STEP as DT} from '../../physics/constants.ts'
 import {createFixedStepStepper} from '../../physics/fixed_step.ts'
@@ -21,24 +26,48 @@ export interface CombatPreviewOptions {
     readonly segments: readonly AttackSegment[]
     readonly charges: Readonly<Record<string, SegmentCharge>>
     readonly distance: number
+    readonly floorTiltDeg?: number
+    readonly floorYawDeg?: number
     readonly mode?: 'ground' | 'jump' | 'flight' | 'swim'
     readonly hz: PreviewRate
 }
 
+export const previewWeaponLoadout = (source: PreviewSource): Record<string, string> => {
+    const {weapon, attackWeapons} = source
+    const form = bodyFormOf(source.bodyFormId ?? weapon.formId)
+    const slots = weaponSlotsOfPlan(form)
+    const loadout: Record<string, string> = {...form.defaultWeaponLoadout}
+    const module = attackModuleDefOf(weapon, source.attackModule)
+    const [primary, secondary] = slots.filter(slot => weapon.equipBodyParts.includes(slot.bodyPart))
+    if (weapon.formId !== form.id || !primary) throw new Error(`体形 ${form.id} 没有可装配 ${weapon.id} 的武器槽`)
+    loadout[primary.bodyPart] = weapon.id
+    if (module?.holdMode === 'dual_wield' && secondary) loadout[secondary.bodyPart] = weapon.id
+
+    // 仅补齐当前模组声明的跨槽依赖，段武器优先于装备配置与体形默认值。
+    const extras = Array.from(attackWeapons?.values() ?? [])
+    for (const {bodyPart} of slots) {
+        if (bodyPart === primary.bodyPart) continue
+        if (bodyPart !== module?.heavySlot && !module?.requiredSlots?.includes(bodyPart)) continue
+        const extra = extras.find(item => item.formId === form.id && item.equipBodyParts.includes(bodyPart))
+        const configured = source.equipment && resolveWeaponIdForSlot(form, bodyPart, source.equipment)
+        const id = extra?.id ?? configured ?? loadout[bodyPart]
+            ?? form.weapons.find(item => item.equipBodyParts.includes(bodyPart))?.id
+        if (id) loadout[bodyPart] = id
+    }
+    return loadout
+}
+
 const configOf = (source: PreviewSource, player: boolean): CharacterSaveConfig => {
-    const form = bodyFormOf(player ? source.bodyFormId : 'humanoid')
-    const mode = source.attackModule
-    const slot = form.id === 'horse' ? 'hooves' : form.id === 'wolf' ? mode === 'claw' ? 'claw' : 'head'
-        : form.id === 'wyvern' ? 'wing_claw' : 'main_hand'
-    const loadout: Record<string, string> = {...form.defaultWeaponLoadout, [slot]: source.weapon.id}
-    if (mode === 'dual_wield') loadout.off_hand = source.weapon.id
-    const breath = source.attackWeapons?.values().next().value
-    if (mode === 'breath' && breath) loadout.breath = breath.id
+    const form = bodyFormOf(player ? source.bodyFormId ?? source.weapon.formId : 'humanoid')
     return {
         ...movementDefaults(form.id), bodyFormId: form.id, scale: 1, jumpHeight: ACTOR_JUMP_HEIGHT,
         maxHealth: 10000, faction: player ? 1 : 2, isPlayer: player,
         tendency: {tendencyId: 'hostileExceptSelf'},
-        equipment: {armor: {}, limb: {}, weapon: player ? loadout : {}},
+        equipment: {
+            armor: player ? {...(source.equipment?.armor ?? {})} : {},
+            limb: player ? {...(source.equipment?.limb ?? {})} : {},
+            weapon: player ? previewWeaponLoadout(source) : {},
+        },
     }
 }
 
@@ -48,8 +77,11 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
     const scene = new Scene()
     const shared = createSharedWorld()
     const sys = setupCharacterEntities(scene, shared)
+    const normals = new Map<number, ReturnType<typeof createGroundNormals>>()
     const dispose = () => {
         try {
+            for (const overlay of normals.values()) overlay.dispose()
+            normals.clear()
             sys.clearBullets()
             for (const entry of [...sys.getEntityList()]) sys.remove(entry.id)
         } finally {
@@ -59,6 +91,13 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
         }
     }
     try {
+        const {floorTiltDeg: tilt = 0, floorYawDeg: yaw = 0} = options
+        const targetY = duelFloorHeight(distance, tilt, yaw)
+        if (tilt !== 0) {
+            const floor = new Object3D()
+            placeFloor(floor, tilt, yaw)
+            createFloorBody(shared, duelFloorSize(distance, tilt))(floor)
+        }
         sys.setAIEnabled(false)
         const first = segments[0]
         const key = first.key
@@ -70,7 +109,7 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
         sys.setAttackModule(id, source.attackModule)
         const player = sys.getPlayerCharacter()!
         const combat = player.state.combat
-        const target = withTarget ? sys.add(configOf(source, false), 0, 1, distance) : undefined
+        const target = withTarget ? sys.add(configOf(source, false), 0, 1 + targetY, distance) : undefined
         if (target) sys.setFacing(target.id, 180)
         const foe = target && sys.getAll().find(c => c.state.identity.id === target.id)
         // 只在回放时给重复命中补上上身反应，不打断免硬直状态或改变物理判定。
@@ -113,7 +152,7 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
                 advance()
             }
         }
-        const targetCenter = bodyFormOf('humanoid').base.centerOffsetY
+        const targetCenter = targetY + bodyFormOf('humanoid').base.centerOffsetY
         let lifted = false
         let landed = false
         let requested = false
@@ -128,8 +167,18 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
         let previous = ''
         let held = false
         let fullTicks = 0
+        sys.setDebugVisible('collision', true)
         sys.setDebugVisible('attack', true)
-        if (withTarget) sys.setDebugVisible('hurt', true)
+        sys.setDebugVisible('hurt', true)
+        for (const actor of sys.getAll()) {
+            const count = bodyFormOf(actor.state.config.bodyFormId).skeleton.support?.length ?? 0
+            if (count) normals.set(actor.state.identity.id, createGroundNormals(scene, count))
+            actor.mesh.userData.debugKind = 'collision'
+            const model = sys.getAppearanceModel(actor.state.identity.id)
+            if (!model) continue
+            for (const joint of model.jointGroups.values()) joint.userData.isSkeletonJoint = true
+            visitModelMeshes(model, (mesh, kind) => { mesh.userData.debugKind = kind })
+        }
         const press = (segment: AttackSegment) => {
             held = canPreviewCharge(segment) && (charges[segment.id]?.percent ?? 0) > 0
             if (held) sys.beginPlayerAttackHold(key)
@@ -206,7 +255,10 @@ export const createDuel = (parent: Scene, options: CombatPreviewOptions, withTar
                 flinch: foe?.stateMachine.currentState === 'flinching',
             }
         }
-        const render = () => sys.syncPositions(1)
+        const render = () => {
+            sys.syncPositions(1)
+            for (const [id, overlay] of normals) overlay.sync(sys.getSupportContacts(id))
+        }
         return {scene, progress, run, sample, render, applyReaction, dispose, attach: () => parent.add(scene)}
     } catch (error) {
         dispose()

@@ -24,7 +24,7 @@
 
 - **固定步时序与浮动原点**：
   - `sampleInput()` 每渲染帧采集输入并解析交互目标、锁存 `interact` 按下边沿；`fixedUpdate(FIXED_TIME_STEP)` 每物理步推进交互与区域演化，并在首个物理步消费一次边沿（须早于 `characterSystem.update`）；`renderUpdate(delta)` 在插值同步后更新相机、锁定标记、命中震动、血条与 HUD。
-  - 普通游玩与箱庭游玩由 `createSceneOrigin` 装配每个世界独立的 `worldOrigin`（平台和乘客移动后、Rapier 步进前取玩家刚体位置，无玩家时用自由相机）；渲染根按父子关系去重，角色与交互物经系统端口迁移内部状态。编辑与展示模式不启用。
+  - 普通游玩由 `createSceneOrigin` 装配每个世界独立的 `worldOrigin`（平台和乘客移动后、Rapier 步进前取玩家刚体位置，无玩家时用自由相机）；渲染根按父子关系去重，角色与交互物经系统端口迁移内部状态。编辑与展示模式不启用。
 - **玩家主控与复用**：`setupPlayPlayer` 在游玩模式与展示模式（背包/交互物场景）间共用，统一接入输入、攻击模组、蓄力、锁定、交互、命中震动与状态条（展示退出经 `AbortSignal` 释放）。跨系统依赖（`EntityInfoSource[]`、`BuildingGeneratorContext`、交互物系统）由 `main.ts` 注入。
 - **相机与远程蓄力**：
   - 有玩家时使用 `createPlayerControl` 第三人称环绕相机，跟随点位于画面左下方（横向 40%、纵向 70%），取渲染插值后的玩家身体中心 `getPlayerRenderPosition()`，构图见[操作方案](../control/control.md)；无玩家时回退 `applyFreeFlightMovement`。

@@ -32,25 +32,22 @@ import {dropDefeatLoot} from './modes/play/defeat_loot.ts'
 import {setupHakoniwa} from './modes/play/hakoniwa.ts'
 import {createSceneOrigin, preparePlaySave} from './modes/play/scene_origin.ts'
 import {convertPlaySave} from './save_load/play_coordinates.ts'
-import {worldPosition} from './world'
 import {updateItemPreview} from './modes/play/inventory_ui/item_view.ts'
-import type {PlaySaveData} from './modes/play/save.ts'
 import {setupCharacterEntities} from './entity/character/physics/world.ts'
 import type {CharacterEntitySystem} from './entity/character/physics/world.ts'
 import type {SpawnBoxCallback} from './entity/character/ai/types.ts'
 import type {CharacterEntity} from './character/types.ts'
-import {setupCameraInfo} from './ui/camera_info.ts'
 import {installIconSprite} from './ui/icons/sprite.ts'
 import {mountGame, type ModeSession} from './modes/router.ts'
 import {setupSettingsPanel} from './ui/settings_panel.ts'
 import {setupEditMode} from './modes/edit'
 import type {EditModeController} from './modes/edit'
+import {planBrawlSpawns} from './modes/edit/brawl_generator.ts'
+import {hasErrors} from './composition/diorama/blueprint.ts'
+import {createDioramaBlueprint} from './composition/diorama/recipes/index.ts'
 import {setupPlayMode, type PlayModeController} from './modes/play'
-import {setupDioramaPlayMode, type DioramaPlayModeController} from './modes/diorama_play'
 import {setupShowcaseMode} from './modes/showcase'
 import type {ShowcaseModeController} from './modes/showcase'
-import {setupBoneEditMode} from './modes/bone_edit'
-import type {BoneEditModeController} from './modes/bone_edit'
 import {editedModeInfo, collectWorldState, saveWorldToFile} from './save_load/serialize.ts'
 import {loadWorldFromData, clearAllEntities, type LoadWorldResult} from './save_load/deserialize.ts'
 import {cacheSaveData, loadCachedSaveData} from './save_load/cache.ts'
@@ -91,7 +88,7 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
     const host = renderHost
     signal.addEventListener('abort', host.retainPrograms, {once: true})
     const {scene, camera, renderer} = host.open(viewportEvents.signal)
-    const prepareEffects = mode === 'bone_edit' ? undefined : (water?: Mesh) => host.prepareEffects(scene, camera, water)
+    const prepareEffects = (water?: Mesh) => host.prepareEffects(scene, camera, water)
     const {renderFrame, excludeFromBackground} = setupRefractionPass(scene, camera, renderer, prepareEffects, viewportEvents.signal)
 
     // --- 无限地面网格 ---
@@ -162,7 +159,11 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
      * 否则 Reset / 载入存档后会残留在还原后的世界里继续飞行。
      */
     const editSpawnIds = new Map<number, string>()
+    let loadedInfo: SaveData['modeInfo']
+    let inventoryOwner: CharacterEntity | undefined
     const clearWorld = (): void => {
+        loadedInfo = undefined
+        inventoryOwner = undefined
         editSpawnIds.clear()
         simulation?.reset()
         liveStream?.reset()
@@ -179,11 +180,9 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
 
     characterSystem.registerBoxSpawner(boxSpawner)
 
-    const isPlayLike = mode === 'play' || mode === 'diorama_play'
+    const isPlayLike = mode === 'play'
     let playMode: PlayModeController | undefined
-    let dioramaPlayMode: DioramaPlayModeController | undefined
-    const activePlayMode = (): PlayModeController | undefined =>
-        mode === 'diorama_play' ? dioramaPlayMode?.getPlayMode() : playMode
+    const activePlayMode = (): PlayModeController | undefined => playMode
     const worldOrigin = isPlayLike ? createSceneOrigin(shared, camera, {
         box: boxes, 'fragment/common': fragments, character: characterSystem, area: areas,
         terrain: terrainSource, building_generator: building, interactable: interactables,
@@ -194,17 +193,14 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
     const liveStream = worldOrigin && createLiveStream(scene, camera, shared, worldOrigin.coordinates,
         characterSystem, building, allTerrainSources, () => simulation?.worldSeed ?? 0)
 
-    // --- 模式控制器（编辑/游玩/箱庭游玩/展示/骨骼动画）---
+    // --- 模式控制器（编辑/游玩/展示）---
     let editMode: EditModeController | undefined
     let showcaseMode: ShowcaseModeController | undefined
-    let boneEditMode: BoneEditModeController | undefined
     let hakoniwa: ReturnType<typeof setupHakoniwa> | undefined
     signal.addEventListener('abort', () => {
         loading.close()
         showcaseMode?.dispose()
-        dioramaPlayMode?.dispose()
         hakoniwa?.dispose()
-        boneEditMode?.exit()
         viewportEvents.abort()
         clearWorld()
         scene.clear()
@@ -214,15 +210,11 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
 
     // --- 从缓存/导入文件加载实体（必须在 mode setup 之前，确保角色存在后再激活 AI）---
     let loadResult: LoadWorldResult | undefined
-    /* play 模式的背包 / 传送点等数据存于 modeInfo.play */
-    let savedPlay: PlaySaveData | undefined
-    let loadedInfo: SaveData['modeInfo']
-    let inventoryOwner: CharacterEntity | undefined
     const rememberWorld = (data: SaveData): void => {
         loadedInfo = data.modeInfo
         inventoryOwner = characterSystem.getPlayerCharacter()
     }
-    /* 展示/骨骼动画模式为独立干净场景，不加载存档元素 */
+    /* 展示模式为独立干净场景，不加载存档元素 */
     if (mode === 'edit' || mode === 'play') {
         /* 启动屏已解析的存档直接使用；否则（无导入）回退到缓存，缓存解析结果携带跳过明细。
          * 启动屏路径的跳过提示已在启动屏弹出，此处不重复。 */
@@ -230,9 +222,6 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
         const dataToLoad: SaveData | undefined = saveData ?? cachedParsed?.data
         if (cachedParsed !== undefined) void showSkippedEntitiesNotice(cachedParsed.skipped)
         if (dataToLoad) {
-            if (mode === 'play' && dataToLoad.modeInfo?.play !== undefined) {
-                savedPlay = dataToLoad.modeInfo.play
-            }
             clearWorld()
             const localData = worldOrigin ? preparePlaySave(dataToLoad, worldOrigin) : dataToLoad
             simulation?.reset(dataToLoad.modeInfo?.play?.simulation)
@@ -241,20 +230,13 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
         }
     }
 
-    const clearTransientEffects = (): void => {
-        characterSystem.clearBullets()
-        for (const f of [...fragments.getAll()]) fragments.remove(f.id)
-    }
-
-    const activeHakoniwa = () =>
-        mode === 'diorama_play' ? dioramaPlayMode?.getHakoniwa() : hakoniwa
+    const activeHakoniwa = () => hakoniwa
 
     /** 存档点与设置菜单手动导出使用同一套世界坐标转换。 */
     const collectSave = (): SaveData => {
-        // 箱庭入口独立建图，预览导出不能混入其他地图的背包、传送点或死亡记录。
         const info = mode === 'edit'
             ? editedModeInfo(loadedInfo, inventoryOwner, characterSystem.getPlayerCharacter())
-            : mode === 'diorama_play' ? undefined : loadedInfo
+            : loadedInfo
         const state = collectWorldState(
             systemsByType,
             allTerrainSources,
@@ -270,7 +252,7 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
             state.modeInfo = {...(state.modeInfo ?? {}), play: {...(state.modeInfo?.play ?? {}),
                 ...currentHakoniwa.getSaveData(), simulation: simulation?.snapshot()}}
         }
-        return worldOrigin ? convertPlaySave(state, worldOrigin.coordinates, 'save', mode === 'diorama_play') : state
+        return worldOrigin ? convertPlaySave(state, worldOrigin.coordinates, 'save', false) : state
     }
     const exportSaveWorld = (): void => {
         const saved = collectSave()
@@ -283,53 +265,36 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
             signal: viewportEvents.signal,
             ownership,
             dioramaIdToEntityId: (dioramaId) => dioramas.getAll().find(entity => entity.dioramaId === dioramaId)?.id,
+        }, {
+            onGenerateDiorama: (params, position) => {
+                const blueprint = createDioramaBlueprint(params.recipeId, params.seed, params.size)
+                if (blueprint === undefined) return
+                const entity = dioramas.add(blueprint, position.x, position.y, position.z, 0)
+                if (!steppedSinceBaseline && !hasErrors(entity.diagnostics)) saveSnapshot()
+            },
+            onGenerateBrawl: (config, position) => {
+                const spawns = planBrawlSpawns(config, position.x, position.y, position.z)
+                if (!spawns?.length) return
+                for (const spawn of spawns) {
+                    const terrainY = terrainSource.getHeightAt(spawn.x, spawn.z, position.y + 50)
+                    const y = terrainY !== undefined ? terrainY + 0.5 : spawn.y + 0.5
+                    characterSystem.add(spawn.config, spawn.x, y, spawn.z)
+                }
+                if (!steppedSinceBaseline) saveSnapshot()
+            },
         })
     } else if (mode === 'play') {
         playMode = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin, occluders, onReturnHome: exitToStartup})
-    } else if (mode === 'diorama_play') {
-        /* 箱庭游玩默认使用戏剧光照凸显哥特城堡氛围与室内点光源对比 */
-        selectLighting(renderer, 'dramatic')
-        dioramaPlayMode = setupDioramaPlayMode({
-            scene,
-            camera,
-            renderer,
-            dioramas,
-            characterSystem,
-            createPlaySession: () => {
-                const sessionPlay = setupPlayMode(scene, camera, renderer, shared, allTerrainSources, characterSystem, boxSpawner, {signal: viewportEvents.signal, worldOrigin, occluders, onReturnHome: exitToStartup})
-                sessionPlay.registerInteractionProvider(interactables)
-                sessionPlay.registerInteractionProvider(itemEntities)
-                const sessionHakoniwa = setupHakoniwa(characterSystem, itemEntities, interactables, building, undefined, camera, sessionPlay, liveStream?.teleport)
-                return {
-                    playMode: sessionPlay,
-                    hakoniwa: sessionHakoniwa,
-                    dispose: () => {
-                        simulation?.reset()
-                        liveStream?.reset()
-                        sessionHakoniwa.dispose()
-                        sessionPlay.dispose?.()
-                        // 预览路径和新蓝图使用原始世界坐标，切回时同步复位整个场景。
-                        worldOrigin?.beforePhysicsStep(camera.position, worldPosition(0, 0, 0))
-                    },
-                }
-            },
-            clearTransientEffects,
-            clearWorld,
-            signal: viewportEvents.signal,
-        })
-    } else if (mode === 'showcase') {
+    } else {
         /* 展示模式：复用共享渲染器与单 RAF 循环，自建独立展示场景 */
         showcaseMode = setupShowcaseMode({
             renderer,
             retainPrograms: host.retainPrograms,
         })
-    } else {
-        /* 骨骼动画编辑模式：复用主场景，物理冻结，仅编辑骨骼节点/段与动画轨道 */
-        boneEditMode = await setupBoneEditMode(camera, renderer, scene, excludeFromBackground, viewportEvents.signal)
     }
 
     /* ── 交互物接线：存档回调 / 可破坏命中目标注册 ── */
-    hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, savedPlay, camera, playMode, liveStream?.teleport) : undefined
+    hakoniwa = mode === 'play' ? setupHakoniwa(characterSystem, itemEntities, interactables, building, loadedInfo?.play, camera, playMode, liveStream?.teleport) : undefined
     interactables.setHooks({
         onSavePoint: () => {
             simulation?.secure()
@@ -373,20 +338,18 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
     /* ── 编辑模式：执行 / 步进状态 ── */
     let executing = false
     let snapshot: SaveData | undefined
-    let snapshotOwnsInventory = false
     let aiActive = false
     /** 自最近一次基线记录以来世界是否已被步进：步进后当前状态就不再是「编辑基线」 */
     let steppedSinceBaseline = false
 
     const saveSnapshot = (): void => {
-        snapshotOwnsInventory = inventoryOwner === characterSystem.getPlayerCharacter()
         snapshot = collectWorldState(
             systemsByType,
             allTerrainSources,
             'edit',
             camera.position,
             camera.rotation,
-            undefined,
+            editedModeInfo(loadedInfo, inventoryOwner, characterSystem.getPlayerCharacter()),
             ownership,
             editSpawnIds,
         )
@@ -398,7 +361,7 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
         /* Reset 还原整个世界：实体由快照重建，执行期子弹一并清除 */
         clearWorld()
         loadWorldFromData(snapshot, systemsByType, allTerrainSources, ownership, editSpawnIds)
-        inventoryOwner = snapshotOwnsInventory ? characterSystem.getPlayerCharacter() : undefined
+        rememberWorld(snapshot)
         saveSnapshot()
     }
 
@@ -456,15 +419,12 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
     }
 
     // --- UI ---
-    /* 独立相机读数面板仅用于骨骼动画编辑。 */
-    const cameraInfoUpdate = mode === 'bone_edit' ? setupCameraInfo(camera) : undefined
-
     /* Ctrl+S 仅编辑模式生效：游玩模式与「Ctrl 单独按下切换持握」冲突，改由右上角菜单手动存档
      * （绑定保留以使 Ctrl+S 组合继续遮蔽浏览器默认保存，但不再触发存档回调）。
-     * 展示模式无世界实体、骨骼动画模式走独立资产导入导出，均不注册。 */
+     * 展示模式无世界实体，不注册。 */
     if (mode === 'edit') input.onActionDown('save_world', exportSaveWorld)
 
-    if (mode !== 'showcase' && mode !== 'bone_edit') input.onActionDown('load_world', () => {
+    if (mode !== 'showcase') input.onActionDown('load_world', () => {
         promptLoadFile((parsed) => {
             if (signal.aborted) return
             const data = parsed.data
@@ -472,7 +432,7 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
             cacheSaveData(data)
             /* 载入新世界：连同执行期子弹一起清空，避免旧子弹飞入新世界 */
             clearWorld()
-            const localData = worldOrigin && (mode === 'play' || dioramaPlayMode?.getViewMode() === 'play')
+            const localData = worldOrigin && mode === 'play'
                 ? preparePlaySave(data, worldOrigin) : data
             simulation?.reset(data.modeInfo?.play?.simulation)
             const result = loadWorldFromData(localData, systemsByType, allTerrainSources, ownership, simulation?.spawnIds ?? editSpawnIds)
@@ -497,7 +457,7 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
         exitToStartup,
         isPlayLike ? () => activeHakoniwa()?.teleportToNearestSavePoint() : undefined,
         mode === 'edit' || isPlayLike ? exportSaveWorld : undefined,
-        mode === 'edit' || mode === 'showcase' || mode === 'diorama_play' ? preset => selectLighting(renderer, preset) : undefined,
+        mode === 'edit' || mode === 'showcase' ? preset => selectLighting(renderer, preset) : undefined,
     )
 
     // --- 单 RAF 循环 ---
@@ -517,7 +477,7 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
         try {
             const currentPlayMode = activePlayMode()
             const currentHakoniwa = activeHakoniwa()
-            const playSimActive = mode === 'play' || (mode === 'diorama_play' && dioramaPlayMode?.getViewMode() === 'play')
+            const playSimActive = mode === 'play'
             const simActive = playSimActive || executing
             const pendingSteps = editMode?.execute.pendingSteps() ?? 0
             const stepActive = pendingSteps > 0 && !executing
@@ -611,18 +571,8 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
             } else if (mode === 'showcase') {
                 /* 展示模式：物理冻结，仅推进展示时间线（渲染在 updater 内完成） */
                 // 展示舞台复用宿主灯光布局和程序缓存，不经过主场景折射通道。
-                prepareEffects?.()
+                prepareEffects()
                 showcaseMode?.updater(delta)
-            } else if (mode === 'bone_edit') {
-                /* 骨骼动画编辑模式：物理冻结，推进视窗交互与时间轴 */
-                boneEditMode?.updater(delta)
-            } else if (mode === 'diorama_play') {
-                if (dioramaPlayMode?.getViewMode() === 'overview') {
-                    dioramaPlayMode.renderOverview(delta)
-                } else {
-                    currentPlayMode?.renderUpdate(delta)
-                    currentHakoniwa?.updater(delta)
-                }
             } else {
                 /* play 模式：物理已在固定步循环推进，此处只做渲染侧更新（相机 / HUD） */
                 currentPlayMode?.renderUpdate(delta)
@@ -638,7 +588,6 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
             }
 
             updateItemPreview(delta)
-            cameraInfoUpdate?.()
             input.getUpdater()()
             // 游玩时等出生区域碰撞就绪、物理实际推进。
             if (initializing && !signal.aborted && (!playSimActive || simTime > 0) && loading.finishFrame()) {

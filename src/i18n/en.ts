@@ -4,7 +4,6 @@ import {catalogEn} from './locales/catalog.ts'
 import {characterEn} from './locales/character.ts'
 import {playEn} from './locales/play.ts'
 import {showcaseEn} from './locales/showcase.ts'
-import {boneEditEn} from './locales/bone_edit.ts'
 import {editEn} from './locales/edit.ts'
 
 /** English locale table (structure must match `MainLocale`; missing/extra keys fail compilation) */
@@ -29,9 +28,7 @@ export const localeEn: MainLocale = {
     'startup.subtitle': '3D Physics Sandbox',
     'startup.mode.edit': 'Edit Mode',
     'startup.mode.play': 'Play Mode',
-    'startup.mode.diorama_play': 'Diorama Play',
     'startup.mode.showcase': 'Showcase',
-    'startup.mode.bone_edit': 'Bone Animation',
     'startup.import_label': 'Import save:',
     'startup.choose_file': 'Choose File',
     'startup.no_file': 'No file chosen',
@@ -60,11 +57,6 @@ export const localeEn: MainLocale = {
     'settings.dramatic': 'Dramatic',
     'settings.language': '🌐 Language',
 
-    /* ── Camera HUD ── */
-    'camera.pos': (x, y, z) => `pos: ${x}, ${y}, ${z}`,
-    'camera.rot': (x, y, z) => `rot: ${x}°, ${y}°, ${z}°`,
-    'camera.zoom': (zoom) => `zoom: ${zoom}`,
-
     /* ── Element list ── */
     'element.title': 'Elements',
     'element.empty': 'No elements',
@@ -88,11 +80,13 @@ export const localeEn: MainLocale = {
     'spawn.terrain': 'Terrain',
     'spawn.building': 'Building',
     'spawn.interactable': 'Interactable',
-    'spawn.diorama': 'Diorama',
     'spawn.slope_block': 'Slope Block',
+    'spawn.diorama_generator': 'Diorama Generator',
+    'spawn.brawl_generator': 'Brawl Generator',
 
     /* ── Diorama ── */
     'diorama.panel.recipe': 'Recipe',
+    'diorama.panel.paths': 'Show verified paths',
     'diorama.panel.seed': 'Seed',
     'diorama.panel.rebuild': 'Rebuild',
     'diorama.panel.delete': 'Delete Diorama',
@@ -165,25 +159,6 @@ export const localeEn: MainLocale = {
     'diorama.recipe.fortress': 'Fortress Courtyard',
     'diorama.recipe.dungeon': 'Dungeon',
     'diorama.recipe.stormveil': 'Stormveil Castle',
-    'diorama_play.title': 'Diorama Play',
-    'diorama_play.view_overview': 'Overview',
-    'diorama_play.view_play': '3rd-Person Play',
-    'diorama_play.regenerate_random': 'Randomize',
-    'diorama_play.config': 'Config',
-    'diorama_play.apply_regenerate': 'Regenerate',
-    'diorama_play.invalid_seed': 'Enter a valid integer seed',
-    'diorama_play.invalid_size': 'Enter valid integer dimensions (X / Y / Z)',
-    'diorama_play.preset_compact': 'Compact',
-    'diorama_play.preset_default': 'Prototype',
-    'diorama_play.preset_grand': 'Grand',
-    'diorama_play.hint_overview': 'Overview: WASDZX fly · Left-drag orbit · Right-drag pan · Wheel zoom · V for 3rd-person play',
-    'diorama_play.hint_play': '3rd-Person Play: WASD move · Drag orbit · Space jump · Shift roll · L/R attack · F interact · Tab bag · V for overview',
-    'diorama_play.min_size_hint': (x, y, z) => `Min size: ${x} × ${y} × ${z}`,
-    'diorama_play.show_paths': 'Verified Paths',
-    'diorama_play.legend_main': 'Walk Main',
-    'diorama_play.legend_parkour': 'Rooftop Parkour',
-    'diorama_play.legend_key_lock': 'Key-Lock',
-    'diorama_play.legend_shortcut': 'Shortcut',
 
     /* ── Controls panel ── */
     'input.operations_title': 'Controls',
@@ -221,10 +196,6 @@ export const localeEn: MainLocale = {
     'input.fixed.key.ctrl_wheel': 'Ctrl + Wheel',
     'input.fixed.label.edit_select': 'Select object',
     'input.fixed.label.zoom_camera': 'Zoom camera',
-    'input.fixed.label.bone_select': 'Select joint / bone',
-    'input.fixed.label.bone_transform_gizmo': 'Translate along axis / rotate around arc',
-    'input.fixed.label.bone_add_key': 'Add keyframe',
-    'input.fixed.label.bone_zoom_timeline': 'Zoom timeline',
     'input.action.move_forward': 'Move Forward',
     'input.action.move_backward': 'Move Backward',
     'input.action.move_left': 'Move Left',
@@ -312,6 +283,5 @@ export const localeEn: MainLocale = {
     ...characterEn,
     ...playEn,
     ...showcaseEn,
-    ...boneEditEn,
     ...editEn,
 }

@@ -5,7 +5,7 @@
 ## 移动端视口
 
 - [设计规范](../../docs/ui/ui_style_guide.md)规定根字号、粗指针控件尺寸与信息密度验收方法。[CSS 编码指南](../../docs/ui/css_style_guide.md)列出相对单位和像素例外。
-- 编辑侧栏通过 `belowToolbar` 声明为工具栏留位。骨骼属性面板只测量时间轴实际高度，安全区和留白由样式计算。
+- 编辑侧栏通过 `belowToolbar` 声明为工具栏留位。展示模式的只读骨骼时间轴仅在聚焦并开启时挂载。
 
 - 场景画布全屏显示，只有主画布禁用浏览器默认触摸手势。面板保持原生滚动。根容器裁切旧帧，避免横竖屏切换时旧画布撑宽布局视口。
 - `theme.css` 中的 `--dc-safe-*` 对应四边系统安全区，`--dc-edge-*` 在此基础上加常规边距。浮层按 `--dc-usable-width` 和 `--dc-usable-height` 限制尺寸，允许内部滚动。左上场景操作面板复用 `.dc-scene-controls`，小屏避开导航并保留转向区域。
@@ -23,9 +23,8 @@
 - **挂载桥接与组件**：`src/ui/mount.ts` 提供 `mountVue(Component, props?, container?)` 保持原有 `setupXxx` / `createXxx` / `showXxx` 签名。通用复合组件位于 `src/ui/components/`（`EntityPanelShell` / `PanelCloseButton` / `Section` / `NumberField` / `ActionRow` / `InlineNotice` / `MessageDialog`）。
 - **统一面板关闭机制**：`src/ui/escape_stack.ts` 维护全局 LIFO 关闭栈（后开先关），接入输入注册表的 `close_panel` 动作（默认 `Escape`，支持在操作设置中改绑；输入注册表未初始化时临时回退至 `Escape`）。`use_escape_close.ts` 绑定可见态自动入栈/出栈，`PanelCloseButton.vue` 统一右上角纯叉 SVG 关闭按钮。`EntityPanelShell`、`MapPanel`、`InventoryPanel`、`ContainerPanel`、`ItemDetail`、`MessageDialog` 与 `OperationsPanel` 均复用该机制；`entity_control_panel.ts` 监听 `dc-panel-close` 冒泡事件。
 - **共享侧栏与浮层**：
-  - `EntitySidebar.vue` 由编辑模式与「AI 与复杂地形」展示模式复用（显示控制、实体列表与生成参数共用 `PanelDisclosure.vue`）；折叠显示控制保留勾选，折叠列表保留选择并清除悬停。展示列表由宿主提供聚焦回调，编辑列表提供删除与属性面板回调。
+  - `EntitySidebar.vue` 用于编辑模式（显示控制、实体列表与生成参数共用 `PanelDisclosure.vue`）；折叠显示控制保留勾选，折叠列表保留选择并清除悬停。列表提供删除与属性面板回调。
   - `SettingsPanel.vue` 仅在宿主提供 `onLightingChange` 时显示场景光照选项（编辑与展示共用国际化选项），仅在提供保存回调时显示保存入口；提供原地返回主页回调时先卸载面板并移除文档点击监听再回调宿主。
-  - 独立相机坐标、旋转和缩放读数面板（`CameraInfo.vue`）仅在骨骼动画编辑模式挂载。
 - **动态刷新防覆盖**：实体属性面板经 `PanelContext.update` 逐帧刷新动态字段时，跳过当前聚焦或已被编辑但尚未 Apply 的输入框；`Apply` 或重新渲染后恢复。
 
 ## 响应式状态与业务交互

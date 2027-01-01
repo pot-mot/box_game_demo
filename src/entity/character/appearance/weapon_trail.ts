@@ -97,6 +97,7 @@ const createSingleTrail = (scene: Scene, initialOpacityScale: number): SingleTra
     const mesh = new Mesh(geometry, material)
     mesh.frustumCulled = false
     mesh.visible = false
+    mesh.userData.debugKind = 'vfx'
     scene.add(mesh)
 
     const tipWorld = new Vector3()

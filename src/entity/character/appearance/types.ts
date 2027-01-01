@@ -114,6 +114,9 @@ export interface CreatureModel {
     /** 当前武器模型根节点（null = 未装备），命中箱 OBB 的世界变换来源 */
     readonly weaponGroup: Group | null
 
+    /** 当前装配的全部武器根，含多挂点及额外槽。换装后重新读取。 */
+    readonly weaponGroups: readonly Group[]
+
     /** 当前武器攻击判定箱数组（每项绑定骨骼节点 + 局部坐标 / 旋转；空数组 = 未装备） */
     readonly weaponAttackBoxes: readonly WeaponAttackBoxSpec[]
 

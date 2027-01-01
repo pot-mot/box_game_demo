@@ -240,6 +240,8 @@ export interface DioramaContext extends EntityInfoSource {
     ) => DioramaEntity
     getById: (id: number) => DioramaEntity | undefined
     getSelected: () => DioramaEntity | undefined
+    setPathsVisible: (visible: boolean) => void
+    pathsVisible: () => boolean
     getAll: () => readonly DioramaEntity[]
     /** 替换蓝图并重建；校验失败时保留旧子实体并返回诊断 */
     rebuild: (id: number, blueprint: DioramaBlueprint) => readonly DioramaDiagnostic[]

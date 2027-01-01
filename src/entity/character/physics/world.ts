@@ -1,6 +1,7 @@
+import type {CreatureModel} from '../appearance/types.ts'
 import {createStepUp} from './step_up.ts'
 import {sampleAir, syncAirPhysics} from './air.ts'
-import type {Mesh, Scene} from 'three'
+import type {Mesh, Scene, Vector3} from 'three'
 import type {ProjectileSystem} from '../projectile/types.ts'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {SharedWorld} from '../../../physics/world.ts'
@@ -92,6 +93,9 @@ export interface CharacterEntitySystem extends EntityInfoSource {
     add: (config: CharacterSaveConfig, x: number, y: number, z: number, quat?: {x: number; y: number; z: number; w: number}, opts?: {health?: number}) => {id: number}
     getLineOfSight: () => LineOfSightChecker | null
     getAll: () => readonly CharacterEntity[]
+    getAppearanceModel: (id: number) => CreatureModel | undefined
+    /** 当前物理步有效的支撑探测结果。向量由姿态任务复用，只供同步读取。 */
+    getSupportContacts: (id: number) => readonly {readonly position: Vector3; readonly normal: Vector3}[]
     setTransform: (id: number, pos: {x: number; y: number; z: number}, rotDeg: {x: number; y: number; z: number}) => void
     updateCharacterConfig: (id: number, charCfg: Partial<CharacterConfig>, newAttackSlot?: AttackConfig, newFaction?: number, newMaxHealth?: number, newTendencyConfig?: TendencyConfig, newHealth?: number, newEquipment?: {baseDefense?: DefenseProfile; baseAttack?: DamageTypeProfile; equipment?: EquipmentState}, newOffhand?: AttackConfig | null) => void
     /** 运行时切换体形（基础模组）；未知 id 或同体形返回 false */
@@ -338,6 +342,11 @@ export const setupCharacterEntities = (scene: Scene, shared: SharedWorld): Chara
         getMeshes,
         getEntityList,
         getAll,
+        getAppearanceModel: id => registry.appearanceModels.get(id),
+        getSupportContacts: id => {
+            const entity = registry.charById.get(id)
+            return (entity && registry.processing.get(entity)?.contacts()) ?? []
+        },
         spawnAt: life.spawnAt,
         syncPositions: view.syncPositions,
         markPlayer: view.markPlayer,

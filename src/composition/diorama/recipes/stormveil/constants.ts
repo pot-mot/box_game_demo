@@ -9,26 +9,6 @@ export const STORMVEIL_SIZE_BOUNDS: DioramaSizeBounds = {
     max: {sizeX: 176, sizeY: 80, sizeZ: 176},
 }
 
-/** 玩家开箱即玩初始角色配置 */
-export const STORMVEIL_PLAYER_CONFIG: CharacterAddConfig = {
-    speed: 4.5,
-    jumpHeight: DEFAULT_JUMP_HEIGHT,
-    scale: 1,
-    bodyFormId: 'humanoid',
-    tendency: {tendencyId: 'hostileExceptSelf'},
-    faction: 1,
-    maxHealth: DEFAULT_CHARACTER_MAX_HEALTH,
-    defense: {physical: 2, magic: 1},
-    equipment: {
-        limb: {},
-        weapon: {main_hand: 'long_sword', off_hand: 'shield_medium'},
-        armor: {head: 'iron_helmet', chest: 'leather_armor', legs: 'iron_greaves'},
-    },
-    isPlayer: true,
-    navEnabled: false,
-    aiEnabled: false,
-}
-
 /** 守城士兵（巡逻 / 伏击） */
 export const stormveilGuardConfig = (strategy: 'tactical' | 'aggressive' = 'tactical'): CharacterAddConfig => ({
     speed: 3.4,

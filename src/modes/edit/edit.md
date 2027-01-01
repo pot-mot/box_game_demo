@@ -30,6 +30,7 @@
 - **世界清空（`main.ts` 的 `clearWorld()`）**：`Reset` 与载入存档共用，依次执行 `characterSystem.clearBullets()` 与 `clearAllEntities(...)`。新增执行期临时对象必须挂入 `clearWorld()`。
 - **侧栏与显示控制**：`ui/EntitySidebar.vue` 将显示控制（`ui/DebugViewPanel.vue`）与可折叠实体列表置于同一侧栏；归属箱庭的子实体以 `.dc-list-children` 缩进显示，归属失效回原分组。五类角色调试视图（碰撞箱 / 攻击箱 / 受击箱 / 攻击检测区 / 视线）独立勾选、默认全关；「仅显示当前聚焦元素」开启时仅在选中角色显示。渲染本体复用 [`debug_view.ts`](../../entity/character/render/debug_view.ts)，经 `CharacterEntitySystem.setDebugVisible` 控制。
 - **生成与变换**：生成坐标由 `spawn_alignment.ts` 按类型三轴对齐（角色 / 交互物 `0.5` 格，其余含箱庭 `1` 格）；拖拽 gizmo（`transform_gizmo.ts`）平移 / 旋转，角色仅保留 Y 轴旋转；地形 `Y` 为网格原点世界高度。删除实体快捷键 `Delete`（无选中时删悬停列表项）。
+- **生成器（`diorama_generator` / `brawl_generator`）**：左上角下拉菜单新增「箱庭生成器」与「乱斗生成器」。选中并触发 `spawn_entity`（默认 Ctrl+左键）后弹出参数对话框：`DioramaGeneratorDialog.vue` 支持配方、种子、预设与三轴尺寸配置生成箱庭；`BrawlGeneratorDialog.vue` 支持阵营数量、每阵营人数范围以及随机装备 / 随机肢体 / 随机体型批量生成角色。两种生成器以点击命中点对齐后的坐标为原点，空场景向地面投射。两种生成器只追加实体，保留已有世界。尚未步进时，成功生成后刷新重置基线。乱斗人数为零或箱庭返回错误时不刷新基线。乱斗按该体形的武器槽和允许挂载部位独立抽取，不随机时使用默认装备。箱庭不会新建玩家，选中箱庭后可在属性面板切换配方提供的验证路径。
 
 ## 陷阱
 

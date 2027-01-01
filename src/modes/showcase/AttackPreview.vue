@@ -1,17 +1,27 @@
 <script setup lang="ts">
+import {useEscapeClose} from '../../ui/components/use_escape_close.ts'
 import {computed, reactive, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from '../../i18n/vue.ts'
 import {segmentDisplayName} from '../../character/weapon/attack_chain.ts'
-import {previewChains, type PreviewSource} from './preview_track.ts'
+import {hasRangedPreview, previewChains, type PreviewSource} from './preview_track.ts'
 import {canPreviewCharge, type SegmentCharge} from './actor.ts'
 import AttackTreeSelect from './AttackTreeSelect.vue'
 import PanelCloseButton from '../../ui/components/PanelCloseButton.vue'
 import PreviewScrubber from './PreviewScrubber.vue'
 import {createPreviewController} from './preview_controller.ts'
 import {createCombatTrack} from './combat_preview.ts'
+import {defaultShowcaseDebugState, type ShowcaseDebugKind} from './actor_debug.ts'
 import {createPreviewStage} from './preview_stage.ts'
 
-const props = defineProps<{source: PreviewSource; title: string; initialSwimming?: boolean}>()
+const props = defineProps<{
+    bindPreviewTick?: (tick: ((dt: number) => void) | undefined) => void
+    source: PreviewSource
+    title: string
+    initialSwimming?: boolean
+    debugState?: Readonly<Record<ShowcaseDebugKind, boolean>>
+    floorTiltDeg?: number
+    floorYawDeg?: number
+}>()
 const emit = defineEmits<{close: []}>()
 const {t} = useI18n()
 const modal = ref<HTMLDialogElement>()
@@ -20,13 +30,13 @@ const chains = previewChains(props.source)
 const chainIndex = ref(0)
 const chain = computed(() => chains[chainIndex.value])
 const airMode = ref<'jump' | 'flight'>('jump')
-const groundMode = ref<'ground' | 'swim'>(props.initialSwimming ? 'swim' : 'ground')
+const groundMode = computed<'ground' | 'swim'>(() => props.initialSwimming ? 'swim' : 'ground')
 const mode = computed(() => chain.value.key === 'air' ? airMode.value : groundMode.value)
 const segment = ref('')
 const charges = reactive<Record<string, SegmentCharge>>({})
 for (const s of chains.flatMap(c => c.all)) charges[s.id] = {percent: 0, holdSeconds: 0}
 const view = ref<'front' | 'angle' | 'side'>('angle')
-const distance = ref(props.source.attackModule === 'breath' || props.source.weapon.type === 'ranged' ? 3
+const distance = ref(hasRangedPreview(props.source) ? 3
     : props.source.bodyFormId === 'wyvern' || props.source.bodyFormId === 'horse' ? 1.6
         : props.source.bodyFormId === 'wolf' ? 1.2 : 0.9)
 const distanceDraft = ref(String(distance.value))
@@ -45,7 +55,15 @@ const chargeId = ref('')
 const selectedCharge = computed(() => chargeable.value.find(s => s.id === chargeId.value) ?? chargeable.value[0])
 let stage: ReturnType<typeof createPreviewStage> | undefined
 let observer: ResizeObserver | undefined
-const draw = () => stage?.draw(view.value, zoom.value, distance.value, mode.value !== 'ground')
+const draw = () => stage?.draw(
+    view.value,
+    zoom.value,
+    distance.value,
+    mode.value !== 'ground',
+    props.debugState,
+    props.floorTiltDeg ?? 0,
+    props.floorYawDeg ?? 0,
+)
 const playback = createPreviewController(() => {
     feedback.value = combat.value?.sample()
     draw()
@@ -64,6 +82,7 @@ const rebuild = async () => {
     const config = {...charges}
     try {
         const duel = await createCombatTrack(stage.live, stage.empty, {
+            floorTiltDeg: props.floorTiltDeg, floorYawDeg: props.floorYawDeg,
             source: props.source, mode: mode.value, segments: selection.value, charges: config, distance: distance.value, hz: hz.value,
         }, job.signal)
         if (job.signal.aborted) {
@@ -126,11 +145,6 @@ const choose = (i: number, id?: string) => {
     rebuild()
 }
 const keydown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-        event.preventDefault()
-        emit('close')
-        return
-    }
     if (recording.value || failed.value) return
     if (event.code === 'Space' && event.target instanceof HTMLInputElement) return
     if (event.target instanceof HTMLSelectElement || (event.target instanceof HTMLInputElement && event.target.type === 'number')) return
@@ -148,10 +162,17 @@ watch(() => selectedCharge.value ? charges[selectedCharge.value.id].holdSeconds 
 }, {immediate: true})
 // 相机只重绘缓存中的当前姿态，不能重建轨道或改动播放时钟。
 watch([zoom, view], draw, {flush: 'post'})
-watch(debug, render)
+useEscapeClose(() => true, () => emit('close'))
+watch(() => props.debugState, state => {
+    debug.value = state ?? defaultShowcaseDebugState()
+    render()
+}, {deep: true, immediate: true})
+watch([() => props.floorTiltDeg, () => props.floorYawDeg], () => rebuild())
 watch([airMode, groundMode], rebuild)
 onMounted(() => {
-    modal.value!.showModal()
+    props.bindPreviewTick?.(playback.tick)
+    if (typeof modal.value!.show === 'function') modal.value!.show()
+    else modal.value!.setAttribute('open', '')
     try {
         stage = createPreviewStage(canvas.value!, props.source.bodyFormId)
         stage.resize()
@@ -164,6 +185,7 @@ onMounted(() => {
     }
 })
 onBeforeUnmount(() => {
+    props.bindPreviewTick?.(undefined)
     pending?.abort()
     playback.dispose()
     observer?.disconnect()
@@ -173,8 +195,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <dialog ref="modal" class="preview dc-panel" :aria-label="title" @keydown.stop="keydown"
-        @cancel.prevent="emit('close')" @pointerdown.stop @click.stop @wheel.stop>
+    <dialog ref="modal" class="preview dc-panel" :aria-label="title" @keydown="keydown"
+        @cancel.prevent @pointerdown.stop @click.stop @wheel.stop>
         <header>
             <strong>{{ title }}</strong>
             <PanelCloseButton @click="emit('close')" />
@@ -185,7 +207,6 @@ onBeforeUnmount(() => {
                 <input v-model="distanceDraft" type="number" min="0.3" max="30" step="0.05"
                     @keydown.enter="($event.target as HTMLInputElement).blur()" @change="setDistance"> m
             </label>
-            <label><input v-model="debug" type="checkbox">{{ t('showcase.debug.attack') }}</label>
             <select v-model="view" class="view-select" :aria-label="t('showcase.preview.view')">
                 <option v-for="v in views" :key="v" :value="v">{{ t(`showcase.preview.${v}`) }}</option>
             </select>
@@ -200,10 +221,6 @@ onBeforeUnmount(() => {
             <select v-if="chain.key === 'air'" v-model="airMode" class="environment" :aria-label="t('showcase.preview.environment')">
                 <option value="jump">{{ t('showcase.preview.jump') }}</option>
                 <option value="flight">{{ t('showcase.preview.flight') }}</option>
-            </select>
-            <select v-else v-model="groundMode" class="environment" :aria-label="t('showcase.preview.environment')">
-                <option value="ground">{{ t('showcase.preview.ground') }}</option>
-                <option value="swim">{{ t('showcase.preview.swim') }}</option>
             </select>
             <template v-if="selectedCharge">
                 <select v-if="chargeable.length > 1" v-model="chargeId" :aria-label="t('showcase.preview.chargeSegment')">
@@ -259,7 +276,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.preview { position: fixed; inset: 0; margin: auto; width: min(67.5rem, 95vw); max-height: 94vh; overflow: auto; padding: var(--dc-space-4); background: var(--dc-bg-1); color: var(--dc-text); border: 1px solid var(--dc-border-strong); pointer-events: auto; }
+.preview { position: fixed; inset: 0; margin: auto; z-index: 250; width: min(67.5rem, 95vw); max-height: 94vh; overflow: auto; padding: var(--dc-space-4); background: var(--dc-bg-1); color: var(--dc-text); border: 1px solid var(--dc-border-strong); pointer-events: auto; }
 /* 录制、换段和命中均不参与画布尺寸计算。空配置行留给满蓄设置。 */
 .preview[open] {
     display: grid;
@@ -306,6 +323,15 @@ small { color: var(--dc-text-dim); }
     inset: var(--dc-safe-top) var(--dc-safe-right) var(--dc-safe-bottom) var(--dc-safe-left);
     max-width: var(--dc-usable-width);
     max-height: var(--dc-usable-height);
+}
+@media (min-width: 72em) {
+    .preview {
+        left: calc(var(--dc-edge-left) + 21.75rem);
+        right: calc(var(--dc-edge-right) + 17.5rem);
+        margin-inline: auto;
+        width: auto;
+        max-width: min(67.5rem, calc(100vw - 41rem));
+    }
 }
 @media (max-width: 42.5em), (max-height: 32.5em) {
     .preview[open] {

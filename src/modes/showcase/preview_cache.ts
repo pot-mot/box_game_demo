@@ -1,6 +1,12 @@
-import {BufferAttribute, type Color, LineSegments, type Material, type Mesh, type Object3D, Quaternion, type Scene, Vector3} from 'three'
+import {BufferAttribute, type Color, type Material, type Mesh, type Object3D, Quaternion, type Scene, Vector3} from 'three'
+
+import {SHOWCASE_DEBUG_KINDS, defaultShowcaseDebugState, type ShowcaseDebugKind} from './actor_debug.ts'
+import type {PreviewDebug} from './preview_timeline.ts'
 
 type Surface = Material & {color?: Color; emissive?: Color; emissiveIntensity?: number}
+const defaults = defaultShowcaseDebugState()
+const allBoxes = {...defaults, attack: true, hurt: true, collision: true}
+
 type Pose = {parent: Object3D; values: Float32Array; material?: Mesh['material']}
 
 const sameColor = (c: Color | undefined, v: Float32Array, offset: number) => !c ||
@@ -12,10 +18,10 @@ const rotation = new Quaternion()
 export const createFrameCache = (scene: Scene) => {
     let tick = -1
     let bytes = 0
-    const poses = new Map<Object3D, Pose[]>()
+    const poses = new Map<Object3D, {frames: Pose[]; kind?: ShowcaseDebugKind}>()
     const surfaces = new Map<Surface, Float32Array[]>()
     const ranges = new Map<Mesh['geometry'], number[]>()
-    const attributes = new Map<BufferAttribute, {version: number; changed: boolean; frames: BufferAttribute['array'][]}>()
+    const attributes = new Map<BufferAttribute, {version: number; changed: boolean; interpolate: boolean; frames: BufferAttribute['array'][]}>()
     const detached = new Set<Object3D>()
     const captureMaterial = (m: Surface) => {
         let frames = surfaces.get(m)
@@ -37,8 +43,12 @@ export const createFrameCache = (scene: Scene) => {
     }
     const captureNode = (node: Object3D) => {
         if (node === scene) return
-        let frames = poses.get(node)
-        if (!frames) poses.set(node, frames = [])
+        let entry = poses.get(node)
+        if (!entry) {
+            entry = {frames: [], kind: SHOWCASE_DEBUG_KINDS.find(kind => kind === node.userData.debugKind)}
+            poses.set(node, entry)
+        }
+        const {frames} = entry
         const mesh = node as Mesh
         const prev = frames[tick - 1]
         const v = prev?.values
@@ -70,7 +80,10 @@ export const createFrameCache = (scene: Scene) => {
             const a = g.attributes[key]
             if (!(a instanceof BufferAttribute)) continue
             let state = attributes.get(a)
-            if (!state) attributes.set(a, state = {version: -1, changed: false, frames: []})
+            // 支撑点可能在相邻物理步增减或换肢，半帧沿用前一物理步的有效样本。
+            if (!state) attributes.set(a, state = {
+                version: -1, changed: false, interpolate: entry.kind !== 'ground_normals', frames: [],
+            })
             if (state.version !== a.version) {
                 if (state.version >= 0) state.changed = true
                 const data = a.array.slice()
@@ -93,11 +106,11 @@ export const createFrameCache = (scene: Scene) => {
             attributes.delete(a)
         }
     }
-    const apply = (index: number, half: boolean, debug: boolean) => {
-        for (const [node, frames] of poses) {
+    const apply = (index: number, half: boolean, debug: PreviewDebug) => {
+        const display = typeof debug === 'boolean' ? (debug ? allBoxes : defaults) : debug
+        for (const [node, {frames, kind}] of poses) {
             const frame = frames[index]
-            // 攻击和受击线框均挂在物理场景根下。
-            node.visible = !!frame && (debug || frame.parent !== scene || !(node instanceof LineSegments))
+            node.visible = !!frame && (kind === undefined || display[kind])
             if (!node.visible) continue
             if (node.parent !== frame.parent) frame.parent.add(node)
             if (frame.material) (node as Mesh).material = frame.material
@@ -131,7 +144,7 @@ export const createFrameCache = (scene: Scene) => {
         for (const [a, state] of attributes) {
             const v = state.frames[index]
             if (!v) continue
-            const next = half && a.array instanceof Float32Array ? state.frames[index + 1] : undefined
+            const next = half && state.interpolate && a.array instanceof Float32Array ? state.frames[index + 1] : undefined
             if (next && next !== v && next.length === v.length) {
                 for (let i = 0; i < v.length; i++) a.array[i] = (v[i] + next[i]) * 0.5
             } else a.array.set(v)

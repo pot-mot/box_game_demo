@@ -1,6 +1,5 @@
 import {DEFAULT_JUMP_HEIGHT} from '../../character/state_machine/constants.ts'
 import type {HoldMode} from '../../character/weapon/hold_mode.ts'
-import type {StringLocaleKey} from '../../i18n/index.ts'
 
 // ── 展示清单 ──
 
@@ -70,140 +69,6 @@ export const RANGED_ROW_Z = MELEE_ROW_Z - MELEE_ROW_SPACING * 3
 /** 远程行角色间距（m） */
 export const RANGED_SPACING = 2.4
 
-// ── 种族 / 套装展示清单 ──
-
-/**
- * 种族展示条目：装备四槽同种族肢体（默认 replace，完整替换为骷髅 / 兽人 / 精灵），
- * 动作由展示台左侧面板切换。
- */
-export interface RaceShowcaseEntry {
-    kind: 'race'
-    /** 肢体槽位 → 肢体 id（`LIMB_PRESETS`） */
-    limb: Readonly<Record<string, string>>
-    /** 护甲槽位 → 护甲 id；缺省 = 不穿护甲 */
-    armor?: Readonly<Record<string, string>>
-    /** 展示名文案键（面板 / 头顶标签，经 `translate` 解析） */
-    name: StringLocaleKey
-    faction: number
-}
-
-/** 套装展示条目：装备成套护甲 + 人类肢体，动作由展示台左侧面板切换 */
-export interface ArmorSetShowcaseEntry {
-    kind: 'armor_set'
-    /** 护甲槽位 → 护甲 id（`ARMOR_PRESETS`） */
-    armor: Readonly<Record<string, string>>
-    /** 肢体槽位 → 肢体 id；缺省 = 人类肢体（套装展示用） */
-    limb?: Readonly<Record<string, string>>
-    /** 展示名文案键（面板 / 头顶标签，经 `translate` 解析） */
-    name: StringLocaleKey
-    faction: number
-}
-
-export type ShowcaseExtraEntry = RaceShowcaseEntry | ArmorSetShowcaseEntry
-
-/**
- * 种族 / 套装展示清单（独立于武器攻击清单的额外一排）：
- * - 三族各自装备四槽同种族肢体（骷髅 / 兽人 / 精灵），并各自使用独立阵营（颜色随阵营调色板变化）；
- * - 三套护甲套装（铁甲 / 法袍 / 疾风皮甲）装备人类肢体，展示成套装束。
- * - 阵营号与人类行使用**同一映射**（`factionColorOf`）：0 红 / 1 蓝 / 2 绿 / 3 黄 / 4 粉 / 5 灰，
- *   因此同号阵营的种族与人类上色完全一致。
- */
-export const RACE_SHOWCASE_ROSTER: readonly ShowcaseExtraEntry[] = [
-    {
-        kind: 'race', name: 'showcase.race.skeleton',
-        limb: {head: 'skeleton_head', arms: 'skeleton_arms', body: 'skeleton_body', legs: 'skeleton_legs'},
-        faction: 0,
-    },
-    {
-        kind: 'race', name: 'showcase.race.orc',
-        limb: {head: 'orc_head', arms: 'orc_arms', body: 'orc_body', legs: 'orc_legs'},
-        faction: 1,
-    },
-    {
-        kind: 'race', name: 'showcase.race.elf',
-        limb: {head: 'elf_head', arms: 'elf_arms', body: 'elf_body', legs: 'elf_legs'},
-        faction: 2,
-    },
-    {
-        kind: 'armor_set', name: 'showcase.armor_set.iron',
-        armor: {head: 'iron_helmet', chest: 'iron_plate', arms: 'iron_bracers', legs: 'iron_greaves'},
-        faction: 3,
-    },
-    {
-        kind: 'armor_set', name: 'showcase.armor_set.mage',
-        armor: {head: 'mage_hood', chest: 'mage_robe', arms: 'mage_wraps', legs: 'mage_leggings'},
-        faction: 4,
-    },
-    {
-        kind: 'armor_set', name: 'showcase.armor_set.wind',
-        armor: {head: 'cloth_cap', chest: 'leather_armor', arms: 'cloth_bracers', legs: 'wind_boots'},
-        faction: 5,
-    },
-]
-
-/**
- * 非人形体形装备展示 Tab：切换体形查看该体形的全套护甲 / 全套肢体 / 全部武器外观。
- * 体形名称文案键取自体形计划（`body_form.*`）。
- */
-export interface CreatureEquipmentShowcaseTab {
-    /** 体形 id（`BodyForm.id`） */
-    readonly bodyFormId: string
-    /** Tab 文案键（与人形 Tab 共用 `showcase.tab.*`） */
-    readonly labelKey: StringLocaleKey
-    /** 体形名称文案键（面板 / 头顶标签，经 `translate` 解析） */
-    readonly nameKey: StringLocaleKey
-}
-
-/** 非人形体形装备展示 Tab 清单（顺序同攻击模组展示：龙 / 马 / 狼） */
-export const CREATURE_EQUIPMENT_SHOWCASE_TABS: readonly CreatureEquipmentShowcaseTab[] = [
-    {bodyFormId: 'wyvern', labelKey: 'showcase.tab.wyvern', nameKey: 'body_form.wyvern'},
-    {bodyFormId: 'horse', labelKey: 'showcase.tab.horse', nameKey: 'body_form.horse'},
-    {bodyFormId: 'wolf', labelKey: 'showcase.tab.wolf', nameKey: 'body_form.wolf'},
-]
-
-/** 外观图鉴：整套护甲展示条目（以整套为整体预览，不单件展示） */
-export interface ArmorSetShowcase {
-    /** 整套名文案键 */
-    readonly nameKey: StringLocaleKey
-    /** 四槽护甲 id（head / chest / arms / legs） */
-    readonly armor: Readonly<Record<string, string>>
-    readonly faction: number
-}
-
-/** 整套护甲展示清单（布 / 皮 / 铁 / 鳞 / 石 / 法师，各自完整成套） */
-export const ARMOR_SET_SHOWCASE: readonly ArmorSetShowcase[] = [
-    {nameKey: 'showcase.set.cloth', armor: {head: 'cloth_cap', chest: 'cloth_vest', arms: 'cloth_bracers', legs: 'cloth_pants'}, faction: 3},
-    {nameKey: 'showcase.set.leather', armor: {head: 'leather_cap', chest: 'leather_armor', arms: 'leather_bracers', legs: 'leather_legs'}, faction: 4},
-    {nameKey: 'showcase.set.iron', armor: {head: 'iron_helmet', chest: 'iron_plate', arms: 'iron_bracers', legs: 'iron_greaves'}, faction: 5},
-    {nameKey: 'showcase.set.scale', armor: {head: 'scale_helm', chest: 'scale_mail', arms: 'scale_bracers', legs: 'scale_legs'}, faction: 0},
-    {nameKey: 'showcase.set.stone', armor: {head: 'stone_helm', chest: 'stone_plate', arms: 'stone_bracers', legs: 'stone_legs'}, faction: 1},
-    {nameKey: 'showcase.set.mage', armor: {head: 'mage_hood', chest: 'mage_robe', arms: 'mage_wraps', legs: 'mage_leggings'}, faction: 2},
-]
-
-/** 人形外观按种族分阵，阵间留出比列间更宽的通道。 */
-const FORMATION_PITCH = 4.5
-const ARMOR_COLUMN_GAP = 1.7
-const ARMOR_COLUMNS = 2
-
-export const APPEARANCE_RACES: readonly RaceShowcaseEntry[] = [
-    {kind: 'race', name: 'showcase.tab.humanoid', limb: {}, faction: 3},
-    ...RACE_SHOWCASE_ROSTER.filter(entry => entry.kind === 'race'),
-]
-
-/** 每阵第一排为原貌，后排按相同顺序展示全部套装。 */
-export const HUMANOID_FORMATIONS = APPEARANCE_RACES.flatMap((race, index) => {
-    const center = (index - (APPEARANCE_RACES.length - 1) / 2) * FORMATION_PITCH
-    return [
-        {race, x: center, z: 0, set: undefined},
-        ...ARMOR_SET_SHOWCASE.map((set, i) => ({
-            race,
-            x: center + (i % ARMOR_COLUMNS - (ARMOR_COLUMNS - 1) / 2) * ARMOR_COLUMN_GAP,
-            z: -(1 + Math.floor(i / ARMOR_COLUMNS)) * MELEE_ROW_SPACING,
-            set,
-        })),
-    ]
-})
-
 /**
  * 体形展示间距：`x` = 同一行角色间距，`z` = 行间距。
  * 每个体形可单独指定；未登记体形回退默认值。
@@ -256,9 +121,6 @@ export const CAMERA_FAR = 500
 
 // ── 播放控制 ──
 
-/** 单步一帧的模拟步长（秒）；帧时长限幅由主页单 RAF 的 MAX_DT 负责 */
-export const STEP_DT = 1 / 60
-
 /** 播放速度档位 */
 export const SPEED_OPTIONS = [0.1, 0.25, 0.5, 1] as const
 
@@ -292,48 +154,6 @@ export const DIMMED_OPACITY = 0.22
 
 /** 判定为"点击拾取"的最大按下位移（px，超过视为拖拽旋转） */
 export const CLICK_SLOP_PX = 5
-
-// ── AI 行为 × 复杂地形展示 ──
-
-/** 地形网格边长（格点数）；实际尺寸 = 格点数 × 格边长 */
-export const AI_TERRAIN_GRID_SIZE = 24
-/** 地形格边长（m） */
-export const AI_TERRAIN_CELL_SIZE = 2
-/** 地形最低 / 最高高度（m） */
-export const AI_TERRAIN_MIN_HEIGHT = 0
-export const AI_TERRAIN_MAX_HEIGHT = 5
-/** 地形地面摩擦 */
-export const AI_TERRAIN_FRICTION = 0.3
-/** 地形生成器 id（`GENERATORS`） */
-export const AI_TERRAIN_GENERATOR = 'fbm'
-/** 每次进入展示场景时 FBM 噪声采样的随机偏移跨度（格） */
-export const AI_TERRAIN_NOISE_OFFSET_RANGE = 1000
-
-/** 阵营出生区域中心到战场中心的距离（m）。 */
-export const AI_TEAM_SPAWN_RADIUS = 7
-/** 出生网格间距及距离地形边缘的余量（m）。 */
-export const AI_SPAWN_SPACING = 3
-/** 角色初始脚底离地高度与地形查询起点（m）。 */
-export const AI_SPAWN_CLEARANCE = 0.8
-export const AI_TERRAIN_QUERY_HEIGHT = 20
-export const AI_DEFAULT_FACTION_COUNT = 2
-export const AI_DEFAULT_FACTION_SIZE = 5
-/** AI 角色基础移速（m/s） */
-export const AI_CHARACTER_SPEED = 3.2
-/** AI 角色跳跃高度（m） */
-export const AI_CHARACTER_JUMP_HEIGHT = DEFAULT_JUMP_HEIGHT
-
-/** 中央低墙（跳跃演示）厚度（X）/ 高度（Y）/ 长度（Z） */
-export const AI_OBSTACLE_WALL_THICKNESS = 0.6
-export const AI_OBSTACLE_WALL_HEIGHT = 0.8
-export const AI_OBSTACLE_WALL_DEPTH = 20
-export const AI_OBSTACLE_WALL_FRICTION = 0.5
-
-/** AI 状态 HUD 刷新间隔（秒） */
-export const AI_HUD_REFRESH_INTERVAL = 0.2
-/** 相机观察 AI 战场的默认距离（m）与目标高度（m） */
-export const AI_CAMERA_DISTANCE = 24
-export const AI_CAMERA_TARGET_Y = 2
 
 // ── 全物品图鉴展示 ──
 
@@ -408,16 +228,19 @@ export const BUILDING_GRID_SPACING = 18
 export const TERRAIN_CAMERA_DISTANCE = 42
 export const TERRAIN_CAMERA_TARGET_Y = 3
 
-/** 贴地展示使用一块可倾斜平台，角色沿坡面等高线行走。 */
-export const GROUNDING_STAGE = {
-    width: 8, depth: 12, thickness: 0.24, height: 1.8, cameraDistance: 6,
-    color: 0x657278, contactColor: 0xffc54a, boneColor: 0x80f7ff,
-    speed: 1.3, limit: 2, spawnClearance: 0.1, normalLength: 0.28,
-    maxSlope: 20, defaultSlope: 8, sampleCount: 100, hudInterval: 0.1,
-} as const
-
 /* 建筑生成过程单步演示 */
 export const BUILDING_STEP_INTERVAL = 0.12
 export const BUILDING_DEFAULT_OPS_PER_STEP = 16
 
 export const INTERACTABLE_RANGE_COLOR = 0xb269ff
+
+/** 聚焦和逐帧对照共用同一块地板。 */
+export const FOCUS_FLOOR = {
+    size: 2, thickness: 0.08,
+    maxTiltDeg: 60,
+    maxYawDeg: 180,
+    surface: {color: 0x555d6b, roughness: 0.85, metalness: 0.1},
+} as const
+
+export const GROUND_NORMAL_COLOR = 0xffdd55
+export const GROUND_NORMAL_LENGTH = 0.45

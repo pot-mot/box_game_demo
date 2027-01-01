@@ -303,8 +303,12 @@ export const createProjectileVisualPool = (scene: Scene): ProjectileVisualPool =
     const active = new Set<ProjectileVisual>()
 
     const attach = (visual: ProjectileVisual): void => {
+        visual.group.userData.debugKind = 'vfx'
         scene.add(visual.group)
-        if (visual.trailMesh !== undefined) scene.add(visual.trailMesh)
+        if (visual.trailMesh !== undefined) {
+            visual.trailMesh.userData.debugKind = 'vfx'
+            scene.add(visual.trailMesh)
+        }
     }
     const detach = (visual: ProjectileVisual): void => {
         removeSceneGlow(scene, visual.group)

@@ -279,6 +279,7 @@ export const createImpactEffects = (scene: Scene): ImpactEffects => {
         slot.active = true
         activeCount++
         active.push(slot)
+        slot.root.userData.debugKind = 'vfx'
         scene.add(slot.root)
         return slot
     }

@@ -4,7 +4,6 @@ import {catalogZh} from './locales/catalog.ts'
 import {characterZh} from './locales/character.ts'
 import {playZh} from './locales/play.ts'
 import {showcaseZh} from './locales/showcase.ts'
-import {boneEditZh} from './locales/bone_edit.ts'
 import {editZh} from './locales/edit.ts'
 
 /** 简体中文文案表（结构与 `MainLocale` 完全一致，缺键 / 多键编译报错） */
@@ -29,9 +28,7 @@ export const localeZhCn: MainLocale = {
     'startup.subtitle': '3D 物理沙盒',
     'startup.mode.edit': '编辑模式',
     'startup.mode.play': '游玩模式',
-    'startup.mode.diorama_play': '箱庭游玩',
     'startup.mode.showcase': '展示模式',
-    'startup.mode.bone_edit': '骨骼动画',
     'startup.import_label': '导入存档：',
     'startup.choose_file': '选择文件',
     'startup.no_file': '未选择文件',
@@ -60,11 +57,6 @@ export const localeZhCn: MainLocale = {
     'settings.dramatic': '戏剧光影',
     'settings.language': '🌐 语言',
 
-    /* ── 相机 HUD ── */
-    'camera.pos': (x, y, z) => `pos: ${x}, ${y}, ${z}`,
-    'camera.rot': (x, y, z) => `rot: ${x}°, ${y}°, ${z}°`,
-    'camera.zoom': (zoom) => `zoom: ${zoom}`,
-
     /* ── 实体列表 ── */
     'element.title': '实体列表',
     'element.empty': '暂无实体',
@@ -88,11 +80,13 @@ export const localeZhCn: MainLocale = {
     'spawn.terrain': '地形',
     'spawn.building': '建筑',
     'spawn.interactable': '交互物',
-    'spawn.diorama': '箱庭',
     'spawn.slope_block': '斜面块',
+    'spawn.diorama_generator': '箱庭生成器',
+    'spawn.brawl_generator': '乱斗生成器',
 
     /* ── 箱庭 ── */
     'diorama.panel.recipe': '配方',
+    'diorama.panel.paths': '显示验证路径',
     'diorama.panel.seed': '种子',
     'diorama.panel.rebuild': '重建',
     'diorama.panel.delete': '删除箱庭',
@@ -165,25 +159,6 @@ export const localeZhCn: MainLocale = {
     'diorama.recipe.fortress': '要塞庭院',
     'diorama.recipe.dungeon': '地下城',
     'diorama.recipe.stormveil': '类史东薇尔城',
-    'diorama_play.title': '箱庭游玩',
-    'diorama_play.view_overview': '全局预览',
-    'diorama_play.view_play': '第三人称游玩',
-    'diorama_play.regenerate_random': '随机重生',
-    'diorama_play.config': '配置',
-    'diorama_play.apply_regenerate': '按配置重新生成',
-    'diorama_play.invalid_seed': '请输入有效的整数种子',
-    'diorama_play.invalid_size': '请输入有效的整数尺寸（X / Y / Z）',
-    'diorama_play.preset_compact': '紧凑',
-    'diorama_play.preset_default': '标准原型',
-    'diorama_play.preset_grand': '宏大',
-    'diorama_play.hint_overview': '全局预览：WASDZX 飞行 · 左键旋转 · 右键平移 · 滚轮缩放 · V 切第三人称游玩',
-    'diorama_play.hint_play': '第三人称游玩：WASD 移动 · 拖拽环绕视角 · 空格跳跃 · Shift 翻滚 · 左右键攻击 · F 交互 · Tab 背包 · V 切全局预览',
-    'diorama_play.min_size_hint': (x, y, z) => `最小尺寸限制：${x} × ${y} × ${z}`,
-    'diorama_play.show_paths': '连通路径',
-    'diorama_play.legend_main': '主路步行',
-    'diorama_play.legend_parkour': '屋顶跑酷',
-    'diorama_play.legend_key_lock': '锁钥路径',
-    'diorama_play.legend_shortcut': '捷径回环',
 
     /* ── 操作设置面板 ── */
     'input.operations_title': '操作设置',
@@ -221,10 +196,6 @@ export const localeZhCn: MainLocale = {
     'input.fixed.key.ctrl_wheel': 'Ctrl + 滚轮',
     'input.fixed.label.edit_select': '选中物体',
     'input.fixed.label.zoom_camera': '视角缩放',
-    'input.fixed.label.bone_select': '选中节点 / 骨骼段',
-    'input.fixed.label.bone_transform_gizmo': '沿坐标轴平移 / 绕圆弧旋转节点',
-    'input.fixed.label.bone_add_key': '添加关键帧',
-    'input.fixed.label.bone_zoom_timeline': '时间轴缩放',
     'input.action.move_forward': '向前移动',
     'input.action.move_backward': '向后移动',
     'input.action.move_left': '向左移动',
@@ -312,6 +283,5 @@ export const localeZhCn: MainLocale = {
     ...characterZh,
     ...playZh,
     ...showcaseZh,
-    ...boneEditZh,
     ...editZh,
 }

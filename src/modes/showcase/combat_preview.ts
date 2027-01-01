@@ -1,7 +1,8 @@
 import type {Scene} from 'three'
 import {FIXED_TIME_STEP as DT} from '../../physics/constants.ts'
+import {hasRangedPreview} from './preview_track.ts'
 import {createFrameCache} from './preview_cache.ts'
-import {createTimeline, PREVIEW_HZ} from './preview_timeline.ts'
+import {createTimeline, PREVIEW_HZ, type PreviewDebug} from './preview_timeline.ts'
 import {createDuel, type CombatPreviewOptions} from './preview_simulation.ts'
 
 const ticksPerStep = Math.round(DT * PREVIEW_HZ)
@@ -19,7 +20,7 @@ const createRecording = (parent: Scene, options: CombatPreviewOptions, withTarge
         states.push(state)
         return state
     }
-    const seek = (tick: number, debug: boolean) => {
+    const seek = (tick: number, debug: PreviewDebug) => {
         index = Math.floor(tick / ticksPerStep)
         cache.apply(index, tick % ticksPerStep !== 0, debug)
         duel.applyReaction(states[index].reaction)
@@ -44,7 +45,7 @@ export const createCombatTrack = async (scene: Scene, empty: Scene | undefined, 
     const timeline = createTimeline(options.hz)
     const duration = options.segments.reduce((sum, s) => sum + s.duration + s.recovery
         + (s.chargeFullTime ?? 0) + (options.charges[s.id]?.holdSeconds ?? 0) + 1, 0)
-    const tail = options.source.weapon.type === 'ranged' || options.source.attackModule === 'breath' ? 2 : 0.65
+    const tail = hasRangedPreview(options.source) ? 2 : 0.65
     const right = createRecording(scene, options, empty !== undefined)
     let other: ReturnType<typeof createRecording> | undefined
     const dispose = () => { other?.dispose(); right.dispose() }
@@ -70,7 +71,7 @@ export const createCombatTrack = async (scene: Scene, empty: Scene | undefined, 
         const clock = timeline.finish()
         left?.attach()
         right.attach()
-        const seek = (frame: number, debug: boolean) => {
+        const seek = (frame: number, debug: PreviewDebug) => {
             const tick = clock.tickAt(frame)
             left?.seek(tick, debug)
             right.seek(tick, debug)

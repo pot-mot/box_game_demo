@@ -13,6 +13,8 @@ export interface ShowcaseStage {
     readonly camera: PerspectiveCamera
     /** 每帧调用：无限网格跟随相机（复用主场景 grid.ts） */
     readonly followGrid: () => void
+    /** 控制默认无限网格地面显隐（聚焦单角色时隐藏，改用 1×1 验证地板） */
+    readonly setGridVisible: (visible: boolean) => void
     /** 释放窗口级监听（resize） */
     readonly signal: AbortSignal
     readonly dispose: () => void
@@ -46,7 +48,7 @@ export const setupShowcaseStage = (renderer: WebGLRenderer): ShowcaseStage => {
         events.abort()
     }
 
-    return {scene, camera, followGrid, signal: events.signal, dispose}
+    return {scene, camera, followGrid, setGridVisible: updateGrid.setVisible, signal: events.signal, dispose}
 }
 
 /**

@@ -1,5 +1,5 @@
 import {Quaternion, Vector3} from 'three'
-import type {CharacterEntity} from '../../../../character/types.ts'
+import {type PoseSubject, poseVelocity} from '../subject.ts'
 import type {CreatureModel} from '../../appearance/types.ts'
 import type {SupportDefinition} from '../../body_form/common/support.ts'
 import type {SharedWorld} from '../../../../physics/world.ts'
@@ -22,7 +22,7 @@ const clamp = (value: number, limit: number): number => Math.max(-limit, Math.mi
 
 /** 锚点以支撑刚体局部坐标保存。逻辑采样只依赖基础姿态，不读取视觉锁定。 */
 export const createGrounding = (
-    entity: CharacterEntity, model: CreatureModel, shared: SharedWorld, chains: readonly RuntimeLimbChain[],
+    entity: PoseSubject, model: CreatureModel, shared: SharedWorld, chains: readonly RuntimeLimbChain[],
     definitions: readonly SupportDefinition[] = [], reachMargin = 0.006,
 ) => {
     const state = entity.state.support
@@ -180,7 +180,7 @@ export const createGrounding = (
                 sample.lift = soleClearance(i, target, sample.normal)
                 target.y += sample.lift + paths[i].lift
                 if (swing && swing[i] > 0) {
-                    const velocity = entity.body.linvel()
+                    const velocity = poseVelocity(entity)
                     local.set(target.x + velocity.x * SWING_LOOKAHEAD, target.y, target.z + velocity.z * SWING_LOOKAHEAD)
                     const ahead = probe(local)
                     if (ahead && ahead.normalY >= MIN_NORMAL) {
@@ -212,7 +212,7 @@ export const createGrounding = (
                 target.y += soleClearance(i, target, normal)
                 const phase = swing[i]
                 if (phase > 0) {
-                    const velocity = entity.body.linvel()
+                    const velocity = poseVelocity(entity)
                     local.set(point.x + velocity.x * SWING_LOOKAHEAD, point.y, point.z + velocity.z * SWING_LOOKAHEAD)
                     const ahead = probe(local)
                     if (ahead && ahead.normalY >= MIN_NORMAL) {
@@ -265,7 +265,7 @@ export const createGrounding = (
             if (sample.solved && w < 1) continue
             if (swing[i] > 0 && quality < 2) {
                 chain.end.localToWorld(point.copy(chain.contactOffset))
-                const velocity = entity.body.linvel()
+                const velocity = poseVelocity(entity)
                 local.copy(point)
                 local.x += velocity.x * SWING_LOOKAHEAD
                 local.z += velocity.z * SWING_LOOKAHEAD
@@ -377,5 +377,11 @@ export const createGrounding = (
             chain.solve(target, visualNormal, 1, true)
         }
     }
-    return {updateBody, updateVisual, clearLandingFeet}
+    // 仅在调试视图读取时整理当前有效采样，复用支撑点和法线。
+    const contacts: Array<{position: Vector3; normal: Vector3}> = []
+    return {updateBody, updateVisual, clearLandingFeet, contacts: () => {
+        contacts.length = 0
+        for (const sample of samples) if (sample.valid) contacts.push(sample)
+        return contacts
+    }}
 }
