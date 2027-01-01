@@ -53,6 +53,8 @@
 
 ### 直接视线感知与瞄准
 
+当实际发射点低于目标脚底时，AI 向目标上半身瞄准。上移量受高差、弹丸半径和目标中心离地高度共同限制，提前量使用同一瞄准高度。开火前仍检查发射点至目标中心的遮挡。
+
 - 视线规则（球形距离、后方 90° 圆锥盲区、失视调查快照与 `lostSightTimer`、远程释放前遮挡复核）遵循根 `AGENTS.md` 高危红线；实现见 `ai/line_of_sight.ts` 与 `ai/machine.ts`（`AI_PERCEPTION_INTERVAL`、`AI_LOST_SIGHT_MEMORY`、`AI_TARGET_RELEASE_RANGE_FACTOR`、`AI_VISION_HALF_ANGLE_COS`）。
 - 战斗期每 `COMBAT_RETARGET_INTERVAL` 做一次全向重选（跳过朝向门控，仍做距离与遮挡检查）；换目标时清理旧绕行方向。
 - 远程 AI 仅在目标可见时预测其水平位移。普通弹丸以实际发射挂点、目标高差、基础弹速和重力迭代计算预计相遇点，提前时间受 `MAX_AIM_LEAD_TIME` 限制。上身瞄准后重采挂点，释放时仍复核实际挂点至目标当前位置的遮挡与射程。吐息保留独立瞄准流程。失视时清除发射用预测点。

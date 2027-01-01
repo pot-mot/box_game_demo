@@ -56,11 +56,6 @@ export const lightenColor = (color: number, factor: number): number => {
     return (r << 16) | (g << 8) | b
 }
 
-/** 身体部位比例（头 : 身 : 腿 ≈ 1.4 : 3.6 : 5） */
-export const HEAD_RATIO = 0.14
-export const BODY_RATIO = 0.36
-export const LEG_RATIO = 0.5
-
 /** 头部宽度系数（相对于 bodyW） */
 export const HEAD_WIDTH_RATIO = 0.65
 
@@ -74,14 +69,6 @@ export const BODY_DEPTH_RATIO = 0.75
 /** 模型基准尺寸（scale=1 时，与碰撞箱无关） */
 export const MODEL_BASE_HEIGHT = 1
 export const MODEL_BASE_WIDTH = 0.25
-
-/** 手臂X轴偏移（距离身体侧边的额外间距） */
-export const ARM_X_GAP = 0.02
-/** 肩峰比颈根低，骨架和动作静止位置共用。 */
-export const SHOULDER_HEIGHT = MODEL_BASE_HEIGHT * BODY_RATIO * 0.84
-
-/** 腿部X轴偏移（距离身体中心线的间距） */
-export const LEG_X_GAP = 0.04
 
 /** 模型材质粗糙度 */
 export const MODEL_ROUGHNESS = 0.6
@@ -108,9 +95,6 @@ export const SIDE_DARKEN_RATIO = 0.85
 
 /** 面部 Canvas 纹理尺寸（像素） */
 export const FACE_CANVAS_SIZE = 128
-
-/** 髋部 pivot 基准高度（模型本地 Y）：模型原点在脚底，髋部 = 腿长，spine 重置基准 */
-export const HIP_Y = MODEL_BASE_HEIGHT * LEG_RATIO
 
 export const LIGHTING_PRESETS = {
     sunny: {sky: 0xd3e6ff, ground: 0xffceb0, ambient: 1.15, sun: 0xffe1b5, power: 2.25, direction: [7, 10, 4], radius: 2.4, background: 0xa6bbcb},

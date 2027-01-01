@@ -251,6 +251,7 @@ it.each([
         }
         expect([...ids]).toEqual(segments.map(s => s.id))
         expect(track.sample().state).toBe(rest)
+        if (mode === 'swim') expect(track.impacts.length).toBeGreaterThanOrEqual(segments.length)
     } finally { track.dispose() }
 })
 

@@ -49,7 +49,7 @@ def v2_body_channel(name):
 def v2_section_for(obj):
     owner = obj.vertex_groups[0].name if obj.vertex_groups else ''
     if owner in ('chest', 'spine', 'pelvis', 'leftWaistMount', 'rightWaistMount', 'headNeck'):
-        return 'spine'
+        return 'chest'
     if owner in ('leftArmShoulder', 'rightArmShoulder', 'leftArmElbow', 'rightArmElbow',
                  'leftLegHip', 'rightLegHip', 'leftLegKnee', 'rightLegKnee'):
         return owner
@@ -67,7 +67,7 @@ def v2_section_for(obj):
 def v2_body_coords(section, p, pivots):
     x, y, z = p.x, p.y, p.z
     cx = 100.0
-    if section == 'spine':
+    if section == 'chest':
         pelvis = pivots['pelvis']
         neck = pivots['headNeck']
         h = (z - pelvis.z) / (neck.z - pelvis.z)
@@ -78,7 +78,7 @@ def v2_body_coords(section, p, pivots):
         sign = 1.0 if side == 'left' else -1.0
         sh = pivots[side + 'ArmShoulder']
         el = pivots[side + 'ArmElbow']
-        # 游戏骨架肩关节高于 V2 真实肩心且向外留有 ARM_X_GAP：
+        # 正式骨架肩心相对胸廓外展，袖根向内连接躯干：
         # 1) 纵向以 sh_top=sh.z+0.042 对齐肩峰，避免耸肩；
         # 2) 横向在肩袖上半部向躯干内收 4.2cm（肘部衰减为 0），保证稳固插入上衣肩部且不与前臂错位。
         sh_top = sh.z + 0.042
@@ -195,7 +195,7 @@ def export_v2_body(obj, pivots, seam_overrides):
 
 
 def export_head(obj):
-    key = 'headNeck' if obj.name in (V2_FACE, '颈部') else 'hair'
+    key = {V2_FACE: 'head', '颈部': 'headNeck'}.get(obj.name, 'hair')
     mesh = obj.data
     mesh.calc_loop_triangles()
     layer = mesh.color_attributes.active_color
@@ -240,10 +240,10 @@ for obj in bpy.context.scene.objects:
     else:
         export_v2_body(obj, pivots, seam_overrides)
 
-if not {'fixed', 'skinColor', 'hairColor'} <= parts['headNeck']['surfaces'].keys():
+if not {'fixed', 'skinColor', 'hairColor'} <= parts['head']['surfaces'].keys():
     raise ValueError('缺少 V2 头部配色通道')
 expected_sections = {
-    'headNeck', 'hair', 'spine',
+    'headNeck', 'head', 'hair', 'chest',
     'leftArmShoulder', 'rightArmShoulder', 'leftArmElbow', 'rightArmElbow',
     'leftHandPivot', 'rightHandPivot',
     'leftLegHip', 'rightLegHip', 'leftLegKnee', 'rightLegKnee',

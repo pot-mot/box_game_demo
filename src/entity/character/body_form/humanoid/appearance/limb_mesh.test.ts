@@ -17,7 +17,7 @@ const partCount = (result: ArmorMeshResult): number =>
 
 describe('createLimbMesh（种族肢体）', () => {
     it('三族在全部肢体关节均生成部件，cleanup 后清空', () => {
-        const joints = ['headNeck', 'spine', 'rightArmShoulder', 'rightArmElbow', 'rightHandPivot', 'leftLegHip', 'rightLegKnee']
+        const joints = ['head', 'chest', 'rightArmShoulder', 'rightArmElbow', 'rightHandPivot', 'leftLegHip', 'rightLegKnee']
         for (const race of LIMB_RACES) {
             for (const jointId of joints) {
                 const result = createLimbMesh(config(race), jointId, PALETTE_A)
@@ -35,7 +35,7 @@ describe('createLimbMesh（种族肢体）', () => {
     })
 
     it('cleanup 释放脸部纹理与材质（Material.dispose 不释放 map，须单独 trackTexture）', () => {
-        const result = createLimbMesh(config('orc'), 'headNeck', PALETTE_A)
+        const result = createLimbMesh(config('orc'), 'head', PALETTE_A)
         const head = result.group.children.find(child => child instanceof Mesh) as Mesh
         const materials = Array.isArray(head.material) ? head.material : [head.material]
         const faceMaterial = materials[4] as MeshStandardMaterial
@@ -54,14 +54,14 @@ it('戴盔和换头均收起外饰，卸盔后恢复', () => {
     const model = createHumanoidModel({speed: 6, jumpHeight: 2, scale: 1}, 0)
     try {
         model.equipLimbs(resolveLimbLoadout({head: 'orc_head'}))
-        const orc = model.headNeck.children.at(-1)!
+        const orc = model.jointGroups.get('head')!.children.at(-1)!
         model.equipArmor(resolveArmorLoadout({head: 'iron_helmet'}))
         expect(orc.children.some(child => !child.visible)).toBe(true)
         model.removeArmor()
         expect(orc.children.every(child => child.visible)).toBe(true)
         model.equipArmor(resolveArmorLoadout({head: 'iron_helmet'}))
         model.equipLimbs(resolveLimbLoadout({head: 'elf_head'}))
-        const elf = model.headNeck.children.at(-1)!
+        const elf = model.jointGroups.get('head')!.children.at(-1)!
         expect(elf.children.some(child => !child.visible)).toBe(true)
         model.removeArmor()
         expect(elf.children.every(child => child.visible)).toBe(true)
@@ -76,22 +76,22 @@ it('护甲跟随兽人肢体宽深，换装与换手不累乘，法袍覆盖替�
     const limbs = resolveLimbLoadout({body: 'orc_body'})
     try {
         model.equipArmor(chest)
-        const shell = model.spine.children.at(-1)!
+        const shell = model.jointGroups.get('chest')!.children.at(-1)!
         model.equipLimbs(limbs)
-        const torso = model.spine.children.at(-1)!
+        const torso = model.jointGroups.get('chest')!.children.at(-1)!
         const size = shell.scale.clone()
         model.setHandedness('left')
         model.equipLimbs(limbs)
         expect(shell.scale.x).toBeCloseTo(-size.x)
         expect(shell.scale.z).toBeCloseTo(size.z)
         expect(torso.parent).toBeNull()
-        const replacement = model.spine.children.at(-1)!
+        const replacement = model.jointGroups.get('chest')!.children.at(-1)!
         model.equipArmor(resolveArmorLoadout({chest: 'mage_robe'}))
         expect(replacement.visible).toBe(false)
         model.removeArmor()
         expect(replacement.visible).toBe(true)
         model.equipArmor(chest)
-        const next = model.spine.children.at(-1)!
+        const next = model.jointGroups.get('chest')!.children.at(-1)!
         expect(next.scale.x).toBeCloseTo(-size.x)
         model.removeLimbs()
         expect(next.scale.x).toBe(-1)

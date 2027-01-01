@@ -34,8 +34,10 @@ export const HUMANOID_BODY_FORM: BodyForm = {
         support: SUPPORT_CHAINS,
         gait: GAIT,
         visualInertia: [
-            {joint: 'spine', drive: BODY_MOTION.lean, landing: BODY_MOTION.compress},
-            {joint: 'headNeck', drive: -BODY_MOTION.lean * BODY_MOTION.counter, landing: -BODY_MOTION.compress * BODY_MOTION.counter},
+            {joint: 'spine', drive: BODY_MOTION.lean * 0.5, landing: BODY_MOTION.compress * 0.5},
+            {joint: 'chest', drive: BODY_MOTION.lean * 0.5, landing: BODY_MOTION.compress * 0.5},
+            {joint: 'headNeck', drive: -BODY_MOTION.lean * BODY_MOTION.counter * 0.5, landing: -BODY_MOTION.compress * BODY_MOTION.counter * 0.5},
+            {joint: 'head', drive: -BODY_MOTION.lean * BODY_MOTION.counter * 0.5, landing: -BODY_MOTION.compress * BODY_MOTION.counter * 0.5},
         ],
         build: buildCharacterSkeletonDefinition,
         jointNameKeys: HUMANOID_JOINT_NAME_KEYS,

@@ -122,26 +122,39 @@ export type EntityLocale = {
     'skeleton.no_entity': string
     'skeleton.no_selection': string
     'skeleton.joint.root': string
+    'skeleton.joint.pelvis': string
     'skeleton.joint.spine': string
+    'skeleton.joint.chest': string
     'skeleton.joint.headNeck': string
+    'skeleton.joint.head': string
     'skeleton.joint.headTop': string
+    'skeleton.joint.rightClavicle': string
     'skeleton.joint.rightArmShoulder': string
     'skeleton.joint.rightArmElbow': string
     'skeleton.joint.rightHandPivot': string
     'skeleton.joint.rightWristPivot': string
     'skeleton.joint.rightWeaponMount': string
+    'skeleton.joint.rightWaistMount': string
+    'skeleton.joint.leftClavicle': string
     'skeleton.joint.leftArmShoulder': string
     'skeleton.joint.leftArmElbow': string
     'skeleton.joint.leftHandPivot': string
     'skeleton.joint.leftWristPivot': string
     'skeleton.joint.leftWeaponMount': string
+    'skeleton.joint.leftWaistMount': string
     'skeleton.joint.backWeaponMount': string
     'skeleton.joint.rightLegHip': string
     'skeleton.joint.rightLegKnee': string
     'skeleton.joint.rightFoot': string
+    'skeleton.joint.rightToe': string
+    'skeleton.joint.rightToeTip': string
+    'skeleton.joint.rightHeel': string
     'skeleton.joint.leftLegHip': string
     'skeleton.joint.leftLegKnee': string
     'skeleton.joint.leftFoot': string
+    'skeleton.joint.leftToe': string
+    'skeleton.joint.leftToeTip': string
+    'skeleton.joint.leftHeel': string
     'skeleton.joint.lowerBodyCollider': string
     'skeleton.joint.upperBodyCollider': string
 
@@ -369,26 +382,39 @@ export const entityZh: EntityLocale = {
     'skeleton.no_entity': '未创建骨架实体',
     'skeleton.no_selection': '未选中关节或骨骼',
     'skeleton.joint.root': '根',
-    'skeleton.joint.spine': '髋部',
-    'skeleton.joint.headNeck': '颈部',
+    'skeleton.joint.pelvis': '骨盆',
+    'skeleton.joint.spine': '腰椎',
+    'skeleton.joint.chest': '胸椎',
+    'skeleton.joint.headNeck': '颈根',
+    'skeleton.joint.head': '头部',
     'skeleton.joint.headTop': '头顶',
+    'skeleton.joint.rightClavicle': '右锁骨',
     'skeleton.joint.rightArmShoulder': '右肩',
     'skeleton.joint.rightArmElbow': '右肘',
-    'skeleton.joint.rightHandPivot': '右手',
+    'skeleton.joint.rightHandPivot': '右掌心',
     'skeleton.joint.rightWristPivot': '右腕',
     'skeleton.joint.rightWeaponMount': '右手武器挂点',
+    'skeleton.joint.rightWaistMount': '右腰挂点',
+    'skeleton.joint.leftClavicle': '左锁骨',
     'skeleton.joint.leftArmShoulder': '左肩',
     'skeleton.joint.leftArmElbow': '左肘',
-    'skeleton.joint.leftHandPivot': '左手',
+    'skeleton.joint.leftHandPivot': '左掌心',
     'skeleton.joint.leftWristPivot': '左腕',
     'skeleton.joint.leftWeaponMount': '左手武器挂点',
+    'skeleton.joint.leftWaistMount': '左腰挂点',
     'skeleton.joint.backWeaponMount': '背部武器挂点',
     'skeleton.joint.rightLegHip': '右髋',
     'skeleton.joint.rightLegKnee': '右膝',
-    'skeleton.joint.rightFoot': '右脚',
+    'skeleton.joint.rightFoot': '右踝',
+    'skeleton.joint.rightToe': '右前脚掌',
+    'skeleton.joint.rightToeTip': '右脚尖',
+    'skeleton.joint.rightHeel': '右脚跟',
     'skeleton.joint.leftLegHip': '左髋',
     'skeleton.joint.leftLegKnee': '左膝',
-    'skeleton.joint.leftFoot': '左脚',
+    'skeleton.joint.leftFoot': '左踝',
+    'skeleton.joint.leftToe': '左前脚掌',
+    'skeleton.joint.leftToeTip': '左脚尖',
+    'skeleton.joint.leftHeel': '左脚跟',
     'skeleton.joint.lowerBodyCollider': '下半身碰撞块',
     'skeleton.joint.upperBodyCollider': '上半身碰撞块',
 
@@ -616,26 +642,39 @@ export const entityEn: EntityLocale = {
     'skeleton.no_entity': 'No skeleton entity created',
     'skeleton.no_selection': 'No joint or bone selected',
     'skeleton.joint.root': 'Root',
-    'skeleton.joint.spine': 'Hips',
-    'skeleton.joint.headNeck': 'Neck',
+    'skeleton.joint.pelvis': 'Pelvis',
+    'skeleton.joint.spine': 'Lumbar',
+    'skeleton.joint.chest': 'Chest',
+    'skeleton.joint.headNeck': 'Neck Root',
+    'skeleton.joint.head': 'Head',
     'skeleton.joint.headTop': 'Head Top',
+    'skeleton.joint.rightClavicle': 'Right Clavicle',
     'skeleton.joint.rightArmShoulder': 'Right Shoulder',
     'skeleton.joint.rightArmElbow': 'Right Elbow',
-    'skeleton.joint.rightHandPivot': 'Right Hand',
+    'skeleton.joint.rightHandPivot': 'Right Palm',
     'skeleton.joint.rightWristPivot': 'Right Wrist',
     'skeleton.joint.rightWeaponMount': 'Right Weapon Mount',
+    'skeleton.joint.rightWaistMount': 'Right Waist Mount',
+    'skeleton.joint.leftClavicle': 'Left Clavicle',
     'skeleton.joint.leftArmShoulder': 'Left Shoulder',
     'skeleton.joint.leftArmElbow': 'Left Elbow',
-    'skeleton.joint.leftHandPivot': 'Left Hand',
+    'skeleton.joint.leftHandPivot': 'Left Palm',
     'skeleton.joint.leftWristPivot': 'Left Wrist',
     'skeleton.joint.leftWeaponMount': 'Left Weapon Mount',
+    'skeleton.joint.leftWaistMount': 'Left Waist Mount',
     'skeleton.joint.backWeaponMount': 'Back Weapon Mount',
     'skeleton.joint.rightLegHip': 'Right Hip',
     'skeleton.joint.rightLegKnee': 'Right Knee',
-    'skeleton.joint.rightFoot': 'Right Foot',
+    'skeleton.joint.rightFoot': 'Right Ankle',
+    'skeleton.joint.rightToe': 'Right Ball',
+    'skeleton.joint.rightToeTip': 'Right Toe Tip',
+    'skeleton.joint.rightHeel': 'Right Heel',
     'skeleton.joint.leftLegHip': 'Left Hip',
     'skeleton.joint.leftLegKnee': 'Left Knee',
-    'skeleton.joint.leftFoot': 'Left Foot',
+    'skeleton.joint.leftFoot': 'Left Ankle',
+    'skeleton.joint.leftToe': 'Left Ball',
+    'skeleton.joint.leftToeTip': 'Left Toe Tip',
+    'skeleton.joint.leftHeel': 'Left Heel',
     'skeleton.joint.lowerBodyCollider': 'Lower Collider',
     'skeleton.joint.upperBodyCollider': 'Upper Collider',
 

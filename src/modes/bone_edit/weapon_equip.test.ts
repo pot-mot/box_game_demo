@@ -21,7 +21,7 @@ describe('编辑器武器装载（equipSkeletonWeapon）', () => {
         return createJointVisuals(skeletonFromDefinition(buildCharacterSkeletonDefinition()), scene)
     }
 
-    it('武器挂到右手武器挂点关节下（世界位置落在右腕，且有真实几何）', () => {
+    it('武器挂到右手武器挂点关节下（世界位置落在右手握点，且有真实几何）', () => {
         const visuals = setup()
         const weapon = equipSkeletonWeapon(visuals.groups, weaponSpecOf('long_sword')!)
         expect(weapon).toBeDefined()
@@ -30,13 +30,13 @@ describe('编辑器武器装载（equipSkeletonWeapon）', () => {
         expect(weapon!.weaponGroup.scale.x).toBe(1)
 
         mountGroup.updateMatrixWorld(true)
-        /* 武器模型原点按其真实握把坐标校正后落在右腕节点 */
+        /* 武器模型原点按其真实握把坐标校正后落在右手握点 */
         const gripCenterWorld = weapon!.weaponGroup.localToWorld(
             new Vector3(weapon!.gripX, weapon!.gripY, weapon!.gripZ),
         )
-        const wristWorld = visuals.groups.get('rightWristPivot')!.getWorldPosition(new Vector3())
-        expect(gripCenterWorld.distanceTo(wristWorld)).toBeLessThan(1e-6)
-        expect(wristWorld.length()).toBeGreaterThan(0)
+        const mountWorld = visuals.groups.get('rightWeaponMount')!.getWorldPosition(new Vector3())
+        expect(gripCenterWorld.distanceTo(mountWorld)).toBeLessThan(1e-6)
+        expect(mountWorld.length()).toBeGreaterThan(0)
         expect(weapon!.weaponGroup.getWorldPosition(new Vector3()).length()).toBeGreaterThan(0)
         /* 武器自身朝向 = 固有握持姿态（rx/ry/rz 非零则武器有前倾/刃面偏转） */
         expect(weapon!.weaponGroup.quaternion.angleTo(visuals.groups.get('rightWristPivot')!.quaternion)).toBeGreaterThan(0)
@@ -52,7 +52,7 @@ describe('编辑器武器装载（equipSkeletonWeapon）', () => {
         visuals.cleanup()
     })
 
-    it('左撇子：挂左手武器挂点、网格沿矢状面镜像、世界位置落在左腕（有真实几何）', () => {
+    it('左撇子：挂左手武器挂点、网格沿矢状面镜像、世界位置落在左手握点（有真实几何）', () => {
         const visuals = setup()
         const weapon = equipSkeletonWeapon(visuals.groups, weaponSpecOf('long_sword')!, 'left')!
         const mountGroup = visuals.groups.get(LEFT_WEAPON_MOUNT_JOINT)!
@@ -63,8 +63,8 @@ describe('编辑器武器装载（equipSkeletonWeapon）', () => {
         const gripCenterWorld = weapon.weaponGroup.localToWorld(
             new Vector3(weapon.gripX, weapon.gripY, weapon.gripZ),
         )
-        const wristWorld = visuals.groups.get('leftWristPivot')!.getWorldPosition(new Vector3())
-        expect(gripCenterWorld.distanceTo(wristWorld)).toBeLessThan(1e-6)
+        const mountWorld = visuals.groups.get('leftWeaponMount')!.getWorldPosition(new Vector3())
+        expect(gripCenterWorld.distanceTo(mountWorld)).toBeLessThan(1e-6)
 
         const box = new Box3().setFromObject(weapon.weaponGroup)
         expect(box.isEmpty()).toBe(false)

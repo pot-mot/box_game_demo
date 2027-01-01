@@ -421,12 +421,3 @@ export const BUILDING_STEP_INTERVAL = 0.12
 export const BUILDING_DEFAULT_OPS_PER_STEP = 16
 
 export const INTERACTABLE_RANGE_COLOR = 0xb269ff
-
-/** 人形关节检查仅用于展示。剑的尺寸以主手挂点为原点，沿局部前方伸出。 */
-export const V2_FRAMING = {explore: 0.3, combat: 0.4, close: 0.74} as const
-export const V2_ELBOW_ANGLES = [0, 90, 130] as const
-export const V2_SWORD_PARTS = [
-    {size: [0.032, 0.032, 0.31], center: -0.067, color: 0x573928},
-    {size: [0.235, 0.035, 0.028], center: 0.09, color: 0xbb8842},
-    {size: [0.054, 0.014, 0.84], center: 0.52, color: 0xbecbd2},
-] as const

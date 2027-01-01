@@ -126,14 +126,18 @@ describe('骨骼编辑器内置动作库（getBuiltinClips）', () => {
         }
     })
 
-    it('首帧关节静止位置与预设骨架定义一致（可直接播放不漂移）', () => {
+    it('首帧仅骨盆可带重心位移，其他关节保持预设骨长', () => {
         const positions = presetPositions()
         for (const entry of getBuiltinClips()) {
             for (const track of entry.clip.jointTracks) {
                 const presetPos = positions.get(track.targetId)
                 expect(presetPos).toBeDefined()
                 const first = [...track.records].sort((a, b) => a.time - b.time)[0]
-                expect(first.position.distanceTo(presetPos!)).toBeLessThan(1e-6)
+                if (track.targetId === 'pelvis') {
+                    expect(first.position.toArray().every(Number.isFinite)).toBe(true)
+                    continue
+                }
+                expect(first.position.distanceTo(presetPos!), entry.clip.name + '/' + track.targetId).toBeLessThan(1e-6)
             }
         }
     })

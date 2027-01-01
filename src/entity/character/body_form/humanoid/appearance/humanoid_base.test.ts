@@ -63,14 +63,14 @@ describe('人型基础模型外观', () => {
     it('戴盔、护手与替换头部后可以恢复，武器挂点保持不变', () => {
         const model = createHumanoidModel(config, 0)
         try {
-            const hair = model.jointParts.get('headNeck')?.fringe
+            const hair = model.jointParts.get('head')?.fringe
             const hand = model.jointParts.get('rightHandPivot')?.mesh
             const mount = model.rightWeaponMount.parent
             model.equipArmor(resolveArmorLoadout({head: 'iron_helmet', arms: 'iron_bracers'}))
             expect(hair?.visible).toBe(false)
             expect(hand?.visible).toBe(false)
-            expect(model.head.position.y + model.head.scale.y * PRESET_PART_SIZES.headH)
-                .toBeCloseTo(PRESET_PART_SIZES.headH)
+            expect(model.head.position.y + model.head.scale.y * PRESET_PART_SIZES.crownOffset)
+                .toBeCloseTo(PRESET_PART_SIZES.crownOffset)
             model.equipLimbs(resolveLimbLoadout({head: 'elf_head'}))
             model.removeArmor()
             expect(model.head.visible).toBe(false)
@@ -97,7 +97,7 @@ describe('人型基础模型外观', () => {
             const second = b.rightForearm
             if (!(first instanceof SkinnedMesh && second instanceof SkinnedMesh)) throw new Error('缺少肘部蒙皮')
             expect(first.skeleton).not.toBe(second.skeleton)
-            const tint = (model: typeof a) => model.jointParts.get('spine')?.materials
+            const tint = (model: typeof a) => model.jointParts.get('chest')?.materials
                 .find(m => m.name === 'bodyColor')?.color.getHex()
             a.recolor(SELECT_PALETTE(3))
             expect(tint(a)).toBe(SELECT_PALETTE(3).bodyColor)

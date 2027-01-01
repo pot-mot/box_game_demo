@@ -1,7 +1,7 @@
 import {GAIT_SAMPLES} from '../../../common/support.ts'
-﻿import {Euler, Quaternion, Vector3} from 'three'
+import {Euler, Quaternion, Vector3} from 'three'
 import type {BoneAnimationClip, BoneJointKeyframeRecord} from '../../../../../../skeleton/anim/types.ts'
-import type {JointPose} from '../../../../../../skeleton/skeleton.ts'
+import {buildCharacterSkeletonDefinition} from '../../skeleton/skeleton.ts'
 import type {HoldMode} from '../../../../../../character/weapon/hold_mode.ts'
 import {DEFAULT_HANDEDNESS, type Handedness} from '../../../../../../character/handedness.ts'
 import {mirrorClip} from '../../../../../../skeleton/anim/mirror.ts'
@@ -13,35 +13,19 @@ import {SUPPORT_HAND_BASE} from './generated/support_hand_base.ts'
 import {CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS, WALK_LEG_JOINTS, type CharacterJointId} from './rest_pose.ts'
 export {CHARACTER_JOINT_IDS, CHARACTER_JOINT_REST_POSITIONS, WALK_LEG_JOINTS, type CharacterJointId} from './rest_pose.ts'
 
-const eulerOf = (state: {rx: number; ry: number; rz: number}): Euler => new Euler(state.rx, state.ry, state.rz)
+const restRotations = new Map(buildCharacterSkeletonDefinition().joints.map(joint =>
+    [joint.id, new Quaternion().fromArray(joint.rotation)] as const))
 
-/** 关节静止位置（动画只改旋转；spine 例外，spine.position 有前倾/下沉动画） */
-const restPositionOf = (jointId: CharacterJointId): Vector3 =>
-    new Vector3().fromArray([...CHARACTER_JOINT_REST_POSITIONS[jointId]])
-
-const poseToRecord = (pose: PoseState): ReadonlyMap<CharacterJointId, JointPose> => {
-    const map = new Map<CharacterJointId, JointPose>()
-    const set = (jointId: CharacterJointId, rotation: {rx: number; ry: number; rz: number}, position: Vector3 = restPositionOf(jointId)): void => {
-        map.set(jointId, {position, rotation: new Quaternion().setFromEuler(eulerOf(rotation))})
-    }
-    set('rightArmShoulder', pose.rightArmShoulder)
-    set('rightArmElbow', pose.rightArmElbow)
-    set('rightHandPivot', pose.rightHandPivot)
-    set('rightWristPivot', pose.rightWristPivot)
-    set('rightWeaponMount', pose.rightWeaponMount)
-    set('leftArmShoulder', pose.leftArmShoulder)
-    set('leftArmElbow', pose.leftArmElbow)
-    set('leftHandPivot', pose.leftHandPivot)
-    set('leftWristPivot', pose.leftWristPivot)
-    set('leftWeaponMount', pose.leftWeaponMount)
-    set('rightLegHip', pose.rightLegHip)
-    set('rightLegKnee', pose.rightLegKnee)
-    set('leftLegHip', pose.leftLegHip)
-    set('leftLegKnee', pose.leftLegKnee)
-    set('headNeck', pose.headNeck)
-    set('spine', pose.spine.rotation, new Vector3().fromArray([...pose.spine.position]))
-    set('root', pose.root.rotation)
-    return map
+/** 每个采样点只生成所需关节。挂点保留静止旋转，局部位移由骨盆轨道提供。 */
+const jointRecord = (pose: PoseState, id: CharacterJointId, time: number): BoneJointKeyframeRecord => {
+    const channels: Partial<Record<CharacterJointId, PoseState[keyof PoseState]>> = pose
+    const channel = channels[id]
+    const angles = channel && ('rotation' in channel ? channel.rotation : channel)
+    const rotation = angles
+        ? new Quaternion().setFromEuler(new Euler(angles.rx, angles.ry, angles.rz))
+        : restRotations.get(id)!.clone()
+    const position = new Vector3().fromArray(id === 'pelvis' ? pose.pelvis.position : CHARACTER_JOINT_REST_POSITIONS[id])
+    return {time, position, rotation}
 }
 
 /**
@@ -81,8 +65,7 @@ const buildBaseClipWithJoints = (
                 ...(blockArm !== undefined ? {blockArm} : {}),
             })
             const pose = orientShieldArms(adjustArmsForHoldMode(sampled, holdMode, weaponHeld, state), shieldArms)
-            const record = poseToRecord(pose).get(jointId)!
-            records.push({time: t, position: record.position, rotation: record.rotation})
+            records.push(jointRecord(pose, jointId, t))
         }
         return {
             targetId: jointId,
@@ -294,9 +277,7 @@ export const getHoldShieldOverlayClip = (
                 rightArmShoulder: {...held.rightArmShoulder, rx: held.rightArmShoulder.rx - (state === 'sprinting' ? 0.52 : 0.41)},
             } : held
             const pose = shieldArms.length > 0 ? orientShieldArms(raised, shieldArms) : raised
-            const record = poseToRecord(pose).get(jointId)
-            if (record === undefined) continue
-            records.push({time: t, position: record.position, rotation: record.rotation})
+            records.push(jointRecord(pose, jointId, t))
         }
         return {
             targetId: jointId,

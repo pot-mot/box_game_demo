@@ -1,7 +1,8 @@
+import {LANDMARKS as L} from '../skeleton/v2/constants.ts'
 import {batchArmor} from '../../common/armor_batch.ts'
 import {Group, type Object3D, TorusGeometry, type MeshStandardMaterial} from 'three'
 import {createBoxMaterial, drawRaceFaceCanvas, type BoxPartPalette} from '../../../../../render/box_parts.ts'
-import {BONE_IVORY_COLOR, ELF_CLOTH_COLOR, ELF_GOLDEN_HAIR_COLOR, SHOULDER_HEIGHT, darkenColor} from '../../../../../render/constants.ts'
+import {BONE_IVORY_COLOR, ELF_CLOTH_COLOR, ELF_GOLDEN_HAIR_COLOR, MODEL_BASE_HEIGHT, darkenColor} from '../../../../../render/constants.ts'
 import {PRESET_PART_SIZES} from '../skeleton/skeleton.ts'
 import {ARMOR_PAD, ARMOR_TOP_OVERLAP, HAND_HEIGHT_RATIO, SKELETON_RIB_SECTIONS, armorThicknessOf} from '../state/constants.ts'
 import {createMeshBuilder, type MeshBuilder} from '../../../../common/render/mesh_builder.ts'
@@ -19,7 +20,7 @@ export {ARMOR_BODY_PARTS, ARMOR_MESH_IDS, LIMB_RACES} from '../../../../../chara
 
 /** 身体部位 → 承载该部位基础模型的关节 id（与 assembleCharacterAppearance 的挂载目标一致） */
 export const ARMOR_BODY_PART_JOINTS: Readonly<Record<ArmorBodyPart, string>> = {
-    head: 'headNeck', torso: 'spine',
+    head: 'head', torso: 'chest',
     rightUpperArm: 'rightArmShoulder', rightForearm: 'rightArmElbow', rightHand: 'rightHandPivot',
     leftUpperArm: 'leftArmShoulder', leftForearm: 'leftArmElbow', leftHand: 'leftHandPivot',
     rightThigh: 'rightLegHip', rightShin: 'rightLegKnee',
@@ -50,20 +51,20 @@ interface ArmorJointBase {
 const handH = s.forearmH * HAND_HEIGHT_RATIO
 
 const ARMOR_JOINT_BASES: Readonly<Record<string, ArmorJointBase>> = {
-    headNeck: {w: s.headW, h: s.headH, d: s.headW, centerY: s.headH / 2},
-    spine: {w: s.bodyW, h: s.bodyH, d: s.bodyD, centerY: s.bodyH / 2},
+    head: {w: s.headW, h: s.headH, d: s.headW, centerY: s.crownOffset - s.headH / 2},
+    chest: {w: s.bodyW, h: s.bodyH, d: s.bodyD, centerY: s.bodyH / 2 - (L.chest - L.hip) * MODEL_BASE_HEIGHT},
     rightArmShoulder: {w: s.armW, h: s.upperArmH, d: s.armD, centerY: -s.upperArmH / 2},
     leftArmShoulder: {w: s.armW, h: s.upperArmH, d: s.armD, centerY: -s.upperArmH / 2},
     rightArmElbow: {w: s.armW * 0.8, h: s.forearmH, d: s.armD * 0.8, centerY: -s.forearmH / 2},
     leftArmElbow: {w: s.armW * 0.8, h: s.forearmH, d: s.armD * 0.8, centerY: -s.forearmH / 2},
-    rightHandPivot: {w: s.armW * 0.7, h: handH, d: s.armD * 0.7, centerY: -handH / 2},
-    leftHandPivot: {w: s.armW * 0.7, h: handH, d: s.armD * 0.7, centerY: -handH / 2},
+    rightHandPivot: {w: s.armW * 0.7, h: handH, d: s.armD * 0.7, centerY: 0},
+    leftHandPivot: {w: s.armW * 0.7, h: handH, d: s.armD * 0.7, centerY: 0},
     rightLegHip: {w: s.legW, h: s.thighH, d: s.legD, centerY: -s.thighH / 2},
     leftLegHip: {w: s.legW, h: s.thighH, d: s.legD, centerY: -s.thighH / 2},
     rightLegKnee: {w: s.legW * 0.85, h: s.shinH, d: s.legD * 0.85, centerY: -s.shinH / 2},
     leftLegKnee: {w: s.legW * 0.85, h: s.shinH, d: s.legD * 0.85, centerY: -s.shinH / 2},
-    rightFoot: {w: s.legW * 0.85, h: s.shinH * 0.3, d: s.legD * 0.85, centerY: s.shinH * 0.15},
-    leftFoot: {w: s.legW * 0.85, h: s.shinH * 0.3, d: s.legD * 0.85, centerY: s.shinH * 0.15},
+    rightFoot: {w: s.legW * 0.85, h: s.shinH * 0.3, d: s.legD * 0.85, centerY: 0},
+    leftFoot: {w: s.legW * 0.85, h: s.shinH * 0.3, d: s.legD * 0.85, centerY: 0},
 }
 
 /** 生成器参数：关节基准部件尺寸 + 已解析的调色（accentColor 缺省时回退主色暗化）+ 材质库 id */
@@ -109,13 +110,14 @@ const genCap: ArmorGen = (b, p) => {
     const w = p.base.w * t
     const d = p.base.d * t
     const hh = p.base.h
+    const bottomY = p.base.centerY - hh / 2
     const capH = hh * 0.5
-    const y = hh * 0.85 + capH / 2
+    const y = bottomY + hh * 0.85 + capH / 2
     const m = b.materialById(p.material, p.color)
     const a = b.materialById(p.material, p.accentColor)
     b.add(b.frustum(w * 0.84, w, capH, d / w), m, 0, y, 0)
     b.add(b.frustum(w * 0.6, w * 0.84, hh * 0.14, d / w), m, 0, y + capH * 0.5, 0)
-    b.add(b.frustum(w * 1.02, w * 1.08, hh * 0.12, d / w), a, 0, hh * 0.86, 0)
+    b.add(b.frustum(w * 1.02, w * 1.08, hh * 0.12, d / w), a, 0, bottomY + hh * 0.86, 0)
 }
 
 /* 前方眉檐和护颊间保留眼缝，后壳只覆盖后脑。 */
@@ -124,16 +126,17 @@ const genHelmet: ArmorGen = (b, p) => {
     const w = p.base.w * t
     const d = p.base.d * t
     const h = p.base.h
+    const bottomY = p.base.centerY - h / 2
     const shell = b.materialById(p.material, p.color)
     const trim = b.materialById(p.material, p.accentColor)
-    b.add(b.facet('helmet', w, h * 0.46, d), shell, 0, h * 0.88, 0)
-    b.add(b.box(w, h * 0.08, d), trim, 0, h * 0.698, 0)
-    b.add(b.box(w * 0.95, h * 0.7, d * 0.45), shell, 0, h * 0.45, -d * 0.29)
+    b.add(b.facet('helmet', w, h * 0.46, d), shell, 0, bottomY + h * 0.88, 0)
+    b.add(b.box(w, h * 0.08, d), trim, 0, bottomY + h * 0.698, 0)
+    b.add(b.box(w * 0.95, h * 0.7, d * 0.45), shell, 0, bottomY + h * 0.45, -d * 0.29)
     for (const side of [-1, 1]) {
-        b.add(b.box(w * 0.19, h * 0.72, d * 0.72), shell, side * w * 0.418, h * 0.4, d * 0.115)
+        b.add(b.box(w * 0.19, h * 0.72, d * 0.72), shell, side * w * 0.418, bottomY + h * 0.4, d * 0.115)
     }
-    b.add(b.box(w * 0.96, h * 0.4, d * 0.23), shell, 0, h * 0.243, d * 0.435)
-    b.add(b.box(w * 0.09, h * 0.54, d * 0.13), trim, 0, h * 0.508, d * 0.492)
+    b.add(b.box(w * 0.96, h * 0.4, d * 0.23), shell, 0, bottomY + h * 0.243, d * 0.435)
+    b.add(b.box(w * 0.09, h * 0.54, d * 0.13), trim, 0, bottomY + h * 0.508, d * 0.492)
 }
 
 /* 兜帽前方留出面部，帽冠向后折，侧襟落到领口。 */
@@ -142,8 +145,9 @@ const genHood: ArmorGen = (b, p) => {
     const w = p.base.w * t
     const d = p.base.d * t
     const hh = p.base.h
+    const bottomY = p.base.centerY - hh / 2
     const h = hh * 1.1
-    const y = hh + ARMOR_TOP_OVERLAP - h / 2
+    const y = bottomY + hh + ARMOR_TOP_OVERLAP - h / 2
     const m = b.materialById(p.material, p.color)
     const a = b.materialById(p.material, p.accentColor)
     b.add(b.facet('hood', w * 1.14, h * 0.63, d * 1.12), m, 0, y + h * 0.48, 0)
@@ -159,7 +163,8 @@ const genVest: ArmorGen = (b, p) => {
     const t = armorThicknessOf(p.material)
     const w = p.base.w * t
     const h = p.base.h * 1.1
-    const y = p.base.h + ARMOR_TOP_OVERLAP - h / 2
+    const bottomY = p.base.centerY - p.base.h / 2
+    const y = bottomY + p.base.h + ARMOR_TOP_OVERLAP - h / 2
     const m = b.materialById(p.material, p.color)
     b.add(b.facet('cuirass', w, h, p.base.d * t), m, 0, y - h * 0.07, 0)
 }
@@ -170,7 +175,8 @@ const genPlate: ArmorGen = (b, p) => {
     const w = p.base.w * t
     const d = p.base.d * t
     const h = p.base.h * 1.03
-    const y = p.base.h + ARMOR_TOP_OVERLAP - h / 2
+    const bottomY = p.base.centerY - p.base.h / 2
+    const y = bottomY + p.base.h + ARMOR_TOP_OVERLAP - h / 2
     const m = b.materialById(p.material, p.color)
     const a = b.materialById(p.material, p.accentColor)
     b.add(b.facet('cuirass', w, h, d), m, 0, y - h * 0.07, 0)
@@ -182,21 +188,22 @@ const genPlate: ArmorGen = (b, p) => {
 const genRobe: ArmorGen = (b, p) => {
     const w = p.base.w * armorThicknessOf(p.material)
     const d = p.base.d * armorThicknessOf(p.material)
+    const bottomY = p.base.centerY - p.base.h / 2
     const h = p.base.h + ARMOR_TOP_OVERLAP
     const cloth = b.materialById(p.material, p.color)
     const trim = b.materialById(p.material, p.accentColor)
     const gold = b.materialById('gold')
-    b.add(b.facet('robe', w, h, d), cloth, 0, h / 2, 0)
-    b.add(b.facet('drape', w * 1.22, h * 0.28, d * 1.21), trim, 0, h * 0.89, 0)
-    b.add(b.facet('plate', w * 0.9, h * 0.12, d * 0.98), trim, 0, h * 0.25, 0)
-    b.add(b.facet('gem', w * 0.19, h * 0.12, d * 0.14), gold, 0, h * 0.25, d * 0.49)
-    b.add(b.facet('drape', w * 1.1, h * 0.94, d * 0.23), trim, 0, -h * 0.24, -d * 0.45, 0.13)
+    b.add(b.facet('robe', w, h, d), cloth, 0, bottomY + h / 2, 0)
+    b.add(b.facet('drape', w * 1.22, h * 0.28, d * 1.21), trim, 0, bottomY + h * 0.89, 0)
+    b.add(b.facet('plate', w * 0.9, h * 0.12, d * 0.98), trim, 0, bottomY + h * 0.25, 0)
+    b.add(b.facet('gem', w * 0.19, h * 0.12, d * 0.14), gold, 0, bottomY + h * 0.25, d * 0.49)
+    b.add(b.facet('drape', w * 1.1, h * 0.94, d * 0.23), trim, 0, bottomY - h * 0.24, -d * 0.45, 0.13)
     for (const side of [-1, 1]) {
-        b.add(b.facet('drape', w * 0.54, h * 0.87, d * 0.31), cloth, side * w * 0.31, -h * 0.21, d * 0.43, -0.14, 0, side * 0.2)
-        b.add(b.box(w * 0.04, h * 0.85, d * 0.06), gold, side * w * 0.12, -h * 0.21, d * 0.58, -0.14, 0, side * 0.2)
-        b.add(b.box(w * 0.065, h * 0.36, d * 0.06), gold, side * w * 0.13, h * 0.89, d * 0.56, 0, 0, -side * 0.59)
+        b.add(b.facet('drape', w * 0.54, h * 0.87, d * 0.31), cloth, side * w * 0.31, bottomY - h * 0.21, d * 0.43, -0.14, 0, side * 0.2)
+        b.add(b.box(w * 0.04, h * 0.85, d * 0.06), gold, side * w * 0.12, bottomY - h * 0.21, d * 0.58, -0.14, 0, side * 0.2)
+        b.add(b.box(w * 0.065, h * 0.36, d * 0.06), gold, side * w * 0.13, bottomY + h * 0.89, d * 0.56, 0, 0, -side * 0.59)
     }
-    b.add(b.facet('gem', w * 0.14, h * 0.16, d * 0.2), b.materialById('gem'), 0, h * 0.74, d * 0.61)
+    b.add(b.facet('gem', w * 0.14, h * 0.16, d * 0.2), b.materialById('gem'), 0, bottomY + h * 0.74, d * 0.61)
 }
 
 /** 肩甲、前臂、手背分别挂载，腕口收紧后留出握柄空间。 */
@@ -306,17 +313,18 @@ export const createArmorMesh = (config: ArmorMeshConfig, jointId: string): Armor
         accentColor: config.accentColor ?? darkenColor(config.color, 0.7),
         material: config.material ?? ARMOR_SHAPE_MATERIAL[config.id],
     })
-    if (jointId === 'spine' && (config.id === 'plate' || config.id === 'vest')) {
+    if (jointId === 'chest' && (config.id === 'plate' || config.id === 'vest')) {
         const metal = config.material ?? ARMOR_SHAPE_MATERIAL[config.id]
         const skirt = builder.materialById(metal, config.color)
         const edging = builder.materialById(metal, config.accentColor ?? darkenColor(config.color, 0.7))
         const {w, h, d} = base
+        const bottomY = base.centerY - h / 2
         for (const side of [-1, 1]) {
-            builder.add(builder.facet('drape', w * 0.61, h * 0.28, d * 0.23), skirt, side * w * 0.268, h * 0.018, d * 0.57, -0.32, 0, side * 0.14)
-            builder.add(builder.facet('drape', w * 0.2, h * 0.29, d * 1.01), skirt, side * w * 0.508, h * 0.014, 0, 0, 0, side * 0.24)
+            builder.add(builder.facet('drape', w * 0.61, h * 0.28, d * 0.23), skirt, side * w * 0.268, bottomY + h * 0.018, d * 0.57, -0.32, 0, side * 0.14)
+            builder.add(builder.facet('drape', w * 0.2, h * 0.29, d * 1.01), skirt, side * w * 0.508, bottomY + h * 0.014, 0, 0, 0, side * 0.24)
         }
-        builder.add(builder.facet('drape', w * 1.11, h * 0.31, d * 0.24), skirt, 0, h * 0.01, -d * 0.55, 0.24)
-        builder.add(builder.box(w * 1.07, h * 0.093, d * 1.19), edging, 0, h * 0.126, 0)
+        builder.add(builder.facet('drape', w * 1.11, h * 0.31, d * 0.24), skirt, 0, bottomY + h * 0.01, -d * 0.55, 0.24)
+        builder.add(builder.box(w * 1.07, h * 0.093, d * 1.19), edging, 0, bottomY + h * 0.126, 0)
     }
     batchArmor(builder, builder.group.children)
     return {group: builder.group, cleanup: builder.dispose}
@@ -329,8 +337,8 @@ type LimbRegion = 'head' | 'arm' | 'hand' | 'body' | 'leg' | 'foot'
 
 /** 关节 → 肢体区域（挂载关节与 ARMOR_BODY_PART_JOINTS 一致） */
 const LIMB_JOINT_REGION: Readonly<Record<string, LimbRegion>> = {
-    headNeck: 'head',
-    spine: 'body',
+    head: 'head',
+    chest: 'body',
     rightArmShoulder: 'arm', rightArmElbow: 'arm',
     leftArmShoulder: 'arm', leftArmElbow: 'arm',
     rightHandPivot: 'hand', leftHandPivot: 'hand',
@@ -519,7 +527,7 @@ const genLimbBody: LimbGen = (b, p) => {
         const retreat = d * 0.24
         const clavicle = b.box(Math.hypot(span, retreat), h * 0.062, d * 0.12)
         for (const side of [-1, 1]) {
-            b.add(clavicle, m(p.color), side * w * 0.25, SHOULDER_HEIGHT + h * 0.02, d * 0.2,
+            b.add(clavicle, m(p.color), side * w * 0.25, (L.shoulder - L.chest) * MODEL_BASE_HEIGHT + h * 0.02, d * 0.2,
                 0, side * Math.atan2(retreat, span))
         }
         b.add(b.box(w * 0.3, h * 0.16, d * 0.8), m(p.color), w * 0.26, y - h * 0.36, 0)

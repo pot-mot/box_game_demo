@@ -4,9 +4,9 @@ import type {Skeleton} from '../../../../../../skeleton/skeleton.ts'
 import {rotateJointSubtree} from '../../../../../../skeleton/skeleton.ts'
 import {skeletonFromDefinition} from '../../../../../../skeleton/anim/serialization.ts'
 import {sampleClip} from '../../../../../../skeleton/anim/sampling.ts'
-import {collectChainBetween, solveCcd} from '../../../../../../skeleton/ik.ts'
+import {collectChainBetween} from '../../../../../../skeleton/ik.ts'
 import {DEFAULT_BAKE_FPS} from '../../../../../../skeleton/anim/bake.ts'
-import {DEFAULT_IK_MAX_ITERATIONS} from '../../../../../../skeleton/constants.ts'
+import {DEFAULT_IK_MAX_ITERATIONS, IK_EPSILON} from '../../../../../../skeleton/constants.ts'
 import type {SkeletonJoint} from '../../../../../../skeleton/joint.ts'
 import {buildCharacterSkeletonDefinition} from '../../skeleton/skeleton.ts'
 import {HUMANOID_WEAPONS} from '../../equipment/weapons.ts'
@@ -30,9 +30,47 @@ const SUPPORT_END_CANDIDATES = ['leftWeaponMount', 'leftWristPivot', 'leftHandPi
 const MAIN_MOUNT_ID = 'rightWeaponMount'
 
 /** 烘焙采样精度与 CCD 参数（算法变更时递增版本，使指纹失效） */
-const SUPPORT_HAND_BAKE_VERSION = 2
+const SUPPORT_HAND_BAKE_VERSION = 3
 const SUPPORT_BAKE_MAX_ITERATIONS = Math.max(DEFAULT_IK_MAX_ITERATIONS, 16)
 const SUPPORT_BAKE_TOLERANCE = 0.002
+
+/**
+ * 仅旋转肩/肘双关节的 CCD 求解（保持腕/掌心局部旋转不变，直接用 `end = WeaponMount` 世界位置对齐副握点）。
+ * 避免全链 CCD 借用腕/掌心旋转后又丢弃这两轨，导致运行时因 V2 腕→掌偏移产生误差。
+ */
+const solveShoulderElbowCcd = (
+    skeleton: Skeleton,
+    shoulder: SkeletonJoint,
+    elbow: SkeletonJoint,
+    end: SkeletonJoint,
+    target: Vector3,
+    maxIterations: number,
+    tolerance: number,
+): void => {
+    const pivots = [elbow, shoulder] as const
+    skeleton.updateWorldTransforms()
+    for (let iter = 0; iter < maxIterations; iter++) {
+        let endPos = skeleton.getWorldPosition(end.id)
+        if (endPos === undefined || endPos.distanceTo(target) < tolerance) break
+        for (const joint of pivots) {
+            const jointPos = skeleton.getWorldPosition(joint.id)
+            if (jointPos === undefined) continue
+            const toEnd = endPos.clone().sub(jointPos)
+            const toTarget = target.clone().sub(jointPos)
+            if (toEnd.lengthSq() < IK_EPSILON || toTarget.lengthSq() < IK_EPSILON) continue
+            toEnd.normalize()
+            toTarget.normalize()
+            const cos = toEnd.dot(toTarget)
+            const axis = toEnd.cross(toTarget)
+            const sin = axis.length()
+            if (sin < IK_EPSILON) continue
+            rotateJointSubtree(skeleton, joint, jointPos, axis.normalize(), Math.atan2(sin, cos))
+            skeleton.updateWorldTransforms()
+            endPos = skeleton.getWorldPosition(end.id)
+            if (endPos === undefined || endPos.distanceTo(target) < tolerance) break
+        }
+    }
+}
 
 /** 武器副握点在武器挂点局部的坐标（含武器固有握持旋转 / 位置偏移） */
 const supportGripLocalCache = new Map<string, Vector3>()
@@ -224,10 +262,7 @@ export const bakeSupportHandToGrip = (
         }
         if (!supportGripTarget(skeleton, gripLocal, target)) continue
         clampToReach(skeleton, chain, target)
-        solveCcd(skeleton, chain, target, {
-            maxIterations: SUPPORT_BAKE_MAX_ITERATIONS,
-            tolerance: SUPPORT_BAKE_TOLERANCE,
-        })
+        solveShoulderElbowCcd(skeleton, shoulder, elbow, end, target, SUPPORT_BAKE_MAX_ITERATIONS, SUPPORT_BAKE_TOLERANCE)
 
         const supportShoulder = skeleton.getWorldPosition(SUPPORT_SHOULDER_ID)
         const mainShoulder = skeleton.getWorldPosition(mainShoulderId)

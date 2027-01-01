@@ -1,4 +1,3 @@
-import {LEG_X_GAP} from '../../../../../render/constants.ts'
 import {GAIT} from '../skeleton/support.ts'
 import {COMBO_MOTION, ENGAGED_WALK_MIN_SPEED} from '../state/constants.ts'
 import type {BoneEventRecord} from '../../../../../skeleton/anim/types.ts'
@@ -129,10 +128,6 @@ export const createHumanoidProgressSystem = (options?: AppearanceSystemOptions):
                 blendT = applyJointBlend(blendFrom, blendT, dt, blendDuration)
                 if (blendT >= blendDuration) blendFrom = null
             }
-            // 脊柱和左右髋同属 root。连段和状态混合后共享骨盆平移，不把躯干俯仰传给腿。
-            const pelvis = model.jointGroups.get('spine')!.position
-            model.jointGroups.get('rightLegHip')!.position.copy(pelvis).x -= LEG_X_GAP
-            model.jointGroups.get('leftLegHip')!.position.copy(pelvis).x += LEG_X_GAP
             model.updateDeform?.()
         },
     }

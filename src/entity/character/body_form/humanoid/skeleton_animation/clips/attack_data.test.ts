@@ -30,7 +30,7 @@ describe('攻击段作者数据', () => {
         for (const segment of segments) {
             const id = segment.poseId
             const clip = ATTACK_CLIPS[id]!
-            expect(clip.positions?.spine?.length, id).toBe(clip.times.length)
+            expect(clip.positions?.pelvis?.length, id).toBe(clip.times.length)
             for (const joint of ['rightLegHip', 'rightLegKnee', 'leftLegHip', 'leftLegKnee']) {
                 expect(clip.joints[joint]?.length, id + '/' + joint).toBe(clip.times.length)
             }

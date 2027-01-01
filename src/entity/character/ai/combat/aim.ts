@@ -5,7 +5,8 @@ import {inTargetVolume} from '../../../../character/lock_point.ts'
 import type {CharacterEntity} from '../../../../character/types.ts'
 import type {AIContext, AISetInput} from '../types.ts'
 import {AIM_ALIGN_HALF_ANGLE, MAX_AIM_LEAD_TIME} from '../constants.ts'
-import {formEyeHeight} from '../../body_form/common/geometry.ts'
+import {PROJECTILE_RADIUS} from '../../projectile/constants.ts'
+import {formCenterOffsetY, formEyeHeight} from '../../body_form/common/geometry.ts'
 
 
 /** 远程开火路径从发射者眼高直达目标中心，遮挡时禁止瞄准或发起攻击。 */
@@ -106,12 +107,15 @@ export const leadAimPoint = (
     const pos = target.body.translation()
     const velocity = target.body.linvel()
     out.x = pos.x
-    out.y = pos.y
+    // 枪口低于目标脚底时，向躯干上部预留弹丸半径，避免中心射线越过台沿而弹体被截住。
+    const halfHeight = formCenterOffsetY(target.state.config)
+    const rise = Math.max(0, pos.y - halfHeight - origin.y)
+    out.y = pos.y + Math.min(rise, PROJECTILE_RADIUS, halfHeight)
     out.z = pos.z
     if (Math.hypot(velocity.x, velocity.z) < 0.001) return
     for (let i = 0; i < 3; i++) {
         const distance = Math.hypot(out.x - origin.x, out.z - origin.z)
-        const pitch = launchPitch(weapon, distance, pos.y - origin.y)
+        const pitch = launchPitch(weapon, distance, out.y - origin.y)
         const speed = weapon.projectileSpeed * Math.cos(pitch)
         if (speed < 0.001) break
         const time = Math.min(distance / speed, MAX_AIM_LEAD_TIME)

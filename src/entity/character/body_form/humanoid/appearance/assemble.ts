@@ -1,3 +1,4 @@
+import {LANDMARKS} from '../skeleton/v2/constants.ts'
 import type {Group, Mesh} from 'three'
 import {CapsuleGeometry, Mesh as ThreeMesh, MeshBasicMaterial} from 'three'
 import type {Skeleton} from '../../../../../skeleton/skeleton.ts'
@@ -45,7 +46,7 @@ export const assembleCharacterAppearance = (
         }
         group.add(part.mesh)
         partMeshes.push(part.mesh)
-        if (jointId === 'headNeck') {
+        if (jointId === 'head') {
             const hair = humanoidBase.mount('hair')
             const fringe = hair.mesh
             fringe.userData.jointId = jointId
@@ -56,11 +57,12 @@ export const assembleCharacterAppearance = (
         }
     }
 
-    mount('spine')
+    mount('chest')
+    mount('head')
     mount('headNeck')
     for (const side of ['right', 'left'] as const) {
         mount(`${side}ArmShoulder`, `${side}UpperArm`, s.upperArmH)
-        mount(`${side}ArmElbow`, `${side}Forearm`, s.forearmH)
+        mount(`${side}ArmElbow`, `${side}Forearm`, LANDMARKS.forearm * MODEL_BASE_HEIGHT)
         mount(`${side}HandPivot`)
         mount(`${side}LegHip`, `${side}Thigh`, s.thighH)
         mount(`${side}LegKnee`, `${side}Shin`, s.shinH)

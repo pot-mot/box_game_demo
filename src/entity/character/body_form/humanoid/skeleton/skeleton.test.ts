@@ -3,45 +3,74 @@ import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
 import {MODEL_BASE_HEIGHT} from '../../../../../render/constants.ts'
 
-/** 人形预设骨架：锚点位置与头部骨骼段约定 */
+/** 人形预设骨架（V2 34 节点 + 2 碰撞块节点）：锚点位置、挂点层级与骨骼段语义 */
 describe('人形预设骨架定义', () => {
-    it('root 为脚底锚点：脚底关节落在地面 y=0，无关节沉入地面以下', () => {
+    it('root 为脚底锚点：足底接触点落在地面 y=0，无关节沉入地面以下', () => {
         const skeleton = skeletonFromDefinition(buildCharacterSkeletonDefinition())
         const heights = [...skeleton.joints.keys()].map(id => skeleton.getWorldPosition(id)!.y)
-        expect(skeleton.getWorldPosition('rightFoot')!.y).toBeCloseTo(0)
-        expect(skeleton.getWorldPosition('leftFoot')!.y).toBeCloseTo(0)
+        expect(skeleton.getWorldPosition('rightToeTip')!.y).toBeCloseTo(0)
+        expect(skeleton.getWorldPosition('leftToeTip')!.y).toBeCloseTo(0)
+        expect(skeleton.getWorldPosition('rightHeel')!.y).toBeCloseTo(0)
+        expect(skeleton.getWorldPosition('leftHeel')!.y).toBeCloseTo(0)
         expect(Math.min(...heights)).toBeCloseTo(0)
         expect(Math.max(...heights)).toBeCloseTo(MODEL_BASE_HEIGHT)
     })
 
-    it('武器挂点：右/左手武器挂点为腕下零偏移关节（武器占用的两个骨骼位）', () => {
+    it('层级：骨盆带动双腿与脊柱，手臂为锁骨→肩→肘→腕→掌心→武器挂点', () => {
         const skeleton = skeletonFromDefinition(buildCharacterSkeletonDefinition())
-        const rightMount = skeleton.findJoint('rightWeaponMount')
-        const leftMount = skeleton.findJoint('leftWeaponMount')
-        expect(rightMount?.parent?.id).toBe('rightWristPivot')
-        expect(leftMount?.parent?.id).toBe('leftWristPivot')
-        /* 零偏移：挂点世界位置与对应手腕重合（武器握把中心落在腕节点上） */
-        for (const [mountId, wristId] of [['rightWeaponMount', 'rightWristPivot'], ['leftWeaponMount', 'leftWristPivot']] as const) {
-            const mountPos = skeleton.getWorldPosition(mountId)!
-            const wristPos = skeleton.getWorldPosition(wristId)!
-            expect(mountPos.distanceTo(wristPos)).toBeCloseTo(0, 6)
+        expect(skeleton.findJoint('pelvis')?.parent?.id).toBe('root')
+        expect(skeleton.findJoint('spine')?.parent?.id).toBe('pelvis')
+        expect(skeleton.findJoint('chest')?.parent?.id).toBe('spine')
+        expect(skeleton.findJoint('headNeck')?.parent?.id).toBe('chest')
+        expect(skeleton.findJoint('head')?.parent?.id).toBe('headNeck')
+        expect(skeleton.findJoint('headTop')?.parent?.id).toBe('head')
+        expect(skeleton.findJoint('rightLegHip')?.parent?.id).toBe('pelvis')
+        expect(skeleton.findJoint('leftLegHip')?.parent?.id).toBe('pelvis')
+        expect(skeleton.findJoint('lowerBodyCollider')?.parent?.id).toBe('root')
+        expect(skeleton.findJoint('upperBodyCollider')?.parent?.id).toBe('chest')
+
+        for (const side of ['right', 'left'] as const) {
+            expect(skeleton.findJoint(`${side}Clavicle`)?.parent?.id).toBe('chest')
+            expect(skeleton.findJoint(`${side}ArmShoulder`)?.parent?.id).toBe(`${side}Clavicle`)
+            expect(skeleton.findJoint(`${side}WristPivot`)?.parent?.id).toBe(`${side}ArmElbow`)
+            expect(skeleton.findJoint(`${side}HandPivot`)?.parent?.id).toBe(`${side}WristPivot`)
+            expect(skeleton.findJoint(`${side}WeaponMount`)?.parent?.id).toBe(`${side}HandPivot`)
         }
-        /* 挂点仅作挂载/IK 目标：不参与骨骼段（避免退化零长段） */
+    })
+
+    it('垂臂静止姿态：肩肘腕垂直下垂，武器挂点不参与骨骼段', () => {
+        const skeleton = skeletonFromDefinition(buildCharacterSkeletonDefinition())
+        for (const side of ['right', 'left'] as const) {
+            const shoulder = skeleton.getWorldPosition(`${side}ArmShoulder`)!
+            const elbow = skeleton.getWorldPosition(`${side}ArmElbow`)!
+            const wrist = skeleton.getWorldPosition(`${side}WristPivot`)!
+            expect(elbow.x).toBeCloseTo(shoulder.x, 6)
+            expect(wrist.x).toBeCloseTo(shoulder.x, 6)
+            expect(elbow.z).toBeCloseTo(shoulder.z, 6)
+            expect(wrist.z).toBeCloseTo(shoulder.z, 6)
+        }
         const boneJointIds = [...skeleton.bones.values()].flatMap(bone => [bone.head.id, bone.tail.id])
         expect(boneJointIds).not.toContain('rightWeaponMount')
         expect(boneJointIds).not.toContain('leftWeaponMount')
     })
 
-    it('手部骨骼段：右手/左手段连接 HandPivot→WristPivot，与武器挂点分属不同关节', () => {
+    it('语义骨段 ID：保留 torso / skull / UpperArm / Forearm / Hand / Thigh / Shin', () => {
         const skeleton = skeletonFromDefinition(buildCharacterSkeletonDefinition())
-        for (const [boneId, handId, wristId, mountId] of [
-            ['rightHand', 'rightHandPivot', 'rightWristPivot', 'rightWeaponMount'],
-            ['leftHand', 'leftHandPivot', 'leftWristPivot', 'leftWeaponMount'],
-        ] as const) {
-            const bone = skeleton.findBone(boneId)
-            expect(bone?.head.id).toBe(handId)
-            expect(bone?.tail.id).toBe(wristId)
-            expect(skeleton.findJoint(mountId)?.parent?.id).toBe(wristId)
+        expect(skeleton.findBone('torso')?.head.id).toBe('spine')
+        expect(skeleton.findBone('torso')?.tail.id).toBe('chest')
+        expect(skeleton.findBone('skull')?.head.id).toBe('head')
+        expect(skeleton.findBone('skull')?.tail.id).toBe('headTop')
+        for (const side of ['right', 'left'] as const) {
+            expect(skeleton.findBone(`${side}UpperArm`)?.head.id).toBe(`${side}ArmShoulder`)
+            expect(skeleton.findBone(`${side}UpperArm`)?.tail.id).toBe(`${side}ArmElbow`)
+            expect(skeleton.findBone(`${side}Forearm`)?.head.id).toBe(`${side}ArmElbow`)
+            expect(skeleton.findBone(`${side}Forearm`)?.tail.id).toBe(`${side}WristPivot`)
+            expect(skeleton.findBone(`${side}Hand`)?.head.id).toBe(`${side}WristPivot`)
+            expect(skeleton.findBone(`${side}Hand`)?.tail.id).toBe(`${side}HandPivot`)
+            expect(skeleton.findBone(`${side}Thigh`)?.head.id).toBe(`${side}LegHip`)
+            expect(skeleton.findBone(`${side}Thigh`)?.tail.id).toBe(`${side}LegKnee`)
+            expect(skeleton.findBone(`${side}Shin`)?.head.id).toBe(`${side}LegKnee`)
+            expect(skeleton.findBone(`${side}Shin`)?.tail.id).toBe(`${side}Foot`)
         }
     })
 })

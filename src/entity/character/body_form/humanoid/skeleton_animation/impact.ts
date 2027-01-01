@@ -1,9 +1,21 @@
+import {Euler, Quaternion} from 'three'
 import type {JointEulers} from '../../common/creature_runtime/pose.ts'
 import type {ImpactMotion} from '../../common/skeleton_animation/impact.ts'
 import {CHARACTER_JOINT_REST_POSITIONS} from './clips/rest_pose.ts'
 
+const IDENTITY_Q = new Quaternion()
+const splitHalf = (rx: number, ry: number, rz: number): readonly [number, number, number] => {
+    const half = new Quaternion().slerpQuaternions(
+        IDENTITY_Q,
+        new Quaternion().setFromEuler(new Euler(rx, ry, rz, 'XYZ')),
+        0.5,
+    )
+    const e = new Euler().setFromQuaternion(half, 'XYZ')
+    return [e.x, e.y, e.z]
+}
+
 export const IMPACT_JOINTS = [
-    'spine', 'headNeck', 'leftArmShoulder', 'rightArmShoulder', 'leftArmElbow', 'rightArmElbow',
+    'pelvis', 'spine', 'chest', 'headNeck', 'head', 'leftArmShoulder', 'rightArmShoulder', 'leftArmElbow', 'rightArmElbow',
     'leftLegHip', 'rightLegHip', 'leftLegKnee', 'rightLegKnee',
 ]
 
@@ -24,20 +36,29 @@ export const humanoidImpact = ({
     const stagger = side * (0.22 * lag + 0.19 * ground)
     const knee = bend + (0.23 + 0.4 * back + 0.17 * lateral) * ground
     const hip = -knee * 0.53 - 0.05 * back * ground + 0.12 * front * fold
+    const torsoHalf = splitHalf(
+        forward * (0.39 * recoil - 0.11 * contact) + (back - front) * 0.1 * ground,
+        side * (0.33 * lag + 0.16 * ground),
+        -side * (0.41 * recoil + 0.12 * fold - 0.09 * ground),
+    )
+    const headHalf = splitHalf(
+        forward * (0.26 * lag - tuck),
+        -0.31 * side * lag + 0.35 * front * ground,
+        side * (tuck - 0.19 * lag),
+    )
     return {
-        spine: {
-            rotation: [
-                forward * (0.39 * recoil - 0.11 * contact) + (back - front) * 0.1 * ground,
-                side * (0.33 * lag + 0.16 * ground),
-                -side * (0.41 * recoil + 0.12 * fold - 0.09 * ground),
-            ],
+        pelvis: {
+            rotation: [0, 0, 0],
             position: [
                 side * 0.07 * fold,
-                CHARACTER_JOINT_REST_POSITIONS.spine[1] - 0.09 * bend - 0.14 * fold,
+                CHARACTER_JOINT_REST_POSITIONS.pelvis[1] - 0.09 * bend - 0.14 * fold,
                 forward * 0.055 * lag,
             ],
         },
-        headNeck: [forward * (0.26 * lag - tuck), -0.31 * side * lag + 0.35 * front * ground, side * (tuck - 0.19 * lag)],
+        spine: {rotation: torsoHalf, position: CHARACTER_JOINT_REST_POSITIONS.spine},
+        chest: {rotation: torsoHalf, position: CHARACTER_JOINT_REST_POSITIONS.chest},
+        headNeck: headHalf,
+        head: headHalf,
         leftArmShoulder: [arm - brace, -0.23 * brace, spread - 0.68 * brace],
         rightArmShoulder: [arm + brace, -0.23 * brace, -spread - 0.68 * brace],
         leftArmElbow: [elbow + 0.36 * brace, 0, 0],

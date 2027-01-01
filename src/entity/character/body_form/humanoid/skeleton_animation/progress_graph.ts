@@ -13,7 +13,7 @@ import {isWindupStrike, phaseDurationOf, resolvePhases} from '../../../../../cha
 import type {AttackSegment} from '../../../../../character/weapon/attack_chain.ts'
 import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
 import {skeletonFromDefinition} from '../../../../../skeleton/anim/serialization.ts'
-import {isPoseWithPosition, type JointEulers, type JointPose} from '../../common/creature_runtime/pose.ts'
+import {type JointEulers, type JointPose} from '../../common/creature_runtime/pose.ts'
 import {
     evaluateProgressComposition,
     type ProgressAnimationComposition,
@@ -190,6 +190,7 @@ const buildParams = (state: CharacterStateName, ctx: AnimationContext, stateProg
 /** 人形武器持握 / 收拔刀切换过渡控制关节 */
 const WEAPON_SWITCH_JOINTS = [
     'spine',
+    'chest',
     'rightArmShoulder',
     'rightArmElbow',
     'rightWeaponMount',
@@ -219,6 +220,7 @@ const getWeaponSwitchLeaf = (handedness: Handedness): ProgressAnimationLeaf => {
             /* bell 曲线：中点 p=0.5 触及背部挂点峰值 */
             const reach = Math.sin(Math.PI * p)
             const spine = restRotation('spine')
+            const chest = restRotation('chest')
             const rSh = restRotation('rightArmShoulder')
             const rEl = restRotation('rightArmElbow')
             const rWp = restRotation('rightWeaponMount')
@@ -235,8 +237,12 @@ const getWeaponSwitchLeaf = (handedness: Handedness): ProgressAnimationLeaf => {
             const offElbow = isSheathOrDraw ? -1.35 * reach : -1.25 * reach
             return {
                 spine: {
-                    rotation: [spine[0] + 0.06 * reach, spine[1] + spineTwist, spine[2]],
+                    rotation: [spine[0] + 0.03 * reach, spine[1] + spineTwist * 0.5, spine[2]],
                     position: CHARACTER_JOINT_REST_POSITIONS.spine,
+                },
+                chest: {
+                    rotation: [chest[0] + 0.03 * reach, chest[1] + spineTwist * 0.5, chest[2]],
+                    position: CHARACTER_JOINT_REST_POSITIONS.chest,
                 },
                 rightArmShoulder: {
                     rotation: [rSh[0] + (handedness === 'left' ? offArmLift : mainArmLift), rSh[1], rSh[2] + (handedness === 'left' ? offArmAbduct : mainArmAbduct)],
@@ -296,7 +302,7 @@ const FALLING_LEGS_LEAF: ProgressAnimationLeaf = {
 
 const TURN_AIM_LEAF: ProgressAnimationLeaf = {
     id: 'humanoid:turn_aim',
-    joints: ['spine', 'headNeck'],
+    joints: ['spine', 'chest', 'headNeck', 'head'],
     sample: (_progress, params) => {
         const turn = Math.max(-8, Math.min(8, numberParam(params, 'turnRate', 0)))
         const facing = numberParam(params, 'facingYaw', 0)
@@ -304,15 +310,25 @@ const TURN_AIM_LEAF: ProgressAnimationLeaf = {
         const delta = yawDelta(Math.atan2(aim[0], aim[2]), facing)
         const pitch = numberParam(params, 'pitch', 0)
         const spine = restRotation('spine')
-        const head = restRotation('headNeck')
+        const chest = restRotation('chest')
+        const neck = restRotation('headNeck')
+        const head = restRotation('head')
         return {
             spine: {
-                rotation: [spine[0] + pitch, spine[1] + delta * 0.03, spine[2] - turn * 0.015],
+                rotation: [spine[0] + pitch * 0.5, spine[1] + delta * 0.015, spine[2] - turn * 0.0075],
                 position: CHARACTER_JOINT_REST_POSITIONS.spine,
             },
+            chest: {
+                rotation: [chest[0] + pitch * 0.5, chest[1] + delta * 0.015, chest[2] - turn * 0.0075],
+                position: CHARACTER_JOINT_REST_POSITIONS.chest,
+            },
             headNeck: {
-                rotation: [head[0] - pitch * MOTION.counter, head[1] + delta * 0.1, head[2] + turn * 0.01],
+                rotation: [neck[0] - pitch * MOTION.counter * 0.5, neck[1] + delta * 0.05, neck[2] + turn * 0.005],
                 position: CHARACTER_JOINT_REST_POSITIONS.headNeck,
+            },
+            head: {
+                rotation: [head[0] - pitch * MOTION.counter * 0.5, head[1] + delta * 0.05, head[2] + turn * 0.005],
+                position: CHARACTER_JOINT_REST_POSITIONS.head,
             },
         }
     },
@@ -545,23 +561,9 @@ export const resolveHumanoidFrame = (state: CharacterStateName, ctx: AnimationCo
     }
 }
 
-/** 编辑器没有运行时的状态过渡和贴地处理，在组合求值后对齐同一骨盆。 */
-export const sampleHumanoidPose = (frame: HumanoidFrame): JointEulers => {
-    const pose = evaluateProgressComposition(frame.graph, frame.progress, {restPose: frame.restPose, params: frame.params})
-    const spine = pose.spine
-    if (!spine || !isPoseWithPosition(spine)) return pose
-    const [x, y, z] = spine.position
-    const result = {...pose}
-    for (const id of ['leftLegHip', 'rightLegHip'] as const) {
-        const hip = pose[id]
-        if (!hip) continue
-        result[id] = {
-            rotation: isPoseWithPosition(hip) ? hip.rotation : hip,
-            position: [x + CHARACTER_JOINT_REST_POSITIONS[id][0], y, z],
-        }
-    }
-    return result
-}
+/** V2 骨架中 `pelvis` 已作为双腿与躯干的共同父级，直接返回组合求值结果。 */
+export const sampleHumanoidPose = (frame: HumanoidFrame): JointEulers =>
+    evaluateProgressComposition(frame.graph, frame.progress, {restPose: frame.restPose, params: frame.params})
 
 /** 供测试/调试直接求值当前帧 */
 export const evaluateHumanoidFrame = (state: CharacterStateName, ctx: AnimationContext): JointEulers => {

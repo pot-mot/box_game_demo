@@ -183,7 +183,7 @@ src/
 └── main.ts
 ```
 
-正式人形由 `scripts/blender/export_humanoid_base.py` 合并原身体与 V2 头颈、发型。展示模式的 V2 全身关节预览通过 `scripts/blender/export_humanoid_preview.py` 单独导出。展示模式由启动屏进入（各模式共享页面级渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
+正式人形由 `scripts/blender/export_humanoid_base.py` 从 `humanoid_base.blend` 导出全身，展示与游玩共用正式骨架和外观。展示模式由启动屏进入（各模式共享页面级渲染器与单 RAF 循环，可返回启动屏），详见 [`src/modes/showcase/showcase.md`](src/modes/showcase/showcase.md)。
 
 编辑模式与「AI 与复杂地形」展示共用实体侧栏，其中显示控制和实体列表均可折叠。调试显示范围可限制到当前选中角色，展示聚焦使用只读详情卡。
 

@@ -77,7 +77,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
     let airborneStrike = false
     const travel = new Vector3()
     const step = {fixedHeight: 0, weight: 0, forward: 0, rear: 0, rearLift: 0, lift: 0, left: false}
-    const pelvis = [model.jointGroups.get('spine'), ...chains.map(chain => chain.joints[0])]
+    const pelvis = [model.jointGroups.get('pelvis')]
     const shift = new Vector3()
     const ground = createGrounding(entity, model, shared, chains, tasks.map(task => task.def), form.skeleton.gait?.reachMargin)
     const nodes = new Set([...chains.flatMap(chain => chain.joints), ...branches.flatMap(entry => entry.children)])
@@ -87,7 +87,7 @@ const createProcessor = (entity: CharacterEntity, model: CreatureModel, shared: 
         nodes.add(node)
         return {node, drive, landing}
     })
-    for (const id of ['body', 'spine']) {
+    for (const id of ['body', 'pelvis', 'spine']) {
         const joint = model.jointGroups.get(id)
         if (joint) nodes.add(joint)
     }

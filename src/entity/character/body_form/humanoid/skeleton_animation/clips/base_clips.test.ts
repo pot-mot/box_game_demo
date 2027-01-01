@@ -1,3 +1,4 @@
+import {buildCharacterSkeletonDefinition} from '../../skeleton/skeleton.ts'
 import {describe, it, expect} from 'vitest'
 import {Euler, Quaternion, Vector3} from 'three'
 import {BASE_CLIP_STATES} from '../../../../../../character/state_machine/state_names.ts'
@@ -57,14 +58,9 @@ describe('角色模型桥接（createCharacterSkeletonBridge）', () => {
         }
         expect(bridge.findJoint('rightHandPivot')).toBeDefined()
         expect(bridge.findJoint('leftHandPivot')).toBeDefined()
-        /* Group 层级 → 骨架树一致：spine 的父是 root */
-        expect(bridge.findJoint('spine')!.parent?.id).toBe('root')
-        expect(bridge.findJoint('rightArmShoulder')!.parent?.id).toBe('spine')
-        expect(bridge.findJoint('rightArmElbow')!.parent?.id).toBe('rightArmShoulder')
-        expect(bridge.findJoint('rightHandPivot')!.parent?.id).toBe('rightArmElbow')
-        expect(bridge.findJoint('rightWristPivot')!.parent?.id).toBe('rightHandPivot')
-        expect(bridge.findJoint('leftHandPivot')!.parent?.id).toBe('leftArmElbow')
-        expect(bridge.findJoint('rightLegHip')!.parent?.id).toBe('root')
+        for (const joint of buildCharacterSkeletonDefinition().joints) {
+            expect(bridge.findJoint(joint.id)?.parent?.id, joint.id).toBe(joint.parentId)
+        }
         model.dispose()
     })
 

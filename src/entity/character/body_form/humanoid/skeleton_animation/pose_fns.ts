@@ -21,7 +21,10 @@ import {
     JUMP_EXTEND_END as EXTEND_END,
     FALL_END,
 } from '../state/constants.ts'
-import {BLOCKING_POSE_PERIOD, GUARD_BROKEN_POSE_DURATION, HIP_Y, SWIM_PRONE_PITCH, WEAPON_GRIP_FLEX} from '../../../appearance/constants.ts'
+import {Euler, Quaternion} from 'three'
+import {BLOCKING_POSE_PERIOD, GUARD_BROKEN_POSE_DURATION, SWIM_PRONE_PITCH, WEAPON_GRIP_FLEX} from '../../../appearance/constants.ts'
+import {LANDMARKS as L} from '../skeleton/v2/constants.ts'
+
 import {FLINCH_DURATION} from '../../../../../character/combat/attack_phases.ts'
 import {
     DEFAULT_GET_UP_DURATION,
@@ -62,8 +65,23 @@ export interface PoseState {
     readonly leftLegHip: JointEulerState
     readonly leftLegKnee: JointEulerState
     readonly headNeck: JointEulerState
-    readonly spine: {rotation: JointEulerState; position: readonly [number, number, number]}
+    readonly head: JointEulerState
+    readonly spine: JointEulerState
+    readonly chest: JointEulerState
+    readonly pelvis: {rotation: JointEulerState; position: readonly [number, number, number]}
     readonly root: {rotation: JointEulerState}
+}
+
+const IDENTITY_Q = new Quaternion()
+const splitHalf = (euler: JointEulerState): JointEulerState => {
+    if (euler.rx === 0 && euler.ry === 0 && euler.rz === 0) return ZERO
+    const half = new Quaternion().slerpQuaternions(
+        IDENTITY_Q,
+        new Quaternion().setFromEuler(new Euler(euler.rx, euler.ry, euler.rz, 'XYZ')),
+        0.5,
+    )
+    const e = new Euler().setFromQuaternion(half, 'XYZ')
+    return {rx: e.x, ry: e.y, rz: e.z}
 }
 
 const ZERO: JointEulerState = {rx: 0, ry: 0, rz: 0}
@@ -132,8 +150,11 @@ const idlePose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: ZERO,
         leftLegHip: ZERO,
         leftLegKnee: ZERO,
-        headNeck: {rx: Math.sin(t * 2.5) * 0.02, ry: 0, rz: 0},
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: Math.sin(t * 2.5) * 0.02, ry: 0, rz: 0}),
+        head: splitHalf({rx: Math.sin(t * 2.5) * 0.02, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: ZERO,
+        chest: ZERO,
         root: {rotation: ZERO},
     }
 }
@@ -158,7 +179,7 @@ const groundPose = (t: number, ctx: PoseContext, stride: typeof STRIDE.walk | ty
     const sway = transfer * stride.sway
     // 走路通过承重脚时最高，跑步在承重中段压低、腾空时升起。骨盆左右换重不移动物理根。
     const sink = Math.cos(t - stride.sinkPhase)
-    const hipY = HIP_Y - stride.drop - stride.compression * sink ** 2
+    const hipY = L.hip - stride.drop - stride.compression * sink ** 2
     const hipZ = -stride.depth * Math.sin(2 * t)
     return {
         rightArmShoulder: bow ? {...BOW_IDLE_SHOULDER} : {rx: shoulder, ry: 0, rz: ctx.weaponHeld ? 0 : -stride.spread},
@@ -176,11 +197,11 @@ const groundPose = (t: number, ctx: PoseContext, stride: typeof STRIDE.walk | ty
         rightLegKnee: {rx: rightBend, ry: 0, rz: 0},
         leftLegHip: {rx: -legSwing - leftBend * stride.hipFlex, ry: 0, rz: 0},
         leftLegKnee: {rx: leftBend, ry: 0, rz: 0},
-        headNeck: {rx: stride.head - nod * STRIDE.headDamping, ry: -twist * STRIDE.headDamping, rz: sway},
-        spine: {
-            rotation: {rx: stride.lean + nod, ry: twist, rz: -sway},
-            position: [-transfer * stride.lateral, hipY, hipZ],
-        },
+        headNeck: splitHalf({rx: stride.head - nod * STRIDE.headDamping, ry: -twist * STRIDE.headDamping, rz: sway}),
+        head: splitHalf({rx: stride.head - nod * STRIDE.headDamping, ry: -twist * STRIDE.headDamping, rz: sway}),
+        pelvis: {rotation: ZERO, position: [-transfer * stride.lateral, hipY, hipZ]},
+        spine: splitHalf({rx: stride.lean + nod, ry: twist, rz: -sway}),
+        chest: splitHalf({rx: stride.lean + nod, ry: twist, rz: -sway}),
         root: {rotation: ZERO},
     }
 }
@@ -209,8 +230,11 @@ const flyingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 0.18, ry: 0, rz: 0},
         leftLegHip: {rx: -0.12 - bob * 0.2, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.24, ry: 0, rz: 0},
-        headNeck: {rx: 0.08, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0.12, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: 0.08, ry: 0, rz: 0}),
+        head: splitHalf({rx: 0.08, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0.12, ry: 0, rz: 0}),
+        chest: splitHalf({rx: 0.12, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -227,8 +251,11 @@ const fastFlyingPose = (t: number, ctx: PoseContext): PoseState => {
         leftArmShoulder: {rx: 0.25 + lift * 0.12, ry: 0, rz: spread},
         rightLegHip: {rx: 0.25 + lift * 0.08, ry: 0, rz: 0},
         leftLegHip: {rx: 0.21 - lift * 0.08, ry: 0, rz: 0},
-        headNeck: {rx: -0.4 - lift * 0.05, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0.52 + lift * 0.06, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -0.4 - lift * 0.05, ry: 0, rz: 0}),
+        head: splitHalf({rx: -0.4 - lift * 0.05, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0.52 + lift * 0.06, ry: 0, rz: 0}),
+        chest: splitHalf({rx: 0.52 + lift * 0.06, ry: 0, rz: 0}),
     }
 }
 
@@ -282,7 +309,10 @@ const jumpingPose = (t: number, ctx: PoseContext): PoseState => {
         leftLegHip: {rx: hip, ry: 0, rz: 0},
         leftLegKnee: {rx: knee, ry: 0, rz: 0},
         headNeck: ZERO,
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        head: ZERO,
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: ZERO,
+        chest: ZERO,
         root: {rotation: ZERO},
     }
 }
@@ -311,8 +341,11 @@ const fallingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 0.1 + fallTuck, ry: 0, rz: 0},
         leftLegHip: {rx: -0.15 + legSpread + fallTuck, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.1 + fallTuck, ry: 0, rz: 0},
-        headNeck: {rx: 0.15, ry: 0, rz: 0},
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: 0.15, ry: 0, rz: 0}),
+        head: splitHalf({rx: 0.15, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: ZERO,
+        chest: ZERO,
         root: {rotation: ZERO},
     }
 }
@@ -336,8 +369,11 @@ const floatingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 0.5, ry: 0, rz: 0},
         leftLegHip: {rx: 0.3 - bob * 0.1, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.5, ry: 0, rz: 0},
-        headNeck: {rx: -0.1, ry: 0, rz: 0},
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -0.1, ry: 0, rz: 0}),
+        head: splitHalf({rx: -0.1, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: ZERO,
+        chest: ZERO,
         root: {rotation: ZERO},
     }
 }
@@ -361,7 +397,8 @@ const verticalSwimPose = (phase: number, ctx: PoseContext, up: boolean, fast: bo
         leftLegHip: {rx: -bend * 0.65, ry: 0, rz: spread},
         rightLegKnee: {rx: 0.16 + bend, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.16 + bend, ry: 0, rz: 0},
-        headNeck: {rx: up ? -0.34 : 0.4, ry: 0, rz: 0},
+        headNeck: splitHalf({rx: up ? -0.34 : 0.4, ry: 0, rz: 0}),
+        head: splitHalf({rx: up ? -0.34 : 0.4, ry: 0, rz: 0}),
     }
 }
 
@@ -379,7 +416,8 @@ const swimJumpPose = (progress: number, ctx: PoseContext): PoseState => {
         leftLegHip: {rx: -knee * 0.56, ry: 0, rz: 0.12},
         rightLegKnee: {rx: knee, ry: 0, rz: 0},
         leftLegKnee: {rx: knee, ry: 0, rz: 0},
-        headNeck: {rx: -0.35 + relax * 0.25, ry: 0, rz: 0},
+        headNeck: splitHalf({rx: -0.35 + relax * 0.25, ry: 0, rz: 0}),
+        head: splitHalf({rx: -0.35 + relax * 0.25, ry: 0, rz: 0}),
     }
 }
 
@@ -407,8 +445,11 @@ const swimmingPose = (t: number, ctx: PoseContext, fast = false): PoseState => {
         leftLegHip: {rx: -flutter, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.2, ry: 0, rz: 0},
         /* 根节点已前倾 SWIM_PRONE_PITCH；颈部反向旋转抵消，使脸朝向前方而不是一直向下 */
-        headNeck: {rx: -SWIM_PRONE_PITCH, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0, ry: fast ? stroke * 0.13 : 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -SWIM_PRONE_PITCH, ry: 0, rz: 0}),
+        head: splitHalf({rx: -SWIM_PRONE_PITCH, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0, ry: fast ? stroke * 0.13 : 0, rz: 0}),
+        chest: splitHalf({rx: 0, ry: fast ? stroke * 0.13 : 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -440,8 +481,11 @@ const dyingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: eased * 0.3, ry: 0, rz: 0},
         leftLegHip: {rx: eased * 0.2, ry: 0, rz: 0},
         leftLegKnee: {rx: eased * 0.3, ry: 0, rz: 0},
-        headNeck: {rx: eased * 0.3, ry: 0, rz: 0},
-        spine: {rotation: ZERO, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: eased * 0.3, ry: 0, rz: 0}),
+        head: splitHalf({rx: eased * 0.3, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: ZERO,
+        chest: ZERO,
         root: {rotation: ZERO},
     }
 }
@@ -480,8 +524,11 @@ const rollingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 2 * e, ry: 0, rz: 0},
         leftLegHip: {rx: -1.25 * e, ry: 0, rz: 0},
         leftLegKnee: {rx: 2 * e, ry: 0, rz: 0},
-        headNeck: {rx: 0.5 * e, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0.55 * e, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: 0.5 * e, ry: 0, rz: 0}),
+        head: splitHalf({rx: 0.5 * e, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0.55 * e, ry: 0, rz: 0}),
+        chest: splitHalf({rx: 0.55 * e, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -506,8 +553,11 @@ const flinchingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: ZERO,
         leftLegHip: ZERO,
         leftLegKnee: ZERO,
-        headNeck: {rx: -FLINCH_HEAD_BACK * e, ry: 0, rz: 0},
-        spine: {rotation: {rx: -FLINCH_SPINE_BACK * e, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -FLINCH_HEAD_BACK * e, ry: 0, rz: 0}),
+        head: splitHalf({rx: -FLINCH_HEAD_BACK * e, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: -FLINCH_SPINE_BACK * e, ry: 0, rz: 0}),
+        chest: splitHalf({rx: -FLINCH_SPINE_BACK * e, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -634,8 +684,11 @@ const poseFromKeyframe = (k: GetUpKeyframe, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: k.kneeRx, ry: 0, rz: 0},
         leftLegHip: {rx: k.hipRx, ry: 0, rz: 0},
         leftLegKnee: {rx: k.kneeRx, ry: 0, rz: 0},
-        headNeck: {rx: k.headRx, ry: 0, rz: 0},
-        spine: {rotation: {rx: k.spineRx, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: k.headRx, ry: 0, rz: 0}),
+        head: splitHalf({rx: k.headRx, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: k.spineRx, ry: 0, rz: 0}),
+        chest: splitHalf({rx: k.spineRx, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -675,8 +728,11 @@ const interactingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: ZERO,
         leftLegHip: ZERO,
         leftLegKnee: ZERO,
-        headNeck: {rx: 0.10 * e, ry: 0, rz: 0},
-        spine: {rotation: {rx: INTERACTION_LEAN * e, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: 0.10 * e, ry: 0, rz: 0}),
+        head: splitHalf({rx: 0.10 * e, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: INTERACTION_LEAN * e, ry: 0, rz: 0}),
+        chest: splitHalf({rx: INTERACTION_LEAN * e, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -725,8 +781,11 @@ const blockingPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 0.12, ry: 0, rz: 0},
         leftLegHip: {rx: 0.06, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.12, ry: 0, rz: 0},
-        headNeck: {rx: 0.05, ry: 0, rz: 0},
-        spine: {rotation: {rx: BLOCK_LEAN, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: 0.05, ry: 0, rz: 0}),
+        head: splitHalf({rx: 0.05, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: BLOCK_LEAN, ry: 0, rz: 0}),
+        chest: splitHalf({rx: BLOCK_LEAN, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -751,8 +810,11 @@ const guardBrokenPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 0.35 * e, ry: 0, rz: 0},
         leftLegHip: {rx: -0.15 * e, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.35 * e, ry: 0, rz: 0},
-        headNeck: {rx: -FLINCH_HEAD_BACK * e, ry: 0, rz: 0},
-        spine: {rotation: {rx: -FLINCH_SPINE_BACK * e, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -FLINCH_HEAD_BACK * e, ry: 0, rz: 0}),
+        head: splitHalf({rx: -FLINCH_HEAD_BACK * e, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: -FLINCH_SPINE_BACK * e, ry: 0, rz: 0}),
+        chest: splitHalf({rx: -FLINCH_SPINE_BACK * e, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -776,8 +838,11 @@ const ladderMountPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 1.05 * k, ry: 0, rz: 0},
         leftLegHip: {rx: -0.2 * k, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.35 * k, ry: 0, rz: 0},
-        headNeck: {rx: -0.25 * k, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0.1 * k, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -0.25 * k, ry: 0, rz: 0}),
+        head: splitHalf({rx: -0.25 * k, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0.1 * k, ry: 0, rz: 0}),
+        chest: splitHalf({rx: 0.1 * k, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -802,8 +867,11 @@ const ladderClimbPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 0.75 - wave * 0.45, ry: 0, rz: 0},
         leftLegHip: {rx: -0.5 - wave * 0.42, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.75 + wave * 0.45, ry: 0, rz: 0},
-        headNeck: {rx: -0.24, ry: wave * 0.05, rz: 0},
-        spine: {rotation: {rx: 0.08, ry: wave * 0.08, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: -0.24, ry: wave * 0.05, rz: 0}),
+        head: splitHalf({rx: -0.24, ry: wave * 0.05, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0.08, ry: wave * 0.08, rz: 0}),
+        chest: splitHalf({rx: 0.08, ry: wave * 0.08, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -828,8 +896,11 @@ const ladderDismountPose = (t: number, ctx: PoseContext): PoseState => {
         rightLegKnee: {rx: 1.25 * push + 0.3 * stand, ry: 0, rz: 0},
         leftLegHip: {rx: -0.45 * stand, ry: 0, rz: 0},
         leftLegKnee: {rx: 0.55 * stand, ry: 0, rz: 0},
-        headNeck: {rx: 0.18 * push - 0.1 * stand, ry: 0, rz: 0},
-        spine: {rotation: {rx: 0.28 * push + 0.1 * stand, ry: 0, rz: 0}, position: [0, HIP_Y, 0]},
+        headNeck: splitHalf({rx: 0.18 * push - 0.1 * stand, ry: 0, rz: 0}),
+        head: splitHalf({rx: 0.18 * push - 0.1 * stand, ry: 0, rz: 0}),
+        pelvis: {rotation: ZERO, position: [0, L.hip, 0]},
+        spine: splitHalf({rx: 0.28 * push + 0.1 * stand, ry: 0, rz: 0}),
+        chest: splitHalf({rx: 0.28 * push + 0.1 * stand, ry: 0, rz: 0}),
         root: {rotation: ZERO},
     }
 }
@@ -866,7 +937,8 @@ export const BASE_POSE_SAMPLERS: Record<BaseClipState, PoseSampler> = {
             leftArmShoulder: {rx: -0.85 * raise, ry: 0, rz: -0.35 * raise},
             leftArmElbow: {rx: -1.85 * raise, ry: 0, rz: 0},
             leftWristPivot: {rx: 0.55 * raise, ry: 0, rz: 0},
-            headNeck: {rx: -0.28 * raise, ry: 0, rz: 0},
+            headNeck: splitHalf({rx: -0.28 * raise, ry: 0, rz: 0}),
+            head: splitHalf({rx: -0.28 * raise, ry: 0, rz: 0}),
         }
     },
     knockdown: (t, ctx) => knockdownPose(t, ctx),

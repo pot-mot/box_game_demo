@@ -29,7 +29,7 @@ export const createGrounding = (
     const scale = entity.state.config.scale
     const ray = createSupportProbe(shared, entity.body)
     const body = model.jointGroups.get('body')
-    const pelvis = ['leftLegHip', 'rightLegHip', 'spine'].map(id => model.jointGroups.get(id))
+    const pelvis = [model.jointGroups.get('pelvis')]
     const point = new Vector3(), local = new Vector3(), root = new Vector3(), target = new Vector3()
     const visualNormal = new Vector3()
     const rotation = new Quaternion(), inverse = new Quaternion(), offset = new Vector3()

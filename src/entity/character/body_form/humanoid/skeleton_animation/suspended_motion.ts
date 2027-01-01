@@ -48,7 +48,7 @@ export const suspensionLayer = (
         weight: water || !clip ? 1 : params => Number(params.airborne),
         source: {
             id: water ? 'humanoid:tread' : 'humanoid:hover',
-            joints: [...WALK_LEG_JOINTS, 'spine'],
+            joints: [...WALK_LEG_JOINTS, 'pelvis', 'spine', 'chest'],
             sample: (p, params) => {
                 const mirror = Number(params.mirror)
                 const side = mirror * direction
@@ -70,9 +70,17 @@ export const suspensionLayer = (
                     leftLegHip: [hip + split, twist, spread],
                     rightLegKnee: [knee + delay, 0, 0],
                     leftLegKnee: [knee - delay, 0, 0],
+                    pelvis: {
+                        rotation: [0, 0, 0],
+                        position: [0, CHARACTER_JOINT_REST_POSITIONS.pelvis[1] + lift + spine.lift * follow, drive.reach * (follow - wind)],
+                    },
                     spine: {
-                        rotation: [-spine.windPitch * wind + drive.pitch * follow, -twist * drive.counter, side * spine.roll * wind],
-                        position: [0, CHARACTER_JOINT_REST_POSITIONS.spine[1] + lift + spine.lift * follow, drive.reach * (follow - wind)],
+                        rotation: [(-spine.windPitch * wind + drive.pitch * follow) * 0.5, -twist * drive.counter * 0.5, side * spine.roll * wind * 0.5],
+                        position: CHARACTER_JOINT_REST_POSITIONS.spine,
+                    },
+                    chest: {
+                        rotation: [(-spine.windPitch * wind + drive.pitch * follow) * 0.5, -twist * drive.counter * 0.5, side * spine.roll * wind * 0.5],
+                        position: CHARACTER_JOINT_REST_POSITIONS.chest,
                     },
                 }
             },

@@ -1,7 +1,9 @@
 import {describe, it, expect} from 'vitest'
-import {Mesh} from 'three'
+import {Box3, Mesh, Vector3} from 'three'
 import {ARMOR_BODY_PARTS, ARMOR_BODY_PART_JOINTS, createArmorMesh, type ArmorMeshResult} from './armor_mesh.ts'
 import {buildCharacterSkeletonDefinition} from '../skeleton/skeleton.ts'
+import {LANDMARKS as L} from '../skeleton/v2/constants.ts'
+import {MODEL_BASE_HEIGHT} from '../../../../../render/constants.ts'
 
 /** 部件数量（仅统计可见网格；空 group = 0） */
 const partCount = (result: ArmorMeshResult): number =>
@@ -10,8 +12,8 @@ const partCount = (result: ArmorMeshResult): number =>
 describe('createArmorMesh（独立 gen 构建的护甲部件）', () => {
     it('各槽位关节生成部件并挂在返回的 group 下，cleanup 后清空', () => {
         const cases = [
-            ['helmet', 'headNeck'],
-            ['plate', 'spine'],
+            ['helmet', 'head'],
+            ['plate', 'chest'],
             ['bracer', 'leftArmElbow'],
             ['bracer', 'rightArmElbow'],
             ['greaves', 'leftLegHip'],
@@ -37,6 +39,33 @@ describe('createArmorMesh（独立 gen 构建的护甲部件）', () => {
         for (const bodyPart of ARMOR_BODY_PARTS) {
             const jointId = ARMOR_BODY_PART_JOINTS[bodyPart]
             expect(jointIds.has(jointId), `${bodyPart} → ${jointId}`).toBe(true)
+        }
+    })
+
+    it('头部与胸部护甲对齐 V2 关节锚点（胸甲覆盖髋到颈，头盔覆盖颈到头顶）', () => {
+        const worldY = (id: 'helmet' | 'cap' | 'hood' | 'vest' | 'plate' | 'robe', jointId: 'head' | 'chest') => {
+            const baseY = (jointId === 'head' ? L.head : L.chest) * MODEL_BASE_HEIGHT
+            const result = createArmorMesh({id, color: 0x888888}, jointId)
+            result.group.position.set(0, baseY, 0)
+            result.group.updateMatrixWorld(true)
+            const box = new Box3().setFromObject(result.group)
+            result.cleanup()
+            const center = box.getCenter(new Vector3())
+            return {min: box.min.y, max: box.max.y, centerY: center.y}
+        }
+        const hipY = L.hip * MODEL_BASE_HEIGHT
+        const neckY = L.neck * MODEL_BASE_HEIGHT
+        const headTopY = MODEL_BASE_HEIGHT
+        for (const id of ['vest', 'plate', 'robe'] as const) {
+            const b = worldY(id, 'chest')
+            expect(b.max, `${id} top`).toBeLessThan(headTopY)
+            expect(b.min, `${id} bottom`).toBeLessThanOrEqual(hipY)
+            expect(b.max, `${id} collar`).toBeGreaterThanOrEqual(neckY)
+        }
+        for (const id of ['helmet', 'cap', 'hood'] as const) {
+            const b = worldY(id, 'head')
+            expect(b.centerY, `${id} center`).toBeGreaterThan(neckY)
+            expect(b.min, `${id} bottom`).toBeLessThan(headTopY)
         }
     })
 })

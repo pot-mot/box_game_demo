@@ -100,8 +100,11 @@ describe('人形动画运行时', () => {
                         attackSegment: segment, attackGait, horizontalSpeed: speed, strideProgress: i / 16,
                         attackTotalProgress: i / 16, weaponHeld: true,
                     }))
+                    model.group.updateMatrixWorld(true)
                     const center = model.leftLegHip.position.clone().lerp(model.rightLegHip.position, 0.5)
-                    expect(center.distanceTo(model.jointGroups.get('spine')!.position)).toBeCloseTo(0)
+                    expect(center.length()).toBeCloseTo(0)
+                    expect(model.leftLegHip.parent).toBe(model.jointGroups.get('pelvis'))
+                    expect(model.rightLegHip.parent).toBe(model.jointGroups.get('pelvis'))
                     expect(sys.supportProgress).toBe(airborne || !speed ? undefined : i / 16)
                 }
             }

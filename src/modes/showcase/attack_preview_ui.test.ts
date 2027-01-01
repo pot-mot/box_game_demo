@@ -107,3 +107,45 @@ it('视角切换只重绘双视口，保留播放状态、暂停帧、阶段和�
         expect(play.textContent).toMatch(/播放|Play/)
     }
 }, 10000)
+
+it('播放期间重绘不会覆盖尚未提交的数值输入', async () => {
+    const source = {id: 0, weapon: findWeaponPreset('war_hammer')!, weaponName: '', faction: 1,
+        bodyFormId: 'humanoid', x: 0, z: 0, attackModule: 'two_handed'}
+    const {host, unmount} = mountVue(AttackPreview, {source, title: '战锤'})
+    onTestFinished(unmount)
+    await vi.waitFor(() => expect(host.querySelector('.feedback')).not.toBeNull(), {timeout: 5000})
+    const initialFrame = host.querySelector('.readout strong')!.textContent
+    const distance = host.querySelector<HTMLInputElement>('.settings input[type="number"]')!
+    distance.focus()
+    distance.value = '2.5'
+    distance.dispatchEvent(new Event('input', {bubbles: true}))
+    await vi.waitFor(() => expect(host.querySelector('.readout strong')!.textContent).not.toBe(initialFrame), {timeout: 5000})
+    expect(distance.value).toBe('2.5')
+    distance.dispatchEvent(new Event('change'))
+    await nextTick()
+    await vi.waitFor(() => expect(host.querySelector('.readout strong')).not.toBeNull(), {timeout: 5000})
+    expect(distance.value).toBe('2.5')
+    host.querySelector<HTMLButtonElement>('.trigger')!.click()
+    await nextTick()
+    if (host.querySelectorAll('.branch')[1].getAttribute('aria-expanded') !== 'true') {
+        host.querySelectorAll<HTMLButtonElement>('.branch')[1].click()
+        await nextTick()
+    }
+    host.querySelectorAll<HTMLButtonElement>('.leaves button')[0].click()
+    await nextTick()
+    await vi.waitFor(() => expect(host.querySelector('.readout strong')).not.toBeNull(), {timeout: 5000})
+    host.querySelectorAll<HTMLButtonElement>('.presets button')[4].click()
+    await nextTick()
+    await vi.waitFor(() => expect(host.querySelector('.readout strong')).not.toBeNull(), {timeout: 5000})
+    const hold = host.querySelector<HTMLInputElement>('.charges input')!
+    const holdFrame = host.querySelector('.readout strong')!.textContent
+    hold.focus()
+    hold.value = '1.2'
+    hold.dispatchEvent(new Event('input', {bubbles: true}))
+    await vi.waitFor(() => expect(host.querySelector('.readout strong')!.textContent).not.toBe(holdFrame), {timeout: 5000})
+    expect(hold.value).toBe('1.2')
+    hold.dispatchEvent(new Event('change'))
+    await nextTick()
+    await vi.waitFor(() => expect(host.querySelector('.readout strong')).not.toBeNull(), {timeout: 5000})
+    expect(hold.value).toBe('1.2')
+}, 15000)

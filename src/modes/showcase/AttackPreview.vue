@@ -29,6 +29,8 @@ const view = ref<'front' | 'angle' | 'side'>('angle')
 const distance = ref(props.source.attackModule === 'breath' || props.source.weapon.type === 'ranged' ? 3
     : props.source.bodyFormId === 'wyvern' || props.source.bodyFormId === 'horse' ? 1.6
         : props.source.bodyFormId === 'wolf' ? 1.2 : 0.9)
+const distanceDraft = ref(String(distance.value))
+const holdDraft = ref('0')
 type CombatTrack = Awaited<ReturnType<typeof createCombatTrack>>
 const combat = shallowRef<CombatTrack>()
 const recording = ref(false)
@@ -84,6 +86,7 @@ const setDistance = (event: Event) => {
     const value = Math.min(Number(input.max), Math.max(Number(input.min), input.valueAsNumber || distance.value))
     const next = Math.round(value * 100) / 100
     input.value = String(next)
+    distanceDraft.value = String(next)
     if (next === distance.value) return
     distance.value = next
     rebuild()
@@ -101,6 +104,7 @@ const setHold = (id: string, event: Event) => {
     const value = Math.min(Number(input.max), Math.max(0, input.valueAsNumber || 0))
     const amount = Math.round(value * 100) / 100
     input.value = String(amount)
+    holdDraft.value = String(amount)
     setCharge(id, 'holdSeconds', amount)
 }
 const setCharge = async (id: string, key: keyof SegmentCharge, amount: number) => {
@@ -138,6 +142,10 @@ const keydown = (event: KeyboardEvent) => {
         seek(frame.value + (event.shiftKey ? 5 : 1) * (event.key === 'ArrowLeft' ? -1 : 1))
     }
 }
+watch(distance, value => { distanceDraft.value = String(value) })
+watch(() => selectedCharge.value ? charges[selectedCharge.value.id].holdSeconds : undefined, value => {
+    if (value !== undefined) holdDraft.value = String(value)
+}, {immediate: true})
 // 相机只重绘缓存中的当前姿态，不能重建轨道或改动播放时钟。
 watch([zoom, view], draw, {flush: 'post'})
 watch(debug, render)
@@ -174,7 +182,7 @@ onBeforeUnmount(() => {
         <nav class="settings">
             <AttackTreeSelect :chains="chains" :index="chainIndex" :segment="segment" @choose="choose" />
             <label>{{ t('showcase.preview.distance') }}
-                <input type="number" min="0.3" max="30" step="0.05" :value="distance"
+                <input v-model="distanceDraft" type="number" min="0.3" max="30" step="0.05"
                     @keydown.enter="($event.target as HTMLInputElement).blur()" @change="setDistance"> m
             </label>
             <label><input v-model="debug" type="checkbox">{{ t('showcase.debug.attack') }}</label>
@@ -209,7 +217,7 @@ onBeforeUnmount(() => {
                         @click="setCharge(selectedCharge.id, 'percent', p)">{{ p }}%</button>
                 </div>
                 <label v-if="charges[selectedCharge.id].percent === 100">{{ t('showcase.preview.hold') }}
-                    <input type="number" min="0" max="30" step="0.01" :value="charges[selectedCharge.id].holdSeconds"
+                    <input v-model="holdDraft" type="number" min="0" max="30" step="0.01"
                         @keydown.enter="($event.target as HTMLInputElement).blur()"
                         @change="setHold(selectedCharge.id, $event)"> {{ t('showcase.preview.seconds') }}
                 </label>

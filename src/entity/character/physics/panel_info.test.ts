@@ -269,8 +269,8 @@ describe('角色 panelInfo 同步', () => {
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
             equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {head: 'iron_helmet', chest: 'iron_plate', legs: 'swift_boots'}},
         })
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(true)
-        expect(findJointPart(entity, 'spine')!.visible).toBe(true)
+        expect(findJointPart(entity, 'head')!.visible).toBe(true)
+        expect(findJointPart(entity, 'chest')!.visible).toBe(true)
         expect(findJointPart(entity, 'rightLegHip')!.visible).toBe(true)
         expect(findJointPart(entity, 'leftLegHip')!.visible).toBe(true)
         expect(findJointPart(entity, 'rightLegKnee')!.visible).toBe(false)
@@ -286,24 +286,24 @@ describe('角色 panelInfo 同步', () => {
         const {id} = system.add(meleeSaveConfig(), 0, 0, 0)
         const entity = system.getAll().find(e => e.state.identity.id === id)!
         const before = countMeshes(entity)
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(true)
-        expect(findJointPart(entity, 'spine')!.visible).toBe(true)
+        expect(findJointPart(entity, 'head')!.visible).toBe(true)
+        expect(findJointPart(entity, 'chest')!.visible).toBe(true)
 
         /* 兽人头颅（物防2）+ 骷髅躯干（物防1/魔防1）→ 有效防御 物3 魔1；头与躯干被顶替 */
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
             equipment: {limb: {head: 'orc_head', body: 'skeleton_body'}, weapon: {main_hand: 'long_sword'}, armor: {}},
         })
         expect(countMeshes(entity)).toBeGreaterThan(before)
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(false)
-        expect(findJointPart(entity, 'spine')!.visible).toBe(false)
+        expect(findJointPart(entity, 'head')!.visible).toBe(false)
+        expect(findJointPart(entity, 'chest')!.visible).toBe(false)
         expect(entity.state.combat.defense).toEqual({physical: 3, magic: 1})
         expect(entity.state.combat.equipment.limb).toEqual({head: 'orc_head', body: 'skeleton_body'})
 
         /* 卸下肢体 → 数值回落、人类部位还原、外观部件不残留 */
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {}}})
         expect(countMeshes(entity)).toBe(before)
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(true)
-        expect(findJointPart(entity, 'spine')!.visible).toBe(true)
+        expect(findJointPart(entity, 'head')!.visible).toBe(true)
+        expect(findJointPart(entity, 'chest')!.visible).toBe(true)
         expect(entity.state.combat.defense).toEqual({physical: 0, magic: 0})
     })
 
@@ -315,7 +315,7 @@ describe('角色 panelInfo 同步', () => {
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
             equipment: {limb: {head: 'orc_head'}, weapon: {main_hand: 'long_sword'}, armor: {legs: 'swift_boots'}},
         })
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(false)
+        expect(findJointPart(entity, 'head')!.visible).toBe(false)
         expect(findJointPart(entity, 'rightLegKnee')!.visible).toBe(false)
 
         /* 仅卸下护甲：小腿还原，头部仍被肢体顶替 */
@@ -323,13 +323,13 @@ describe('角色 panelInfo 同步', () => {
             equipment: {limb: {head: 'orc_head'}, weapon: {main_hand: 'long_sword'}, armor: {}},
         })
         expect(findJointPart(entity, 'rightLegKnee')!.visible).toBe(true)
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(false)
+        expect(findJointPart(entity, 'head')!.visible).toBe(false)
 
         /* 卸下肢体：头部还原 */
         system.updateCharacterConfig(id, {}, undefined, undefined, undefined, undefined, undefined, {
             equipment: {limb: {}, weapon: {main_hand: 'long_sword'}, armor: {}},
         })
-        expect(findJointPart(entity, 'headNeck')!.visible).toBe(true)
+        expect(findJointPart(entity, 'head')!.visible).toBe(true)
     })
 
     it('markPlayer 后 panelInfo 立即反映玩家标记与徽标', () => {

@@ -105,7 +105,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     /* 模型层：体形外观部件（与骨骼编辑器同一构建器），手部部件挂手部关节 */
     const appearance = plan.assemble(groups, currentPalette)
     const jointParts = appearance.jointParts
-    const headMesh = requirePart(jointParts, 'headNeck')
+    const headMesh = requirePart(jointParts, 'head')
 
     const rightWeaponMount = requireGroup(groups, 'rightWeaponMount')
     const leftWeaponMount = requireGroup(groups, 'leftWeaponMount')
@@ -263,8 +263,8 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
         // 头盔按预设颈根至头顶的长度开眼缝。戴盔时恢复该长度，头顶保持原位。
         const scale = helmet ? 1 / HUMANOID_BASE_HEAD_SCALE : 1
         headMesh.scale.setScalar(scale)
-        headMesh.position.y = PRESET_PART_SIZES.headH * (1 - scale)
-        const hair = jointParts.get('headNeck')?.fringe
+        headMesh.position.y = PRESET_PART_SIZES.crownOffset * (1 - scale)
+        const hair = jointParts.get('head')?.fringe
         if (hair) hair.visible = !helmet && currentArmor.head?.mesh.id !== 'hood'
         if (currentArmor.arms?.mesh.id === 'bracer') {
             hideBodyPart('leftHand')
@@ -397,7 +397,7 @@ export const createCharacterModel = (config: CharacterConfig, faction: number, p
     }
 
     /* 对外暴露的人形基础部件 */
-    const bodyMesh = requirePart(jointParts, 'spine')
+    const bodyMesh = requirePart(jointParts, 'chest')
     const rightUpperArmMesh = requirePart(jointParts, 'rightArmShoulder')
     const rightForearmMesh = requirePart(jointParts, 'rightArmElbow')
     const leftUpperArmMesh = requirePart(jointParts, 'leftArmShoulder')

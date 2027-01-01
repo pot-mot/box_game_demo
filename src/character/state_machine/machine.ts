@@ -126,7 +126,7 @@ export const createCharacterStateMachine = (
         entity.state.combat.blockHeld = input.block
         /* 游泳和攀爬按本步有效移动结算，避免停下或退出时多扣体力。 */
         const flight = isFlight(data.currentState) ? flightStateOf(input) : undefined
-        if (!isWaterMovement(data.currentState) && data.currentState !== 'ladder_climb') {
+        if (!isWaterMovement(data.currentState) && data.currentState !== 'ladder_climb' && !entity.state.combat.attackHolding) {
             const freeSprint = data.currentState === 'sprinting' && entity.state.combat.engagementRemaining === 0
             updateStamina(entity.state.stamina, freeSprint ? 'walking' : flight ?? data.currentState, dt)
         }

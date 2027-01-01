@@ -729,6 +729,31 @@ describe('受击硬直与保护窗口', () => {
         expect(b.linvel().x).toBeCloseTo(6 * 0.5 * 2 * (1 - Math.exp(-12 * DT)), 5)
     })
 
+    it('按住蓄力期间不回复体力，松开后恢复延迟递减与回复', () => {
+        const e = makeMock(createWeaponRuntime('long_sword'))
+        e.state.stamina.current = 50
+        e.state.stamina.regenDelayTimer = 0
+        e.stateMachine.setInput(0, 0, false, true, false, 'heavy', 0, true)
+        e.stateMachine.update(DT, e)
+        e.stateMachine.setInput(0, 0, false, false, false, 'heavy', 0, true)
+        e.stateMachine.update(DT, e)
+        expect(e.state.combat.attackHolding).toBe(true)
+        const heldStamina = e.state.stamina.current
+        const heldDelay = e.state.stamina.regenDelayTimer
+        for (let i = 0; i < 60; i++) {
+            e.stateMachine.setInput(0, 0, false, false, false, 'heavy', 0, true)
+            e.stateMachine.update(DT, e)
+        }
+        expect(e.state.stamina.current).toBe(heldStamina)
+        expect(e.state.stamina.regenDelayTimer).toBe(heldDelay)
+        e.state.stamina.regenDelayTimer = 0
+        e.stateMachine.setInput(0, 0, false, false, false, 'heavy', 0, false)
+        e.stateMachine.update(DT, e)
+        expect(e.state.combat.attackHolding).toBe(false)
+        e.stateMachine.update(DT, e)
+        expect(e.state.stamina.current).toBeGreaterThan(heldStamina)
+    })
+
     it('不蓄力的重击按普通出手倍率推进', () => {
         const e = makeMock(createWeaponRuntime('long_sword'))
         /* 第一帧进入 attacking（dx=0），第二帧推移动方向：不蓄力使用普通出手倍率 */

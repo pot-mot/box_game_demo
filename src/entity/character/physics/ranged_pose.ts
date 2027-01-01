@@ -11,19 +11,20 @@ const rotation = new Quaternion()
 const correction = new Quaternion()
 const identity = new Quaternion()
 const armRotation = new Quaternion()
+const armParent = new Quaternion()
 const residual = new Quaternion()
 
-/** 贴地和移动混合完成后，围绕骨盆整体调整上身，保持双手与武器的相对位置。
+/** 贴地和移动混合完成后，围绕胸椎整体调整上身，保持双手与武器的相对位置。
  * 第二次求解补偿第一次转动带来的发射点位移。释放后逐渐交还后坐和收招。 */
 export const alignRangedPose = (
     model: CreatureModel, muzzle: Object3D, weapon: RangedWeaponConfig,
     target: {x: number, y: number, z: number}, charge: number | undefined, progress: number, leftHanded: boolean,
 ): void => {
-    const spine = model.jointGroups.get('spine')
-    if (!spine?.parent) return
+    const chest = model.jointGroups.get('chest')
+    if (!chest?.parent) return
     const weight = MathUtils.smoothstep(progress, 0.06, 0.32) * (1 - MathUtils.smoothstep(progress, 0.37, 0.59))
     if (weight === 0) return
-    spine.parent.getWorldQuaternion(parentInverse).invert()
+    chest.parent.getWorldQuaternion(parentInverse).invert()
     muzzle.getWorldPosition(origin)
     const tip = muzzle === model.weaponTip ? model.weaponGroup : null
     if (tip) axis.subVectors(origin, tip.getWorldPosition(axis)).normalize().applyQuaternion(parentInverse)
@@ -31,8 +32,11 @@ export const alignRangedPose = (
     // 投掷单臂发力，手臂承担大部分俯仰，避免仰投时整段腰背向后折。
     const arm = weapon.projectile.kind === 'thrown_weapon'
         ? model.jointGroups.get(leftHanded ? 'leftArmShoulder' : 'rightArmShoulder') : undefined
-    if (arm) armRotation.copy(arm.quaternion)
-    rotation.copy(spine.quaternion)
+    if (arm?.parent) {
+        armRotation.copy(arm.quaternion)
+        arm.parent.getWorldQuaternion(armParent).premultiply(parentInverse)
+    }
+    rotation.copy(chest.quaternion)
     for (let i = 0; i < 2; i++) {
         const dx = target.x - origin.x, dz = target.z - origin.z
         const distance = Math.hypot(dx, dz)
@@ -45,13 +49,13 @@ export const alignRangedPose = (
         const angle = 2 * Math.acos(Math.min(1, correction.w))
         if (angle > 0.85) correction.slerp(identity, 1 - 0.85 / angle)
         correction.slerp(identity, 1 - weight)
-        if (arm) {
+        if (arm?.parent) {
             // 把上身空间的剩余旋转转换到肩关节局部空间。
-            residual.copy(rotation).invert().multiply(correction).multiply(rotation).slerp(identity, 0.4)
+            residual.copy(armParent).invert().multiply(correction).multiply(armParent).slerp(identity, 0.4)
             arm.quaternion.copy(armRotation).premultiply(residual)
             correction.slerp(identity, 0.6)
         }
-        spine.quaternion.copy(rotation).premultiply(correction)
+        chest.quaternion.copy(rotation).premultiply(correction)
         if (i === 0) muzzle.getWorldPosition(origin)
     }
 }
