@@ -1,6 +1,8 @@
 import {movementDefaults} from '../../../../../character/movement.ts'
+import {MODEL_BASE_HEIGHT} from '../../../../../render/constants.ts'
 import type {GroundGait, SupportDefinition} from '../../common/support.ts'
 import {ATTACK_CLIPS} from '../skeleton_animation/attack_clips/index.ts'
+import {LANDMARKS} from './v2/constants.ts'
 
 const pace = movementDefaults('humanoid')
 // 用首个接触时刻的腿部姿态决定前脚。投射物先站稳再出手，空袭只在触地后接管支撑。
@@ -79,8 +81,10 @@ export const GAIT: GroundGait = {
     sprinting: {speed: pace.sprintSpeed, stride: 1.44, lift: 0.18},
 }
 
-/** 相位对应本体形步态轨道，偏移使用末端关节局部坐标。 */
+/** 相位对应本体形步态轨道，偏移与足底前后缘均使用末端关节局部坐标并同源于 V2 标志点。 */
+const FOOT_CONTACT: readonly [number, number, number] = [0, -LANDMARKS.ankle * MODEL_BASE_HEIGHT, 0]
+const FOOT_SOLE: readonly [number, number] = [LANDMARKS.heelBack * MODEL_BASE_HEIGHT, LANDMARKS.toeForward * MODEL_BASE_HEIGHT]
 export const SUPPORT_CHAINS = [
-    {joints: ['rightLegHip', 'rightLegKnee', 'rightFoot'], walk: 0.26, run: 0.13, stance: 0.52, sprintStance: 0.26, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
-    {joints: ['leftLegHip', 'leftLegKnee', 'leftFoot'], walk: 0.76, run: 0.63, stance: 0.52, sprintStance: 0.26, bend: 1, holdDistance: 0.12, replant: true, sole: [0.059, 0.085]},
+    {joints: ['rightLegHip', 'rightLegKnee', 'rightFoot'], contact: FOOT_CONTACT, walk: 0.26, run: 0.13, stance: 0.52, sprintStance: 0.26, bend: 1, holdDistance: 0.12, replant: true, sole: FOOT_SOLE},
+    {joints: ['leftLegHip', 'leftLegKnee', 'leftFoot'], contact: FOOT_CONTACT, walk: 0.76, run: 0.63, stance: 0.52, sprintStance: 0.26, bend: 1, holdDistance: 0.12, replant: true, sole: FOOT_SOLE},
 ] as const satisfies readonly SupportDefinition[]

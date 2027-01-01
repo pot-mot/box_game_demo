@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import {Object3D, Scene, Vector3} from 'three'
+import {Box3, Object3D, Scene, Vector3} from 'three'
 import {beforeAll, expect, it} from 'vitest'
 import {findWeaponPreset} from '../../character/weapon/catalog.ts'
 import {createShowcaseActor} from './actor.ts'
@@ -66,6 +66,28 @@ it('聚焦坡面时，基础动作时间轴回退、暂停和单步与连续采�
         expect(snapshot()).toEqual(expected)
         actor.update(FIXED_TIME_STEP)
         expect(snapshot()).toEqual(next)
+    } finally {
+        actor.dispose()
+        shared.eventQueue.free()
+        shared.world.free()
+    }
+})
+
+it('平地聚焦启用贴地后，人形脚底保持在地板上表面', () => {
+    const shared = createSharedWorld()
+    const actor = createShowcaseActor({
+        id: 1, x: 0, z: 0, scene: new Scene(), faction: 0,
+        weapon: findWeaponPreset('long_sword')!, attackModule: 'one_handed', weaponName: '',
+    })
+    try {
+        const floor = new Object3D()
+        placeFloor(floor, 0, 0, 0, 0)
+        createFloorBody(shared, FOCUS_FLOOR.size)(floor)
+        createFixedStepStepper(shared, [])(FIXED_TIME_STEP, 0)
+        actor.setGroundingWorld?.(shared)
+        for (let i = 0; i < 15; i++) actor.update(FIXED_TIME_STEP)
+        actor.anchor.updateMatrixWorld(true)
+        expect(new Box3().setFromObject(actor.anchor).min.y).toBeCloseTo(0, 3)
     } finally {
         actor.dispose()
         shared.eventQueue.free()
