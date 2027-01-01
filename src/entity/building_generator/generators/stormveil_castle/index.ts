@@ -18,6 +18,7 @@ import {
 } from '../composite/index.ts'
 import {generateStormveilMacroGraph} from './macro_graph.ts'
 import {writeCliffFoundation, writeEntryApproach, writeExitPortalArch, writeMacroNodeArchitecture} from './module_writers.ts'
+import {scatterCastleProps} from './prop_scatter.ts'
 import type {
     ExternalPortalSpec,
     MacroCastleNode,
@@ -79,7 +80,8 @@ interface CompositeBuildCacheEntry {
 }
 
 /** 装饰件数量预算上限（已内置到各个独立区块建筑世界，不占箱庭规则预算） */
-const MAX_COMPOSITE_PROPS = 110
+const MAX_COMPOSITE_PROPS_FLOOR = 120
+const MAX_COMPOSITE_PROPS_CAP = 360
 
 let lastBuild: CompositeBuildCacheEntry | undefined
 
@@ -584,8 +586,28 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
         }
     }
 
-    /* ── 7. 终态装饰件严格表面吸附 ── */
-    const snappedProps = snapPropsToSurfaces(canvas, [...sightlineProps, ...rawProps], MAX_COMPOSITE_PROPS)
+    /* ── 7. 程序化装饰散布 + 终态严格表面吸附 ── */
+    const maxProps = Math.min(MAX_COMPOSITE_PROPS_CAP, Math.max(MAX_COMPOSITE_PROPS_FLOOR, graph.nodes.length * 20))
+    const reservedPoints: Vec3Tuple[] = [
+        approach.spawnPos,
+        ...graph.nodes.map(n => n.hub),
+        ...graph.nodes.flatMap(n => (n.roofHub !== undefined ? [n.roofHub] : [])),
+        ...canvas.slopes.flatMap(s => [s.lowStand, s.highStand]),
+        ...canvas.ladders.flatMap(l => [l.bottomStand, l.topStand]),
+        ...canvas.elevators.flatMap(e => [e.bottomStand, e.topStand, e.lowSwitchPos, e.highSwitchPos]),
+        ...doors.map(d => d.position),
+        ...chests.map(c => c.position),
+        ...characters.map(c => c.position),
+        ...bonfires.map(b => b.position),
+        ...teleports.map(t => t.position),
+        ...physicsBoxes.map(b => b.position),
+    ]
+    const existingProps = [...sightlineProps, ...rawProps]
+    const scatterBudget = Math.max(0, maxProps - existingProps.length)
+    const scatteredProps = scatterBudget > 0
+        ? scatterCastleProps(canvas, graph.nodes, reservedPoints, seed, scatterBudget, existingProps.map(p => p.position))
+        : []
+    const snappedProps = snapPropsToSurfaces(canvas, [...existingProps, ...scatteredProps], maxProps)
 
     const externalPortals: ExternalPortalSpec[] = [
         {

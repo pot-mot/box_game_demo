@@ -65,8 +65,9 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
                 expect(canvas.isWalkableStand(chest.position[0], chest.position[1], chest.position[2]), `${label}: chest ${chest.id}`).toBe(true)
             }
 
-            /* 6. 全部装饰件严密吸附在真实固体表面（0 悬空 / 0 嵌墙），且包含室内火把与火盆视线引导光源 */
-            expect(layout.props.length, `${label}: props present`).toBeGreaterThan(0)
+            /* 6. 全部装饰件严密吸附在真实固体表面（0 悬空 / 0 嵌墙），数量与种类丰富且包含光线引导 */
+            expect(layout.props.length, `${label}: props present`).toBeGreaterThanOrEqual(25)
+            expect(new Set(layout.props.map(p => p.kind)).size, `${label}: prop variety`).toBeGreaterThanOrEqual(6)
             const lightProps = layout.props.filter(p => p.kind === 'brazier' || p.kind === 'wall_torch' || p.kind === 'lantern')
             expect(lightProps.length, `${label}: indoor light props`).toBeGreaterThanOrEqual(4)
             for (const prop of layout.props) {

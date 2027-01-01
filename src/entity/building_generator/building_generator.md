@@ -15,7 +15,7 @@
   - 基础配方、预制体包（`PREFAB_PACKS` / `PREFAB_GENERATORS`）与复合生成器 `stormveil_castle` / 区块切片 `stormveil_segment` 统一登记于 `structures.ts` 的 `RECIPES`（导出 `BUILDING_RECIPE_IDS`，未知配方回退 `house`）。生成配方仅用于创作期，存档以显式体素为准。
   - 结构原语（`architecture.ts`）只经轴对齐 `BlockWriter.set/clear` 写入（含体素级 `voxelSlopeRamp` / `voxelStairs` / `halfSlabFloor`），旋转 / 镜像在函数内用 `rotateQuarter` 完成。
   - 房间 / 地牢生成器经 `bounds.ts` 的 `clampBlockWriter` 限制写入在 `(0,0,0)..(sizeX-1,sizeY-1,sizeZ-1)` 内，并铺满 `y=0` 底面（顶层顶至 `sizeY-1`）。
-  - 复合体素层 `composite/` 提供 `VoxelCanvas`（含 `slopeMask` / `ladderShaftMask` 防堵掩码、`placeElevator` 升降梯井道与 `flushRegionToWriter` 局部切片导出）、双轨寻路与前置交通规划连接（`navigation.ts` 支持 `corridor` / `slope` / `ladder` / `elevator`）以及装饰表面吸附器（`prop_snapper.ts`）。
+  - 复合体素层 `composite/` 提供 `VoxelCanvas`（含 `slopeMask` / `ladderShaftMask` 防堵掩码、`placeSlopeRamp` 体素坡道、`placeElevator` 升降梯井道与 `flushRegionToWriter` 局部切片导出）、双轨寻路与前置交通规划连接（`navigation.ts` 支持 `corridor` / `slope` / `ladder` / `elevator`）以及装饰表面吸附器（`prop_snapper.ts`）；史东薇尔城另配 `building_pool.ts`（统一接入 11 个参数化预制体与 7 种独立建筑）和 `prop_scatter.ts`（按节点角色与体素几何程序化散布装饰件）。
   - 城堡主路按独立种子序列等概率尝试 1:2 或 1:3，独立抽取 3～6 格宽度，横向空间受限时先逐格收窄至 3 格。沿起坡轴为两端合计预留 4 格。跨度或净空受限时逐级缩短至 1:1，再沿用梯子和修路逻辑。掩码、落脚点与寻路按实际坡长计算。
   - 公开端口：`BuildingGeneratorContext` 提供 `add(..., yawQuarter?)`、`stampStructure`、`getAnchors` 与 `loadSaveWorlds`，箱庭组合层只能经这些端口操作建筑。
 - **自由道具与编辑笔刷**：
