@@ -23,7 +23,10 @@ const singleFilePlugin = (): Plugin => ({
     name: 'box-demo-singlefile',
     apply: 'build',
     enforce: 'post',
-    generateBundle(_options, bundle) {
+    generateBundle: {
+        // 晚于 Vite 内置 post 插件执行，确保 __VITE_PRELOAD__ 等占位符已完成替换
+        order: 'post',
+        handler(_options, bundle) {
         const htmlItem = bundle['index.html']
         if (htmlItem === undefined || htmlItem.type !== 'asset') {
             throw new Error('单文件打包未找到 index.html 产物')
@@ -112,7 +115,12 @@ const singleFilePlugin = (): Plugin => ({
 
         // 内联 favicon.svg，避免输出目录残留外部文件
         html = inlineFavicon(html)
+        const leftover = html.match(/__VITE_[A-Z_]+__/)
+        if (leftover !== null) {
+            throw new Error(`单文件打包残留未替换的 Vite 占位符：${leftover[0]}`)
+        }
         htmlItem.source = html
+        },
     },
 })
 
@@ -124,6 +132,7 @@ export default defineConfig({
         emptyOutDir: true,
         copyPublicDir: false,
         cssCodeSplit: false,
+        modulePreload: false,
         assetsInlineLimit: Number.MAX_SAFE_INTEGER,
     },
 })

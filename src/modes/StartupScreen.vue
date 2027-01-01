@@ -3,6 +3,7 @@ import {computed, onMounted, ref} from 'vue'
 import type {GameMode} from './constants.ts'
 import type {SaveData} from '../save_load/types.ts'
 import {cacheSaveData, loadCachedSaveData, clearCachedSaveData} from '../save_load/cache.ts'
+import {parseSaveData} from '../save_load/validation.ts'
 import {LOCALE_DISPLAY_NAMES, isLocale} from '../i18n/constants.ts'
 import {showSkippedEntitiesNotice} from '../ui/components/message_dialog.ts'
 import {useI18n} from '../i18n/vue.ts'
@@ -58,23 +59,23 @@ const handleFileChange = (): void => {
     chosenFileName.value = file.name
     const reader = new FileReader()
     reader.onload = () => {
+        if (typeof reader.result !== 'string') return
+        let raw: unknown
         try {
-            if (typeof reader.result !== 'string') return
-            const raw = JSON.parse(reader.result) as unknown
-            import('../save_load/validation.ts').then(({parseSaveData}) => {
-                try {
-                    const parsed = parseSaveData(raw)
-                    importedData = parsed.data
-                    cacheSaveData(parsed.data)
-                    void showSkippedEntitiesNotice(parsed.skipped)
-                    hasCache.value = false
-                    importStatus.value = {kind: 'imported', fileName: file.name}
-                } catch {
-                    importStatus.value = {kind: 'invalid'}
-                }
-            })
+            raw = JSON.parse(reader.result) as unknown
         } catch {
             importStatus.value = {kind: 'parse_failed'}
+            return
+        }
+        try {
+            const parsed = parseSaveData(raw)
+            importedData = parsed.data
+            cacheSaveData(parsed.data)
+            void showSkippedEntitiesNotice(parsed.skipped)
+            hasCache.value = false
+            importStatus.value = {kind: 'imported', fileName: file.name}
+        } catch {
+            importStatus.value = {kind: 'invalid'}
         }
     }
     reader.readAsText(file)

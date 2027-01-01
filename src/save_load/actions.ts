@@ -1,4 +1,4 @@
-import type {ParsedSaveData} from './validation.ts'
+import {parseSaveData, type ParsedSaveData} from './validation.ts'
 
 /** 弹出文件选择框，读取并校验存档后回调（含被跳过元素的明细） */
 export const promptLoadFile = (onLoad: (parsed: ParsedSaveData) => void): void => {
@@ -10,18 +10,18 @@ export const promptLoadFile = (onLoad: (parsed: ParsedSaveData) => void): void =
         if (!file) return
         const reader = new FileReader()
         reader.onload = () => {
+            if (typeof reader.result !== 'string') return
+            let raw: unknown
             try {
-                if (typeof reader.result !== 'string') return
-                const raw = JSON.parse(reader.result) as unknown
-                import('./validation.ts').then(({parseSaveData}) => {
-                    try {
-                        onLoad(parseSaveData(raw))
-                    } catch (err) {
-                        console.warn('存档加载失败:', err)
-                    }
-                })
+                raw = JSON.parse(reader.result) as unknown
             } catch {
                 console.warn('文件解析失败')
+                return
+            }
+            try {
+                onLoad(parseSaveData(raw))
+            } catch (err) {
+                console.warn('存档加载失败:', err)
             }
         }
         reader.readAsText(file)
