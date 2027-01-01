@@ -393,12 +393,13 @@ const tryPlaceSlopeWithNudge = (
     material: SurfaceMaterialId,
     runRatio: SlopeRunRatio = 1,
     width = size,
+    meta?: {readonly edgeId?: string; readonly fromNodeId?: string; readonly toNodeId?: string; readonly ownerNodeId?: string},
 ): PlacedSlopeSpec | undefined => {
     const nudges = [0, 2, -2, 4, -4]
     const perpX = riseDir === '+z' || riseDir === '-z' ? 1 : 0
     const perpZ = riseDir === '+x' || riseDir === '-x' ? 1 : 0
     for (const d of nudges) {
-        const res = canvas.placeSlopeRamp(id, baseX + perpX * d, baseY, baseZ + perpZ * d, size, riseDir, material, material, runRatio, width)
+        const res = canvas.placeSlopeRamp(id, baseX + perpX * d, baseY, baseZ + perpZ * d, size, riseDir, material, material, runRatio, width, meta)
         if (res !== undefined) return res
     }
     return undefined
@@ -413,6 +414,8 @@ export const buildAndVerifyWalkConnection = (
     preferKickLadder = false,
     maxRunRatio: SlopeRunRatio = 3,
     preferredWidth?: number,
+    preferredTransit?: 'corridor' | 'slope' | 'ladder' | 'elevator',
+    meta?: {readonly edgeId?: string; readonly fromNodeId?: string; readonly toNodeId?: string; readonly ownerNodeId?: string},
 ): {
     readonly path: readonly Vec3Tuple[] | undefined
     readonly midDoorPos: Vec3Tuple
@@ -436,7 +439,47 @@ export const buildAndVerifyWalkConnection = (
     const dy = to[1] - from[1]
     if (dy === 0) {
         carveHorizontalRun(canvas, from[0], from[2], to[0], to[2], from[1], floorMat, 1)
-    } else if (preferKickLadder && Math.abs(dy) >= 2) {
+    } else if (preferredTransit === 'elevator' && Math.abs(dy) >= 4) {
+        const low = from[1] < to[1] ? from : to
+        const high = from[1] < to[1] ? to : from
+        const elevCandidates: ReadonlyArray<readonly [number, number]> = [
+            [midX, midZ],
+            [midX + 2, midZ],
+            [midX - 2, midZ],
+            [midX, midZ + 2],
+            [midX, midZ - 2],
+        ]
+        let placedElevator = false
+        for (const [ex, ez] of elevCandidates) {
+            const elev = canvas.placeElevator(
+                `${idPrefix}_elevator`,
+                ex,
+                ez,
+                low[1],
+                high[1],
+                `elev_${idPrefix}`,
+                meta?.ownerNodeId,
+            )
+            if (elev !== undefined) {
+                carveHorizontalRun(canvas, low[0], low[2], elev.bottomStand[0], elev.bottomStand[2], low[1], floorMat, 1)
+                carveHorizontalRun(canvas, elev.bottomStand[0], elev.bottomStand[2], low[0], low[2], low[1], floorMat, 1)
+                carveHorizontalRun(canvas, high[0], high[2], elev.topStand[0], elev.topStand[2], high[1], floorMat, 1)
+                carveHorizontalRun(canvas, elev.topStand[0], elev.topStand[2], high[0], high[2], high[1], floorMat, 1)
+                placedElevator = true
+                break
+            }
+        }
+        if (!placedElevator) {
+            const facingDir: SocketDir = majorAxis === 'x'
+                ? (low[0] >= high[0] ? '+x' : '-x')
+                : (low[2] >= high[2] ? '+z' : '-z')
+            const ladder = canvas.placeLadder(`${idPrefix}_ladder`, midX, midZ, low[1], high[1], facingDir, true, meta?.ownerNodeId)
+            if (ladder !== undefined) {
+                carveHorizontalRun(canvas, low[0], low[2], ladder.bottomStand[0], ladder.bottomStand[2], low[1], floorMat, 1)
+                carveHorizontalRun(canvas, high[0], high[2], ladder.topStand[0], ladder.topStand[2], high[1], floorMat, 1)
+            }
+        }
+    } else if ((preferKickLadder || preferredTransit === 'ladder') && Math.abs(dy) >= 2) {
         const high = from[1] > to[1] ? from : to
         const low = from[1] > to[1] ? to : from
         const facingDir: SocketDir = majorAxis === 'x'
@@ -444,7 +487,8 @@ export const buildAndVerifyWalkConnection = (
             : (low[2] >= high[2] ? '+z' : '-z')
         const lx = majorAxis === 'x' ? midX : high[0]
         const lz = majorAxis === 'z' ? midZ : high[2]
-        const ladder = canvas.placeLadder(`${idPrefix}_kick_ladder`, lx, lz, low[1], high[1], facingDir, false)
+        const ladderId = preferKickLadder ? `${idPrefix}_kick_ladder` : `${idPrefix}_ladder`
+        const ladder = canvas.placeLadder(ladderId, lx, lz, low[1], high[1], facingDir, !preferKickLadder, meta?.ownerNodeId)
         if (ladder !== undefined) {
             carveHorizontalRun(canvas, high[0], high[2], ladder.topStand[0], ladder.topStand[2], high[1], floorMat, 1)
             carveHorizontalRun(canvas, low[0], low[2], ladder.bottomStand[0], ladder.bottomStand[2], low[1], floorMat, 1)
@@ -473,7 +517,7 @@ export const buildAndVerifyWalkConnection = (
                     const bz = majorAxis === 'z'
                         ? Math.round((low[2] + high[2] - run) / 2)
                         : Math.max(1, Math.min(canvas.sizeZ - width - 2, low[2] - halfW))
-                    slope = tryPlaceSlopeWithNudge(canvas, idPrefix + '_slope', bx, low[1], bz, rise, riseDir, floorMat, runRatio, width)
+                    slope = tryPlaceSlopeWithNudge(canvas, idPrefix + '_slope', bx, low[1], bz, rise, riseDir, floorMat, runRatio, width, meta)
                     if (slope !== undefined) break
                 }
                 if (slope !== undefined) {
@@ -498,6 +542,9 @@ export const buildAndVerifyWalkConnection = (
                     midRise,
                     riseDir,
                     floorMat,
+                    1,
+                    midRise,
+                    meta,
                 )
                 const seg2 = tryPlaceSlopeWithNudge(
                     canvas,
@@ -508,6 +555,9 @@ export const buildAndVerifyWalkConnection = (
                     rem,
                     riseDir,
                     floorMat,
+                    1,
+                    rem,
+                    meta,
                 )
                 if (seg1 !== undefined && seg2 !== undefined) {
                     carveHorizontalRun(canvas, low[0], low[2], seg1.lowStand[0], seg1.lowStand[2], low[1], floorMat, 1)
@@ -521,13 +571,13 @@ export const buildAndVerifyWalkConnection = (
             const facingDir: SocketDir = majorAxis === 'x'
                 ? (low[0] >= high[0] ? '+x' : '-x')
                 : (low[2] >= high[2] ? '+z' : '-z')
-            const ladder = canvas.placeLadder(`${idPrefix}_ladder`, midX, midZ, low[1], high[1], facingDir, true)
+            const ladder = canvas.placeLadder(`${idPrefix}_ladder`, midX, midZ, low[1], high[1], facingDir, true, meta?.ownerNodeId)
             if (ladder !== undefined) {
                 carveHorizontalRun(canvas, low[0], low[2], ladder.bottomStand[0], ladder.bottomStand[2], low[1], floorMat, 1)
                 carveHorizontalRun(canvas, high[0], high[2], ladder.topStand[0], ladder.topStand[2], high[1], floorMat, 1)
             }
         } else if (!placedSlope && rise === 1) {
-            const slope = tryPlaceSlopeWithNudge(canvas, `${idPrefix}_slope_step`, midX, Math.max(1, low[1] - 1), midZ, 2, riseDir, floorMat)
+            const slope = tryPlaceSlopeWithNudge(canvas, `${idPrefix}_slope_step`, midX, Math.max(1, low[1] - 1), midZ, 2, riseDir, floorMat, 1, 2, meta)
             if (slope !== undefined) {
                 carveHorizontalRun(canvas, low[0], low[2], slope.lowStand[0], slope.lowStand[2], low[1] - 1, floorMat, 1)
                 carveHorizontalRun(canvas, slope.highStand[0], slope.highStand[2], high[0], high[2], high[1], floorMat, 1)
@@ -547,21 +597,25 @@ export const buildAndVerifyWalkConnection = (
             const repairFacing: SocketDir = majorAxis === 'x'
                 ? (low[0] >= high[0] ? '+x' : '-x')
                 : (low[2] >= high[2] ? '+z' : '-z')
-            const candidates: ReadonlyArray<readonly [number, number]> = [
-                [midX, midZ],
-                [midX + 2, midZ],
-                [midX - 2, midZ],
-                [midX, midZ + 2],
-                [midX, midZ - 2],
-                [low[0] + Math.sign(high[0] - low[0]) * 3, low[2] + Math.sign(high[2] - low[2]) * 3],
-            ]
+            const perpX = majorAxis === 'z' ? 1 : 0
+            const perpZ = majorAxis === 'x' ? 1 : 0
+            const candidates: Array<readonly [number, number]> = []
+            for (const t of [0.5, 0.25, 0.75]) {
+                const bx = Math.round(low[0] + (high[0] - low[0]) * t)
+                const bz = Math.round(low[2] + (high[2] - low[2]) * t)
+                for (const d of [0, 2, -2, 4, -4, 6, -6]) {
+                    candidates.push([bx + perpX * d, bz + perpZ * d])
+                }
+            }
             for (const [cx, cz] of candidates) {
                 const lx = Math.max(2, Math.min(canvas.sizeX - 3, cx))
                 const lz = Math.max(2, Math.min(canvas.sizeZ - 3, cz))
-                const ladder = canvas.placeLadder(`${idPrefix}_repair_ladder`, lx, lz, low[1], high[1], repairFacing, true)
+                const ladder = canvas.placeLadder(`${idPrefix}_repair_ladder`, lx, lz, low[1], high[1], repairFacing, true, meta?.ownerNodeId)
                 if (ladder !== undefined) {
                     carveHorizontalRun(canvas, low[0], low[2], ladder.bottomStand[0], ladder.bottomStand[2], low[1], floorMat, 1)
+                    carveHorizontalRun(canvas, ladder.bottomStand[0], ladder.bottomStand[2], low[0], low[2], low[1], floorMat, 1)
                     carveHorizontalRun(canvas, high[0], high[2], ladder.topStand[0], ladder.topStand[2], high[1], floorMat, 1)
+                    carveHorizontalRun(canvas, ladder.topStand[0], ladder.topStand[2], high[0], high[2], high[1], floorMat, 1)
                     break
                 }
             }

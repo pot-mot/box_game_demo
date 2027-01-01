@@ -103,10 +103,23 @@ describe('类史东薇尔城箱庭生成器', () => {
         expect(entity.diagnostics.filter(d => d.severity === 'error')).toEqual([])
         expect(terrain.getAll().length).toBe(1)
         expect(area.getAll().length).toBe(2)
-        expect(building.getAll().length).toBe(1)
+        expect(building.getAll().length).toBe(bp.nodes.filter(n => n.kind === 'building').length)
+        expect(building.getAll().length).toBeGreaterThanOrEqual(7)
         expect(interactable.getAll().length).toBeGreaterThanOrEqual(6)
         expect(slopeBlock.getAll().length).toBeGreaterThanOrEqual(1)
         expect(box.getAll().length).toBeGreaterThanOrEqual(1)
+        /* 斜面绑定到语义化流程节点，且不再使用单一 stormveil_castle 节点 */
+        const buildingIds = bp.nodes.filter(n => n.kind === 'building').map(n => n.nodeId)
+        expect(buildingIds).not.toContain('stormveil_castle')
+        for (const slopeNode of bp.nodes) {
+            if (slopeNode.kind === 'slope_block') {
+                expect(slopeNode.ownerZoneId).toBeDefined()
+                expect(buildingIds).toContain(slopeNode.ownerZoneId)
+            }
+        }
+        /* 验证宏格非均匀切分带来的尺寸多样性 */
+        const distinctSizes = new Set(building.getAll().map(w => `${w.config.sizeX}x${w.config.sizeZ}`))
+        expect(distinctSizes.size).toBeGreaterThanOrEqual(2)
 
         /* 导出为标准存档并经 parseSaveData 严格校验，同时写入 edit 与 play 相机信息以供双模式导入 */
         const systems = new Map<string, EntityInfoSource>([

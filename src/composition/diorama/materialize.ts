@@ -80,7 +80,7 @@ export const materializeDiorama = (
                 const halfAngle = (planned.yawQuarter * Math.PI / 2) / 2
                 const quat = {x: 0, y: Math.sin(halfAngle), z: 0, w: Math.cos(halfAngle)}
                 const added = ports.slopeBlock.add(node.config, planned.origin.x, planned.origin.y, planned.origin.z, quat)
-                ports.ownership.set({type: 'slope_block', runtimeId: added.id}, ownerOf(node.nodeId))
+                ports.ownership.set({type: 'slope_block', runtimeId: added.id}, ownerOf(node.ownerZoneId ?? node.nodeId))
                 refs.push({type: 'slope_block', runtimeId: added.id})
                 break
             }

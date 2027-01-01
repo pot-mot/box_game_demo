@@ -12,10 +12,10 @@
   - `updateView(camera, dt)` 由 `main.ts` 在 `renderFrame` 前调用（静态建筑不参与物理步进，属于对「帧内逻辑集中在 `preSync`」的有意例外）；可注入异步网格任务（读取相邻一圈体素，脏块 / 超距 / 销毁取消旧任务，线程失败回退同步构建）。
 - **物理（`physics/colliders.ts`）**：每世界一个 `fixed` 刚体；仅对 `PHYSICS_CHUNK_RADIUS` 内 chunk 生成合并 trimesh 碰撞体，类别 `building`（`categoryCollisionGroups(..., 'building')`），每帧最多构建 `MAX_CHUNK_COLLIDER_BUILDS_PER_FRAME` 个。`prepareCollision` 将运动走廊转换到建筑局部空间，按预算优先构建碰撞并保留镜头外仍被引用的块。
 - **生成器与原语（`generators/`）**：
-  - 基础配方、预制体包（`PREFAB_PACKS` / `PREFAB_GENERATORS`）与复合生成器 `stormveil_castle` 统一登记于 `structures.ts` 的 `RECIPES`（导出 `BUILDING_RECIPE_IDS`，未知配方回退 `house`）。生成配方仅用于创作期，存档以显式体素为准。
+  - 基础配方、预制体包（`PREFAB_PACKS` / `PREFAB_GENERATORS`）与复合生成器 `stormveil_castle` / 区块切片 `stormveil_segment` 统一登记于 `structures.ts` 的 `RECIPES`（导出 `BUILDING_RECIPE_IDS`，未知配方回退 `house`）。生成配方仅用于创作期，存档以显式体素为准。
   - 结构原语（`architecture.ts`）只经轴对齐 `BlockWriter.set/clear` 写入，旋转 / 镜像在函数内用 `rotateQuarter` 完成。
   - 房间 / 地牢生成器经 `bounds.ts` 的 `clampBlockWriter` 限制写入在 `(0,0,0)..(sizeX-1,sizeY-1,sizeZ-1)` 内，并铺满 `y=0` 底面（顶层顶至 `sizeY-1`）。
-  - 复合体素层 `composite/` 提供 `VoxelCanvas`（含 `slopeMask` / `ladderShaftMask` 防堵掩码）、双轨寻路与自动修路（`navigation.ts`）以及装饰表面吸附器（`prop_snapper.ts`）。
+  - 复合体素层 `composite/` 提供 `VoxelCanvas`（含 `slopeMask` / `ladderShaftMask` 防堵掩码、`placeElevator` 升降梯井道与 `flushRegionToWriter` 局部切片导出）、双轨寻路与前置交通规划连接（`navigation.ts` 支持 `corridor` / `slope` / `ladder` / `elevator`）以及装饰表面吸附器（`prop_snapper.ts`）。
   - 城堡主路按独立种子序列等概率尝试 1:2 或 1:3，独立抽取 3～6 格宽度，横向空间受限时先逐格收窄至 3 格。沿起坡轴为两端合计预留 4 格。跨度或净空受限时逐级缩短至 1:1，再沿用梯子和修路逻辑。掩码、落脚点与寻路按实际坡长计算。
   - 公开端口：`BuildingGeneratorContext` 提供 `add(..., yawQuarter?)`、`stampStructure`、`getAnchors` 与 `loadSaveWorlds`，箱庭组合层只能经这些端口操作建筑。
 - **自由道具与编辑笔刷**：

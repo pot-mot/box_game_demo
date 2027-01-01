@@ -1,7 +1,7 @@
 import {createRng} from '../rng.ts'
 import type {SocketDir} from '../composite/types.ts'
 import type {StormveilPrefabId} from '../prefabs/index.ts'
-import type {MacroCastleEdge, MacroCastleNode} from './types.ts'
+import type {MacroCastleEdge, MacroCastleNode, MacroTransitKind} from './types.ts'
 
 export interface MacroGraphResult {
     readonly sizeX: number
@@ -40,23 +40,55 @@ const CARDINAL: ReadonlyArray<readonly [number, number, SocketDir]> = [
 ]
 
 interface CellDraft {
-    readonly id: string
+    id: string
     readonly gx: number
     readonly gz: number
     tier: number
     depth: number
     role: StormveilPrefabId
+    variant: number
+    roofLadder: boolean
     readonly x0: number
     readonly z0: number
     readonly sizeX: number
     readonly sizeZ: number
+    readonly sliceX0: number
+    readonly sliceZ0: number
+    readonly sliceSizeX: number
+    readonly sliceSizeZ: number
+}
+
+/** 按权重非均匀切分整数总长，保证每段不小于 minSeg 且总和严格等于 total */
+const splitIrregularSpans = (total: number, count: number, minSeg: number, rng: () => number): number[] => {
+    const safeMin = Math.min(minSeg, Math.floor(total / count))
+    const weights = Array.from({length: count}, () => 0.7 + rng() * 0.75)
+    const weightSum = weights.reduce((acc, w) => acc + w, 0)
+    const remaining = total - safeMin * count
+    const spans = weights.map(w => safeMin + Math.floor(remaining * (w / weightSum)))
+    let diff = total - spans.reduce((acc, s) => acc + s, 0)
+    let cursor = 0
+    while (diff > 0) {
+        spans[cursor % count] += 1
+        diff -= 1
+        cursor += 1
+    }
+    while (diff < 0) {
+        const idx = cursor % count
+        if (spans[idx] > safeMin) {
+            spans[idx] -= 1
+            diff += 1
+        }
+        cursor += 1
+    }
+    return spans
 }
 
 /**
- * 程序化 3D 紧致宏格节点图生成器：
- * - 不写死固定线性序列，按种子从边界随机起点生长不规则悬崖城堡群落；
- * - 相邻节点严密贴合共享边界，高差按单块 slope_block 可直走的 tierRise 逐级攀升；
- * - 动态识别空间邻接回环放置单向门 / 踢落梯捷径，经支配集合校验动态配对锁钥，并在高檐屋顶群间编织跑酷网络。
+ * 程序化 3D 非规整紧致宏格节点图生成器：
+ * - 非均匀行列切分 + 建筑变体与屋顶高度扰动，打破规整棋盘格模板感；
+ * - 生成语义化流程节点 ID（如 01_gatehouse / 02_courtyard_1 / 07_boss_citadel）；
+ * - 统一把 corridor / slope / ladder / elevator / parkour_gap 与 floor↔roof 屋顶梯纳入宏图一等规划；
+ * - 每个节点同时携带严格互不重叠的独立建筑切片边界（sliceX0/Z0/SizeX/SizeZ）。
  */
 export const generateStormveilMacroGraph = (
     seed: number,
@@ -70,31 +102,45 @@ export const generateStormveilMacroGraph = (
     const innerX = Math.max(48, sizeX - marginX * 2)
     const innerZ = Math.max(48, sizeZ - marginZ * 2)
 
-    /* 紧致宏格：每格 16..24 米，相邻零空隙 */
+    /* 非均匀宏格切分：每格宽高随机浮动，相邻严密贴合且切片互不重叠 */
     const cols = clampInt(Math.floor(innerX / 18), 3, 6)
     const rows = clampInt(Math.floor(innerZ / 18), 3, 6)
-    const cellW = Math.floor(innerX / cols)
-    const cellD = Math.floor(innerZ / rows)
-    const gridOriginX = Math.floor((sizeX - cols * cellW) / 2)
-    const gridOriginZ = Math.floor((sizeZ - rows * cellD) / 2)
+    const minColW = Math.max(12, Math.floor((innerX / cols) * 0.72))
+    const minRowD = Math.max(12, Math.floor((innerZ / rows) * 0.72))
+    const colWidths = splitIrregularSpans(innerX, cols, minColW, rng)
+    const rowDepths = splitIrregularSpans(innerZ, rows, minRowD, rng)
+    const gridOriginX = Math.floor((sizeX - innerX) / 2)
+    const gridOriginZ = Math.floor((sizeZ - innerZ) / 2)
 
-    /* 标高分层：每层高差 tierRise ∈ [4..7]，恰好由单块 slope_block 平滑直走爬升 */
+    const colX: number[] = [gridOriginX]
+    for (let i = 0; i < cols; i++) colX.push(colX[i] + colWidths[i])
+    const rowZ: number[] = [gridOriginZ]
+    for (let i = 0; i < rows; i++) rowZ.push(rowZ[i] + rowDepths[i])
+
+    const avgCellW = Math.floor(innerX / cols)
+    const avgCellD = Math.floor(innerZ / rows)
+
+    /* 标高分层：允许高塔与支线出现更大落差（由梯子/升降梯承接） */
     const baseY = clampInt(Math.floor(sizeY * 0.17), 6, 10)
     const maxTier = sizeY >= 48 ? 2 : 1
     const tierRise = clampInt(Math.floor((sizeY - baseY - 16) / Math.max(1, maxTier)), 4, 7)
 
-    /* 随机选择入口边界（南 / 西 / 东），打破固定从 -Z 进入的模板感 */
+    /* 随机选择入口边界（南 / 西 / 东） */
     const entryEdges: readonly SocketDir[] = ['-z', '-x', '+x']
     const entryEdge = entryEdges[Math.floor(rng() * entryEdges.length)]
     const entryGx = entryEdge === '-x' ? 0 : entryEdge === '+x' ? cols - 1 : Math.floor(cols / 2)
     const entryGz = entryEdge === '-z' ? 0 : Math.floor(rows / 2)
 
-    /* ── 1. 生长紧密咬合的不规则城堡足迹（保留局部临崖缺口增强立体剪影） ── */
+    /* ── 1. 生长紧密咬合的不规则城堡足迹 ── */
     const totalGrid = cols * rows
     const targetCount = clampInt(Math.round(totalGrid * (totalGrid <= 9 ? 0.85 : 0.72)), 7, Math.min(24, totalGrid))
     const active = new Map<string, CellDraft>()
     const addCell = (gx: number, gz: number): CellDraft => {
         const id = `cell_${gx}_${gz}`
+        const sliceX0 = gx === 0 ? 0 : colX[gx]
+        const sliceX1 = gx === cols - 1 ? sizeX : colX[gx + 1]
+        const sliceZ0 = gz === 0 ? 0 : rowZ[gz]
+        const sliceZ1 = gz === rows - 1 ? sizeZ : rowZ[gz + 1]
         const draft: CellDraft = {
             id,
             gx,
@@ -102,10 +148,16 @@ export const generateStormveilMacroGraph = (
             tier: 0,
             depth: 0,
             role: 'courtyard',
-            x0: gridOriginX + gx * cellW,
-            z0: gridOriginZ + gz * cellD,
-            sizeX: cellW,
-            sizeZ: cellD,
+            variant: Math.floor(rng() * 3),
+            roofLadder: false,
+            x0: colX[gx],
+            z0: rowZ[gz],
+            sizeX: colWidths[gx],
+            sizeZ: rowDepths[gz],
+            sliceX0,
+            sliceZ0,
+            sliceSizeX: sliceX1 - sliceX0,
+            sliceSizeZ: sliceZ1 - sliceZ0,
         }
         active.set(cellKey(gx, gz), draft)
         return draft
@@ -125,7 +177,6 @@ export const generateStormveilMacroGraph = (
     pushNeighbors(entryGx, entryGz)
 
     while (active.size < targetCount && frontier.length > 0) {
-        /* 偏向延伸纵深同时保留侧翼群落，避免纯长条或死板满矩形 */
         const pickIdx = Math.floor(rng() * frontier.length)
         const [nx, nz] = frontier.splice(pickIdx, 1)[0]
         if (active.has(cellKey(nx, nz))) continue
@@ -133,14 +184,13 @@ export const generateStormveilMacroGraph = (
         pushNeighbors(nx, nz)
     }
 
-    /* ── 2. 构建随机生成树（保证全部节点从入口连通）并计算拓扑深度 ── */
+    /* ── 2. 构建随机生成树并计算拓扑深度 ── */
     const adj = new Map<string, Set<string>>()
     for (const c of active.values()) adj.set(c.id, new Set())
     const treeEdges: Array<[CellDraft, CellDraft]> = []
     const visited = new Set<string>([entryCell.id])
     const stack: CellDraft[] = [entryCell]
     while (stack.length > 0) {
-        /* 混合 DFS 与 BFS 选点：既拉出纵深又生成分岔支线 */
         const idx = rng() < 0.65 ? stack.length - 1 : Math.floor(rng() * stack.length)
         const cur = stack[idx]
         const unvisitedNeighbors: CellDraft[] = []
@@ -161,17 +211,15 @@ export const generateStormveilMacroGraph = (
         stack.push(next)
     }
 
-    /* ── 3. 选定 Boss 主殿（距离入口最远节点）与后山地下出口节点（紧邻 Boss 的外缘或最远相邻节点） ── */
+    /* ── 3. 选定 Boss 主殿与后山地下出口 ── */
     const allCells = [...active.values()]
     const sortedByDepth = [...allCells].sort((a, b) => b.depth - a.depth)
     const bossCell = sortedByDepth[0]
-    /* 找一个紧邻 Boss 且尽量在城堡外围的节点作为后山地下密道出口（若其恰是 Boss 的父节点则另挑，或从 Boss 树邻里选次远节点） */
     const bossNeighbors = CARDINAL
         .map(([dx, dz]) => active.get(cellKey(bossCell.gx + dx, bossCell.gz + dz)))
         .filter((c): c is CellDraft => c !== undefined && c.id !== entryCell.id)
     const isOuter = (c: CellDraft): boolean => c.gx === 0 || c.gx === cols - 1 || c.gz === 0 || c.gz === rows - 1
 
-    /* 找到主干路径（entry → boss）上的节点，确保后山出口不切断 entry → boss 主路 */
     const parentOf = new Map<string, string>()
     const bfsQueue = [entryCell.id]
     const seenPath = new Set<string>([entryCell.id])
@@ -187,17 +235,14 @@ export const generateStormveilMacroGraph = (
     const spineIds = new Set<string>()
     for (let cur: string | undefined = bossCell.id; cur !== undefined; cur = parentOf.get(cur)) spineIds.add(cur)
 
-    /* 优先选择非主干、紧邻 Boss 且靠外缘的节点作为后山出口；若无则以 Boss 相邻叶节点或直接在 Boss 外缘追加 1 个节点 */
     let exitCell = bossNeighbors
         .filter(c => !spineIds.has(c.id))
         .sort((a, b) => (isOuter(b) ? 1 : 0) - (isOuter(a) ? 1 : 0) || b.depth - a.depth)[0]
     if (exitCell === undefined) {
-        /* 把 Boss 顺推一步：把 Boss 选为父节点，原最远叶节点顺位为后山出口（彻底保证主路 entry → boss 不被出口锁死！） */
         const bossParentId = parentOf.get(bossCell.id)
         const bossParent = bossParentId === undefined ? undefined : allCells.find(c => c.id === bossParentId)
         if (bossParent !== undefined && bossParent.id !== entryCell.id) {
             exitCell = bossCell
-            /* 交换语义：bossParent 当 Boss 主殿，原最远叶节点当后山出口 */
             bossParent.role = 'boss_citadel'
             exitCell.role = 'undercroft_exit'
         } else {
@@ -207,7 +252,7 @@ export const generateStormveilMacroGraph = (
     const finalBossCell = allCells.find(c => c.role === 'boss_citadel') ?? bossCell
     const finalExitCell = exitCell
 
-    /* ── 4. 平滑分配 3D 标高带（确保主干生成树上相邻节点 |Δtier| <= 1，均可单块斜坡直走） ── */
+    /* ── 4. 分配 3D 标高带（保留局部大落差给钟塔/升降梯/梯井） ── */
     const maxDepth = Math.max(1, ...allCells.map(c => c.depth))
     entryCell.tier = 0
     for (const c of allCells) {
@@ -217,20 +262,11 @@ export const generateStormveilMacroGraph = (
             continue
         }
         const ratio = c.depth / maxDepth
-        const desired = ratio >= 0.72 ? maxTier : ratio >= 0.35 ? Math.min(maxTier, 1) : 0
-        c.tier = desired
+        c.tier = ratio >= 0.72 ? maxTier : ratio >= 0.35 ? Math.min(maxTier, 1) : 0
     }
     finalBossCell.tier = maxTier
-    /* 迭代平滑：树边（除 boss → exit 下降地道外）强制 |Δtier| <= 1 */
-    for (let iter = 0; iter < 6; iter++) {
-        for (const [a, b] of treeEdges) {
-            if (a.id === finalExitCell.id || b.id === finalExitCell.id) continue
-            if (a.tier - b.tier > 1) b.tier = a.tier - 1
-            else if (b.tier - a.tier > 1) a.tier = b.tier - 1
-        }
-    }
 
-    /* ── 5. 动态按拓扑与位置分配模块化结构角色（打破死板顺序） ── */
+    /* ── 5. 分配建筑角色 ── */
     entryCell.role = 'gatehouse'
     finalBossCell.role = 'boss_citadel'
     finalExitCell.role = 'undercroft_exit'
@@ -239,25 +275,26 @@ export const generateStormveilMacroGraph = (
     const neighborCountOf = (c: CellDraft): number =>
         CARDINAL.filter(([dx, dz]) => active.has(cellKey(c.gx + dx, c.gz + dz))).length
 
-    /* 选出中段主干枢纽作为礼拜堂（至少 1 座） */
-    const midSpine = remaining.filter(c => spineIds.has(c.id)).sort((a, b) => Math.abs(a.depth - maxDepth * 0.5) - Math.abs(b.depth - maxDepth * 0.5))
+    const midSpine = remaining
+        .filter(c => spineIds.has(c.id))
+        .sort((a, b) => Math.abs(a.depth - maxDepth * 0.5) - Math.abs(b.depth - maxDepth * 0.5))
     const assigned = new Set<string>([entryCell.id, finalBossCell.id, finalExitCell.id])
     if (midSpine[0] !== undefined) {
         midSpine[0].role = 'chapel'
         assigned.add(midSpine[0].id)
     }
 
-    /* 选出 1~2 座高耸哥特钟塔（优先高连接度或跨层枢纽，成为全城远景地标） */
     const towerCandidates = remaining
         .filter(c => !assigned.has(c.id))
         .sort((a, b) => neighborCountOf(b) - neighborCountOf(a) || b.tier - a.tier)
     const towerQuota = allCells.length >= 12 ? 2 : 1
     for (let i = 0; i < Math.min(towerQuota, towerCandidates.length); i++) {
         towerCandidates[i].role = 'bell_tower'
+        // 钟塔允许拉高至最高层，形成 |Δtier| <= 2 的垂直升降梯/梯井地标
+        if (maxTier >= 2 && rng() < 0.65) towerCandidates[i].tier = maxTier
         assigned.add(towerCandidates[i].id)
     }
 
-    /* 其余节点按位置特征（外缘临崖 / 内部宽广 / 分支暗室 / 屋顶群落）与种子多样化装配 */
     const parkourRoles: readonly StormveilPrefabId[] = ['rooftop_ward', 'rampart', 'cliff_walkway']
     const interiorRoles: readonly StormveilPrefabId[] = ['courtyard', 'dark_wing', 'rooftop_ward']
     let rooftopCount = 0
@@ -275,36 +312,102 @@ export const generateStormveilMacroGraph = (
         assigned.add(c.id)
     }
 
-    /* ── 6. 构建边集：主路树边 + 空间邻接回环（单向捷径门 / 踢落梯）+ 屋顶跑酷边 + 支配校验锁钥 ── */
+    /* 主干节点平滑（仅放过钟塔大落差，避免主路全部退化为梯子） */
+    for (let iter = 0; iter < 5; iter++) {
+        for (const [a, b] of treeEdges) {
+            if (a.id === finalExitCell.id || b.id === finalExitCell.id) continue
+            if (a.role === 'bell_tower' || b.role === 'bell_tower') continue
+            if (a.tier - b.tier > 1) b.tier = a.tier - 1
+            else if (b.tier - a.tier > 1) a.tier = b.tier - 1
+        }
+    }
+
+    /* ── 6. 按拓扑深度重命名为语义化流程节点 ID ── */
+    const oldToNewId = new Map<string, string>()
+    const roleCounter = new Map<StormveilPrefabId, number>()
+    const orderedForNaming = [...allCells].sort((a, b) => a.depth - b.depth || a.gx - b.gx || a.gz - b.gz)
+    orderedForNaming.forEach((c, idx) => {
+        const order = String(idx + 1).padStart(2, '0')
+        const isUnique = c.role === 'gatehouse' || c.role === 'boss_citadel' || c.role === 'undercroft_exit'
+        const count = (roleCounter.get(c.role) ?? 0) + 1
+        roleCounter.set(c.role, count)
+        const semanticId = isUnique ? `${order}_${c.role}` : `${order}_${c.role}_${count}`
+        oldToNewId.set(c.id, semanticId)
+        c.id = semanticId
+    })
+
+    const remapSet = (set: Set<string>): Set<string> => new Set([...set].map(id => oldToNewId.get(id) ?? id))
+    const semanticSpineIds = remapSet(spineIds)
+    const semanticAdj = new Map<string, Set<string>>()
+    for (const [oldId, neighbors] of adj) {
+        semanticAdj.set(oldToNewId.get(oldId) ?? oldId, remapSet(neighbors))
+    }
+
+    /* ── 7. 构建边集并前置规划交通形态（corridor / slope / ladder / elevator / parkour_gap） ── */
     const edges: MacroCastleEdge[] = []
     const edgeKeys = new Set<string>()
     const pairKey = (a: string, b: string): string => a < b ? `${a}|${b}` : `${b}|${a}`
     let edgeSeq = 1
+    let plannedElevators = 0
+
+    const chooseTransit = (a: CellDraft, b: CellDraft, kind: MacroCastleEdge['kind']): MacroTransitKind => {
+        const tierDiff = Math.abs(a.tier - b.tier)
+        if (tierDiff === 0) return 'corridor'
+        if (kind === 'kick_ladder') return 'ladder'
+        const rise = tierDiff * tierRise
+        const span = Math.max(Math.abs((a.x0 + a.sizeX / 2) - (b.x0 + b.sizeX / 2)), Math.abs((a.z0 + a.sizeZ / 2) - (b.z0 + b.sizeZ / 2)))
+        if ((tierDiff >= 2 || a.role === 'bell_tower' || b.role === 'bell_tower') && plannedElevators < 2 && rise >= 5) {
+            plannedElevators++
+            return 'elevator'
+        }
+        if (tierDiff >= 2) return 'ladder'
+        const onSpine = semanticSpineIds.has(a.id) && semanticSpineIds.has(b.id)
+        if (!onSpine && (span < 16 || rng() < 0.35)) return 'ladder'
+        return 'slope'
+    }
 
     const keyPlacements: Array<{keyId: string; holderNodeId: string; doorEdgeId: string}> = []
 
-    /* 树边写入 */
     for (const [a, b] of treeEdges) {
         const pk = pairKey(a.id, b.id)
         edgeKeys.add(pk)
         const isExitEdge = (a.id === finalBossCell.id && b.id === finalExitCell.id) || (b.id === finalBossCell.id && a.id === finalExitCell.id)
         if (isExitEdge) {
             const eid = `edge_${edgeSeq++}`
-            edges.push({id: eid, fromId: finalBossCell.id, toId: finalExitCell.id, kind: 'locked', requiredKeyId: 'key_stormveil_undercroft'})
+            edges.push({
+                id: eid,
+                fromId: finalBossCell.id,
+                toId: finalExitCell.id,
+                kind: 'locked',
+                transit: chooseTransit(finalBossCell, finalExitCell, 'locked'),
+                requiredKeyId: 'key_stormveil_undercroft',
+            })
             keyPlacements.push({keyId: 'key_stormveil_undercroft', holderNodeId: finalBossCell.id, doorEdgeId: eid})
             continue
         }
-        edges.push({id: `edge_${edgeSeq++}`, fromId: a.id, toId: b.id, kind: 'open'})
+        edges.push({
+            id: `edge_${edgeSeq++}`,
+            fromId: a.id,
+            toId: b.id,
+            kind: 'open',
+            transit: chooseTransit(a, b, 'open'),
+        })
     }
-    /* 确保 boss → exit 存在直连锁钥边 */
+
     if (!edgeKeys.has(pairKey(finalBossCell.id, finalExitCell.id))) {
         edgeKeys.add(pairKey(finalBossCell.id, finalExitCell.id))
         const eid = `edge_${edgeSeq++}`
-        edges.push({id: eid, fromId: finalBossCell.id, toId: finalExitCell.id, kind: 'locked', requiredKeyId: 'key_stormveil_undercroft'})
+        edges.push({
+            id: eid,
+            fromId: finalBossCell.id,
+            toId: finalExitCell.id,
+            kind: 'locked',
+            transit: chooseTransit(finalBossCell, finalExitCell, 'locked'),
+            requiredKeyId: 'key_stormveil_undercroft',
+        })
         keyPlacements.push({keyId: 'key_stormveil_undercroft', holderNodeId: finalBossCell.id, doorEdgeId: eid})
     }
 
-    /* 空间邻接非树边 → 魂系捷径（单向门 / 踢落梯）与多路径分岔 */
     let oneWayCount = 0
     let kickLadderCount = 0
     const extraNeighborPairs: Array<{deeper: CellDraft; earlier: CellDraft; depthGap: number}> = []
@@ -322,27 +425,29 @@ export const generateStormveilMacroGraph = (
             extraNeighborPairs.push({deeper, earlier, depthGap: deeper.depth - earlier.depth})
         }
     }
-    /* 优先把跨深度最大的空间回环做成单向门与踢落梯，确保任一种子都能形成真魂系回环捷径 */
     extraNeighborPairs.sort((a, b) => b.depthGap - a.depthGap)
     for (const pair of extraNeighborPairs) {
         const {deeper, earlier, depthGap} = pair
         if (deeper.tier > earlier.tier && kickLadderCount < 2 && (depthGap >= 2 || kickLadderCount === 0)) {
-            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'kick_ladder'})
+            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'kick_ladder', transit: 'ladder'})
             kickLadderCount++
         } else if (deeper.tier === earlier.tier && oneWayCount < 2 && (depthGap >= 2 || oneWayCount === 0)) {
-            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'one_way'})
+            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'one_way', transit: 'corridor'})
             oneWayCount++
         } else if (oneWayCount === 0 && depthGap >= 1) {
-            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'one_way'})
+            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'one_way', transit: chooseTransit(deeper, earlier, 'one_way')})
             oneWayCount++
         } else if (Math.abs(deeper.tier - earlier.tier) <= 1 && rng() < 0.65) {
-            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'open'})
+            edges.push({id: `edge_${edgeSeq++}`, fromId: deeper.id, toId: earlier.id, kind: 'open', transit: chooseTransit(deeper, earlier, 'open')})
         }
     }
 
-    /* 支线锁钥：寻找一个非主干叶节点（排除 exit），将其入口边设为 key_stormveil_tower 锁门，
-     * 并严格把钥匙放在比它拓扑深度更浅且必可达的节点上（绝不死锁） */
-    const optionalLeaf = remaining.find(c => !spineIds.has(c.id) && c.id !== finalExitCell.id && adj.get(c.id)!.size === 1)
+    /* 支线锁钥：钥匙守卫严格从「不经该锁门无钥匙可达」集合抽取 */
+    const optionalLeaf = remaining.find(c =>
+        !semanticSpineIds.has(c.id) &&
+        c.id !== finalExitCell.id &&
+        (semanticAdj.get(c.id)?.size ?? 0) === 1,
+    )
     if (optionalLeaf !== undefined) {
         const edgeIdx = edges.findIndex(e => (e.toId === optionalLeaf.id || e.fromId === optionalLeaf.id) && e.kind === 'open')
         if (edgeIdx !== -1) {
@@ -352,18 +457,40 @@ export const generateStormveilMacroGraph = (
                 fromId: orig.fromId === optionalLeaf.id ? orig.toId : orig.fromId,
                 toId: optionalLeaf.id,
                 kind: 'locked',
+                transit: orig.transit,
                 requiredKeyId: 'key_stormveil_tower',
             }
             edges[edgeIdx] = lockedEdge
+
+            // 计算移除所有锁门边后从入口可达的节点集合
+            const reachableNoKeys = new Set<string>([entryCell.id])
+            const queue = [entryCell.id]
+            while (queue.length > 0) {
+                const cur = queue.shift()!
+                for (const e of edges) {
+                    if (e.kind === 'locked') continue
+                    if (e.fromId === cur && !reachableNoKeys.has(e.toId)) {
+                        reachableNoKeys.add(e.toId)
+                        queue.push(e.toId)
+                    } else if (e.kind === 'open' && e.toId === cur && !reachableNoKeys.has(e.fromId)) {
+                        reachableNoKeys.add(e.fromId)
+                        queue.push(e.fromId)
+                    }
+                }
+            }
             const holderCandidates = allCells.filter(c =>
-                c.id !== entryCell.id && c.id !== finalBossCell.id && c.id !== finalExitCell.id && c.id !== optionalLeaf.id && c.depth <= Math.max(1, optionalLeaf.depth),
+                reachableNoKeys.has(c.id) &&
+                c.id !== entryCell.id &&
+                c.id !== finalBossCell.id &&
+                c.id !== finalExitCell.id &&
+                c.id !== optionalLeaf.id,
             )
             const holder = holderCandidates[Math.floor(rng() * holderCandidates.length)] ?? entryCell
             keyPlacements.push({keyId: 'key_stormveil_tower', holderNodeId: holder.id, doorEdgeId: lockedEdge.id})
         }
     }
 
-    /* ── 7. 生成 MacroCastleNode（计算精确可站立 floorY / roofY 与枢纽点） ── */
+    /* ── 8. 生成 MacroCastleNode（带屋顶高度扰动与显式 floor↔roof 屋顶梯规划） ── */
     const hasWalkableRoof = (role: StormveilPrefabId): boolean =>
         role === 'rooftop_ward' || role === 'rampart' || role === 'gatehouse' || role === 'bell_tower' || role === 'courtyard' || role === 'cliff_walkway' || role === 'chapel'
 
@@ -371,9 +498,20 @@ export const generateStormveilMacroGraph = (
         const floorY = c.id === finalExitCell.id
             ? Math.max(2, Math.floor(baseY * 0.45))
             : baseY + c.tier * tierRise
-        const roofHeight = c.role === 'bell_tower' ? 9 : c.role === 'chapel' ? 8 : c.role === 'gatehouse' ? 7 : 6
+        const baseRoofH = c.role === 'bell_tower' ? 9 : c.role === 'chapel' ? 8 : c.role === 'gatehouse' ? 7 : 6
+        const jitter = Math.floor(rng() * 4) - 1 // -1..+2 屋顶错落高度扰动
+        const roofHeight = Math.max(5, baseRoofH + jitter)
         const rawRoofY = floorY + roofHeight
         const roofY = hasWalkableRoof(c.role) && rawRoofY + 4 < sizeY ? rawRoofY : undefined
+        const roofLadder = roofY !== undefined && (
+            c.role === 'gatehouse' ||
+            c.role === 'bell_tower' ||
+            c.role === 'chapel' ||
+            c.role === 'rooftop_ward' ||
+            c.role === 'courtyard' ||
+            rng() < 0.6
+        )
+        c.roofLadder = roofLadder
         const cx = c.x0 + Math.floor(c.sizeX / 2)
         const cz = c.z0 + Math.floor(c.sizeZ / 2)
         return {
@@ -383,10 +521,16 @@ export const generateStormveilMacroGraph = (
             role: c.role,
             tier: c.tier,
             depth: c.depth,
+            variant: c.variant,
+            roofLadder,
             x0: c.x0,
             z0: c.z0,
             sizeX: c.sizeX,
             sizeZ: c.sizeZ,
+            sliceX0: c.sliceX0,
+            sliceZ0: c.sliceZ0,
+            sliceSizeX: c.sliceSizeX,
+            sliceSizeZ: c.sliceSizeZ,
             floorY,
             roofY,
             hub: [cx, floorY, cz],
@@ -394,7 +538,7 @@ export const generateStormveilMacroGraph = (
         }
     })
 
-    /* 屋顶跑酷边：所有空间相邻且均带可站立屋顶的节点之间建立高空跑酷边 */
+    /* 屋顶跑酷边 */
     const nodeById = new Map(nodes.map(n => [n.id, n]))
     const parkourKeys = new Set<string>()
     for (const a of nodes) {
@@ -408,12 +552,11 @@ export const generateStormveilMacroGraph = (
             if (parkourKeys.has(pk)) continue
             if (Math.abs(a.roofY - b.roofY) <= 5) {
                 parkourKeys.add(pk)
-                edges.push({id: `edge_parkour_${edgeSeq++}`, fromId: a.id, toId: b.id, kind: 'parkour'})
+                edges.push({id: `edge_parkour_${edgeSeq++}`, fromId: a.id, toId: b.id, kind: 'parkour', transit: 'parkour_gap'})
             }
         }
     }
 
-    /* 动态选出赐福枢纽（入口 + 中段枢纽 + 大图后段枢纽） */
     const bonfireNodeIds: string[] = [entryCell.id]
     const midHub = midSpine[0] ?? remaining[Math.floor(remaining.length / 2)]
     if (midHub !== undefined && !bonfireNodeIds.includes(midHub.id)) bonfireNodeIds.push(midHub.id)
@@ -430,8 +573,8 @@ export const generateStormveilMacroGraph = (
         sizeZ,
         cols,
         rows,
-        cellW,
-        cellD,
+        cellW: avgCellW,
+        cellD: avgCellD,
         marginX: gridOriginX,
         marginZ: gridOriginZ,
         baseY,

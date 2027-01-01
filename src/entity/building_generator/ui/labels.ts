@@ -64,6 +64,7 @@ export const RECIPE_LABELS: Record<string, StringLocaleKey> = {
     castle_boss_citadel: 'recipe.castle_boss_citadel',
     castle_undercroft_exit: 'recipe.castle_undercroft_exit',
     stormveil_castle: 'recipe.stormveil_castle',
+    stormveil_segment: 'recipe.stormveil_segment',
 }
 
 /** 配方 id → 本地化显示名（未知配方回退原 id） */

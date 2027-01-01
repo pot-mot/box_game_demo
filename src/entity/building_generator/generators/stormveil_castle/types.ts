@@ -27,12 +27,15 @@ export type {
 
 export type CastleSpawnRole = 'player' | 'guard' | 'sniper' | 'ambush' | 'key_guard' | 'boss'
 
+export type MacroTransitKind = 'corridor' | 'slope' | 'ladder' | 'elevator' | 'parkour_gap'
+
 export interface PlacedCharacterSpec {
     readonly id: string
     readonly role: CastleSpawnRole
     readonly position: Vec3Tuple
     readonly dir: SocketDir
     readonly keyDropId?: string
+    readonly ownerNodeId?: string
 }
 
 export interface PlacedChestSpec {
@@ -40,23 +43,27 @@ export interface PlacedChestSpec {
     readonly tier: 'rooftop' | 'tower' | 'vault' | 'boss'
     readonly position: Vec3Tuple
     readonly dir: SocketDir
+    readonly ownerNodeId?: string
 }
 
 export interface PlacedBonfireSpec {
     readonly id: string
     readonly name: string
     readonly position: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 export interface PlacedTeleportSpec {
     readonly id: string
     readonly name: string
     readonly position: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 export interface PlacedBreakableSpec {
     readonly id: string
     readonly position: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 /** 物理交互箱体（可破坏木箱 / 燃烧火油桶 / 可推石块）落位 */
@@ -64,6 +71,7 @@ export interface PlacedPhysicsBoxSpec {
     readonly id: string
     readonly kind: 'crate_destructible' | 'burning_barrel' | 'heavy_block'
     readonly position: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 /** 场景拾取掉落物（屋顶跑酷/悬崖隐蔽奖励）落位 */
@@ -72,6 +80,7 @@ export interface PlacedPickupItemSpec {
     readonly defId: string
     readonly count: number
     readonly position: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 export interface ExternalPortalSpec {
@@ -90,10 +99,16 @@ export interface MacroCastleNode {
     readonly role: StormveilPrefabId
     readonly tier: number
     readonly depth: number
+    readonly variant: number
+    readonly roofLadder: boolean
     readonly x0: number
     readonly z0: number
     readonly sizeX: number
     readonly sizeZ: number
+    readonly sliceX0: number
+    readonly sliceZ0: number
+    readonly sliceSizeX: number
+    readonly sliceSizeZ: number
     readonly floorY: number
     readonly roofY?: number
     readonly hub: Vec3Tuple
@@ -105,6 +120,7 @@ export interface MacroCastleEdge {
     readonly fromId: string
     readonly toId: string
     readonly kind: 'open' | 'gate' | 'one_way' | 'locked' | 'kick_ladder' | 'parkour'
+    readonly transit: MacroTransitKind
     readonly requiredKeyId?: string
 }
 

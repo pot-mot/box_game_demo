@@ -14,10 +14,11 @@ import {
 } from '../../progression.ts'
 import {
     DIORAMA_BLUEPRINT_VERSION,
-    MAX_POPULATION_RULES,
+    type BuildingNode,
     type DioramaBlueprint,
     type DioramaNode,
     type DioramaSizeSpec,
+    type DioramaSlot,
     type PopulationRule,
 } from '../../types.ts'
 import {
@@ -29,8 +30,6 @@ import {
 } from './constants.ts'
 import {createLootRng, rollChestLoot, rollEnemyBonusDrops, rollPickupItem} from '../loot.ts'
 export {STORMVEIL_SIZE_BOUNDS} from './constants.ts'
-
-const COMPOSITE_NODE_ID = 'stormveil_castle'
 
 const physicsBoxConfigOf = (kind: PlacedPhysicsBoxSpec['kind']): BoxConfig => {
     if (kind === 'burning_barrel') {
@@ -53,7 +52,7 @@ const physicsBoxConfigOf = (kind: PlacedPhysicsBoxSpec['kind']): BoxConfig => {
     }
 }
 
-/** 从统一 3D 体素城堡布局提取锁钥/单向门推进拓扑图，交由通用 verifyDioramaProgression 校验 */
+/** 从统一 3D 体素城堡布局提取锁钥/单向门推进拓扑图，直接读取 ch.ownerNodeId */
 export const buildStormveilProgressionGraph = (layout: StormveilCompositeLayout): DioramaProgressionGraph => {
     const entryNode = layout.nodes.find(n => n.role === 'gatehouse') ?? layout.nodes[0]
     const bossNode = layout.nodes.find(n => n.role === 'boss_citadel') ?? layout.nodes[layout.nodes.length - 1]
@@ -75,14 +74,9 @@ export const buildStormveilProgressionGraph = (layout: StormveilCompositeLayout)
     const keySources: Record<string, string[]> = {}
     for (const ch of layout.characters) {
         if (ch.keyDropId === undefined) continue
-        const ownerNode = ch.role === 'boss'
-            ? bossNode
-            : layout.nodes.find(n =>
-                ch.position[0] >= n.x0 && ch.position[0] < n.x0 + n.sizeX &&
-                ch.position[2] >= n.z0 && ch.position[2] < n.z0 + n.sizeZ,
-            ) ?? entryNode
-        const list = keySources[ownerNode.id]
-        if (list === undefined) keySources[ownerNode.id] = [ch.keyDropId]
+        const ownerNodeId = ch.ownerNodeId ?? (ch.role === 'boss' ? bossNode.id : entryNode.id)
+        const list = keySources[ownerNodeId]
+        if (list === undefined) keySources[ownerNodeId] = [ch.keyDropId]
         else list.push(ch.keyDropId)
     }
 
@@ -96,7 +90,7 @@ export const buildStormveilProgressionGraph = (layout: StormveilCompositeLayout)
     }
 }
 
-/** 求解完整类史东薇尔城统一体素布局（供单测与箱庭游玩 3D 连通路径可视化复用，内部带同参数缓存） */
+/** 求解完整类史东薇尔城统一体素布局（内部带同参数缓存） */
 export const solveStormveilCompositeLayout = (
     seed: number,
     requestedSize?: DioramaSizeSpec,
@@ -119,10 +113,11 @@ export const getStormveilVerifiedPaths = (
     solveStormveilCompositeLayout(seed, requestedSize).verifiedPaths
 
 /**
- * 构建完整的类史东薇尔城箱庭蓝图（体素建筑 + 地形 + 水/风物理区域 + 多坡度斜面块 + 可破坏/燃烧物理箱 + 交互物 + 掉落物）：
- * - 支持自定义 (sizeX, sizeY, sizeZ) 并严格执行最小尺寸下限 (64×36×64)；
- * - 全部主路跨高差自动铺设多坡度斜面块或梯子并经真实 3D 体素 BFS 验证 100% 步行可达；
- * - 融合海崖起伏地形、环崖水域浮力场、高空海风风场、可破坏/燃烧物理刚体箱与屋顶掉落物，完整串联全套引擎物理子系统。
+ * 构建拆分式类史东薇尔城箱庭蓝图：
+ * - 每个流程节点对应一个独立的 `stormveil_segment` 建筑节点与语义化 nodeId；
+ * - 斜面通过 `ownerZoneId` 绑定到所属流程节点，梯子/升降梯/门/角色/宝箱/物理箱/掉落物全部归属到对应流程节点；
+ * - 装饰与火把由各独立建筑世界内置生成，不再占用 `MAX_POPULATION_RULES` 预算；
+ * - 环城水体与高空疾风区域按实际城堡地坪与屋顶包围盒自适应计算。
  */
 export const createStormveilBlueprint = (
     seed: number,
@@ -145,86 +140,33 @@ export const createStormveilBlueprint = (
         throw new Error(`类史东薇尔城锁钥进度拓扑校验失败：${reach.issues.join('；')}`)
     }
 
-    const terrainGrid = 36
-    const terrainCell = Math.max(2, Math.ceil((Math.max(size.sizeX, size.sizeZ) + 44) / (terrainGrid - 1)))
+    const entryNode = layout.nodes.find(n => n.role === 'gatehouse') ?? layout.nodes[0]
+    const nodeById = new Map(layout.nodes.map(n => [n.id, n]))
+    const slotsByNode = new Map<string, DioramaSlot[]>()
+    for (const node of layout.nodes) slotsByNode.set(node.id, [])
 
-    const nodes: DioramaNode[] = [
-        /* 1. 环崖礁石海床地形（位于城堡崖基下方与外围，衬托立体海崖沙盘层次） */
-        {
-            nodeId: 'coastal_terrain',
-            kind: 'terrain',
-            position: [size.sizeX / 2, 0, size.sizeZ / 2],
-            yawQuarter: 0,
-            config: {
-                gridSize: terrainGrid,
-                cellSize: terrainCell,
-                minHeight: -3.2,
-                maxHeight: 0.8,
-                friction: 0.85,
-                generatorId: 'fbm',
-            },
-        },
-        /* 2. 环城海面水体区域（折射渲染 + 真实浮力物理场，包裹断崖岩脚与后山低地湖岸） */
-        {
-            nodeId: 'sea_moat_water',
-            kind: 'area',
-            position: [size.sizeX / 2, -0.3, size.sizeZ / 2],
-            yawQuarter: 0,
-            allowOverlap: true,
-            config: {
-                shape: {kind: 'box', width: size.sizeX + 36, height: 2.4, depth: size.sizeZ + 36},
-                material: 'water',
-                fields: {float: {density: 1.15, drag: 0.55}},
-            },
-        },
-        /* 3. 高空临崖疾风区域（沿高耸城墙与屋顶跑酷带施加风暴微风物理场） */
-        {
-            nodeId: 'storm_wind_zone',
-            kind: 'area',
-            position: [size.sizeX / 2, Math.round(size.sizeY * 0.56), size.sizeZ / 2],
-            yawQuarter: 0,
-            allowOverlap: true,
-            config: {
-                shape: {kind: 'box', width: Math.round(size.sizeX * 0.65), height: 9, depth: Math.round(size.sizeZ * 0.65)},
-                material: 'air',
-                fields: {wind: {speed: 5.5, dirX: 1, dirY: 0.12, dirZ: 0.35, drag: 0.25}},
-            },
-        },
-        /* 4. 整座城堡的统一 3D 体素世界（海崖基座 + 紧密拼接哥特建筑群 + 跨区尖拱/通道/屋顶跑酷） */
-        {
-            nodeId: COMPOSITE_NODE_ID,
-            kind: 'building',
-            position: [0, 0, 0],
-            yawQuarter: 0,
-            config: {
-                recipe: 'stormveil_castle',
-                seed,
-                sizeX: size.sizeX,
-                sizeY: size.sizeY,
-                sizeZ: size.sizeZ,
-            },
-        },
-        /* 5. 经真实净空验证的多坡度主坡道（与体素画布 slopeMask 精准咬合，步行无需跳跃） */
-        ...layout.slopes.map(slope => ({
-            nodeId: slope.id,
-            kind: 'slope_block' as const,
-            position: slope.origin,
-            yawQuarter: slope.yawQuarter,
-            allowOverlap: true,
-            config: {
-                size: slope.size,
-                width: slope.width,
-                runRatio: slope.runRatio,
-                axis: slope.axis,
-                material: slope.material,
-            },
-        })),
-    ]
+    const registerSlot = (
+        preferredNodeId: string | undefined,
+        slotId: string,
+        worldPos: readonly [number, number, number],
+        dir: DioramaSlot['dir'],
+    ): string => {
+        const hostId = preferredNodeId !== undefined && nodeById.has(preferredNodeId)
+            ? preferredNodeId
+            : entryNode.id
+        const host = nodeById.get(hostId)!
+        slotsByNode.get(hostId)!.push({
+            id: slotId,
+            position: [worldPos[0] - host.sliceX0, worldPos[1], worldPos[2] - host.sliceZ0],
+            dir,
+        })
+        return hostId
+    }
 
     const population: PopulationRule[] = []
     const lootRng = createLootRng((seed ^ 0x51a7c3d1) >>> 0)
 
-    /* 6. 布局中的玩家起点只供通路验证，玩家由宿主世界提供。 */
+    /* 1. 敌人与守卫（玩家起点仅用于通路验证） */
     for (const ch of layout.characters) {
         if (ch.role === 'player') continue
         const baseConfig = ch.role === 'boss'
@@ -252,28 +194,32 @@ export const createStormveilBlueprint = (
                 ),
             ],
         }
+        const slotId = `char:${ch.id}`
+        const ownerId = registerSlot(ch.ownerNodeId, slotId, [ch.position[0] + 0.5, ch.position[1], ch.position[2] + 0.5], ch.dir)
         population.push({
             id: `rule_char_${ch.id}`,
             kind: 'character',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `char:${ch.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config,
         })
     }
 
-    /* 7. 赐福（存档点）与后山出口传送碑 */
+    /* 2. 赐福（存档点）与出口传送碑 */
     for (const bonfire of layout.bonfires) {
+        const slotId = `bonfire:${bonfire.id}`
+        const ownerId = registerSlot(bonfire.ownerNodeId, slotId, [bonfire.position[0] + 0.5, bonfire.position[1], bonfire.position[2] + 0.5], '+z')
         population.push({
             id: `rule_bonfire_${bonfire.id}`,
             kind: 'interactable',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `bonfire:${bonfire.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: {
@@ -286,13 +232,15 @@ export const createStormveilBlueprint = (
         })
     }
     for (const tp of layout.teleports) {
+        const slotId = `teleport:${tp.id}`
+        const ownerId = registerSlot(tp.ownerNodeId, slotId, [tp.position[0] + 0.5, tp.position[1], tp.position[2] + 0.5], '+z')
         population.push({
             id: `rule_tp_${tp.id}`,
             kind: 'interactable',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `teleport:${tp.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: {
@@ -305,16 +253,18 @@ export const createStormveilBlueprint = (
         })
     }
 
-    /* 8. 单向门、锁钥门与升降闸门 */
+    /* 3. 单向门、锁钥门与闸门 */
     for (const door of layout.doors) {
+        const slotId = `door:${door.id}`
+        const ownerId = registerSlot(door.ownerNodeId, slotId, [door.position[0] + 0.5, door.position[1], door.position[2] + 0.5], door.dir)
         if (door.kind === 'one_way') {
             population.push({
                 id: `rule_door_${door.id}`,
                 kind: 'interactable',
-                zoneId: COMPOSITE_NODE_ID,
+                zoneId: ownerId,
                 placement: 'anchor',
-                anchorNodeId: COMPOSITE_NODE_ID,
-                anchorSlotId: `door:${door.id}`,
+                anchorNodeId: ownerId,
+                anchorSlotId: slotId,
                 count: 1,
                 minSpacing: 0,
                 config: {
@@ -331,10 +281,10 @@ export const createStormveilBlueprint = (
             population.push({
                 id: `rule_door_${door.id}`,
                 kind: 'interactable',
-                zoneId: COMPOSITE_NODE_ID,
+                zoneId: ownerId,
                 placement: 'anchor',
-                anchorNodeId: COMPOSITE_NODE_ID,
-                anchorSlotId: `door:${door.id}`,
+                anchorNodeId: ownerId,
+                anchorSlotId: slotId,
                 count: 1,
                 minSpacing: 0,
                 config: {
@@ -352,10 +302,10 @@ export const createStormveilBlueprint = (
             population.push({
                 id: `rule_door_${door.id}`,
                 kind: 'interactable',
-                zoneId: COMPOSITE_NODE_ID,
+                zoneId: ownerId,
                 placement: 'anchor',
-                anchorNodeId: COMPOSITE_NODE_ID,
-                anchorSlotId: `door:${door.id}`,
+                anchorNodeId: ownerId,
+                anchorSlotId: slotId,
                 count: 1,
                 minSpacing: 0,
                 config: {
@@ -371,16 +321,25 @@ export const createStormveilBlueprint = (
         }
     }
 
-    /* 9. 梯子（含常规攀爬梯与高位踢落捷径梯）与升降梯 */
+    /* 4. 梯子（保留向梯背墙面靠拢 0.35m 的偏移契约）与升降梯+底/顶开关 */
     for (const ladder of layout.ladders) {
         const climbHeight = Math.max(2, ladder.topY - ladder.bottomY)
+        const fx = ladder.facingDir === '+x' ? 1 : ladder.facingDir === '-x' ? -1 : 0
+        const fz = ladder.facingDir === '+z' ? 1 : ladder.facingDir === '-z' ? -1 : 0
+        const slotId = `ladder:${ladder.id}`
+        const ownerId = registerSlot(
+            ladder.ownerNodeId,
+            slotId,
+            [ladder.x + 0.5 - fx * 0.35, ladder.bottomY, ladder.z + 0.5 - fz * 0.35],
+            ladder.facingDir,
+        )
         population.push({
             id: `rule_ladder_${ladder.id}`,
             kind: 'interactable',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `ladder:${ladder.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: {
@@ -394,13 +353,15 @@ export const createStormveilBlueprint = (
         })
     }
     for (const elev of layout.elevators) {
+        const slotId = `elevator:${elev.id}`
+        const ownerId = registerSlot(elev.ownerNodeId, slotId, [elev.x + 0.5, elev.bottomY, elev.z + 0.5], '+z')
         population.push({
             id: `rule_elev_${elev.id}`,
             kind: 'interactable',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `elevator:${elev.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: {
@@ -412,18 +373,41 @@ export const createStormveilBlueprint = (
                 speed: 2.2,
             },
         })
+        for (const [tag, swPos] of [['low', elev.lowSwitchPos], ['high', elev.highSwitchPos]] as const) {
+            const swSlotId = `elev_sw:${elev.id}:${tag}`
+            const swOwnerId = registerSlot(elev.ownerNodeId, swSlotId, [swPos[0] + 0.5, swPos[1], swPos[2] + 0.5], '+z')
+            population.push({
+                id: `rule_elev_sw_${elev.id}_${tag}`,
+                kind: 'interactable',
+                zoneId: swOwnerId,
+                placement: 'anchor',
+                anchorNodeId: swOwnerId,
+                anchorSlotId: swSlotId,
+                count: 1,
+                minSpacing: 0,
+                config: {
+                    kind: 'switch',
+                    material: 'wrought_iron',
+                    size: [0.5, 0.8, 0.5],
+                    channel: elev.channel,
+                    mode: 'toggle',
+                },
+            })
+        }
     }
 
-    /* 10. 分级战利品宝箱、可破坏掩体、物理刚体方块（可破坏/燃烧/重石）与屋顶拾取掉落物 */
+    /* 5. 宝箱、可破坏掩体、物理刚体方块与拾取掉落物 */
     for (const chest of layout.chests) {
         const initialLoot = rollChestLoot(chest.tier, lootRng)
+        const slotId = `chest:${chest.id}`
+        const ownerId = registerSlot(chest.ownerNodeId, slotId, [chest.position[0] + 0.5, chest.position[1], chest.position[2] + 0.5], chest.dir)
         population.push({
             id: `rule_chest_${chest.id}`,
             kind: 'interactable',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `chest:${chest.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: {
@@ -437,13 +421,15 @@ export const createStormveilBlueprint = (
         })
     }
     for (const br of layout.breakables) {
+        const slotId = `breakable:${br.id}`
+        const ownerId = registerSlot(br.ownerNodeId, slotId, [br.position[0] + 0.5, br.position[1], br.position[2] + 0.5], '+z')
         population.push({
             id: `rule_break_${br.id}`,
             kind: 'interactable',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `breakable:${br.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: {
@@ -457,13 +443,15 @@ export const createStormveilBlueprint = (
         })
     }
     for (const pb of layout.physicsBoxes) {
+        const slotId = `pbox:${pb.id}`
+        const ownerId = registerSlot(pb.ownerNodeId, slotId, [pb.position[0] + 0.5, pb.position[1], pb.position[2] + 0.5], '+z')
         population.push({
             id: `rule_pbox_${pb.id}`,
             kind: 'box',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `pbox:${pb.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             count: 1,
             minSpacing: 0,
             config: physicsBoxConfigOf(pb.kind),
@@ -471,13 +459,15 @@ export const createStormveilBlueprint = (
     }
     for (const pk of layout.pickups) {
         const rolled = rollPickupItem(lootRng)
+        const slotId = `pickup:${pk.id}`
+        const ownerId = registerSlot(pk.ownerNodeId, slotId, [pk.position[0] + 0.5, pk.position[1] + 0.35, pk.position[2] + 0.5], '+z')
         population.push({
             id: `rule_pickup_${pk.id}`,
             kind: 'item',
-            zoneId: COMPOSITE_NODE_ID,
+            zoneId: ownerId,
             placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `pickup:${pk.id}`,
+            anchorNodeId: ownerId,
+            anchorSlotId: slotId,
             defId: rolled.defId,
             countPerSpawn: rolled.count,
             count: 1,
@@ -485,23 +475,104 @@ export const createStormveilBlueprint = (
         })
     }
 
-    /* 11. 经表面吸附校验的哥特装饰与室内照明火把/火盆（严格受 MAX_POPULATION_RULES 预算约束） */
-    const propBudget = Math.max(0, MAX_POPULATION_RULES - population.length)
-    const propLimit = Math.min(layout.props.length, propBudget)
-    for (let idx = 0; idx < propLimit; idx++) {
-        const prop = layout.props[idx]
-        population.push({
-            id: `rule_prop_${idx}`,
-            kind: 'decor',
-            zoneId: COMPOSITE_NODE_ID,
-            placement: 'anchor',
-            anchorNodeId: COMPOSITE_NODE_ID,
-            anchorSlotId: `prop:${idx}`,
-            propKind: prop.kind,
-            material: prop.material,
-            yawQuarter: prop.yawQuarter,
-        })
-    }
+    /* 6. 环境区域自适应（海面不淹没地下出口，疾风区仅覆盖屋顶带） */
+    const terrainGrid = 36
+    const terrainCell = Math.max(2, Math.ceil((Math.max(size.sizeX, size.sizeZ) + 44) / (terrainGrid - 1)))
+    const minFloorY = Math.min(...layout.nodes.map(n => n.floorY))
+    const waterHeight = 2.4
+    const waterTopY = Math.min(0.9, minFloorY - 1.5)
+    const waterCenterY = waterTopY - waterHeight / 2
+
+    const roofNodes = layout.nodes.filter(n => n.roofY !== undefined)
+    const windMinX = roofNodes.length > 0 ? Math.min(...roofNodes.map(n => n.x0)) : Math.round(size.sizeX * 0.18)
+    const windMaxX = roofNodes.length > 0 ? Math.max(...roofNodes.map(n => n.x0 + n.sizeX)) : Math.round(size.sizeX * 0.82)
+    const windMinZ = roofNodes.length > 0 ? Math.min(...roofNodes.map(n => n.z0)) : Math.round(size.sizeZ * 0.18)
+    const windMaxZ = roofNodes.length > 0 ? Math.max(...roofNodes.map(n => n.z0 + n.sizeZ)) : Math.round(size.sizeZ * 0.82)
+    const windBaseY = roofNodes.length > 0 ? Math.max(...roofNodes.map(n => n.roofY!)) + 3 : Math.round(size.sizeY * 0.56)
+
+    const buildingNodes: BuildingNode[] = layout.nodes.map(node => ({
+        nodeId: node.id,
+        kind: 'building',
+        position: [node.sliceX0, 0, node.sliceZ0],
+        yawQuarter: 0,
+        config: {
+            recipe: 'stormveil_segment',
+            seed,
+            sizeX: node.sliceSizeX,
+            sizeY: size.sizeY,
+            sizeZ: node.sliceSizeZ,
+            compositeBounds: {
+                sizeX: size.sizeX,
+                sizeY: size.sizeY,
+                sizeZ: size.sizeZ,
+                offsetX: node.sliceX0,
+                offsetZ: node.sliceZ0,
+            },
+        },
+        slots: slotsByNode.get(node.id) ?? [],
+    }))
+
+    const nodes: DioramaNode[] = [
+        {
+            nodeId: 'coastal_terrain',
+            kind: 'terrain',
+            position: [size.sizeX / 2, 0, size.sizeZ / 2],
+            yawQuarter: 0,
+            config: {
+                gridSize: terrainGrid,
+                cellSize: terrainCell,
+                minHeight: -3.2,
+                maxHeight: 0.8,
+                friction: 0.85,
+                generatorId: 'fbm',
+            },
+        },
+        {
+            nodeId: 'sea_moat_water',
+            kind: 'area',
+            position: [size.sizeX / 2, waterCenterY, size.sizeZ / 2],
+            yawQuarter: 0,
+            allowOverlap: true,
+            config: {
+                shape: {kind: 'box', width: size.sizeX + 36, height: waterHeight, depth: size.sizeZ + 36},
+                material: 'water',
+                fields: {float: {density: 1.15, drag: 0.55}},
+            },
+        },
+        {
+            nodeId: 'storm_wind_zone',
+            kind: 'area',
+            position: [(windMinX + windMaxX) / 2, windBaseY, (windMinZ + windMaxZ) / 2],
+            yawQuarter: 0,
+            allowOverlap: true,
+            config: {
+                shape: {
+                    kind: 'box',
+                    width: Math.max(12, windMaxX - windMinX),
+                    height: 8,
+                    depth: Math.max(12, windMaxZ - windMinZ),
+                },
+                material: 'air',
+                fields: {wind: {speed: 5.5, dirX: 1, dirY: 0.12, dirZ: 0.35, drag: 0.25}},
+            },
+        },
+        ...buildingNodes,
+        ...layout.slopes.map(slope => ({
+            nodeId: `slope_${slope.id}`,
+            kind: 'slope_block' as const,
+            ownerZoneId: slope.ownerNodeId ?? entryNode.id,
+            position: slope.origin,
+            yawQuarter: slope.yawQuarter,
+            allowOverlap: true,
+            config: {
+                size: slope.size,
+                width: slope.width,
+                runRatio: slope.runRatio,
+                axis: slope.axis,
+                material: slope.material,
+            },
+        })),
+    ]
 
     return {
         version: DIORAMA_BLUEPRINT_VERSION,

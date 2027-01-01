@@ -94,6 +94,11 @@ export const verifyDioramaProgression = (graph: DioramaProgressionGraph): Progre
     const exitReachable = graph.exitNode === undefined ? true : visited.has(graph.exitNode)
     if (!goalReachable) issues.push(`无法从起点 ${graph.startNode} 抵达目标节点 ${graph.goalNode}`)
     if (!exitReachable && graph.exitNode !== undefined) issues.push(`无法经推进闭环抵达出口节点 ${graph.exitNode}`)
+    for (const edge of graph.edges) {
+        if (edge.kind === 'key_locked' && !visited.has(edge.to)) {
+            issues.push(`锁门目标节点 ${edge.to} 无法经推进闭环抵达（钥匙 ${edge.keyId ?? '无'}）`)
+        }
+    }
 
     return {
         ok: issues.length === 0,

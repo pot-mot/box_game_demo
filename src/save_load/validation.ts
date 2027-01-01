@@ -392,6 +392,7 @@ const DioramaNodeSchema: z.ZodType<DioramaNode> = z.lazy(() => z.discriminatedUn
         kind: z.literal('slope_block'),
         ...DIORAMA_NODE_BASE,
         config: SlopeBlockConfigSchema,
+        ownerZoneId: z.string().min(1).optional(),
     }),
     z.object({
         kind: z.literal('connection'),

@@ -8,6 +8,13 @@ export const BuildingConfigSchema = z.object({
     sizeX: z.number().int().min(1).max(BUILDING_MAX_AXIS_SIZE).default(BUILDING_CONFIG_DEFAULTS.sizeX),
     sizeY: z.number().int().min(1).max(BUILDING_MAX_AXIS_SIZE).default(BUILDING_CONFIG_DEFAULTS.sizeY),
     sizeZ: z.number().int().min(1).max(BUILDING_MAX_AXIS_SIZE).default(BUILDING_CONFIG_DEFAULTS.sizeZ),
+    compositeBounds: z.object({
+        sizeX: z.number().int().min(1).max(BUILDING_MAX_AXIS_SIZE),
+        sizeY: z.number().int().min(1).max(BUILDING_MAX_AXIS_SIZE),
+        sizeZ: z.number().int().min(1).max(BUILDING_MAX_AXIS_SIZE),
+        offsetX: z.number().int().min(0),
+        offsetZ: z.number().int().min(0),
+    }).optional(),
 })
 
 /** 建筑生成配置类型 */

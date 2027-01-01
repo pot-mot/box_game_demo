@@ -254,6 +254,7 @@ export type EntityLocale = {
     'recipe.castle_boss_citadel': string
     'recipe.castle_undercroft_exit': string
     'recipe.stormveil_castle': string
+    'recipe.stormveil_segment': string
 
     /* ── 地形生成器 ── */
     'terrain_gen.fbm': string
@@ -514,6 +515,7 @@ export const entityZh: EntityLocale = {
     'recipe.castle_boss_citadel': '制高点王座主殿',
     'recipe.castle_undercroft_exit': '后山地下密道',
     'recipe.stormveil_castle': '类史东薇尔城（整体）',
+    'recipe.stormveil_segment': '类史东薇尔城（区块）',
 
     /* ── 地形生成器 ── */
     'terrain_gen.fbm': 'FBM 噪声',
@@ -774,6 +776,7 @@ export const entityEn: EntityLocale = {
     'recipe.castle_boss_citadel': 'Throne Citadel',
     'recipe.castle_undercroft_exit': 'Undercroft Exit',
     'recipe.stormveil_castle': 'Stormveil Composite',
+    'recipe.stormveil_segment': 'Stormveil Segment',
 
     /* ── Terrain generators ── */
     'terrain_gen.fbm': 'FBM Noise',

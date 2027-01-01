@@ -9,6 +9,7 @@ import {CHUNK_SIZE, MAX_FILL_BLOCKS, VOXEL_SIZE} from './constants.ts'
 import {chunkCoordOf, chunkKey, chunkLocalOf, getBlock, parseChunkKey, setBlock as writeVoxel, type ChunkStore} from './grid/block_world.ts'
 import {decodeWorldChunks, encodeWorldChunks} from './grid/world_codec.ts'
 import {generateBuilding, type BlockWriter} from './generators/structures.ts'
+import {getStormveilSegmentProps} from './generators/stormveil_castle/index.ts'
 import {buildingAnchors} from './generators/anchors.ts'
 import {
     corridor,
@@ -233,6 +234,17 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
             clear: (lx, ly, lz) => writeBlock(world, lx, ly, lz, 0),
         }
         generateBuilding(config, writer)
+        if (config.recipe === 'stormveil_segment') {
+            for (const prop of getStormveilSegmentProps(config)) {
+                world.props.push({
+                    kind: prop.kind,
+                    material: prop.material,
+                    position: [prop.position[0], prop.position[1], prop.position[2]],
+                    yawQuarter: prop.yawQuarter,
+                })
+            }
+            if (world.props.length > 0) rebuildPropMeshes(world)
+        }
         for (const key of world.chunks.keys()) {
             world.dirty.add(key)
             world.colliderDirty.add(key)

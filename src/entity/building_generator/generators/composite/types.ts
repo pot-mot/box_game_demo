@@ -20,6 +20,10 @@ export interface PlacedSlopeSpec {
     readonly material: SurfaceMaterialId
     readonly lowStand: Vec3Tuple
     readonly highStand: Vec3Tuple
+    readonly edgeId?: string
+    readonly fromNodeId?: string
+    readonly toNodeId?: string
+    readonly ownerNodeId?: string
 }
 
 export interface PlacedLadderSpec {
@@ -33,6 +37,7 @@ export interface PlacedLadderSpec {
     readonly initiallyDeployed: boolean
     readonly bottomStand: Vec3Tuple
     readonly topStand: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 export interface PlacedElevatorSpec {
@@ -46,6 +51,7 @@ export interface PlacedElevatorSpec {
     readonly topStand: Vec3Tuple
     readonly lowSwitchPos: Vec3Tuple
     readonly highSwitchPos: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 export type DoorPlacementKind = 'gate' | 'one_way' | 'locked'
@@ -63,6 +69,7 @@ export interface PlacedDoorSpec {
     readonly requiredKeyId?: string
     readonly channel?: string
     readonly switchPos?: Vec3Tuple
+    readonly ownerNodeId?: string
 }
 
 /** 装饰件表面吸附模式：地面站立 / 屋顶尖端 / 墙面背贴 / 吊顶悬挂 */

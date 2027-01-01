@@ -14,13 +14,17 @@ export const writeCliffFoundation = (
     const rng = createRng(seed ^ 0x22446688)
     for (const node of graph.nodes) {
         const topFloor = node.floorY - 1
+        const sx0 = node.sliceX0
+        const sx1 = node.sliceX0 + node.sliceSizeX - 1
+        const sz0 = node.sliceZ0
+        const sz1 = node.sliceZ0 + node.sliceSizeZ - 1
         for (let y = 0; y <= topFloor; y++) {
-            /* 越靠近海平面，基座向外微扩形成稳固陡峭的断崖岩脚 */
+            /* 越靠近海平面，基座向外微扩形成稳固陡峭的断崖岩脚，并严格钳位在本节点切片边界内 */
             const skirt = y <= 2 ? 2 : y <= topFloor - 2 ? 1 : 0
-            const x0 = Math.max(0, node.x0 - skirt)
-            const x1 = Math.min(canvas.sizeX - 1, node.x0 + node.sizeX - 1 + skirt)
-            const z0 = Math.max(0, node.z0 - skirt)
-            const z1 = Math.min(canvas.sizeZ - 1, node.z0 + node.sizeZ - 1 + skirt)
+            const x0 = Math.max(sx0, node.x0 - skirt)
+            const x1 = Math.min(sx1, node.x0 + node.sizeX - 1 + skirt)
+            const z0 = Math.max(sz0, node.z0 - skirt)
+            const z1 = Math.min(sz1, node.z0 + node.sizeZ - 1 + skirt)
             for (let x = x0; x <= x1; x++) {
                 for (let z = z0; z <= z1; z++) {
                     const edge = x === x0 || x === x1 || z === z0 || z === z1
@@ -87,18 +91,32 @@ export const writeMacroNodeArchitecture = (
             if (roofY !== undefined) {
                 canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, 'dark_stone')
                 addRoofCrenellations(roofY)
-                /* 两侧标志性哥特双箭塔 */
-                const tw = Math.max(4, Math.min(5, Math.floor(w / 4)))
-                const towerH = Math.min(canvas.sizeY - roofY - 6, 7)
+                const tw = Math.max(4, Math.min(5, Math.floor(Math.min(w, d) / 4)))
+                const towerH = Math.min(canvas.sizeY - roofY - 6, 6 + node.variant)
                 if (towerH >= 3) {
-                    canvas.fillBox(x0, roofY, z0, x0 + tw - 1, roofY + towerH, z0 + tw - 1, 'dark_stone')
-                    canvas.fillBox(x1 - tw + 1, roofY, z0, x1, roofY + towerH, z0 + tw - 1, 'dark_stone')
-                    gothicSpire(writer, 0, roofY + towerH, 0, tw, tw, 5, 'slate', 'gilded_stone')
-                    gothicSpire(writer, w - tw, roofY + towerH, 0, tw, tw, 5, 'slate', 'gilded_stone')
+                    if (node.variant === 0) {
+                        /* 变体 0：对称双箭塔 */
+                        canvas.fillBox(x0, roofY, z0, x0 + tw - 1, roofY + towerH, z0 + tw - 1, 'dark_stone')
+                        canvas.fillBox(x1 - tw + 1, roofY, z0, x1, roofY + towerH, z0 + tw - 1, 'dark_stone')
+                        gothicSpire(writer, 0, roofY + towerH, 0, tw, tw, 5, 'slate', 'gilded_stone')
+                        gothicSpire(writer, w - tw, roofY + towerH, 0, tw, tw, 5, 'slate', 'gilded_stone')
+                    } else if (node.variant === 1) {
+                        /* 变体 1：单侧主哨塔 + 对侧残破矮垛 */
+                        canvas.fillBox(x0, roofY, z0, x0 + tw - 1, roofY + towerH + 1, z0 + tw - 1, 'dark_stone')
+                        gothicSpire(writer, 0, roofY + towerH + 1, 0, tw, tw, 6, 'slate', 'gilded_stone')
+                        canvas.fillBox(x1 - tw + 1, roofY, z0, x1, roofY + 2, z0 + tw - 1, 'cracked_brick')
+                    } else {
+                        /* 变体 2：瓮城角塔 + 高架横廊 */
+                        canvas.fillBox(x0, roofY, z1 - tw + 1, x0 + tw - 1, roofY + towerH, z1, 'dark_stone')
+                        canvas.fillBox(x1 - tw + 1, roofY, z1 - tw + 1, x1, roofY + towerH, z1, 'dark_stone')
+                        gothicSpire(writer, 0, roofY + towerH, d - tw, tw, tw, 4, 'slate', 'gilded_stone')
+                        gothicSpire(writer, w - tw, roofY + towerH, d - tw, tw, tw, 4, 'slate', 'gilded_stone')
+                    }
                 }
-                /* 内置梯子让玩家可以从正门区直接爬上城门楼顶开启屋顶跑酷（避开西北角实心箭塔） */
-                const ladderZ = Math.min(z1 - 2, z0 + tw + 1)
-                canvas.placeLadder(`${node.id}_roof_ladder`, x0 + 2, ladderZ, floorY, roofY, '+x', true)
+                if (node.roofLadder) {
+                    const ladderZ = Math.min(z1 - 2, z0 + tw + 1)
+                    canvas.placeLadder(`${node.id}_roof_ladder`, x0 + 2, ladderZ, floorY, roofY, '+x', true, node.id)
+                }
             }
             propsOut.push(
                 {kind: 'brazier', material: 'wrought_iron', position: [cx - 3, floorY, cz - 2], yawQuarter: 0},
@@ -110,16 +128,22 @@ export const writeMacroNodeArchitecture = (
         case 'boss_citadel': {
             const citadelWallTop = Math.min(canvas.sizeY - 11, floorY + 11)
             buildPerimeterWalls(citadelWallTop, 'gilded_stone')
-            /* 鎏金红毯中轴 + 王座高台 */
-            canvas.fillBox(cx - 2, floorY - 1, z0 + 2, cx + 2, floorY - 1, z1 - 2, 'banner_cloth')
-            canvas.fillBox(cx - 3, floorY - 1, z0 + 2, cx - 3, floorY - 1, z1 - 2, 'gilded_stone')
-            canvas.fillBox(cx + 3, floorY - 1, z0 + 2, cx + 3, floorY - 1, z1 - 2, 'gilded_stone')
-            /* 四角宏伟哥特尖塔（全城最高远景地标） */
+            /* 随长轴方向铺设鎏金红毯中轴 */
+            if (d >= w) {
+                canvas.fillBox(cx - 2, floorY - 1, z0 + 2, cx + 2, floorY - 1, z1 - 2, 'banner_cloth')
+                canvas.fillBox(cx - 3, floorY - 1, z0 + 2, cx - 3, floorY - 1, z1 - 2, 'gilded_stone')
+                canvas.fillBox(cx + 3, floorY - 1, z0 + 2, cx + 3, floorY - 1, z1 - 2, 'gilded_stone')
+            } else {
+                canvas.fillBox(x0 + 2, floorY - 1, cz - 2, x1 - 2, floorY - 1, cz + 2, 'banner_cloth')
+                canvas.fillBox(x0 + 2, floorY - 1, cz - 3, x1 - 2, floorY - 1, cz - 3, 'gilded_stone')
+                canvas.fillBox(x0 + 2, floorY - 1, cz + 3, x1 - 2, floorY - 1, cz + 3, 'gilded_stone')
+            }
             const tw = Math.max(4, Math.min(6, Math.floor(Math.min(w, d) / 4)))
             const spireBase = Math.min(canvas.sizeY - 8, citadelWallTop + 2)
             for (const [tx, tz] of [[0, 0], [w - tw, 0], [0, d - tw], [w - tw, d - tw]] as const) {
                 pillar(writer, tx, floorY, tz, spireBase - floorY, 'dark_stone', tw)
-                gothicSpire(writer, tx, spireBase, tz, tw, tw, 7, 'slate', 'gilded_stone')
+                const spireH = node.variant === 1 && tx === 0 ? 5 : 7
+                gothicSpire(writer, tx, spireBase, tz, tw, tw, spireH, 'slate', 'gilded_stone')
             }
             propsOut.push(
                 {kind: 'brazier', material: 'wrought_iron', position: [cx - 4, floorY, cz - 4], yawQuarter: 0},
@@ -134,7 +158,6 @@ export const writeMacroNodeArchitecture = (
             break
         }
         case 'undercroft_exit': {
-            /* 后山崖底密室（外侧观景拱门由 writeExitPortalArch 按真实外缘朝向开凿） */
             const roofH = Math.min(canvas.sizeY - 4, floorY + 7)
             buildPerimeterWalls(roofH, 'mossy_stone')
             canvas.fillBox(x0 + 1, roofH, z0 + 1, x1 - 1, roofH, z1 - 1, 'mossy_stone')
@@ -150,13 +173,12 @@ export const writeMacroNodeArchitecture = (
             if (roofY !== undefined) {
                 canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, 'dark_stone')
                 addRoofCrenellations(roofY)
-                /* 四角开敞哥特钟亭柱托起高耸尖顶：roofY..roofY+3 留空供玩家从钟楼顶自由穿行跑酷 */
                 const cw = Math.max(5, Math.min(w - 6, 8))
                 const cd = Math.max(5, Math.min(d - 6, 8))
-                const ox = Math.floor((w - cw) / 2)
-                const oz = Math.floor((d - cd) / 2)
-                const belfryTop = Math.min(canvas.sizeY - 8, roofY + 5)
-                if (belfryTop >= roofY + 4) {
+                const ox = node.variant === 1 ? 2 : Math.floor((w - cw) / 2)
+                const oz = node.variant === 2 ? 2 : Math.floor((d - cd) / 2)
+                const belfryTop = Math.min(canvas.sizeY - 8, roofY + 5 + (node.variant === 0 ? 1 : 0))
+                if (belfryTop >= roofY + 4 && node.variant !== 2) {
                     for (const [px, pz] of [
                         [ox, oz],
                         [ox + cw - 1, oz],
@@ -166,9 +188,14 @@ export const writeMacroNodeArchitecture = (
                         pillar(writer, px, roofY, pz, belfryTop - roofY, 'dark_stone', 1)
                     }
                     gothicSpire(writer, ox, belfryTop, oz, cw, cd, 6, 'slate', 'gilded_stone')
+                } else {
+                    /* 变体 2：断壁残钟楼（半塌观景台） */
+                    pillar(writer, ox, roofY, oz, 3, 'cracked_brick', 2)
+                    pillar(writer, ox + cw - 2, roofY, oz + cd - 2, 2, 'cracked_brick', 2)
                 }
-                /* 塔内梯子直达顶部屋顶观景环廊 */
-                canvas.placeLadder(`${node.id}_tower_ladder`, x0 + 2, cz, floorY, roofY, '+x', true)
+                if (node.roofLadder) {
+                    canvas.placeLadder(`${node.id}_tower_ladder`, x0 + 2, cz, floorY, roofY, '+x', true, node.id)
+                }
             }
             propsOut.push(
                 {kind: 'gothic_window', material: 'dark_stone', position: [cx, floorY + 4, z0], yawQuarter: 0},
@@ -179,20 +206,22 @@ export const writeMacroNodeArchitecture = (
         case 'chapel': {
             buildPerimeterWalls(wallTop, 'gilded_stone')
             canvas.fillBox(cx - 2, floorY - 1, z0 + 2, cx + 2, floorY - 1, z1 - 2, 'gilded_stone')
-            /* 室内哥特柱列 */
-            for (let z = z0 + 4; z <= z1 - 4; z += 4) {
-                pillar(canvas.offsetWriter(0, 0, 0), x0 + 3, floorY, z, wallTop - floorY, 'dark_stone', 1)
-                pillar(canvas.offsetWriter(0, 0, 0), x1 - 3, floorY, z, wallTop - floorY, 'dark_stone', 1)
+            const colStep = node.variant === 0 ? 4 : 5
+            for (let z = z0 + 4; z <= z1 - 4; z += colStep) {
+                pillar(worldWriter, x0 + 3, floorY, z, wallTop - floorY, 'dark_stone', 1)
+                pillar(worldWriter, x1 - 3, floorY, z, wallTop - floorY, 'dark_stone', 1)
             }
             if (roofY !== undefined) {
-                /* 破败礼拜堂挑廊屋顶（两侧留哥特采光天窗，中轴平道贯通 roofHub 与屋顶跑酷网） */
                 canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, 'slate')
-                if (w >= 14) {
-                    canvas.clearBox(x0 + 3, roofY - 1, cz - 2, x0 + 4, roofY + 2, cz + 2)
-                    canvas.clearBox(x1 - 4, roofY - 1, cz - 2, x1 - 3, roofY + 2, cz + 2)
+                if (w >= 14 && node.variant !== 2) {
+                    const holeLen = node.variant === 1 ? 3 : 2
+                    canvas.clearBox(x0 + 3, roofY - 1, cz - holeLen, x0 + 4, roofY + 2, cz + holeLen)
+                    canvas.clearBox(x1 - 4, roofY - 1, cz - holeLen, x1 - 3, roofY + 2, cz + holeLen)
                 }
                 addRoofCrenellations(roofY)
-                canvas.placeLadder(`${node.id}_gallery_ladder`, x1 - 2, cz, floorY, roofY, '-x', true)
+                if (node.roofLadder) {
+                    canvas.placeLadder(`${node.id}_gallery_ladder`, x1 - 2, cz, floorY, roofY, '-x', true, node.id)
+                }
             }
             propsOut.push(
                 {kind: 'brazier', material: 'wrought_iron', position: [cx - 3, floorY, cz], yawQuarter: 0},
@@ -203,17 +232,29 @@ export const writeMacroNodeArchitecture = (
             break
         }
         case 'rooftop_ward': {
-            /* 破败民居与屋顶跑酷群落：地面巷道 + 错落石板瓦双坡屋顶 + 中央贯通屋顶跑酷平道 */
             buildPerimeterWalls(wallTop, 'cracked_brick')
             if (roofY !== undefined) {
                 canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, 'slate')
-                /* 在对角象限错落堆砌两座 2 格高坡檐民居屋脊，保留十字屋顶主跑酷道贯通 roofHub */
-                const gw = Math.max(3, Math.floor(w * 0.28))
-                const gd = Math.max(3, Math.floor(d * 0.28))
-                pitchedRoof(writer, 2, roofY, 2, gw, gd, 2, 'slate', 'x')
-                pitchedRoof(writer, w - gw - 2, roofY, d - gd - 2, gw, gd, 2, 'slate', 'z')
+                /* 按种子随机生成 2~4 座尺寸/朝向/高度各异的坡檐屋脊，避开中心十字主道 */
+                const gw = Math.max(3, Math.floor(w * (0.22 + rng() * 0.1)))
+                const gd = Math.max(3, Math.floor(d * (0.22 + rng() * 0.1)))
+                const corners: Array<readonly [number, number, 'x' | 'z', number]> = [
+                    [2, 2, rng() < 0.5 ? 'x' : 'z', 2 + (rng() < 0.35 ? 1 : 0)],
+                    [w - gw - 2, d - gd - 2, rng() < 0.5 ? 'z' : 'x', 2 + (rng() < 0.35 ? 1 : 0)],
+                    [w - gw - 2, 2, 'x', 2],
+                    [2, d - gd - 2, 'z', 2],
+                ]
+                const roofCount = 2 + (node.variant % 3)
+                for (let i = 0; i < Math.min(roofCount, corners.length); i++) {
+                    const [rx, rz, axis, rh] = corners[i]
+                    if (rx >= 1 && rz >= 1 && rx + gw < w - 1 && rz + gd < d - 1) {
+                        pitchedRoof(writer, rx, roofY, rz, gw, gd, rh, 'slate', axis)
+                    }
+                }
                 addRoofCrenellations(roofY)
-                canvas.placeLadder(`${node.id}_roof_ladder`, x0 + 2, z1 - 2, floorY, roofY, '+x', true)
+                if (node.roofLadder) {
+                    canvas.placeLadder(`${node.id}_roof_ladder`, x0 + 2, z1 - 2, floorY, roofY, '+x', true, node.id)
+                }
             }
             propsOut.push(
                 {kind: 'scaffold', material: 'aged_wood', position: [x0 + 3, floorY, z0 + 2], yawQuarter: 0},
@@ -223,22 +264,25 @@ export const writeMacroNodeArchitecture = (
             break
         }
         case 'courtyard': {
-            /* 开阔露天庭院广场 + 残破柱列掩体 + 四周环城马道与凌空石拱十字天桥 */
             buildPerimeterWalls(wallTop, 'cracked_brick')
-            canvas.fillBox(cx - 3, floorY - 1, cz - 3, cx + 3, floorY - 1, cz + 3, 'gilded_stone')
+            canvas.fillBox(cx - 3, floorY - 1, cz - 3, cx + 3, floorY - 1, cz + 3, node.variant === 1 ? 'mossy_stone' : 'gilded_stone')
+            const pillarH = node.variant === 2 ? 2 + Math.floor(rng() * 3) : 4
             for (const [px, pz] of [[cx - 4, cz - 4], [cx + 4, cz - 4], [cx - 4, cz + 4], [cx + 4, cz + 4]] as const) {
-                pillar(canvas.offsetWriter(0, 0, 0), px, floorY, pz, 4, 'cracked_brick', 1)
+                pillar(worldWriter, px, floorY, pz, pillarH, 'cracked_brick', 1)
             }
             if (roofY !== undefined) {
-                /* 庭院上空露天，四周 3 格宽狙击回廊 + 十字空中石桥汇交于 roofHub */
                 canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z0 + 3, 'dark_stone')
                 canvas.fillBox(x0 + 1, roofY - 1, z1 - 3, x1 - 1, roofY - 1, z1 - 1, 'dark_stone')
                 canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x0 + 3, roofY - 1, z1 - 1, 'dark_stone')
                 canvas.fillBox(x1 - 3, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, 'dark_stone')
-                canvas.fillBox(x0 + 1, roofY - 1, cz - 1, x1 - 1, roofY - 1, cz + 1, 'dark_stone')
-                canvas.fillBox(cx - 1, roofY - 1, z0 + 1, cx + 1, roofY - 1, z1 - 1, 'dark_stone')
+                if (node.variant !== 1) {
+                    canvas.fillBox(x0 + 1, roofY - 1, cz - 1, x1 - 1, roofY - 1, cz + 1, 'dark_stone')
+                    canvas.fillBox(cx - 1, roofY - 1, z0 + 1, cx + 1, roofY - 1, z1 - 1, 'dark_stone')
+                }
                 addRoofCrenellations(roofY)
-                canvas.placeLadder(`${node.id}_rim_ladder`, x0 + 3, z0 + 4, floorY, roofY, '+x', true)
+                if (node.roofLadder) {
+                    canvas.placeLadder(`${node.id}_rim_ladder`, x0 + 3, z0 + 4, floorY, roofY, '+x', true, node.id)
+                }
             }
             propsOut.push(
                 {kind: 'brazier', material: 'wrought_iron', position: [cx - 3, floorY, cz], yawQuarter: 0},
@@ -251,9 +295,16 @@ export const writeMacroNodeArchitecture = (
         case 'cliff_walkway': {
             buildPerimeterWalls(wallTop, 'cracked_brick')
             if (roofY !== undefined) {
-                canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, node.role === 'cliff_walkway' ? 'aged_wood' : 'dark_stone')
+                const mat = node.role === 'cliff_walkway' || node.variant === 2 ? 'aged_wood' : 'dark_stone'
+                canvas.fillBox(x0 + 1, roofY - 1, z0 + 1, x1 - 1, roofY - 1, z1 - 1, mat)
+                if (node.variant === 1 && w >= 12 && d >= 12) {
+                    /* 变体 1：城墙角部小哨墩 */
+                    canvas.fillBox(x0 + 1, roofY, z0 + 1, x0 + 4, roofY + 3, z0 + 4, 'dark_stone')
+                }
                 addRoofCrenellations(roofY)
-                canvas.placeLadder(`${node.id}_wall_ladder`, x0 + 2, cz, floorY, roofY, '+x', true)
+                if (node.roofLadder) {
+                    canvas.placeLadder(`${node.id}_wall_ladder`, x0 + 2, cz, floorY, roofY, '+x', true, node.id)
+                }
             }
             propsOut.push(
                 {kind: 'tattered_banner', material: 'banner_cloth', position: [cx, wallTop - 1, z0], yawQuarter: 2},
@@ -264,9 +315,16 @@ export const writeMacroNodeArchitecture = (
         }
         case 'dark_wing':
         default: {
-            /* 封闭幽暗内城回廊 */
             buildPerimeterWalls(wallTop, 'dark_stone')
             canvas.fillBox(x0 + 1, wallTop, z0 + 1, x1 - 1, wallTop, z1 - 1, 'slate')
+            if (node.variant === 1 && w >= 12) {
+                /* 变体 1：错列矮隔墙形成伏击拐角 */
+                canvas.fillBox(cx - 1, floorY, z0 + 2, cx - 1, Math.min(wallTop - 2, floorY + 3), cz - 1, 'dark_stone')
+            } else if (node.variant === 2 && d >= 12) {
+                /* 变体 2：地牢柱阵 */
+                pillar(worldWriter, x0 + 3, floorY, z0 + 3, wallTop - floorY, 'dark_stone', 1)
+                pillar(worldWriter, x1 - 3, floorY, z1 - 3, wallTop - floorY, 'dark_stone', 1)
+            }
             propsOut.push(
                 {kind: 'wall_torch', material: 'wrought_iron', position: [x0 + 1, floorY + 3, cz], yawQuarter: 1},
                 {kind: 'wall_torch', material: 'wrought_iron', position: [x1 - 1, floorY + 3, cz], yawQuarter: 3},
@@ -328,51 +386,55 @@ export const writeEntryApproach = (
     }
 }
 
-/** 为后山崖底密室沿最靠城堡外缘的一侧开凿观景大拱门与接驳露台（供大世界连湖区） */
+/** 为后山崖底密室沿最靠城堡外缘的一侧开凿观景大拱门与接驳露台（钳位在本节点切片边界内，避免丢失） */
 export const writeExitPortalArch = (
     canvas: VoxelCanvas,
     exitNode: MacroCastleNode,
     graph: MacroGraphResult,
 ): {readonly dir: SocketDir; readonly position: readonly [number, number, number]} => {
-    const {x0, z0, sizeX: w, sizeZ: d, floorY} = exitNode
+    const {x0, z0, sizeX: w, sizeZ: d, floorY, sliceX0, sliceZ0, sliceSizeX, sliceSizeZ} = exitNode
     const x1 = x0 + w - 1
     const z1 = z0 + d - 1
+    const sx0 = sliceX0
+    const sx1 = sliceX0 + sliceSizeX - 1
+    const sz0 = sliceZ0
+    const sz1 = sliceZ0 + sliceSizeZ - 1
     const cx = x0 + Math.floor(w / 2)
     const cz = z0 + Math.floor(d / 2)
     const writer = canvas.offsetWriter(0, 0, 0)
 
-    const rawCandidates: Array<{dir: SocketDir; dist: number}> = [
-        {dir: '+z', dist: canvas.sizeZ - 1 - z1},
-        {dir: '+x', dist: canvas.sizeX - 1 - x1},
-        {dir: '-x', dist: x0},
-        {dir: '-z', dist: z0},
+    const rawCandidates: Array<{dir: SocketDir; dist: number; fitsSlice: boolean}> = [
+        {dir: '+z', dist: canvas.sizeZ - 1 - z1, fitsSlice: sz1 - z1 >= 3},
+        {dir: '+x', dist: canvas.sizeX - 1 - x1, fitsSlice: sx1 - x1 >= 3},
+        {dir: '-x', dist: x0, fitsSlice: x0 - sx0 >= 3},
+        {dir: '-z', dist: z0, fitsSlice: z0 - sz0 >= 3},
     ]
     const candidates = rawCandidates.filter(c => c.dir !== graph.entryEdge)
-    candidates.sort((a, b) => a.dist - b.dist)
+    candidates.sort((a, b) => (a.fitsSlice === b.fitsSlice ? a.dist - b.dist : a.fitsSlice ? -1 : 1))
     const dir = candidates[0]?.dir ?? '+z'
 
     if (dir === '+z') {
-        const padZ1 = Math.min(canvas.sizeZ - 1, z1 + 3)
+        const padZ1 = Math.min(sz1, z1 + 3)
         canvas.fillBox(cx - 3, 0, z1, cx + 3, floorY - 1, padZ1, 'mossy_stone')
         canvas.clearBox(cx - 3, floorY, z1, cx + 3, Math.min(canvas.sizeY - 1, floorY + 5), padZ1)
         pointedArchOpening(writer, cx, floorY, z1, 'x', 5, 5, 2, 'gilded_stone')
         return {dir, position: [cx, floorY, padZ1]}
     }
     if (dir === '-z') {
-        const padZ0 = Math.max(0, z0 - 3)
+        const padZ0 = Math.max(sz0, z0 - 3)
         canvas.fillBox(cx - 3, 0, padZ0, cx + 3, floorY - 1, z0, 'mossy_stone')
         canvas.clearBox(cx - 3, floorY, padZ0, cx + 3, Math.min(canvas.sizeY - 1, floorY + 5), z0)
         pointedArchOpening(writer, cx, floorY, z0, 'x', 5, 5, 2, 'gilded_stone')
         return {dir, position: [cx, floorY, padZ0]}
     }
     if (dir === '+x') {
-        const padX1 = Math.min(canvas.sizeX - 1, x1 + 3)
+        const padX1 = Math.min(sx1, x1 + 3)
         canvas.fillBox(x1, 0, cz - 3, padX1, floorY - 1, cz + 3, 'mossy_stone')
         canvas.clearBox(x1, floorY, cz - 3, padX1, Math.min(canvas.sizeY - 1, floorY + 5), cz + 3)
         pointedArchOpening(writer, x1, floorY, cz, 'z', 5, 5, 2, 'gilded_stone')
         return {dir, position: [padX1, floorY, cz]}
     }
-    const padX0 = Math.max(0, x0 - 3)
+    const padX0 = Math.max(sx0, x0 - 3)
     canvas.fillBox(padX0, 0, cz - 3, x0, floorY - 1, cz + 3, 'mossy_stone')
     canvas.clearBox(padX0, floorY, cz - 3, x0, Math.min(canvas.sizeY - 1, floorY + 5), cz + 3)
     pointedArchOpening(writer, x0, floorY, cz, 'z', 5, 5, 2, 'gilded_stone')

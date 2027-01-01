@@ -89,6 +89,8 @@ export interface AreaNode extends DioramaNodeBase {
 export interface SlopeBlockNode extends DioramaNodeBase {
     readonly kind: 'slope_block'
     readonly config: SlopeBlockConfig
+    /** 所属流程区节点 id（在实体树中归入对应节点） */
+    readonly ownerZoneId?: string
 }
 
 export interface ConnectionNode extends DioramaNodeBase {

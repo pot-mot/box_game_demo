@@ -33,6 +33,7 @@ export interface VoxelCanvas {
     ) => void
     readonly offsetWriter: (ox: number, oy: number, oz: number) => BlockWriter
     readonly isWalkableStand: (x: number, y: number, z: number) => boolean
+    readonly protectLanding: (x: number, y: number, z: number, halfRadius?: number) => void
     readonly ensureWalkablePad: (
         cx: number, y: number, cz: number,
         halfRadius: number,
@@ -48,6 +49,7 @@ export interface VoxelCanvas {
         landingMat?: SurfaceMaterialId,
         runRatio?: SlopeRunRatio,
         width?: number,
+        meta?: {readonly edgeId?: string; readonly fromNodeId?: string; readonly toNodeId?: string; readonly ownerNodeId?: string},
     ) => PlacedSlopeSpec | undefined
     readonly placeLadder: (
         id: string,
@@ -57,8 +59,25 @@ export interface VoxelCanvas {
         topY: number,
         facingDir: SocketDir,
         initiallyDeployed: boolean,
+        ownerNodeId?: string,
     ) => PlacedLadderSpec | undefined
+    readonly placeElevator: (
+        id: string,
+        x: number,
+        z: number,
+        bottomY: number,
+        topY: number,
+        channel: string,
+        ownerNodeId?: string,
+    ) => PlacedElevatorSpec | undefined
     readonly flushToWriter: (writer: BlockWriter) => void
+    readonly flushRegionToWriter: (
+        writer: BlockWriter,
+        x0: number,
+        z0: number,
+        regionW: number,
+        regionD: number,
+    ) => void
 }
 
 export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): VoxelCanvas => {
@@ -66,6 +85,7 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
     const data = new Uint8Array(total)
     const slopeMask = new Uint8Array(total)
     const ladderShaftMask = new Uint8Array(total)
+    const landingMask = new Uint8Array(total)
     const slopes: PlacedSlopeSpec[] = []
     const ladders: PlacedLadderSpec[] = []
     const elevators: PlacedElevatorSpec[] = []
@@ -169,6 +189,19 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         return true
     }
 
+    const protectLanding = (x: number, y: number, z: number, halfRadius = 0): void => {
+        const ix = Math.floor(x)
+        const iy = Math.floor(y)
+        const iz = Math.floor(z)
+        for (let dx = -halfRadius; dx <= halfRadius; dx++) {
+            for (let dz = -halfRadius; dz <= halfRadius; dz++) {
+                for (let yy = iy - 1; yy <= iy + 2; yy++) {
+                    if (inBounds(ix + dx, yy, iz + dz)) landingMask[idx(ix + dx, yy, iz + dz)] = 1
+                }
+            }
+        }
+    }
+
     const ensureWalkablePad = (
         cx: number, y: number, cz: number,
         halfRadius: number,
@@ -204,6 +237,7 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         landingMat: SurfaceMaterialId = 'dark_stone',
         runRatio: SlopeRunRatio = 1,
         width = size,
+        meta?: {readonly edgeId?: string; readonly fromNodeId?: string; readonly toNodeId?: string; readonly ownerNodeId?: string},
     ): PlacedSlopeSpec | undefined => {
         const n = Math.max(2, Math.min(10, Math.floor(size)))
         const axis: 'x' | 'z' = riseDir === '+x' || riseDir === '-x' ? 'x' : 'z'
@@ -220,10 +254,33 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             for (let y = iy; y <= clearTopY; y++) {
                 for (let z = iz; z < iz + spanZ; z++) {
                     const i = idx(x, y, z)
-                    if (slopeMask[i] !== 0 || ladderShaftMask[i] !== 0) return undefined
+                    if (slopeMask[i] !== 0 || ladderShaftMask[i] !== 0 || landingMask[i] !== 0) return undefined
                 }
             }
         }
+
+        // 确保低端与高端衔接带至少有一条车道未被斜面/梯井掩码占用
+        const isLandingCellClear = (lx: number, ly: number, lz: number): boolean => {
+            if (!inBounds(lx, ly - 1, lz) || !inBounds(lx, ly + 2, lz)) return false
+            for (let yy = ly - 1; yy <= ly + 2; yy++) {
+                const i = idx(lx, yy, lz)
+                if (slopeMask[i] !== 0 || ladderShaftMask[i] !== 0) return false
+            }
+            return true
+        }
+        const run = n * runRatio
+        let hasClearLane = false
+        for (let w = 0; w < width; w++) {
+            const lowX = riseDir === '+x' ? ix - 1 : riseDir === '-x' ? ix + run : ix + w
+            const lowZ = riseDir === '+z' ? iz - 1 : riseDir === '-z' ? iz + run : iz + w
+            const highX = riseDir === '+x' ? ix + run : riseDir === '-x' ? ix - 1 : ix + w
+            const highZ = riseDir === '+z' ? iz + run : riseDir === '-z' ? iz - 1 : iz + w
+            if (isLandingCellClear(lowX, iy, lowZ) && isLandingCellClear(highX, iy + n, highZ)) {
+                hasClearLane = true
+                break
+            }
+        }
+        if (!hasClearLane) return undefined
 
         clearBox(ix, iy, iz, ix + spanX - 1, clearTopY, iz + spanZ - 1)
         for (let x = ix; x < ix + spanX; x++) {
@@ -272,6 +329,20 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             }
         }
 
+        // 标记低端与高端衔接带，防止后续放置的斜面/梯井/电梯井覆盖本斜面衔接台
+        for (let w = 0; w < width; w++) {
+            const lx = riseDir === '+x' ? ix - 1 : riseDir === '-x' ? ix + run : ix + w
+            const lz = riseDir === '+z' ? iz - 1 : riseDir === '-z' ? iz + run : iz + w
+            const hx = riseDir === '+x' ? ix + run : riseDir === '-x' ? ix - 1 : ix + w
+            const hz = riseDir === '+z' ? iz + run : riseDir === '-z' ? iz - 1 : iz + w
+            for (let yy = iy - 1; yy <= iy + 2; yy++) {
+                if (inBounds(lx, yy, lz)) landingMask[idx(lx, yy, lz)] = 1
+            }
+            for (let yy = iy + n - 1; yy <= iy + n + 2; yy++) {
+                if (inBounds(hx, yy, hz)) landingMask[idx(hx, yy, hz)] = 1
+            }
+        }
+
         const spec: PlacedSlopeSpec = {
             id,
             boxMin: [ix, iy, iz],
@@ -285,6 +356,10 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             material,
             lowStand,
             highStand,
+            ...(meta?.edgeId !== undefined ? {edgeId: meta.edgeId} : {}),
+            ...(meta?.fromNodeId !== undefined ? {fromNodeId: meta.fromNodeId} : {}),
+            ...(meta?.toNodeId !== undefined ? {toNodeId: meta.toNodeId} : {}),
+            ...(meta?.ownerNodeId !== undefined ? {ownerNodeId: meta.ownerNodeId} : {}),
         }
         slopes.push(spec)
         return spec
@@ -298,6 +373,7 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         topY: number,
         facingDir: SocketDir,
         initiallyDeployed: boolean,
+        ownerNodeId?: string,
     ): PlacedLadderSpec | undefined => {
         const ix = Math.floor(x)
         const iz = Math.floor(z)
@@ -312,9 +388,15 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const frontZ = iz + fz
         if (!inBounds(backX, ty, backZ) || !inBounds(frontX, by, frontZ)) return undefined
         if (isSlopeOccupied(ix, by, iz) || isSlopeOccupied(frontX, by, frontZ) || isSlopeOccupied(backX, ty, backZ)) return undefined
+        const shaftTopY = Math.min(sizeY - 1, ty + 3)
+        for (let y = by; y <= shaftTopY; y++) {
+            if (landingMask[idx(ix, y, iz)] !== 0) return undefined
+        }
+        for (let y = by; y <= Math.min(sizeY - 1, by + 2); y++) {
+            if (landingMask[idx(frontX, y, frontZ)] !== 0) return undefined
+        }
 
         fillBox(backX, Math.max(0, by - 1), backZ, backX, ty - 1, backZ, 'dark_stone')
-        const shaftTopY = Math.min(sizeY - 1, ty + 3)
         clearBox(ix, by, iz, ix, shaftTopY, iz)
         for (let y = by; y <= shaftTopY; y++) {
             ladderShaftMask[idx(ix, y, iz)] = 1
@@ -335,24 +417,133 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
             initiallyDeployed,
             bottomStand: [frontX, by, frontZ],
             topStand: [backX, ty, backZ],
+            ...(ownerNodeId !== undefined ? {ownerNodeId} : {}),
         }
         ladders.push(spec)
         return spec
     }
 
-    const flushToWriter = (writer: BlockWriter): void => {
-        for (let x = 0; x < sizeX; x++) {
-            const xBase = x * sizeY
-            for (let y = 0; y < sizeY; y++) {
-                const xyBase = (xBase + y) * sizeZ
-                for (let z = 0; z < sizeZ; z++) {
-                    const v = data[xyBase + z]
-                    if (v === 0) continue
-                    const mat = MATERIAL_INDEX_TO_ID[v]
-                    if (mat !== undefined) writer.set(x, y, z, mat)
+    const placeElevator = (
+        id: string,
+        x: number,
+        z: number,
+        bottomY: number,
+        topY: number,
+        channel: string,
+        ownerNodeId?: string,
+    ): PlacedElevatorSpec | undefined => {
+        const ix = Math.floor(x)
+        const iz = Math.floor(z)
+        const by = Math.max(1, Math.floor(bottomY))
+        const ty = Math.min(sizeY - 4, Math.floor(topY))
+        if (ty - by < 3) return undefined
+        if (!inBounds(ix - 1, by, iz - 1) || !inBounds(ix + 1, ty + 2, iz + 1)) return undefined
+
+        for (let sx = ix - 1; sx <= ix + 1; sx++) {
+            for (let sz = iz - 1; sz <= iz + 1; sz++) {
+                for (let sy = by; sy <= Math.min(sizeY - 1, ty + 3); sy++) {
+                    const i = idx(sx, sy, sz)
+                    if (slopeMask[i] !== 0 || landingMask[i] !== 0) return undefined
                 }
             }
         }
+
+        // 选取可站立进出侧（底端与顶端同侧，便于电梯轿厢无缝对接，避开斜面占用区）
+        const exitCandidates: ReadonlyArray<readonly [number, number]> = [[0, 2], [0, -2], [2, 0], [-2, 0]]
+        const chosen = exitCandidates.find(([dx, dz]) => {
+            const ex = ix + dx
+            const ez = iz + dz
+            if (!inBounds(ex, ty, ez) || !inBounds(ex, by, ez)) return false
+            for (let ox = -1; ox <= 1; ox++) {
+                for (let oz = -1; oz <= 1; oz++) {
+                    if (isSlopeOccupied(ex + ox, by, ez + oz) || isSlopeOccupied(ex + ox, ty, ez + oz)) return false
+                }
+            }
+            return true
+        })
+        if (chosen === undefined) return undefined
+        const [ex, ez] = chosen
+
+        // 清空 3x3 垂直井道并登记防堵掩码
+        const shaftTopY = Math.min(sizeY - 1, ty + 3)
+        clearBox(ix - 1, by, iz - 1, ix + 1, shaftTopY, iz + 1)
+        for (let sx = ix - 1; sx <= ix + 1; sx++) {
+            for (let sy = by; sy <= shaftTopY; sy++) {
+                for (let sz = iz - 1; sz <= iz + 1; sz++) {
+                    ladderShaftMask[idx(sx, sy, sz)] = 1
+                }
+            }
+        }
+        // 井道底部实心托底
+        fillBox(ix - 1, by - 1, iz - 1, ix + 1, by - 1, iz + 1, 'dark_stone')
+        const bx = ix + ex
+        const bz = iz + ez
+        ensureWalkablePad(bx, by, bz, 1, 'dark_stone', true)
+        ensureWalkablePad(bx, ty, bz, 1, 'dark_stone', true)
+
+        // 在底端与顶端围绕 3x3 井道外圈补铺 1 格宽环廊，确保任何方向接入都能绕行到达进出平台
+        for (const ringY of [by, ty] as const) {
+            for (let dx = -2; dx <= 2; dx++) {
+                for (let dz = -2; dz <= 2; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) !== 2) continue
+                    const rx = ix + dx
+                    const rz = iz + dz
+                    if (!inBounds(rx, ringY, rz) || isSlopeOccupied(rx, ringY, rz)) continue
+                    ensureWalkablePad(rx, ringY, rz, 0, 'dark_stone', true)
+                }
+            }
+        }
+
+        // 开关位于进出平台侧边 1 格处
+        const swOffX = ex === 0 ? 1 : 0
+        const swOffZ = ez === 0 ? 1 : 0
+        const lowSwX = Math.max(0, Math.min(sizeX - 1, bx + swOffX))
+        const lowSwZ = Math.max(0, Math.min(sizeZ - 1, bz + swOffZ))
+
+        const spec: PlacedElevatorSpec = {
+            id,
+            x: ix,
+            z: iz,
+            bottomY: by,
+            topY: ty,
+            channel,
+            bottomStand: [bx, by, bz],
+            topStand: [bx, ty, bz],
+            lowSwitchPos: [lowSwX, by, lowSwZ],
+            highSwitchPos: [lowSwX, ty, lowSwZ],
+            ...(ownerNodeId !== undefined ? {ownerNodeId} : {}),
+        }
+        elevators.push(spec)
+        return spec
+    }
+
+    const flushRegionToWriter = (
+        writer: BlockWriter,
+        x0: number,
+        z0: number,
+        regionW: number,
+        regionD: number,
+    ): void => {
+        const sx0 = Math.max(0, Math.floor(x0))
+        const sz0 = Math.max(0, Math.floor(z0))
+        const sx1 = Math.min(sizeX, sx0 + Math.max(0, Math.floor(regionW)))
+        const sz1 = Math.min(sizeZ, sz0 + Math.max(0, Math.floor(regionD)))
+        for (let x = sx0; x < sx1; x++) {
+            const xBase = x * sizeY
+            for (let y = 0; y < sizeY; y++) {
+                const xyBase = (xBase + y) * sizeZ
+                for (let z = sz0; z < sz1; z++) {
+                    const v = data[xyBase + z]
+                    if (v === 0) continue
+                    const mat = MATERIAL_INDEX_TO_ID[v]
+                    if (mat !== undefined) writer.set(x - sx0, y, z - sz0, mat)
+                }
+            }
+        }
+    }
+
+    const flushToWriter = (writer: BlockWriter): void => {
+        flushRegionToWriter(writer, 0, 0, sizeX, sizeZ)
     }
 
     return {
@@ -373,9 +564,12 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         clearBox,
         offsetWriter,
         isWalkableStand,
+        protectLanding,
         ensureWalkablePad,
         placeSlopeRamp,
         placeLadder,
+        placeElevator,
         flushToWriter,
+        flushRegionToWriter,
     }
 }

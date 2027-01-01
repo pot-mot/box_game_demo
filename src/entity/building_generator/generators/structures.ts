@@ -4,7 +4,7 @@ import {corridor, dougong, fillBox, floorSlab, pillar, pitchedRoof, spiralStairs
 import {writeDungeon} from './dungeon.ts'
 import {generateRoomBuildingLayout, writeRoomBuilding, HOUSE_ROOM_OPTIONS, TOWER_ROOM_OPTIONS, RUIN_ROOM_OPTIONS} from './rooms.ts'
 import {PREFAB_GENERATORS} from './prefabs/index.ts'
-import {writeStormveilComposite} from './stormveil_castle/index.ts'
+import {writeStormveilComposite, writeStormveilSegment} from './stormveil_castle/index.ts'
 
 /** 体素写入器（生成器以局部坐标写入） */
 export interface BlockWriter {
@@ -141,6 +141,7 @@ const RECIPES: Record<string, GeneratorFn> = {
     keep,
     ...PREFAB_GENERATORS,
     stormveil_castle: writeStormveilComposite,
+    stormveil_segment: writeStormveilSegment,
 }
 /** 可用建筑配方 id 列表 */
 export const BUILDING_RECIPE_IDS: readonly string[] = Object.keys(RECIPES)
