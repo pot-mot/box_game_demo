@@ -97,6 +97,7 @@ export interface MacroCastleNode {
     readonly gx: number
     readonly gz: number
     readonly role: StormveilPrefabId
+    readonly buildingRecipe: string
     readonly tier: number
     readonly depth: number
     readonly variant: number

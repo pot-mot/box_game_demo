@@ -1,6 +1,7 @@
 import {createRng} from '../rng.ts'
 import type {SocketDir} from '../composite/types.ts'
 import type {StormveilPrefabId} from '../prefabs/index.ts'
+import {selectNodeBuildingRecipe} from './building_pool.ts'
 import type {MacroCastleEdge, MacroCastleNode, MacroTransitKind} from './types.ts'
 
 export interface MacroGraphResult {
@@ -494,10 +495,28 @@ export const generateStormveilMacroGraph = (
     const hasWalkableRoof = (role: StormveilPrefabId): boolean =>
         role === 'rooftop_ward' || role === 'rampart' || role === 'gatehouse' || role === 'bell_tower' || role === 'courtyard' || role === 'cliff_walkway' || role === 'chapel'
 
+    const usedRecipes = new Set<string>()
     const nodes: MacroCastleNode[] = allCells.map(c => {
-        const floorY = c.id === finalExitCell.id
+        const baseFloorY = c.id === finalExitCell.id
             ? Math.max(2, Math.floor(baseY * 0.45))
             : baseY + c.tier * tierRise
+        /* 非关键入口/出口节点允许 ±1 格错层微高差，打破整排锁死同一标高 */
+        const floorJitter = (c.id === entryCell.id || c.id === finalExitCell.id || c.id === finalBossCell.id)
+            ? 0
+            : (Math.floor(rng() * 3) - 1)
+        const floorY = Math.max(2, Math.min(sizeY - 14, baseFloorY + floorJitter))
+        const maxAvailH = Math.max(1, sizeY - (floorY - 1))
+        const buildingRecipe = selectNodeBuildingRecipe(
+            c.role,
+            seed,
+            usedRecipes,
+            c.gx,
+            c.gz,
+            c.sizeX,
+            maxAvailH,
+            c.sizeZ,
+        )
+        usedRecipes.add(buildingRecipe)
         const baseRoofH = c.role === 'bell_tower' ? 9 : c.role === 'chapel' ? 8 : c.role === 'gatehouse' ? 7 : 6
         const jitter = Math.floor(rng() * 4) - 1 // -1..+2 屋顶错落高度扰动
         const roofHeight = Math.max(5, baseRoofH + jitter)
@@ -519,6 +538,7 @@ export const generateStormveilMacroGraph = (
             gx: c.gx,
             gz: c.gz,
             role: c.role,
+            buildingRecipe,
             tier: c.tier,
             depth: c.depth,
             variant: c.variant,

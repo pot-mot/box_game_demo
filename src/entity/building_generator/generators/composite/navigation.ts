@@ -24,7 +24,8 @@ export const verifySlopeEdges = (canvas: VoxelCanvas, slope: PlacedSlopeSpec): S
             const x = slope.riseDir === '+x' ? bx + k : slope.riseDir === '-x' ? bx + (run - 1 - k) : bx + w
             const z = slope.riseDir === '+z' ? bz + k : slope.riseDir === '-z' ? bz + (run - 1 - k) : bz + w
             const surfaceY = by + Math.floor(k / slope.runRatio)
-            for (let dy = 0; dy <= 3; dy++) {
+            if (canvas.getShape(x, surfaceY, z) === 0) return []
+            for (let dy = 1; dy <= 3; dy++) {
                 if (canvas.isSolid(x, surfaceY + dy, z)) return []
             }
         }
@@ -503,7 +504,7 @@ export const buildAndVerifyWalkConnection = (
         const horizSpan = majorAxis === 'x' ? Math.abs(high[0] - low[0]) : Math.abs(high[2] - low[2])
 
         let placedSlope = false
-        if (rise >= 2 && rise <= 8) {
+        if (rise >= 1 && rise <= 8) {
             const targetWidth = preferredWidth ?? rise
             for (const runRatio of SLOPE_RUN_RATIOS) {
                 const run = rise * runRatio

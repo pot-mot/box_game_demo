@@ -1,6 +1,6 @@
 import {describe, it, expect} from 'vitest'
 import {solveDioramaPlan} from '../../plan.ts'
-import {STORMVEIL_SIZE_BOUNDS, createStormveilBlueprint} from './index.ts'
+import {STORMVEIL_SIZE_BOUNDS, createStormveilBlueprint, solveStormveilCompositeLayout} from './index.ts'
 
 describe('城堡箱庭多种子压力验证', () => {
     it('多组随机种子均生成无 3D 重叠冲突且融合地形/水域/风场/物理箱/掉落物与完整玩法闭环的城堡', () => {
@@ -9,7 +9,7 @@ describe('城堡箱庭多种子压力验证', () => {
             const bp = createStormveilBlueprint(seed, STORMVEIL_SIZE_BOUNDS.defaultSize)
             const plan = solveDioramaPlan(bp)
             expect(plan.diagnostics.filter(d => d.severity === 'error')).toEqual([])
-            /* 多系统融合：地形 + 水体与风场区域 + 建筑 + 斜面块 + 可破坏/燃烧物理箱 + 拾取掉落物 */
+            /* 多系统融合：地形 + 水体与风场区域 + 建筑（含体素坡道） + 可破坏/燃烧物理箱 + 拾取掉落物 */
             expect(bp.nodes.some(n => n.kind === 'terrain')).toBe(true)
             expect(bp.nodes.some(n => n.kind === 'area' && n.config.material === 'water')).toBe(true)
             expect(bp.nodes.some(n => n.kind === 'area' && n.config.fields.wind !== undefined)).toBe(true)
@@ -24,8 +24,9 @@ describe('城堡箱庭多种子压力验证', () => {
             expect(oneWay).toBeDefined()
             const lockedUndercroft = bp.population.find(r => r.kind === 'interactable' && (r.config.kind === 'push_door_single' || r.config.kind === 'push_door_double') && r.config.requiredKeyId === 'key_stormveil_undercroft')
             expect(lockedUndercroft).toBeDefined()
-            /* 每个种子均须存在垂直交通（斜面/梯子/升降梯），踢落梯不强制每图必有 */
-            const hasVertical = bp.nodes.some(n => n.kind === 'slope_block')
+            /* 每个种子均须存在垂直交通（体素坡道/梯子/升降梯），踢落梯不强制每图必有 */
+            const layout = solveStormveilCompositeLayout(seed, STORMVEIL_SIZE_BOUNDS.defaultSize)
+            const hasVertical = layout.slopes.length > 0
                 || bp.population.some(r => r.kind === 'interactable' && (r.config.kind === 'ladder' || r.config.kind === 'elevator'))
             expect(hasVertical).toBe(true)
             if (bp.population.some(r => r.kind === 'interactable' && r.config.kind === 'ladder' && r.config.initiallyDeployed === false)) {

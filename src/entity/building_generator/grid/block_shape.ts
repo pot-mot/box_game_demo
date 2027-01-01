@@ -65,6 +65,10 @@ const isValidVoxelShapeCode = (code: number): boolean => {
 /** 是否为不透明完整立方体（参与贪心合并与邻居面剔除） */
 const isOpaqueCubeShape = (code: number): boolean => code === VOXEL_SHAPE_CUBE
 
+/** 是否为倾斜坡面形态（1:1 斜坡 / 1:2 缓坡上下格） */
+const isSlopeShapeCode = (code: number): boolean =>
+    code >= SLOPE_1_1_BASE && code < STAIR_HALF_BASE
+
 /** 解码体素形态与朝向（非法编码安全回退为标准立方体） */
 const decodeVoxelShape = (code: VoxelShapeCode): DecodedVoxelShape => {
     if (code === VOXEL_SHAPE_SLAB_BOTTOM) return {kind: 'slab_bottom', dirQuarter: 0}
@@ -103,6 +107,7 @@ export {
     decodeVoxelShape,
     isValidVoxelShapeCode,
     isOpaqueCubeShape,
+    isSlopeShapeCode,
     rotateVoxelShape,
 }
 export type {VoxelShapeKind, VoxelShapeCode, DecodedVoxelShape}

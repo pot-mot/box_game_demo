@@ -55,8 +55,8 @@ describe('类史东薇尔城箱庭生成器', () => {
             expect(plan.diagnostics.filter(d => d.severity === 'error')).toEqual([])
 
             const layout = solveStormveilCompositeLayout(TEST_SEED, bp!.size!)
-            expect(bp!.nodes.filter(node => node.kind === 'slope_block').map(node => [node.config.runRatio, node.config.width]))
-                .toEqual(layout.slopes.map(slope => [slope.runRatio, slope.width]))
+            /* 斜坡已体素化写入建筑世界，箱庭不再生成离散 slope_block 节点 */
+            expect(bp!.nodes.filter(node => node.kind === 'slope_block')).toEqual([])
             expect(layout.connectivity.bossWalkReachable).toBe(true)
             expect(layout.connectivity.exitWalkReachable).toBe(true)
             expect(layout.connectivity.walkReachableCount).toBe(layout.connectivity.totalNodes)
@@ -106,17 +106,12 @@ describe('类史东薇尔城箱庭生成器', () => {
         expect(building.getAll().length).toBe(bp.nodes.filter(n => n.kind === 'building').length)
         expect(building.getAll().length).toBeGreaterThanOrEqual(7)
         expect(interactable.getAll().length).toBeGreaterThanOrEqual(6)
-        expect(slopeBlock.getAll().length).toBeGreaterThanOrEqual(1)
+        expect(slopeBlock.getAll().length).toBe(0)
         expect(box.getAll().length).toBeGreaterThanOrEqual(1)
-        /* 斜面绑定到语义化流程节点，且不再使用单一 stormveil_castle 节点 */
+        /* 不再使用单一 stormveil_castle 节点，且全部建筑世界已内嵌斜坡/台阶体素形态 */
         const buildingIds = bp.nodes.filter(n => n.kind === 'building').map(n => n.nodeId)
         expect(buildingIds).not.toContain('stormveil_castle')
-        for (const slopeNode of bp.nodes) {
-            if (slopeNode.kind === 'slope_block') {
-                expect(slopeNode.ownerZoneId).toBeDefined()
-                expect(buildingIds).toContain(slopeNode.ownerZoneId)
-            }
-        }
+        expect(building.getAll().some(w => w.shapes.size > 0)).toBe(true)
         /* 验证宏格非均匀切分带来的尺寸多样性 */
         const distinctSizes = new Set(building.getAll().map(w => `${w.config.sizeX}x${w.config.sizeZ}`))
         expect(distinctSizes.size).toBeGreaterThanOrEqual(2)

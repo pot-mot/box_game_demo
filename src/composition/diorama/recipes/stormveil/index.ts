@@ -557,21 +557,6 @@ export const createStormveilBlueprint = (
             },
         },
         ...buildingNodes,
-        ...layout.slopes.map(slope => ({
-            nodeId: `slope_${slope.id}`,
-            kind: 'slope_block' as const,
-            ownerZoneId: slope.ownerNodeId ?? entryNode.id,
-            position: slope.origin,
-            yawQuarter: slope.yawQuarter,
-            allowOverlap: true,
-            config: {
-                size: slope.size,
-                width: slope.width,
-                runRatio: slope.runRatio,
-                axis: slope.axis,
-                material: slope.material,
-            },
-        })),
     ]
 
     return {

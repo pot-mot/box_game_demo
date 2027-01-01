@@ -111,7 +111,7 @@ describe('模块化预制结构包（史东薇尔哥特风格包）', () => {
 
         const canvas = createVoxelCanvas(40, 32, 40)
         const dummyNode: MacroCastleNode = {
-            id: 'test_node', gx: 0, gz: 0, role: 'courtyard', tier: 0, depth: 0, variant: 0,
+            id: 'test_node', gx: 0, gz: 0, role: 'courtyard', buildingRecipe: 'castle_courtyard', tier: 0, depth: 0, variant: 0,
             roofLadder: false, x0: 4, z0: 4, sizeX: 16, sizeZ: 16,
             sliceX0: 0, sliceZ0: 0, sliceSizeX: 24, sliceSizeZ: 24,
             floorY: 4, hub: [12, 4, 12],

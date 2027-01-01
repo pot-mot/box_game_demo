@@ -1,5 +1,11 @@
 import {slopeFootprint, type SlopeRunRatio} from '../../../common/types/slope.ts'
-import {VOXEL_SHAPE_CUBE, type VoxelShapeCode} from '../../grid/block_shape.ts'
+import {
+    encodeVoxelShape,
+    isSlopeShapeCode,
+    VOXEL_SHAPE_CUBE,
+    VOXEL_SHAPE_SLAB_BOTTOM,
+    type VoxelShapeCode,
+} from '../../grid/block_shape.ts'
 import {MATERIAL_INDEX_TO_ID, SURFACE_MATERIAL_INDEX, type SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {BlockWriter} from '../structures.ts'
 import type {PlacedElevatorSpec, PlacedLadderSpec, PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
@@ -209,6 +215,8 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const iz = Math.floor(z)
         if (!inBounds(ix, iy, iz) || iy <= 0 || iy + 2 >= sizeY) return false
         if (!isSolid(ix, iy - 1, iz)) return false
+        /* 仅排除坡面体素，防止角色/宝箱/赐福直接落在倾斜坡面上 */
+        if (isSlopeShapeCode(getShape(ix, iy - 1, iz))) return false
         if (isSolid(ix, iy, iz) || isSolid(ix, iy + 1, iz) || isSolid(ix, iy + 2, iz)) return false
         if (isSlopeOccupied(ix, iy, iz)) return false
         return true
@@ -236,13 +244,20 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         const iy = Math.max(1, Math.min(sizeY - 4, Math.floor(y)))
         const icx = Math.floor(cx)
         const icz = Math.floor(cz)
+        const topClear = Math.min(sizeY - 1, iy + 3)
         for (let dx = -halfRadius; dx <= halfRadius; dx++) {
             for (let dz = -halfRadius; dz <= halfRadius; dz++) {
                 const x = icx + dx
                 const z = icz + dz
                 if (!inBounds(x, iy, z)) continue
                 set(x, iy - 1, z, floorMat)
-                clearBox(x, iy, z, x, Math.min(sizeY - 1, iy + 3), z)
+                /* 不挖空已标记 slopeMask 的体素斜坡自身几何 */
+                for (let cy = iy; cy <= topClear; cy++) {
+                    const ci = idx(x, cy, z)
+                    if (slopeMask[ci] !== 0) continue
+                    data[ci] = 0
+                    if (shapeData !== undefined) shapeData[ci] = VOXEL_SHAPE_CUBE
+                }
             }
         }
         if (supportPiers && inBounds(icx, iy - 2, icz)) {
@@ -264,7 +279,7 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         width = size,
         meta?: {readonly edgeId?: string; readonly fromNodeId?: string; readonly toNodeId?: string; readonly ownerNodeId?: string},
     ): PlacedSlopeSpec | undefined => {
-        const n = Math.max(2, Math.min(10, Math.floor(size)))
+        const n = Math.max(1, Math.min(10, Math.floor(size)))
         const axis: 'x' | 'z' = riseDir === '+x' || riseDir === '-x' ? 'x' : 'z'
         if (!Number.isInteger(width) || width < 1) return undefined
         const {spanX, spanZ} = slopeFootprint(n, axis, runRatio, width)
@@ -308,6 +323,35 @@ export const createVoxelCanvas = (sizeX: number, sizeY: number, sizeZ: number): 
         if (!hasClearLane) return undefined
 
         clearBox(ix, iy, iz, ix + spanX - 1, clearTopY, iz + spanZ - 1)
+        const dirQuarter = riseDir === '+x' ? 0 : riseDir === '+z' ? 1 : riseDir === '-x' ? 2 : 3
+        const matIdx = SURFACE_MATERIAL_INDEX[material]
+        const slope1Shape = encodeVoxelShape('slope_1_1', dirQuarter)
+        const slopeLowShape = encodeVoxelShape('slope_1_2_low', dirQuarter)
+        const slopeHighShape = encodeVoxelShape('slope_1_2_high', dirQuarter)
+        /* 先直接写入体素坡面与底座，再标记 slopeMask 防止后续结构覆盖 */
+        for (let k = 0; k < run; k++) {
+            const stepY = Math.floor(k / runRatio)
+            const sub = k % runRatio
+            const surfaceY = iy + stepY
+            const surfaceShape = runRatio === 1
+                ? slope1Shape
+                : runRatio === 2
+                    ? (sub === 0 ? slopeLowShape : slopeHighShape)
+                    : (sub === 0 ? slopeLowShape : sub === 1 ? VOXEL_SHAPE_SLAB_BOTTOM : slopeHighShape)
+            for (let w = 0; w < width; w++) {
+                const x = riseDir === '+x' ? ix + k : riseDir === '-x' ? ix + (run - 1 - k) : ix + w
+                const z = riseDir === '+z' ? iz + k : riseDir === '-z' ? iz + (run - 1 - k) : iz + w
+                for (let fillY = iy; fillY < surfaceY; fillY++) {
+                    const fi = idx(x, fillY, z)
+                    data[fi] = matIdx
+                    if (shapeData !== undefined) shapeData[fi] = VOXEL_SHAPE_CUBE
+                }
+                const si = idx(x, surfaceY, z)
+                data[si] = matIdx
+                shapeData ??= new Uint8Array(total)
+                shapeData[si] = surfaceShape
+            }
+        }
         for (let x = ix; x < ix + spanX; x++) {
             for (let y = iy; y <= clearTopY; y++) {
                 for (let z = iz; z < iz + spanZ; z++) {
