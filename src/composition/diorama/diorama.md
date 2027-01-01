@@ -22,7 +22,7 @@
 - **参数化配方**（注册表见 `recipes/index.ts`）：
   - `DioramaRecipe` 声明 `labelKey`（编辑面板与生成器共用文案）、`themeId`、`generatorKind`（`'composite_voxel' | 'multi_building' | 'dungeon'`）、可选三轴 `sizeBounds`、`getVerifiedPaths` 与对外接驳口 `externalPortals`。
   - 内置配方：`fortress`（台地 + 平房 + 主楼 + 廊桥）、`dungeon`（多层不规则房间 / 廊道 / 楼梯 / 门闸 / 升降梯）、`loot`、`stormveil`（类史东薇尔城，尺寸范围定义见 `recipes/stormveil/constants.ts` 的 `STORMVEIL_SIZE_BOUNDS`：最小 `64×36×64`、默认 `112×56×128`、最大 `176×80×176`）。
-  - `stormveil` 融合环崖 FBM 地形、自适应浮力水体与屋顶高空风暴区域、按流程节点拆分出的多个独立 `stormveil_segment` 体素建筑世界（接入参数化预制体与独立建筑池 + 非均匀切分 + 内置装饰件不占 `MAX_POPULATION_RULES` 预算）、直接写入体素世界的 1:1/1:2/1:3 体素斜坡（不再生成离散 `slope_block`）、前置规划的梯子/踢落梯/升降梯（含顶底开关）、复用 `boxPresetConfig` 的物理箱与掉落物，并执行双轨真实 3D 体素连通性校验与通用 `progression.ts` 锁钥/单向门/支线锁门进度闭环校验。
+  - `stormveil` 融合环崖 FBM 地形、自适应浮力水体与屋顶高空风暴区域、基于递归 BSP 非棋盘分区与有机海崖台地的连续外城墙/转角尖塔骨架、按节点拆分的独立 `stormveil_segment` 建筑世界（自由内缩负空间 + 四向旋转 + L/T 侧翼 + 露天中庭 + 保留坡顶/尖塔天际线 + 建筑池覆盖 11 个预制体与 7 种独立建筑）、体素 1:1/1:2/1:3 坡道与带桥墩护栏的拱桥连廊、前置规划的梯子/踢落梯/升降梯（含顶底开关）、程序化道具散布（`prop_scatter.ts`），并执行双轨真实 3D 体素连通性校验与通用 `progression.ts` 锁钥/单向门/支线锁门进度闭环校验。
 - **规则式人口**（`population.ts`）：按 `seed + nodeId + ruleId` 确定性派生，支持 `character` / `interactable` / `item` / `box` / `decor`；控制最小间距、避开建筑/区域足迹；未指定 `count` 而给 `density` 时按分区面积 `/ 16` 估算。`placement: 'roof' | 'interior'` 缺省回退分区建筑配方默认锚点。
 - **生成流水线**（`blueprint.ts` → `plan.ts` → `population.ts` → `materialize.ts`）：
   - 校验失败直接返回诊断，不删除旧子实体；重建顺序为「校验 → 删除旧归属子实体 → 重新生成」。

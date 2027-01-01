@@ -101,6 +101,7 @@ export interface MacroCastleNode {
     readonly tier: number
     readonly depth: number
     readonly variant: number
+    readonly yawQuarter: 0 | 1 | 2 | 3
     readonly roofLadder: boolean
     readonly x0: number
     readonly z0: number

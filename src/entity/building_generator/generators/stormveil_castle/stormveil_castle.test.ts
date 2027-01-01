@@ -44,8 +44,9 @@ describe('类史东薇尔城统一 3D 体素画布与双轨连通性校验', () 
             expect(pathToExit, `${label}: A* boss -> exit`).toBeDefined()
             expect(pathToExit!.length).toBeGreaterThanOrEqual(2)
 
-            /* 4. 每块坡道全程净空无体素遮挡，且低/高衔接台均可站立；同时节点使用多样建筑配方 */
+            /* 4. 每块坡道全程净空无体素遮挡，且低/高衔接台均可站立；节点使用多样建筑配方与朝向 */
             expect(new Set(layout.nodes.map(n => n.buildingRecipe)).size, `${label}: diverse recipes`).toBeGreaterThanOrEqual(3)
+            expect(new Set(layout.nodes.map(n => n.yawQuarter)).size, `${label}: diverse yaw`).toBeGreaterThanOrEqual(2)
             expect(layout.slopes.length, `${label}: slopes placed`).toBeGreaterThanOrEqual(1)
             for (const slope of layout.slopes) {
                 expect(verifySlopeEdges(canvas, slope).length, `${label}: slope ${slope.id}`).toBeGreaterThan(0)

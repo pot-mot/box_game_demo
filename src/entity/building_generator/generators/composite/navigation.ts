@@ -1,4 +1,5 @@
 import {SLOPE_RUN_RATIOS, type SlopeRunRatio} from '../../../common/types/slope.ts'
+import {VOXEL_SHAPE_SLAB_BOTTOM} from '../../grid/block_shape.ts'
 import {SLOPE_LANDING_SPAN, SLOPE_WIDTHS} from '../../constants.ts'
 import type {SurfaceMaterialId} from '../../../../render/materials/index.ts'
 import type {PlacedSlopeSpec, SocketDir, Vec3Tuple} from './types.ts'
@@ -343,14 +344,51 @@ const carveHorizontalRun = (
     const ix1 = Math.floor(x1)
     const iz1 = Math.floor(z1)
     const iy = Math.floor(y)
+    const railOffset = halfW + 1
+    const minXLeg = Math.min(ix0, ix1)
+    const maxXLeg = Math.max(ix0, ix1)
+    const minZLeg = Math.min(iz0, iz1)
+    const maxZLeg = Math.max(iz0, iz1)
+    const inRoadway = (rx: number, rz: number): boolean =>
+        (rx >= minXLeg && rx <= maxXLeg && Math.abs(rz - iz0) <= halfW) ||
+        (rz >= minZLeg && rz <= maxZLeg && Math.abs(rx - ix1) <= halfW)
+    const decorateBridge = (x: number, z: number, axis: 'x' | 'z', stepIndex: number): void => {
+        const isSpan = iy >= 3 && !canvas.isSolid(x, iy - 2, z)
+        if (!isSpan) return
+        if (stepIndex % 4 === 0) {
+            for (let yy = iy - 2; yy >= 0; yy--) {
+                if (canvas.isSolid(x, yy, z) || canvas.isSlopeOccupied(x, yy, z)) break
+                canvas.set(x, yy, z, 'dark_stone')
+            }
+        }
+        /* 仅在悬空桥段外侧点缀半砖矮护栏，绝不挤占 X/Z 任意一段通行路面 */
+        for (const side of [-railOffset, railOffset] as const) {
+            const rx = axis === 'z' ? x + side : x
+            const rz = axis === 'x' ? z + side : z
+            if (inRoadway(rx, rz)) continue
+            if (canvas.inBounds(rx, iy, rz) && !canvas.isSolid(rx, iy, rz) && !canvas.isSlopeOccupied(rx, iy, rz)) {
+                canvas.set(rx, iy - 1, rz, floorMat)
+                canvas.set(rx, iy, rz, 'cracked_brick', VOXEL_SHAPE_SLAB_BOTTOM)
+            }
+        }
+    }
     const stepX = ix1 >= ix0 ? 1 : -1
+    const stepZ = iz1 >= iz0 ? 1 : -1
+    /* 先铺满两段桥面，再装饰桥墩与外侧护栏，避免 L 拐角被后一段护栏阻断 */
     for (let x = ix0; ; x += stepX) {
         canvas.ensureWalkablePad(x, iy, iz0, halfW, floorMat, (Math.abs(x - ix0) % 4) === 0)
         if (x === ix1) break
     }
-    const stepZ = iz1 >= iz0 ? 1 : -1
     for (let z = iz0; ; z += stepZ) {
         canvas.ensureWalkablePad(ix1, iy, z, halfW, floorMat, (Math.abs(z - iz0) % 4) === 0)
+        if (z === iz1) break
+    }
+    for (let x = ix0; ; x += stepX) {
+        decorateBridge(x, iz0, 'x', Math.abs(x - ix0))
+        if (x === ix1) break
+    }
+    for (let z = iz0; ; z += stepZ) {
+        decorateBridge(ix1, z, 'z', Math.abs(z - iz0))
         if (z === iz1) break
     }
 }

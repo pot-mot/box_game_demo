@@ -111,7 +111,7 @@ describe('模块化预制结构包（史东薇尔哥特风格包）', () => {
 
         const canvas = createVoxelCanvas(40, 32, 40)
         const dummyNode: MacroCastleNode = {
-            id: 'test_node', gx: 0, gz: 0, role: 'courtyard', buildingRecipe: 'castle_courtyard', tier: 0, depth: 0, variant: 0,
+            id: 'test_node', gx: 0, gz: 0, role: 'courtyard', buildingRecipe: 'castle_courtyard', tier: 0, depth: 0, variant: 0, yawQuarter: 0,
             roofLadder: false, x0: 4, z0: 4, sizeX: 16, sizeZ: 16,
             sliceX0: 0, sliceZ0: 0, sliceSizeX: 24, sliceSizeZ: 24,
             floorY: 4, hub: [12, 4, 12],
@@ -119,16 +119,19 @@ describe('模块化预制结构包（史东薇尔哥特风格包）', () => {
         const props: PlacedPropSpec[] = []
         stampBuildingIntoNode(canvas, dummyNode, 'house', 42, props)
         expect(canvas.isSolid(4, 3, 4)).toBe(true)
-        /* 小于 minSize(18x9x18) 的节点会安全回退为 house，不越界产生道具 */
-        stampBuildingIntoNode(canvas, dummyNode, 'castle_courtyard', 42, props)
-        expect(props.length).toBe(0)
+        /* 小于 minSize 的预制体在非庭院角色下会安全回退为 house，不越界产生道具 */
+        const smallGate: MacroCastleNode = {...dummyNode, role: 'dark_wing', sizeX: 12, sizeZ: 12, hub: [10, 4, 10]}
+        const fallbackProps: PlacedPropSpec[] = []
+        stampBuildingIntoNode(canvas, smallGate, 'castle_courtyard', 42, fallbackProps)
+        expect(fallbackProps.length).toBe(0)
 
         const bigNode: MacroCastleNode = {
             ...dummyNode, id: 'big_node', sizeX: 20, sizeZ: 20, hub: [14, 4, 14],
         }
-        stampBuildingIntoNode(canvas, bigNode, 'castle_courtyard', 42, props)
-        expect(props.length).toBeGreaterThan(0)
-        for (const p of props) {
+        const courtyardProps: PlacedPropSpec[] = []
+        stampBuildingIntoNode(canvas, bigNode, 'castle_courtyard', 42, courtyardProps)
+        expect(courtyardProps.length).toBeGreaterThan(0)
+        for (const p of courtyardProps) {
             expect(p.position[0]).toBeGreaterThanOrEqual(bigNode.x0)
             expect(p.position[0]).toBeLessThan(bigNode.x0 + bigNode.sizeX)
             expect(p.position[2]).toBeGreaterThanOrEqual(bigNode.z0)

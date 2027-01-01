@@ -17,7 +17,7 @@ import {
     type WalkReachabilityField,
 } from '../composite/index.ts'
 import {generateStormveilMacroGraph} from './macro_graph.ts'
-import {writeCliffFoundation, writeEntryApproach, writeExitPortalArch, writeMacroNodeArchitecture} from './module_writers.ts'
+import {writeCastleCurtainWall, writeCliffFoundation, writeEntryApproach, writeExitPortalArch, writeMacroNodeArchitecture} from './module_writers.ts'
 import {scatterCastleProps} from './prop_scatter.ts'
 import type {
     ExternalPortalSpec,
@@ -170,8 +170,9 @@ export const buildStormveilComposite = (config: BuildingConfig): {readonly canva
     const pickups: PlacedPickupItemSpec[] = []
     const verifiedPaths: VerifiedPathSpec[] = []
 
-    /* ── 1. 写入海崖岩基 + 全部紧密咬合宏格节点建筑 ── */
-    writeCliffFoundation(canvas, graph, seed)
+    /* ── 1. 写入有机多阶海崖基座 + 连续外城墙/转角尖塔 + 旋转复合建筑群 ── */
+    const cliffHeights = writeCliffFoundation(canvas, graph, seed)
+    writeCastleCurtainWall(canvas, graph, cliffHeights, seed)
     for (const node of graph.nodes) {
         writeMacroNodeArchitecture(canvas, node, seed, rawProps)
     }
