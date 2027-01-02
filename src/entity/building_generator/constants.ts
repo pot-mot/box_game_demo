@@ -5,7 +5,7 @@ export const CHUNK_SIZE = 16
 /** 单个 chunk 的体素总数 */
 export const CHUNK_VOLUME = CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE
 /** 全细节渲染距离（chunk 数）：此范围内构建逐体素贪心网格，超出范围 + 滞回直接卸载不显示 */
-export const RENDER_CHUNK_RADIUS = 6
+export const RENDER_CHUNK_RADIUS = 10
 /** 卸载滞回（chunk 数）：超出渲染半径后保留的范围，避免边界反复加载 / 卸载 */
 export const UNLOAD_HYSTERESIS_CHUNKS = 2
 /** 物理距离（chunk 数）：仅此范围内的 chunk 生成合并 trimesh collider */

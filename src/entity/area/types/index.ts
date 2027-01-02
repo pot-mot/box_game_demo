@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {LineSegments, Mesh} from 'three'
+import type {WaterWaveImpulse} from '../../../render/water_wave_sim.ts'
 import type {XYZ} from '../../common/types/index.ts'
 import type {EntityEmitter} from '../../common/types/event_emitter.ts'
 import type {EntityInfoSource} from '../../common/types/entity_info.ts'
@@ -51,7 +52,12 @@ export interface AreaEntityContext extends EntityInfoSource {
     setPosition: (id: number, pos: XYZ) => void
     setTransform: (id: number, pos: XYZ, rotDeg: XYZ) => void
     updateTime: (time: number, offset?: {readonly x: number; readonly z: number}) => void
+    shiftOrigin: (dx: number, dz: number) => void
     /** 仅水材质网格（供折射双 Pass 渲染） */
     getRefractionMeshes: () => Mesh[]
+    /** 采样指定点（如相机位置）在水体表面下的浸没深度；不在水体内返回 0 */
+    sampleWaterSubmersion: (x: number, y: number, z: number) => number
+    /** 排空本帧累积的水面物理扰动（供实时 2D 波动方程 FBO 注入） */
+    drainWaveImpulses: (out: WaterWaveImpulse[]) => number
     preSync?: (dt: number, time: number) => void
 }

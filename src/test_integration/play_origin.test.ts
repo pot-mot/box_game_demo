@@ -23,6 +23,9 @@ import {setupBoxes} from '../entity/box/physics/world.ts'
 import {boxPresetConfig} from '../entity/box/presets.ts'
 import type {CollisionRecord} from '../entity/box/types'
 import {setupAreas} from '../entity/area/physics/world.ts'
+import {DEFAULT_AREA_CONFIG} from '../entity/area/validation.ts'
+import {ENTITY_RENDER_RADIUS} from '../modes/play/streaming/constants.ts'
+import {STREAM_RADII} from '../world/constants.ts'
 import {setupSlopeBlocks} from '../entity/slope_block/physics/world.ts'
 import {setupDioramas} from '../composition/diorama/world.ts'
 import {createStormveilBlueprint, STORMVEIL_SIZE_BOUNDS} from '../composition/diorama/recipes/stormveil'
@@ -477,4 +480,45 @@ it('整座城堡往返换原点，基础布局和游玩相机存档保持不变'
     expect(castle.origin).toEqual([0, 0, 0])
     expect(castle.root.position.x).toBe(0)
     expect(sources.area.getAll()[0].transform.x).toBeCloseTo(initial)
+})
+
+it('所有实体统一按渲染半径滞回隐藏并在接近或复位时恢复显示', () => {
+    const {scene, camera, sources, shared, origin} = setup()
+    const {character, terrain, building_generator: building, item, interactable, box, area, slope_block} = sources
+    const far = ENTITY_RENDER_RADIUS + STREAM_RADII.margin + 20
+    const droppedId = item.drop('material_stone', 1, far, 0, 0)!.id
+    const dropped = item.getById(droppedId)!
+    const ladderId = interactable.add(defaultInteractableConfig('ladder'), far, 0, 0).id
+    const ladder = interactable.getById(ladderId)!
+    const crate = box.add(boxPresetConfig('common', {width: 1, height: 1, depth: 1, mass: 1, friction: 0.5}), far, 0, 0)
+    const water = area.add({...DEFAULT_AREA_CONFIG, material: 'water', shape: {kind: 'box', width: 2, height: 2, depth: 2}}, far, 0, 0)
+    const slope = slope_block.add({axis: 'x', size: 2, width: 2, runRatio: 1, material: 'rock'}, far, 0, 0)
+    camera.position.set(0, 2, 0)
+    const stream = createLiveStream(scene, camera, shared, origin.coordinates, character, building, [terrain], () => 0,
+        [box.getAll, area.getAll, interactable.getAll, item.getAll, slope_block.getAll])
+
+    stream.render()
+    expect(dropped.mesh.visible).toBe(false)
+    expect(ladder.group.visible).toBe(false)
+    expect(crate.mesh.visible).toBe(false)
+    expect(water.mesh.visible).toBe(false)
+    expect(slope.mesh.visible).toBe(false)
+
+    camera.position.set(far, 2, 0)
+    stream.render()
+    expect(dropped.mesh.visible).toBe(true)
+    expect(ladder.group.visible).toBe(true)
+    expect(crate.mesh.visible).toBe(true)
+    expect(water.mesh.visible).toBe(true)
+    expect(slope.mesh.visible).toBe(true)
+
+    camera.position.set(0, 2, 0)
+    stream.render()
+    expect(dropped.mesh.visible).toBe(false)
+    stream.reset()
+    expect(dropped.mesh.visible).toBe(true)
+    expect(ladder.group.visible).toBe(true)
+    expect(crate.mesh.visible).toBe(true)
+    expect(water.mesh.visible).toBe(true)
+    expect(slope.mesh.visible).toBe(true)
 })

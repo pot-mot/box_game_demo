@@ -102,7 +102,7 @@ export const LIGHTING_PRESETS = {
     dramatic: {sky: 0x94baff, ground: 0xb094aa, ambient: 0.82, sun: 0xffbf82, power: 3.6, direction: [-9, 6, -3], radius: 1.5, background: 0x39455f},
 } as const
 
-export const SUN_SHADOW = {size: 2048, span: 36, distance: 64, lead: 9, bias: -0.00016, normalBias: 0.018}
+export const SUN_SHADOW = {size: 4096, span: 120, distance: 160, lead: 32, bias: -0.0002, normalBias: 0.036}
 export const GRID_SHADOW = {color: 0x151b30, opacity: 0.46}
 
 // 从下到上的截面，分别为高度比例、相对宽深、前移量（深度比例）。
@@ -147,6 +147,12 @@ export const FACET_SEGMENTS = 8
 export const LOCAL_LIGHT_LIMIT = 10
 /** 水面折射离屏渲染目标相对主画布的分辨率倍率（法线扰动下半分辨率几乎无感，片元开销降为 1/4） */
 export const REFRACTION_RESOLUTION_SCALE = 0.5
+/** 实时 2D 波动方程 FBO 分辨率与跟随窗口世界边长（m） */
+export const WATER_SIM_RESOLUTION = 192
+export const WATER_SIM_WORLD_SIZE = 40
+export const WATER_SIM_MAX_IMPULSES = 16
+/** 镜头沉入水体时的临时水下雾参数 */
+export const UNDERWATER_FOG = {color: 0x1e5c75, near: 6, far: 85} as const
 export const LOCAL_LIGHTS = {
     bullet: {color: 0xffbb52, intensity: 0.58, distance: 1.15},
     magic_orb: {color: 0xff9234, intensity: 3.5, distance: 3.4},

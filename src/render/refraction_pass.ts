@@ -1,6 +1,6 @@
 import {
     type Scene, type PerspectiveCamera, type WebGLRenderer, type Mesh, type Object3D,
-    Box3, Frustum, Matrix4, ShaderMaterial, WebGLRenderTarget,
+    Box3, DepthTexture, Frustum, Matrix4, ShaderMaterial, WebGLRenderTarget,
 } from 'three'
 import {REFRACTION_RESOLUTION_SCALE} from './constants.ts'
 
@@ -24,11 +24,17 @@ export const setupRefractionPass = (
     const targetWidth = (): number => Math.max(1, Math.floor(canvas.width * REFRACTION_RESOLUTION_SCALE))
     const targetHeight = (): number => Math.max(1, Math.floor(canvas.height * REFRACTION_RESOLUTION_SCALE))
     const backgroundRT = new WebGLRenderTarget(targetWidth(), targetHeight())
-    signal?.addEventListener('abort', () => backgroundRT.dispose(), {once: true})
+    const depthTex = new DepthTexture(targetWidth(), targetHeight())
+    backgroundRT.depthTexture = depthTex
+    signal?.addEventListener('abort', () => {
+        depthTex.dispose()
+        backgroundRT.dispose()
+    }, {once: true})
     /** 折射背景渲染时需临时隐藏的对象 */
     const excludedObjects: Object3D[] = []
     /** 帧内复用缓冲对象，避免每帧分配 */
     const shownScratch: Object3D[] = []
+    const visibleWaterScratch: Mesh[] = []
     const frustum = new Frustum()
     const projScreenMatrix = new Matrix4()
     const worldBox = new Box3()
@@ -68,7 +74,14 @@ export const setupRefractionPass = (
         if (backgroundRT.width !== rtW || backgroundRT.height !== rtH) {
             backgroundRT.setSize(rtW, rtH)
         }
-        for (let i = 0; i < waterMeshes.length; i++) waterMeshes[i].visible = false
+        visibleWaterScratch.length = 0
+        for (let i = 0; i < waterMeshes.length; i++) {
+            const m = waterMeshes[i]
+            if (m.visible) {
+                visibleWaterScratch.push(m)
+                m.visible = false
+            }
+        }
         /** 仅记录当前可见的排除对象（隐藏态对象无需恢复） */
         shownScratch.length = 0
         for (let i = 0; i < excludedObjects.length; i++) {
@@ -80,8 +93,8 @@ export const setupRefractionPass = (
         }
         renderTo(backgroundRT)
 
-        for (let i = 0; i < waterMeshes.length; i++) {
-            const m = waterMeshes[i]
+        for (let i = 0; i < visibleWaterScratch.length; i++) {
+            const m = visibleWaterScratch[i]
             m.visible = true
             if (!(m.material instanceof ShaderMaterial)) continue
             const mat = m.material
@@ -90,10 +103,15 @@ export const setupRefractionPass = (
                 /* 水面着色器使用 gl_FragCoord.xy / uViewportSize，必须保持主缓冲区像素尺寸 */
                 mat.uniforms.uViewportSize.value.set(canvas.width, canvas.height)
             }
+            if (mat.uniforms.uSceneDepthTex) mat.uniforms.uSceneDepthTex.value = backgroundRT.depthTexture
+            if (mat.uniforms.uHasDepth) mat.uniforms.uHasDepth.value = 1
+            if (mat.uniforms.uCameraNearFar) mat.uniforms.uCameraNearFar.value.set(camera.near, camera.far)
         }
         for (let i = 0; i < shownScratch.length; i++) shownScratch[i].visible = true
         shownScratch.length = 0
-        renderTo(null, waterMeshes[0])
+        const sampleWater = visibleWaterScratch[0]
+        visibleWaterScratch.length = 0
+        renderTo(null, sampleWater)
     }
 
     const excludeFromBackground = (obj: Object3D): void => {

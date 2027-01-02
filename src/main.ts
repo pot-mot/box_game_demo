@@ -14,6 +14,8 @@ import {createVelocitySnapshots} from './physics/velocity_snapshots.ts'
 import {selectLighting, setupLighting} from './render/lighting.ts'
 import {setupInfiniteGrid} from './render/grid.ts'
 import {setupRefractionPass} from './render/refraction_pass.ts'
+import {setupWaterWaveSim} from './render/water_wave_sim.ts'
+import {setupUnderwaterFilter} from './render/underwater_filter.ts'
 import {createPhysicsEnv} from './physics/env.ts'
 import {setupBoxes} from './entity/box/physics/world.ts'
 import {boxPresetConfig} from './entity/box/presets.ts'
@@ -90,6 +92,8 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
     const {scene, camera, renderer} = host.open(viewportEvents.signal)
     const prepareEffects = (water?: Mesh) => host.prepareEffects(scene, camera, water)
     const {renderFrame, excludeFromBackground} = setupRefractionPass(scene, camera, renderer, prepareEffects, viewportEvents.signal)
+    const waterWaveSim = setupWaterWaveSim(renderer, viewportEvents.signal)
+    const underwaterFilter = setupUnderwaterFilter(renderer, scene, viewportEvents.signal)
 
     // --- 无限地面网格 ---
     const updateLighting = setupLighting(scene, camera, renderer, viewportEvents.signal)
@@ -191,7 +195,8 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
     const simulation = worldOrigin && createLiveSimulation(characterSystem, worldOrigin.coordinates, shared, camera,
         ownership, () => dioramas.getAll()[0]?.seed ?? 0)
     const liveStream = worldOrigin && createLiveStream(scene, camera, shared, worldOrigin.coordinates,
-        characterSystem, building, allTerrainSources, () => simulation?.worldSeed ?? 0)
+        characterSystem, building, allTerrainSources, () => simulation?.worldSeed ?? 0,
+        [boxes.getAll, fragments.getAll, areas.getAll, interactables.getAll, itemEntities.getAll, slopeBlocks.getAll])
 
     // --- 模式控制器（编辑/游玩/展示）---
     let editMode: EditModeController | undefined
@@ -580,11 +585,17 @@ const startGame = async ({mode, loading, saveData, signal, exitToStartup}: ModeS
             }
 
             if (mode !== 'showcase') {
-                // 双 Pass 渲染（水材质区域折射）
-                areas.updateTime(time, worldOrigin?.coordinates.originOffset)
+                // 双 Pass 渲染（水材质区域深度折射 + 实时 2D 波动方程 FBO）
+                const offset = worldOrigin?.coordinates.originOffset
+                areas.updateTime(time, offset)
                 const waterMeshes: Mesh[] = areas.getRefractionMeshes()
+                const focus = characterSystem.getPlayerCharacter()?.body.translation() ?? camera.position
+                waterWaveSim.update(delta, focus.x + (offset?.x ?? 0), focus.z + (offset?.z ?? 0), areas.drainWaveImpulses, waterMeshes)
                 updateLighting()
-                renderFrame(waterMeshes)
+                // 以镜头位置判断是否处于水下
+                const isUnderwater = areas.sampleWaterSubmersion(camera.position.x, camera.position.y, camera.position.z) > 0
+                underwaterFilter.withFog(isUnderwater, () => renderFrame(waterMeshes))
+                underwaterFilter.renderOverlay(delta, isUnderwater)
             }
 
             updateItemPreview(delta)

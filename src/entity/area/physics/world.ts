@@ -2,10 +2,13 @@ import {type Mesh, type Scene, ShaderMaterial} from 'three'
 import type {AreaConfig, Area, AreaEntityContext} from '../types'
 import type {EntityPanelInfo} from '../../common/types/entity_info.ts'
 import type {PhysicsEnv} from '../../../physics/env.ts'
-import type {RapQuaternion, RapVector3} from '../../../physics/rapier_utils.ts'
+import {quatVmult, type RapQuaternion, type RapVector3} from '../../../physics/rapier_utils.ts'
+import type {WaterWaveImpulse} from '../../../render/water_wave_sim.ts'
+import {WATER_SIM_MAX_IMPULSES} from '../../../render/constants.ts'
 import {createEmitter, type EntityEventMap, type SourceEventMap} from '../../common/types/event_emitter.ts'
 import {createWireframe, cleanupWireframe} from '../../common/render'
 import {createAreaMesh, updateAreaGeometry, updateAreaMaterial, disposeAreaMesh, isWaterArea} from '../render'
+import {WATER_AMBIENT_FLOW, WATER_IMPULSE_MIN_HSPEED, WATER_IMPULSE_MIN_VSPEED} from '../render/constants.ts'
 import {sampleOverlap} from './overlap.ts'
 import {applyFields} from './fields/index.ts'
 import {formatRowText, createAreaPanel} from '../ui'
@@ -17,6 +20,9 @@ const TYPE: EntityType = 'area' as const
 
 const _areaPos: RapVector3 = {x: 0, y: 0, z: 0}
 const _areaQuat: RapQuaternion = {x: 0, y: 0, z: 0, w: 1}
+const _sampleOffset: RapVector3 = {x: 0, y: 0, z: 0}
+const _sampleLocal: RapVector3 = {x: 0, y: 0, z: 0}
+const _sampleInvQuat: RapQuaternion = {x: 0, y: 0, z: 0, w: 1}
 
 export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityContext => {
     const areas: Area[] = []
@@ -24,14 +30,71 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
     let selectedId: number | undefined
     const panelInfo: EntityPanelInfo[] = []
     const sourceEvents = createEmitter<SourceEventMap>()
+    let originX = 0
+    let originZ = 0
+    const wakeTrackers = new Map<number, Set<number>>()
+    const seenHandles = new Set<number>()
+    const impulsePool: WaterWaveImpulse[] = Array.from({length: WATER_SIM_MAX_IMPULSES}, () => ({x: 0, z: 0, radius: 0.4, strength: 0}))
+    let impulseCount = 0
 
-    /** 每帧对每个区域×刚体求重叠并施加全部启用场 */
+    const pushImpulse = (x: number, z: number, radius: number, strength: number): void => {
+        if (strength <= 0.001) return
+        if (impulseCount < WATER_SIM_MAX_IMPULSES) {
+            const slot = impulsePool[impulseCount++]
+            slot.x = x
+            slot.z = z
+            slot.radius = radius
+            slot.strength = strength
+            return
+        }
+        // 队列满时替换最弱扰动，保留角色与重物的大波纹
+        let minIdx = 0
+        for (let i = 1; i < WATER_SIM_MAX_IMPULSES; i++) {
+            if (impulsePool[i].strength < impulsePool[minIdx].strength) minIdx = i
+        }
+        if (strength > impulsePool[minIdx].strength) {
+            const slot = impulsePool[minIdx]
+            slot.x = x
+            slot.z = z
+            slot.radius = radius
+            slot.strength = strength
+        }
+    }
+
+    const syncFlowUniform = (area: Area): void => {
+        const mat = area.mesh.material
+        if (!(mat instanceof ShaderMaterial) || !mat.uniforms.uFlowVel) return
+        const wind = area.config.fields.wind
+        if (wind && wind.speed > 0) {
+            const len = Math.hypot(wind.dirX, wind.dirZ)
+            if (len > 1e-4) {
+                mat.uniforms.uFlowVel.value.set((wind.dirX / len) * wind.speed * 0.25, (wind.dirZ / len) * wind.speed * 0.25)
+                return
+            }
+        }
+        mat.uniforms.uFlowVel.value.set(WATER_AMBIENT_FLOW[0], WATER_AMBIENT_FLOW[1])
+    }
+
+    /** 每帧对每个区域×刚体求重叠，施加启用场并为所有动态刚体注入水面物理扰动 */
     const physicsUpdate = (): void => {
-        if (areas.length === 0) return
+        if (areas.length === 0) {
+            wakeTrackers.clear()
+            return
+        }
         const bodies = physicsEnv.getAllBodies()
-        if (bodies.length === 0) return
+        if (bodies.length === 0) {
+            wakeTrackers.clear()
+            return
+        }
         for (const area of areas) {
-            if (enabledFields(area.config.fields).length === 0) continue
+            const hasFields = enabledFields(area.config.fields).length > 0
+            const isWater = isWaterArea(area.config)
+            if (!hasFields && !isWater) continue
+            if (isWater) {
+                syncFlowUniform(area)
+                seenHandles.clear()
+            }
+            let areaTrackers = isWater ? wakeTrackers.get(area.id) : undefined
             _areaPos.x = area.transform.x
             _areaPos.y = area.transform.y
             _areaPos.z = area.transform.z
@@ -40,12 +103,44 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
             _areaQuat.z = area.transform.qz
             _areaQuat.w = area.transform.qw
             for (const body of bodies) {
+                const env = physicsEnv.getEnvironment(body)
+                if (!hasFields && body.isFixed()) continue
                 const overlap = sampleOverlap(body, area.config.shape, _areaPos, _areaQuat)
                 if (overlap === undefined) continue
-                applyFields(
-                    {body, overlap, areaPos: _areaPos, areaQuat: _areaQuat, env: physicsEnv.getEnvironment(body)},
-                    area.config,
-                )
+                if (hasFields) {
+                    applyFields(
+                        {body, overlap, areaPos: _areaPos, areaQuat: _areaQuat, env},
+                        area.config,
+                    )
+                }
+                if (isWater && !body.isFixed()) {
+                    if (!areaTrackers) {
+                        areaTrackers = new Set()
+                        wakeTrackers.set(area.id, areaTrackers)
+                    }
+                    seenHandles.add(body.handle)
+                    const t = body.translation()
+                    const v = body.linvel()
+                    const wx = t.x + originX
+                    const wz = t.z + originZ
+                    const hSpeed = Math.hypot(v.x, v.z)
+                    const vSpeed = Math.abs(v.y)
+                    const radius = Math.min(1.8, Math.max(0.22, Math.cbrt(overlap.volume)))
+                    if (!areaTrackers.has(body.handle)) {
+                        const strength = Math.min(1.2, 0.25 + vSpeed * 0.18 + hSpeed * 0.08)
+                        pushImpulse(wx, wz, radius, strength)
+                        areaTrackers.add(body.handle)
+                    } else if (hSpeed >= WATER_IMPULSE_MIN_HSPEED || vSpeed >= WATER_IMPULSE_MIN_VSPEED) {
+                        const strength = Math.min(0.45, hSpeed * 0.06 + vSpeed * 0.05)
+                        pushImpulse(wx, wz, radius, strength)
+                    }
+                }
+            }
+            if (areaTrackers) {
+                for (const handle of areaTrackers) {
+                    if (!seenHandles.has(handle)) areaTrackers.delete(handle)
+                }
+                if (areaTrackers.size === 0) wakeTrackers.delete(area.id)
             }
         }
     }
@@ -108,6 +203,7 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
         cleanupWireframe(area)
         scene.remove(area.mesh)
         disposeAreaMesh(area.mesh)
+        wakeTrackers.delete(id)
         areas.splice(idx, 1)
         rebuildPanelInfo()
     }
@@ -163,12 +259,39 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
 
     const updateTime: AreaEntityContext['updateTime'] = (time, offset) => {
         const t = time * 0.001
+        originX = offset?.x ?? 0
+        originZ = offset?.z ?? 0
         for (const area of areas) {
             const mat = area.mesh.material
             if (!(mat instanceof ShaderMaterial)) continue
             if (mat.uniforms.uTime) mat.uniforms.uTime.value = t
-            mat.uniforms.uWorldOrigin?.value.set(offset?.x ?? 0, offset?.z ?? 0)
+            mat.uniforms.uWorldOrigin?.value.set(originX, originZ)
         }
+    }
+
+    const drainWaveImpulses: AreaEntityContext['drainWaveImpulses'] = (out) => {
+        const count = impulseCount
+        for (let i = 0; i < count; i++) {
+            const imp = impulsePool[i]
+            let dst = out[i]
+            if (!dst) {
+                dst = {x: imp.x, z: imp.z, radius: imp.radius, strength: imp.strength}
+                out[i] = dst
+            } else {
+                dst.x = imp.x
+                dst.z = imp.z
+                dst.radius = imp.radius
+                dst.strength = imp.strength
+            }
+        }
+        out.length = count
+        impulseCount = 0
+        return count
+    }
+
+    const shiftOrigin: AreaEntityContext['shiftOrigin'] = (dx, dz) => {
+        originX -= dx
+        originZ -= dz
     }
 
     const select = (id: number | undefined): Area | undefined => {
@@ -209,6 +332,46 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
     const getRefractionMeshes = (): Mesh[] =>
         areas.filter(a => isWaterArea(a.config)).map(a => a.mesh)
 
+    const sampleWaterSubmersion: AreaEntityContext['sampleWaterSubmersion'] = (x, y, z) => {
+        let maxDepth = 0
+        for (const area of areas) {
+            if (!isWaterArea(area.config)) continue
+            _sampleOffset.x = x - area.transform.x
+            _sampleOffset.y = y - area.transform.y
+            _sampleOffset.z = z - area.transform.z
+            _sampleInvQuat.x = -area.transform.qx
+            _sampleInvQuat.y = -area.transform.qy
+            _sampleInvQuat.z = -area.transform.qz
+            _sampleInvQuat.w = area.transform.qw
+            quatVmult(_sampleLocal, _sampleInvQuat, _sampleOffset)
+            const shape = area.config.shape
+            let depth = 0
+            if (shape.kind === 'box') {
+                const hw = shape.width / 2
+                const hh = shape.height / 2
+                const hd = shape.depth / 2
+                if (Math.abs(_sampleLocal.x) <= hw && Math.abs(_sampleLocal.y) <= hh && Math.abs(_sampleLocal.z) <= hd) {
+                    depth = Math.max(0.01, hh - _sampleLocal.y)
+                }
+            } else if (shape.kind === 'sphere') {
+                const r2 = shape.radius * shape.radius
+                const d2 = _sampleLocal.x * _sampleLocal.x + _sampleLocal.y * _sampleLocal.y + _sampleLocal.z * _sampleLocal.z
+                if (d2 <= r2) {
+                    const topY = Math.sqrt(Math.max(0, r2 - _sampleLocal.x * _sampleLocal.x - _sampleLocal.z * _sampleLocal.z))
+                    depth = Math.max(0.01, topY - _sampleLocal.y)
+                }
+            } else {
+                const hh = shape.height / 2
+                const r2 = shape.radius * shape.radius
+                if (Math.abs(_sampleLocal.y) <= hh && _sampleLocal.x * _sampleLocal.x + _sampleLocal.z * _sampleLocal.z <= r2) {
+                    depth = Math.max(0.01, hh - _sampleLocal.y)
+                }
+            }
+            if (depth > maxDepth) maxDepth = depth
+        }
+        return maxDepth
+    }
+
     const ctxWithoutPanel: Omit<AreaEntityContext, 'panel'> = {
         type: TYPE,
         events: sourceEvents,
@@ -226,7 +389,10 @@ export const setupAreas = (scene: Scene, physicsEnv: PhysicsEnv): AreaEntityCont
         setPosition,
         setTransform,
         updateTime,
+        shiftOrigin,
         getRefractionMeshes,
+        sampleWaterSubmersion,
+        drainWaveImpulses,
         syncPositions,
         preSync,
     }

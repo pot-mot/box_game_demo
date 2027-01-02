@@ -700,7 +700,11 @@ export const setupBuildingGenerator = (
             world.group.updateWorldMatrix(true, false)
             cameraLocal.copy(camera.position)
             world.group.worldToLocal(cameraLocal)
-            renderers.get(world.id)?.update(cameraLocal, job, world.id)
+            const renderer = renderers.get(world.id)
+            renderer?.update(cameraLocal, job, world.id)
+            if (world.chunks.size > 0) {
+                world.propGroup.visible = (renderer?.getPickMeshes().length ?? 0) > 0
+            }
             colliders.get(world.id)?.update(cameraLocal, world.colliderDirty)
         }
         /* 选中世界的包围盒变化后刷新选中高亮（每帧至多一次重算） */

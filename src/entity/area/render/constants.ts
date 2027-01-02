@@ -1,12 +1,20 @@
-/** 水体视觉颜色（deep → shallow 由局部高度插值） */
-export const WATER_COLOR_DEEP = 0x0a3d6b
-export const WATER_COLOR_SHALLOW = 0x5ab8ff
-export const WATER_OPACITY = 0.45
-export const WAVE_STRENGTH = 0.6
-export const WAVE_HEIGHT_VISUAL = 0.3
-export const REFRACTION_STRENGTH = 0.04
-export const ENV_TOP_COLOR = 0x88ccff
-export const ENV_BOTTOM_COLOR = 0x446688
+/** 水体视觉颜色（淡雅清透、保留写实反射与克制白沫） */
+export const WATER_COLOR_DEEP = 0x164a66
+export const WATER_COLOR_SHALLOW = 0x4ba3bd
+export const WATER_OPACITY = 0.48
+export const WAVE_STRENGTH = 0.55
+export const REFRACTION_STRENGTH = 0.036
+export const ENV_TOP_COLOR = 0x8ec6ee
+export const ENV_BOTTOM_COLOR = 0x345d78
+export const WATER_FOAM_COLOR = 0xdbe9f2
+export const WATER_DEPTH_ABSORB = 0.28
+export const WATER_FOAM_DEPTH = 0.26
+export const WATER_SUN_DIRECTION = [7, 10, 4] as const
+export const WATER_AMBIENT_FLOW = [0.18, 0.11] as const
+
+/** 水面物理扰动（注入实时 2D 波动方程 FBO）阈值 */
+export const WATER_IMPULSE_MIN_HSPEED = 0.15
+export const WATER_IMPULSE_MIN_VSPEED = 0.35
 
 /** 空气 / 气流视觉 */
 export const AIR_COLOR = 0xbfe8ff

@@ -1,11 +1,11 @@
-import {Color, Fog, Sphere, Vector3, type Camera, type Scene} from 'three'
+import {Color, Fog, Mesh, Sphere, Vector3, type Camera, type Object3D, type Scene} from 'three'
 import type {BuildingGeneratorContext, CollisionCorridor} from '../../../entity/building_generator/types'
 import type {CharacterEntitySystem} from '../../../entity/character/physics/world.ts'
 import type {BaseTerrainEntity, TerrainContext} from '../../../entity/terrain/base/types'
 import type {SharedWorld} from '../../../physics/world.ts'
 import {planDemand, regionAt, regionId, sampleBiome, type Focus, type Tier, type WorldCoordinates} from '../../../world'
 import {STREAM_BUDGET, STREAM_RADII} from '../../../world/constants.ts'
-import {FLIGHT_LOOKAHEAD, FOG_COLOR, SUPPORT_RADIUS, LANDING} from './constants.ts'
+import {ENTITY_RENDER_RADIUS, FLIGHT_LOOKAHEAD, FOG_COLOR, SUPPORT_RADIUS, LANDING} from './constants.ts'
 import {createRapierRayCaster} from '../../../physics/raycast.ts'
 import {collisionCategoryMask} from '../../../physics/collision_category.ts'
 import {originToCenterY} from '../../../entity/character/physics/collider_desc.ts'
@@ -16,10 +16,12 @@ import type {MeshJob} from '../../../entity/building_generator/render/chunk_rend
 
 type Point = CollisionCorridor['from']
 
+export type CullSource = () => readonly ({readonly mesh: Object3D} | {readonly group: Object3D})[]
+
 /** 单地图保留已创建的实体及存档身份，按世界分片管理活动范围。 */
 export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWorld, coordinates: WorldCoordinates,
     characters: CharacterEntitySystem, building: BuildingGeneratorContext, terrains: readonly TerrainContext[],
-    getSeed: () => number = () => 0) => {
+    getSeed: () => number = () => 0, cullSources: readonly CullSource[] = []) => {
     const paths: CollisionCorridor[] = []
     let pool: ReturnType<typeof createRegionPool> | undefined
     let generation = 0
@@ -35,11 +37,12 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
     const tiers = new Map<string, Tier>()
     const lods = new Map<BaseTerrainEntity, ReturnType<typeof createTerrainLod>>()
     const hidden = new Set<BaseTerrainEntity>()
+    const hiddenObjects = new Set<Object3D>()
     const sphere = new Sphere()
     const forward = new Vector3()
     const originalFog = scene.fog
     const background = scene.background
-    const fog = new Fog(FOG_COLOR, STREAM_RADII.visible, STREAM_RADII.cached)
+    const fog = new Fog(FOG_COLOR, ENTITY_RENDER_RADIUS, STREAM_RADII.cached)
     const absolute = (p: Point) => coordinates.toWorld({space: 'runtime', x: p.x, y: p.y, z: p.z})
     const ray = createRapierRayCaster(shared)
     const floorMask = collisionCategoryMask(['ground', 'building', 'terrain', 'interactable'])
@@ -122,7 +125,7 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
             const world = absolute(p)
             const tier = tiers.get(regionId(regionAt(world.x, world.z, coordinates.regionSize)))
             const distance = Math.hypot(p.x - eye.x, p.z - eye.z)
-            const radius = STREAM_RADII.visible + (entity.body.isEnabled() ? STREAM_RADII.margin : 0)
+            const radius = ENTITY_RENDER_RADIUS + (entity.body.isEnabled() ? STREAM_RADII.margin : 0)
             const nearby = distance <= radius || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) <= radius
             let awake = pinned.has(entity.state.identity.id) || nearby
             for (let i = 0; !awake && tier === 'active' && i < movingCount; i++) {
@@ -184,6 +187,34 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
             terrain.mesh.visible = true
             hidden.delete(terrain)
         }
+        const playerPos = characters.getPlayerCharacter()?.body.translation()
+        for (const source of cullSources) for (const entry of source()) {
+            const obj = 'group' in entry ? entry.group : entry.mesh
+            let pad = 0
+            if (obj instanceof Mesh) {
+                if (obj.geometry.boundingSphere === null) obj.geometry.computeBoundingSphere()
+                const s = obj.scale
+                pad = (obj.geometry.boundingSphere?.radius ?? 0) * Math.max(s.x, s.y, s.z)
+            }
+            let dist = Math.hypot(obj.position.x - camera.position.x, obj.position.z - camera.position.z) - pad
+            if (playerPos) {
+                const playerDist = Math.hypot(obj.position.x - playerPos.x, obj.position.z - playerPos.z) - pad
+                if (playerDist < dist) dist = playerDist
+            }
+            const limit = ENTITY_RENDER_RADIUS + (hiddenObjects.has(obj) ? 0 : STREAM_RADII.margin)
+            if (dist > limit) {
+                if (obj.visible) {
+                    hiddenObjects.add(obj)
+                    obj.visible = false
+                }
+            } else if (hiddenObjects.delete(obj)) {
+                obj.visible = true
+            }
+        }
+        for (const obj of hiddenObjects) if (!obj.parent) {
+            obj.visible = true
+            hiddenObjects.delete(obj)
+        }
     }
     const reset = () => {
         destination = undefined
@@ -196,6 +227,8 @@ export const createLiveStream = (scene: Scene, camera: Camera, shared: SharedWor
         lods.clear()
         for (const terrain of hidden) terrain.mesh.visible = true
         hidden.clear()
+        for (const obj of hiddenObjects) obj.visible = true
+        hiddenObjects.clear()
         tiers.clear()
         for (const entity of characters.getAll()) characters.setDormant(entity, false)
         building.prepareCollision([])

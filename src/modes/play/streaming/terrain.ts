@@ -1,8 +1,7 @@
 import {ConeGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3} from 'three'
 import {biomeCover, sampleBiome, type WorldPosition} from '../../../world'
 import type {BaseTerrainEntity} from '../../../entity/terrain/base/types'
-import {STREAM_RADII} from '../../../world/constants.ts'
-import {GROUND_COVER as cover, TERRAIN_STRIDE} from './constants.ts'
+import {ENTITY_RENDER_RADIUS, GROUND_COVER as cover, TERRAIN_STRIDE} from './constants.ts'
 
 /** 地表只改顶点色。灌木放在远近两种索引都保留的格点上，随地形根一起换原点。 */
 const decorate = ({mesh, config}: BaseTerrainEntity, origin: WorldPosition, seed: number) => {
@@ -97,7 +96,7 @@ export const createTerrainLod = (terrain: BaseTerrainEntity, origin: WorldPositi
             const endX = Math.min(n - 1, x + step), endZ = Math.min(n - 1, z + step)
             const dx = Math.max(0, x * cellSize - half - local.x, local.x + half - endX * cellSize)
             const dz = Math.max(0, z * cellSize - half - local.z, local.z + half - endZ * cellSize)
-            const full = dx * dx + dz * dz <= STREAM_RADII.visible ** 2
+            const full = dx * dx + dz * dz <= ENTITY_RENDER_RADIUS ** 2
             near ||= full
             if (full || endX - x < 2 || endZ - z < 2) {
                 for (let a = x; a < endX; a++) for (let b = z; b < endZ; b++) {

@@ -33,6 +33,7 @@ export const createSceneOrigin = (
     shiftLogic: ({dx, dz}) => {
         systems.character.shiftOrigin(dx, dz)
         systems.interactable.shiftOrigin(dx, dz)
+        systems.area.shiftOrigin(dx, dz)
         for (const e of systems.area.getAll()) {
             e.transform.x += dx
             e.transform.z += dz

@@ -11,8 +11,8 @@
   - 列表徽章由 `constants.ts` 的 `badgeOf(fields)` 生成（无场回退 `A`）。
 - **无物理刚体**：区域不参与碰撞世界，变换由 `Area.transform` 维护。每帧 `preSync`（step 之后）对 `areas × physicsEnv.getAllBodies()` 求重叠（`physics/overlap.ts`：盒精确闭式；球 / 柱 Gauss–Legendre 数值积分）并施加瞬态力（依赖 `clearAllForces`）。
 - **角色环境通道**：角色状态机每帧用 `setLinvel` 覆写水平速度，普通 `addForce` 水平分量会被抹掉。场模块通过 `PhysicsEnv.getEnvironment(body)`（见 `src/physics/environment.ts`）对角色写入 `env`、对普通刚体调用 `addForce`。时序：`main.ts` 在 `preSync` 前调 `characterSystem.clearEnvironments()` → 区域写入 → `characterSystem.update` 在状态机之后由 `applyEnvironment` 叠加。
-- **渲染与折射**：`water` 使用折射波动着色器（支持盒 / 球 / 柱），仅 `material === 'water'` 进入折射双 Pass（`AreaEntityContext.getRefractionMeshes()`）；`air` / `force_field` 共用菲涅尔 + 流动条纹半透明材质。
-- **浮动原点**：换原点时同步平移区域变换与网格；水波相位用运行时位置还原世界位置计算，折射保持屏幕空间。
+- **渲染与折射**：`water` 使用三层非整数比旋转卷动的程序化无缝法线贴图（`water_normal_map.ts`，共享只读单例，随 `fields.wind` 驱动流速）、实时 2D 波动方程 FBO（所有动态刚体按重叠体积与速度注入扰动，经 `drainWaveImpulses` 传递）以及复用半分辨率折射 `DepthTexture` 的水深吸收、水下折射过滤与克制岸边白沫；仅 `material === 'water'` 进入折射双 Pass（`AreaEntityContext.getRefractionMeshes()`）；`sampleWaterSubmersion(x, y, z)` 供相机判定是否启用水下视口滤镜；`air` / `force_field` 共用菲涅尔 + 流动条纹半透明材质。
+- **浮动原点**：换原点时同步平移区域变换与网格；法线卷动与波动 FBO 使用世界坐标（`shiftOrigin` 同步更新水体偏移缓存），折射保持屏幕空间。
 
 ## 陷阱
 

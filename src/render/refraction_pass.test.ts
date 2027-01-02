@@ -69,4 +69,46 @@ describe('setupRefractionPass 按需双 Pass 与半分辨率目标', () => {
         expect(mat.uniforms.uViewportSize.value.y).toBe(720)
         expect(mat.uniforms.uRefractionTex.value).toBe(rt?.texture)
     })
+
+    it('水面着色器声明深度 uniform 时绑定 DepthTexture 与相机近远裁面', () => {
+        const scene = new Scene()
+        const camera = new PerspectiveCamera(60, 1, 0.25, 500)
+        camera.position.set(0, 2, 10)
+        camera.lookAt(0, 0, 0)
+        const {renderer, targets} = createStubRenderer(800, 600)
+        const {renderFrame} = setupRefractionPass(scene, camera, renderer)
+        const mat = new ShaderMaterial({
+            uniforms: {
+                uRefractionTex: {value: null},
+                uViewportSize: {value: new Vector2()},
+                uSceneDepthTex: {value: null},
+                uHasDepth: {value: 0},
+                uCameraNearFar: {value: new Vector2()},
+            },
+        })
+        const water = new Mesh(new BoxGeometry(4, 1, 4), mat)
+
+        renderFrame([water])
+        const rt = targets[0]
+        expect(rt?.depthTexture).not.toBeNull()
+        expect(mat.uniforms.uSceneDepthTex.value).toBe(rt?.depthTexture)
+        expect(mat.uniforms.uHasDepth.value).toBe(1)
+        expect(mat.uniforms.uCameraNearFar.value.x).toBeCloseTo(0.25)
+        expect(mat.uniforms.uCameraNearFar.value.y).toBeCloseTo(500)
+    })
+
+    it('另一块水面可见时，被距离隐藏的水面不会在折射 Pass 后被错误恢复显示', () => {
+        const scene = new Scene()
+        const camera = new PerspectiveCamera(60, 1, 0.1, 100)
+        camera.position.set(0, 2, 10)
+        camera.lookAt(0, 0, 0)
+        const {renderer} = createStubRenderer(1280, 720)
+        const {renderFrame} = setupRefractionPass(scene, camera, renderer)
+        const visibleWater = createWaterMesh(0, true)
+        const culledWater = createWaterMesh(-2, false)
+
+        renderFrame([visibleWater, culledWater])
+        expect(visibleWater.visible).toBe(true)
+        expect(culledWater.visible).toBe(false)
+    })
 })

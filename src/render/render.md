@@ -9,7 +9,8 @@ Three.js 共享渲染基础设施：画布视口同步、世界光照与阴影�
 - **特效程序预编译**：`effect_programs.ts` 在目标绑定、灯光就绪后为刀光、蓄力、冲击、吐息、投射物与燃烧粒子提交编译。按主画面 / 水面折射及有无雾分别缓存，展示舞台复用宿主程序。切换顶点属性、透明方式或材质类型时同步检查预编译覆盖；上下文恢复后重新准备，页面卸载时释放引用。
 - **光照与点光源池（`lighting.ts`）**：晴日暖阳 / 阴天柔光 / 戏剧光影共享半球光与方向光，按渲染器保存当前选择，退出舞台时释放方向光阴影。跟随视线的正交阴影视区按纹素对齐，折射与主画面复用同帧阴影，透明网格用 `ShadowMaterial` 接收落影。场景预分配 `LOCAL_LIGHT_LIMIT`（见 `constants.ts`，当前 `10`）盏无阴影点光，按光强与相机距离选取发光体；嵌套发光体仅在首次解析或矩阵标脏时调用 `getWorldPosition`，其余帧直读 `matrixWorld` 平移分量。对象离场时调用 `removeSceneGlow`，禁止帧内增删灯光。
 - **无限网格**：使用运行时位置计算格线，仅中心轴使用世界偏移，避免浮动原点换区后在新原点重复出现坐标轴。
-- **水面折射（`refraction_pass.ts`）**：按视锥检测是否存在可见水面网格，无可见水面时跳过折射 Pass 退化为单 Pass；存在时离屏 RT 按 `REFRACTION_RESOLUTION_SCALE`（`0.5×`）缩放，`uViewportSize` 仍保持主绘图缓冲区像素尺寸以匹配 `gl_FragCoord.xy`。
+- **水面折射与实时波浪（`refraction_pass.ts`、`water_wave_sim.ts`）**：按视锥检测是否存在可见水面网格，无可见水面时跳过折射 Pass 与波动模拟退化为单 Pass；存在时离屏 RT 按 `REFRACTION_RESOLUTION_SCALE`（`0.5×`）缩放并挂载 `DepthTexture` 供水深吸收与岸边泡沫使用（0 额外渲染 Pass），`uViewportSize` 保持主绘图缓冲区像素尺寸。`water_wave_sim.ts` 使用 192² 半浮点乒乓 FBO 在玩家/相机周围 40m 窗口内求解 2D 波动方程（纹素对齐平移、边缘阻尼、WebGL2 不可用时安全退化）。
+- **水下视口滤镜（`underwater_filter.ts`）**：以相机位置判断是否处于水体区域内；水下时在 WebGL 渲染管线内叠绘全屏透明 Quad（永远位于全部 UI 面板之下，无 DOM / `backdrop-filter` 开销），并在 `renderFrame` 期间临时挂载 `UNDERWATER_FOG`，不污染 `liveStream` 的地形剔除雾状态。
 - **切面几何放样（`faceted_geometry.ts`）**：以八边截面放样，只封首尾，在边缘拆分顶点独立映射纹理，保留六面材质槽和正面脸部 UV（部件轮廓与灯光参数见 `constants.ts`）。人形与精灵共用极简短眼线与唇线，使用带肤色的 sRGB 贴图且材质不再二次乘色。兽人下颌采用独立宽颚截面并加宽颈部；盔顶独立截面与切角避免穿模；精灵躯干共用截面定义并调整肩带宽度。
 - **材质与纹理库**：
   - 基础表面材质库 `materials/`（`getSurfaceMaterial` / `getSurfaceMaterials`）与 `texture.ts` 的 `gridMaskTexture()` 为**共享单例**（`SURFACE_MATERIAL_IDS` 顺序即体素索引，新增须末尾追加）。

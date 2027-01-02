@@ -46,8 +46,8 @@
   - `map_ui/` 用 2D `<canvas>` 绘制建筑体素 bounds、玩家朝向、已知传送点与存档点。`TeleportRegistry` 维护 `known`（`modeInfo.play.teleports`）；存档点激活回满血、写 `box_demo_respawn` 并 `cacheSaveData`。
   - 脱困走设置菜单「传送至最近存档点」，优先最近已点燃存档点，其次已解锁传送点；目标与候选点经物理步刷新后的向下射线和主碰撞体校验承托/坡度/净空，均不可用时保留原位。
 - **分片游玩、演化与归档端口**：
-  - `streaming/live.ts`（`createLiveStream`）：预测玩家、视点、弹丸与平台速度走廊，保护乘客/交互/死亡动画/追击双方，必要碰撞未就绪整步等待；Worker 池处理 `freeze` / `mesh`（仅转移独占数组），场景端 `createStreamChunk` 在同一建筑根组和刚体上装卸网格与 trimesh。
-  - `streaming/terrain.ts` 按模拟种子与绝对坐标装饰地形。每帧最多初始化一块，内部每 8 格插值顶点色，外沿逐点采样。远景保留全部边点和灌木锚点，每地形最多 1024 株实例。雾从 96 m 开始，群系决定 256～384 m 的末端。整块越过雾末端 12 m 后隐藏并释放装饰，回到末端时恢复。换图与退出还原颜色、索引、阴影、背景和雾，作者高度与完整碰撞始终保留。
+  - `streaming/live.ts`（`createLiveStream`）：预测玩家、视点、弹丸与平台速度走廊，保护乘客/交互/死亡动画/追击双方，必要碰撞未就绪整步等待；Worker 池处理 `freeze` / `mesh`（仅转移独占数组），场景端 `createStreamChunk` 在同一建筑根组和刚体上装卸网格与 trimesh。同时按 `ENTITY_RENDER_RADIUS`（160 m）滞回统一隐藏超出渲染范围的场景实体（物品、交互物/梯子、箱子、碎片、区域、斜坡块）。
+  - `streaming/terrain.ts` 按模拟种子与绝对坐标装饰地形。每帧最多初始化一块，内部每 8 格插值顶点色，外沿逐点采样。远景保留全部边点和灌木锚点，每地形最多 1024 株实例。雾从 160 m 开始，群系决定 256～384 m 的末端。整块越过雾末端 12 m 后隐藏并释放装饰，回到末端时恢复。换图与退出还原颜色、索引、阴影、背景和雾，作者高度与完整碰撞始终保留。
   - `streaming/simulation.ts` 在物理步前登记敌对出生键，步后推进游戏时钟并按可见性变化登记离屏。单地图以敌对出生点作为一次性巡逻营地候选，按群系固定一名守卫或狙击手，读档沿用成员表。须过视锥、距离、占用、地面、坡度、净空检查，新成员初始休眠，旧角色、Boss 和掉落不随营地恢复。每步最多处理一个远景区的一批事件。
   - `region_simulation.ts`（`commitRegionEvent`）：显式分片存档的死亡/掉落/清剿/节点 Boss/游戏时钟原子提交。
   - `region_content.ts`（`planDioramaNode` / `indexGeneratedEntities` / `freezeGeneratedWorld` / `splitGeneratedEntities` / `readRegionContent` / `restoreGeneratedWorld`）：显式生成结果的分区裁切、稳定出生键索引与跨区引用还原；世界层规则见 `src/world/world.md`。
