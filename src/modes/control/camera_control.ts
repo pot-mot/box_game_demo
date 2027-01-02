@@ -1,9 +1,12 @@
+import {ref} from 'vue'
 import {bindCameraTouch} from './camera_touch.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
+import {mountVue} from '../../ui/mount.ts'
 import {MOVE_STEP} from '../constants.ts'
-import {advanceFreeFlightSpeed} from './free_flight.ts'
+import CameraTouch from './CameraTouch.vue'
+import {advanceFreeFlightSpeed, createFreeFlightTouch} from './free_flight.ts'
 import {
     CAMERA_FREE_PITCH_MAX,
     CAMERA_FREE_PITCH_MIN,
@@ -92,6 +95,11 @@ export const createCameraControl = (
     const maxDistance = options.maxDistance ?? CAMERA_ORBIT_MAX_DISTANCE
     let zoomEnabled = options.zoomEnabled ?? true
     let enabled = true
+    const freeFlightTouch = createFreeFlightTouch()
+    const touchVisible = ref(false)
+    const touchHandle = keyboardFreeFlight
+        ? mountVue(CameraTouch, {touch: freeFlightTouch, visible: touchVisible})
+        : undefined
 
     const target = defaultTarget()
     let yaw = CAMERA_ORBIT_DEFAULT_YAW
@@ -197,12 +205,14 @@ export const createCameraControl = (
             returnTarget.copy(savedTarget)
             returning = true
         }
+        syncTouchVisible()
     }
 
     const setFollow = (point: Vector3 | null): void => {
         followPoint = point
         /* 跟随启用时取消聚焦回归动画，避免 returning 与跟随互相拉扯 */
         if (point !== null) returning = false
+        syncTouchVisible()
     }
 
     const isFocused = (): boolean => focusPoint !== null
@@ -245,23 +255,25 @@ export const createCameraControl = (
 
     let flightSpeed = 1
 
+    const syncTouchVisible = (): void => {
+        touchVisible.value = enabled && keyboardFreeFlight && focusPoint === null && followPoint === null
+    }
+    syncTouchVisible()
+
     /** 键盘自由飞行式平移（第一人称语义）：按相机偏航角计算世界位移，施加到 target（相机随 applyCamera 跟随）。 */
     const applyKeyboardFreeFlight = (dt: number): void => {
         if (!enabled || !keyboardFreeFlight || focusPoint !== null || followPoint !== null) {
             flightSpeed = 1
             return
         }
-        const fwd = input.isActionActive('move_forward')
-        const bwd = input.isActionActive('move_backward')
-        const left = input.isActionActive('move_left')
-        const right = input.isActionActive('move_right')
-        const up = input.isActionActive('move_up')
-        const down = input.isActionActive('move_down')
-        if (fwd === bwd && left === right && up === down) {
+        const forward = Math.max(-1, Math.min(1, freeFlightTouch.forward + Number(input.isActionActive('move_forward')) - Number(input.isActionActive('move_backward'))))
+        const side = Math.max(-1, Math.min(1, freeFlightTouch.right + Number(input.isActionActive('move_right')) - Number(input.isActionActive('move_left'))))
+        const lift = Math.max(-1, Math.min(1, freeFlightTouch.lift + Number(input.isActionActive('move_up')) - Number(input.isActionActive('move_down'))))
+        if (forward === 0 && side === 0 && lift === 0) {
             flightSpeed = 1
             return
         }
-        flightSpeed = advanceFreeFlightSpeed(flightSpeed, input.isActionActive('boost'), dt)
+        flightSpeed = advanceFreeFlightSpeed(flightSpeed, input.isActionActive('boost') || freeFlightTouch.boost, dt)
         /* 水平前向 = 相机看向 target 的方向 (-sin, -cos)，右向 = (cos, -sin) */
         const fwdX = -Math.sin(yaw)
         const fwdZ = -Math.cos(yaw)
@@ -269,16 +281,9 @@ export const createCameraControl = (
         const rightZ = -Math.sin(yaw)
         const step = MOVE_STEP * flightSpeed
 
-        let dx = 0
-        let dz = 0
-        if (fwd) { dx += fwdX * step; dz += fwdZ * step }
-        if (bwd) { dx -= fwdX * step; dz -= fwdZ * step }
-        if (left) { dx -= rightX * step; dz -= rightZ * step }
-        if (right) { dx += rightX * step; dz += rightZ * step }
-
-        let dy = 0
-        if (up) dy += step
-        if (down) dy -= step
+        const dx = (forward * fwdX + side * rightX) * step
+        const dz = (forward * fwdZ + side * rightZ) * step
+        const dy = lift * step
 
         if (dx !== 0 || dy !== 0 || dz !== 0) translateTargetBy(dx, dy, dz)
     }
@@ -312,6 +317,7 @@ export const createCameraControl = (
     const clearDragging = (): void => {
         dragging = null
         flightSpeed = 1
+        freeFlightTouch.reset()
     }
     domElement.addEventListener('mousedown', (e: MouseEvent) => {
         if (!enabled) return
@@ -345,7 +351,11 @@ export const createCameraControl = (
     const offCloseFocus = getInputRegistry().onActionDown('close_panel', () => {
         if (focusPoint !== null) focusTo(null)
     })
-    signal?.addEventListener('abort', offCloseFocus, {once: true})
+    signal?.addEventListener('abort', () => {
+        offCloseFocus()
+        freeFlightTouch.reset()
+        touchHandle?.unmount()
+    }, {once: true})
 
     return {
         target,
@@ -359,7 +369,7 @@ export const createCameraControl = (
         translateTargetBy,
         getYaw,
         setOrientation,
-        setEnabled: (v: boolean) => { enabled = v; if (!v) { clearDragging(); resetTouch() } },
+        setEnabled: (v: boolean) => { enabled = v; syncTouchVisible(); if (!v) { clearDragging(); resetTouch() } },
         setZoomEnabled: (v: boolean) => { zoomEnabled = v },
         update,
     }

@@ -178,6 +178,14 @@ const onEnableInput = (e: Event): void => {
     }
 }
 
+@media (pointer: coarse) {
+    .brush-panel {
+        top: calc(var(--dc-edge-top) + var(--dc-toolbar-offset));
+        bottom: auto;
+        max-height: calc(var(--dc-usable-height) - 2 * var(--dc-toolbar-offset) - var(--dc-control-height) - 8rem);
+    }
+}
+
 .brush-panel__stamp {
     margin-top: var(--dc-space-1);
 }

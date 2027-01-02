@@ -583,4 +583,9 @@ const optionLabel = (info: PanelRowInfo): string => {
     .sch-panel.has-focus { max-height: 22dvh; }
     .sch-detail { max-height: 25dvh; max-width: var(--dc-usable-width); }
 }
+@media (pointer: coarse) and (orientation: landscape) {
+    .sch-panel:not(.has-focus) {
+        max-height: calc(var(--dc-usable-height) - var(--dc-toolbar-offset) - 8.5rem);
+    }
+}
 </style>

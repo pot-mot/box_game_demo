@@ -131,6 +131,7 @@ const setFilter = (key: ItemCategory | 'all', e: MouseEvent): void => {
 .sch-cat {
     position: fixed;
     inset: calc(var(--dc-edge-top) + var(--dc-toolbar-offset)) var(--dc-edge-right) var(--dc-edge-bottom) auto;
+    z-index: 100;
     width: min(30rem, 43vw);
     box-sizing: border-box;
     padding: var(--dc-space-3);

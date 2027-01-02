@@ -154,8 +154,8 @@ const chargeRatio = computed(() => Math.max(0, Math.min(1, props.data.value.char
 }
 @media (pointer: coarse) {
     .player-hud:not(.player-hud--bottom-right) {
-        left: calc(var(--dc-edge-left) + var(--dc-toolbar-offset));
-        width: min(17rem, var(--dc-usable-width) - 2 * var(--dc-toolbar-offset));
+        --player-hud-width: min(17rem, var(--dc-usable-width) - 2 * max(var(--dc-toolbar-offset), var(--dc-icon-button)) - var(--dc-space-2));
+        width: var(--player-hud-width);
     }
     .player-hud:not(.player-hud--bottom-right) .player-hud__consumables {
         position: fixed;

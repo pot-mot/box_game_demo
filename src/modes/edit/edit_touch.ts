@@ -1,42 +1,50 @@
-import {ref} from 'vue'
-import type {PerspectiveCamera, Vector3} from 'three'
-import {CHARACTER_ENTITY_TYPE} from '../../entity/constants.ts'
+import {ref, watch} from 'vue'
+import type {Vector3} from 'three'
+import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
 import {mountVue} from '../../ui/mount.ts'
 import {CLICK_THRESHOLD} from './constants.ts'
-import {beginTouchTransform, type Selection, type Transform} from './touch_transform.ts'
 import EditTouch from './EditTouch.vue'
+
+export interface Selection {
+    readonly source: EntityInfoSource
+    readonly id: number
+}
 
 interface TouchActions {
     pick: (x: number, y: number) => (Selection & {point: Vector3}) | undefined
     select: (target?: Selection) => void
     place: (x: number, y: number) => void
+    startGizmo?: (x: number, y: number) => boolean
+    updateGizmo?: (x: number, y: number) => void
+    endGizmo?: () => void
     orbit?: (enabled: boolean) => void
 }
 
-export const setupEditTouch = (canvas: HTMLElement, camera: PerspectiveCamera, actions: TouchActions, externalSignal?: AbortSignal) => {
+export const setupEditTouch = (canvas: HTMLElement, actions: TouchActions, externalSignal?: AbortSignal) => {
     const events = new AbortController()
     const {signal} = events
     externalSignal?.addEventListener('abort', () => events.abort(), {once: true})
     const enabled = ref(true)
     const selected = ref(false)
-    const character = ref(false)
-    const tool = ref<Transform | {mode: 'place' | 'camera'}>({mode: 'move', axis: 'free'})
+    const placing = ref(false)
     const panel = ref<'list' | 'inspector'>()
     const deleting = ref(false)
+    // 打开抽屉时禁用相机控制以清空自由飞行触控输入，关闭后仅在编辑启用时恢复。
+    const stopPanelWatch = watch(panel, (open) => {
+        if (open) actions.orbit?.(false)
+        else if (enabled.value) actions.orbit?.(true)
+    })
     let selection: Selection | undefined
     let gesture: {
         pointer: number
         x: number
         y: number
         moved: boolean
-        transform?: ReturnType<typeof beginTouchTransform>
+        gizmo: boolean
     } | undefined
 
     const cancel = () => {
-        if (gesture?.transform) {
-            if (gesture.moved && selection && selection.source.getSelectedId() === selection.id) gesture.transform.restore()
-            actions.orbit?.(true)
-        }
+        if (gesture?.gizmo) actions.endGizmo?.()
         gesture = undefined
     }
     const syncSelection = (source?: Selection['source'], id?: number) => {
@@ -44,14 +52,13 @@ export const setupEditTouch = (canvas: HTMLElement, camera: PerspectiveCamera, a
         cancel()
         selection = source && id !== undefined ? {source, id} : undefined
         selected.value = !!selection
-        character.value = source?.type === CHARACTER_ENTITY_TYPE
-        tool.value = {mode: 'move', axis: 'free'}
+        placing.value = false
         deleting.value = false
         panel.value = undefined
     }
 
-    mountVue(EditTouch, {
-        enabled, selected, character, tool, panel, deleting,
+    const panelHandle = mountVue(EditTouch, {
+        enabled, selected, placing, panel, deleting,
         onDelete: () => {
             if (!selection || !enabled.value) return
             const {source, id} = selection
@@ -73,38 +80,40 @@ export const setupEditTouch = (canvas: HTMLElement, camera: PerspectiveCamera, a
         canvas.focus()
         deleting.value = false
         const {clientX: x, clientY: y} = e
-        gesture = {pointer: e.pointerId, x, y, moved: false}
-        const current = tool.value
-        if (panel.value || !selection || (current.mode !== 'move' && current.mode !== 'rotate')) return
-        const hit = actions.pick(x, y)
-        if (!hit || hit.source !== selection.source || hit.id !== selection.id) return
-        gesture.transform = beginTouchTransform(selection, hit.point, camera, canvas.getBoundingClientRect(), current)
-        if (gesture.transform) actions.orbit?.(false)
+        const gizmo = !panel.value && !placing.value && !!selection && actions.startGizmo?.(x, y) === true
+        gesture = {pointer: e.pointerId, x, y, moved: false, gizmo}
     }
 
     const move = (e: PointerEvent) => {
         if (!gesture || e.pointerId !== gesture.pointer) return
+        if (gesture.gizmo) {
+            gesture.moved = true
+            actions.updateGizmo?.(e.clientX, e.clientY)
+            return
+        }
         const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y
         if (!gesture.moved && Math.hypot(dx, dy) < CLICK_THRESHOLD) return
         gesture.moved = true
-        gesture.transform?.update(dx, dy)
     }
 
     const end = (e: PointerEvent) => {
         if (!gesture || e.pointerId !== gesture.pointer) return
         move(e)
-        const {x, y, moved, transform} = gesture
+        const {x, y, moved, gizmo} = gesture
         gesture = undefined
-        if (transform) actions.orbit?.(true)
+        if (gizmo) {
+            actions.endGizmo?.()
+            return
+        }
         if (moved) return
         if (panel.value) {
             panel.value = undefined
             return
         }
-        if (tool.value.mode === 'place') {
-            tool.value = {mode: 'move', axis: 'free'}
+        if (placing.value) {
+            placing.value = false
             actions.place(x, y)
-        } else if (tool.value.mode !== 'camera' && !transform) {
+        } else {
             actions.select(actions.pick(x, y))
         }
     }
@@ -119,17 +128,18 @@ export const setupEditTouch = (canvas: HTMLElement, camera: PerspectiveCamera, a
 
     return {
         syncSelection,
-        isDragging: () => !!gesture?.transform,
         setEnabled(value: boolean) {
             enabled.value = value
             if (!value) {
                 cancel()
-                tool.value = {mode: 'move', axis: 'free'}
+                placing.value = false
                 deleting.value = false
             }
         },
         destroy() {
+            stopPanelWatch()
             cancel()
+            panelHandle.unmount()
             events.abort()
         },
     }

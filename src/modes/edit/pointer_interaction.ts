@@ -1,8 +1,7 @@
 import {Plane, Raycaster, Vector2, Vector3, Euler, type PerspectiveCamera, type WebGLRenderer, type Object3D} from 'three'
 import type {SpawnMode} from '../../types/spawnMode.ts'
 import type {EntityInfoSource} from '../../entity/common/types/entity_info.ts'
-import {setupEditTouch} from './edit_touch.ts'
-import type {Selection} from './touch_transform.ts'
+import {setupEditTouch, type Selection} from './edit_touch.ts'
 import {GROUND_Y} from '../../physics/constants.ts'
 import {SPAWN_DIST, CLICK_THRESHOLD} from './constants.ts'
 import {getInputRegistry} from '../../input/registry.ts'
@@ -68,6 +67,63 @@ export const setupPointerInteraction = (
         setOrbitEnabled?.(true)
     }
 
+    const setDragRay = (clientX: number, clientY: number): void => {
+        const bounds = renderer.domElement.getBoundingClientRect()
+        pointer.set(
+            (clientX - bounds.left) / bounds.width * 2 - 1,
+            1 - (clientY - bounds.top) / bounds.height * 2,
+        )
+        dragRaycaster.setFromCamera(pointer, camera)
+    }
+
+    /** 鼠标与触控共用坐标球拖拽状态，命中返回 true 并锁定相机。 */
+    const startGizmoDrag = (clientX: number, clientY: number): boolean => {
+        if (!gizmo) return false
+        setDragRay(clientX, clientY)
+        const partType = gizmo.hitTest(dragRaycaster)
+        if (!partType) return false
+        for (const source of sources) {
+            const selId = source.getSelectedId()
+            if (selId === undefined) continue
+            const entity = source.getEntityList().find(e => e.id === selId)
+            if (!entity) continue
+            const worldPos = entity.mesh.position.clone()
+            const worldQuat = entity.mesh.quaternion.clone()
+            dragState = gizmo.startDrag(
+                partType, worldPos, worldQuat,
+                {
+                    onTranslate: (newPos) => {
+                        const rot = entity.mesh.rotation
+                        source.setTransform(selId,
+                            {x: newPos.x, y: newPos.y, z: newPos.z},
+                            {x: rot.x * 180 / Math.PI, y: rot.y * 180 / Math.PI, z: rot.z * 180 / Math.PI},
+                        )
+                    },
+                    onRotate: (newQuat) => {
+                        const euler = new Euler().setFromQuaternion(newQuat, 'XYZ')
+                        const curPos = entity.mesh.position
+                        source.setTransform(selId,
+                            {x: curPos.x, y: curPos.y, z: curPos.z},
+                            {x: euler.x * 180 / Math.PI, y: euler.y * 180 / Math.PI, z: euler.z * 180 / Math.PI},
+                        )
+                    },
+                },
+                camera, dragRaycaster,
+            )
+            if (dragState) {
+                setOrbitEnabled?.(false)
+                return true
+            }
+        }
+        return false
+    }
+
+    const updateGizmoDrag = (clientX: number, clientY: number): void => {
+        if (!dragState || !gizmo) return
+        setDragRay(clientX, clientY)
+        gizmo.updateDrag(dragState, camera, dragRaycaster)
+    }
+
     const handlePointerDown = (e: PointerEvent) => {
         if (!enabled) return
         if (e.pointerType === 'touch') return
@@ -83,54 +139,7 @@ export const setupPointerInteraction = (
         downInside = e.button === 0
         if (e.button === 0) {
             pointerDownPos = {x: e.clientX, y: e.clientY}
-            /** 检查是否点击了 gizmo 部件 */
-            if (gizmo) {
-                pointer.set(
-                    (e.clientX / window.innerWidth) * 2 - 1,
-                    -(e.clientY / window.innerHeight) * 2 + 1,
-                )
-                dragRaycaster.setFromCamera(pointer, camera)
-                const partType = gizmo.hitTest(dragRaycaster)
-                if (partType) {
-                    /** 找到当前选中的实体 */
-                    for (const source of sources) {
-                        const selId = source.getSelectedId()
-                        if (selId !== undefined) {
-                            const entity = source.getEntityList().find(e => e.id === selId)
-                            if (entity) {
-                                const worldPos = entity.mesh.position.clone()
-                                const worldQuat = entity.mesh.quaternion.clone()
-                                dragState = gizmo.startDrag(
-                                    partType, worldPos, worldQuat,
-                                    {
-                                        onTranslate: (newPos) => {
-                                            const rot = entity.mesh.rotation
-                                            source.setTransform(selId,
-                                                {x: newPos.x, y: newPos.y, z: newPos.z},
-                                                {x: rot.x * 180 / Math.PI, y: rot.y * 180 / Math.PI, z: rot.z * 180 / Math.PI},
-                                            )
-                                        },
-                                        onRotate: (newQuat) => {
-                                            const euler = new Euler().setFromQuaternion(newQuat, 'XYZ')
-                                            /** 实时读取当前位置（避免捕获过期快照） */
-                                            const curPos = entity.mesh.position
-                                            source.setTransform(selId,
-                                                {x: curPos.x, y: curPos.y, z: curPos.z},
-                                                {x: euler.x * 180 / Math.PI, y: euler.y * 180 / Math.PI, z: euler.z * 180 / Math.PI},
-                                            )
-                                        },
-                                    },
-                                    camera, dragRaycaster,
-                                )
-                                if (dragState) {
-                                    setOrbitEnabled?.(false)
-                                    return
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            startGizmoDrag(e.clientX, e.clientY)
         }
     }
 
@@ -222,8 +231,11 @@ export const setupPointerInteraction = (
         }
     }
 
-    const touch = setupEditTouch(renderer.domElement, camera, {
+    const touch = setupEditTouch(renderer.domElement, {
         pick, select, orbit: setOrbitEnabled,
+        startGizmo: startGizmoDrag,
+        updateGizmo: updateGizmoDrag,
+        endGizmo: cancelDrag,
         place: (x, y) => spawnAtScreen(x, y, true),
     }, signal)
 
@@ -257,12 +269,7 @@ export const setupPointerInteraction = (
         lastPointer = {x: e.clientX, y: e.clientY}
         if (!dragState || !gizmo) return
         e.preventDefault()
-        pointer.set(
-            (e.clientX / window.innerWidth) * 2 - 1,
-            -(e.clientY / window.innerHeight) * 2 + 1,
-        )
-        dragRaycaster.setFromCamera(pointer, camera)
-        gizmo.updateDrag(dragState, camera, dragRaycaster)
+        updateGizmoDrag(e.clientX, e.clientY)
     }
 
     /** 每帧调用：检测鼠标悬停的 gizmo 部件（拖拽中不检测） */
@@ -302,7 +309,7 @@ export const setupPointerInteraction = (
             }
         },
         syncSelection: touch.syncSelection,
-        isDragging: () => dragState !== undefined || touch.isDragging(),
+        isDragging: () => dragState !== undefined,
         getHoverPart,
         getActivePart,
         destroy: () => {

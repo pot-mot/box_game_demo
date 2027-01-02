@@ -755,7 +755,7 @@ const onDropSelected = (): void => {
         border-radius: 50%;
         position: fixed;
         top: var(--dc-edge-top);
-        left: var(--dc-edge-left);
+        left: calc(var(--dc-edge-left) + var(--player-hud-width, 17rem) + var(--dc-space-2));
         background: var(--dc-bg-1);
         color: var(--dc-gold-bright);
         touch-action: manipulation;

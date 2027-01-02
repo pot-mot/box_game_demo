@@ -21,8 +21,32 @@ export const advanceFreeFlightSpeed = (speed: number, boost: boolean, dt: number
         : Math.min(target, speed + (target - 1) * delta)
 }
 
+/** 自由飞行触控输入：与键盘独立，摇杆方向带死区并归一化，升降与加速按触点保持。 */
+export const createFreeFlightTouch = () => {
+    const touch = {
+        right: 0,
+        forward: 0,
+        lift: 0,
+        boost: false,
+        move(x: number, y: number) {
+            const length = Math.hypot(x, y)
+            touch.right = length > 0.15 ? x / length : 0
+            touch.forward = length > 0.15 ? -y / length : 0
+        },
+        reset() {
+            touch.right = 0
+            touch.forward = 0
+            touch.lift = 0
+            touch.boost = false
+        },
+    }
+    return touch
+}
+
+export type FreeFlightTouchInput = ReturnType<typeof createFreeFlightTouch>
+
 /**
- * 自由飞行相机每帧移动：根据按键更新 `camera.position`（第一人称，直接挪相机）。
+ * 自由飞行相机每帧移动：根据按键与可选触控输入更新 `camera.position`（第一人称，直接挪相机）。
  * 调用方传入包含加速键效果的当前速度倍率。
  * 玩家主控在无目标（无玩家）时作为兜底使用；返回本帧是否存在移动输入。
  */
@@ -30,14 +54,12 @@ export const applyFreeFlightMovement = (
     camera: PerspectiveCamera,
     input: FreeFlightInput,
     speedMultiplier = 1,
+    touch?: Pick<FreeFlightTouchInput, 'right' | 'forward' | 'lift'>,
 ): boolean => {
-    const fwd = input.isActionActive('move_forward')
-    const bwd = input.isActionActive('move_backward')
-    const left = input.isActionActive('move_left')
-    const right = input.isActionActive('move_right')
-    const up = input.isActionActive('move_up')
-    const down = input.isActionActive('move_down')
-    if (fwd === bwd && left === right && up === down) return false
+    const fwd = Math.max(-1, Math.min(1, (touch?.forward ?? 0) + Number(input.isActionActive('move_forward')) - Number(input.isActionActive('move_backward'))))
+    const side = Math.max(-1, Math.min(1, (touch?.right ?? 0) + Number(input.isActionActive('move_right')) - Number(input.isActionActive('move_left'))))
+    const lift = Math.max(-1, Math.min(1, (touch?.lift ?? 0) + Number(input.isActionActive('move_up')) - Number(input.isActionActive('move_down'))))
+    if (fwd === 0 && side === 0 && lift === 0) return false
 
     camera.getWorldDirection(_forward)
     _forward.y = 0
@@ -46,11 +68,8 @@ export const applyFreeFlightMovement = (
 
     const step = MOVE_STEP * speedMultiplier
 
-    if (fwd) camera.position.addScaledVector(_forward, step)
-    if (bwd) camera.position.addScaledVector(_forward, -step)
-    if (left) camera.position.addScaledVector(_right, -step)
-    if (right) camera.position.addScaledVector(_right, step)
-    if (up) camera.position.addScaledVector(camera.up, step)
-    if (down) camera.position.addScaledVector(camera.up, -step)
+    if (fwd !== 0) camera.position.addScaledVector(_forward, step * fwd)
+    if (side !== 0) camera.position.addScaledVector(_right, step * side)
+    if (lift !== 0) camera.position.addScaledVector(camera.up, step * lift)
     return true
 }

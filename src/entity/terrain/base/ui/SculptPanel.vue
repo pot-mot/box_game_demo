@@ -63,6 +63,15 @@ const handleChange = (e: Event): void => {
     }
 }
 
+@media (pointer: coarse) {
+    .sculpt-panel {
+        top: calc(var(--dc-edge-top) + var(--dc-toolbar-offset));
+        bottom: auto;
+        max-height: calc(var(--dc-usable-height) - 2 * var(--dc-toolbar-offset) - var(--dc-control-height) - 8rem);
+        overflow-y: auto;
+    }
+}
+
 .sculpt-panel__enable {
     display: block;
     margin-top: var(--dc-space-tight);

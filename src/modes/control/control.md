@@ -32,6 +32,15 @@
 - 纯摄像机键盘自由飞行在焦点位于输入 / `select` 等控件时暂停移动（输入注册表 `focusin` 清空按键，避免原生下拉吞 `keyup` 导致持续飞行）。
 - 相机拖拽状态 `dragging` 必须在 `mouseup` / 窗口 `blur` / 页面隐藏时复位，防止失焦后残留拖拽。
 
+## 自由飞行触控 UI
+
+`CameraTouch.vue` 在移动端（`@media (pointer: coarse)`）为非控制玩家视角提供左下摇杆与右下上升 / 下降 / 加速按钮，通过 `free_flight.ts` 的 `createFreeFlightTouch` 与键盘输入合并并夹紧至 `[-1, 1]`。覆盖两类入口：
+
+- **纯摄像机**（`createCameraControl`，`keyboardFreeFlight = true`）：编辑模式与展示模式的未聚焦自由飞行视图（`actions`、`catalog`、`terrain`）。进入聚焦（`focusTo`）、启用跟随（`setFollow`）或禁用控制器（`setEnabled(false)`）时自动隐藏并清空输入。
+- **无玩家兜底**（`createPlayerControl` 且 `getTarget()` 返回 `undefined`）：游玩模式无主控角色时显示，恢复目标后隐藏并清空输入。
+
+`CameraTouch.vue` 根容器保持 `pointer-events: none`，仅摇杆和按钮响应触点，避免阻断画布单指转镜与双指缩放平移。在编辑模式下自动抬高避开底栏并在打开实体列表 / 属性抽屉时隐藏；在展示模式目录与地形/建筑子模块中按横竖屏避让侧边或底部面板；`BrushPanel.vue` 与 `SculptPanel.vue` 在触屏端移至左上空区，`CatalogPanel.vue` 保持高于触控层以确保详情弹窗不被遮挡。
+
 ## 关联
 
 - [input.md](../../input/input.md) — 输入动作定义与默认绑定

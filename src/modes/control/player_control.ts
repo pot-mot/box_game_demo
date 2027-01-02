@@ -1,3 +1,4 @@
+import {ref} from 'vue'
 import {createPlayerTouch, type PlayerTouchInput} from './player_touch.ts'
 import {bindCameraTouch} from './camera_touch.ts'
 import {createOrbitGuard} from './orbit_collision.ts'
@@ -5,8 +6,10 @@ import {createFraming, createPlayerView, framingDistance} from './framing.ts'
 import {Vector3, type PerspectiveCamera} from 'three'
 import {getInputRegistry} from '../../input/registry.ts'
 import type {InputAction} from '../../input/types.ts'
+import {mountVue} from '../../ui/mount.ts'
 import {ORBIT_SENSITIVITY} from '../constants.ts'
-import {advanceFreeFlightSpeed, applyFreeFlightMovement} from './free_flight.ts'
+import CameraTouch from './CameraTouch.vue'
+import {advanceFreeFlightSpeed, applyFreeFlightMovement, createFreeFlightTouch} from './free_flight.ts'
 import {
     CAMERA_ORBIT_FOCUS_DISTANCE,
     CAMERA_ORBIT_FOCUS_LERP,
@@ -114,9 +117,16 @@ export const createPlayerControl = (
     const move = options.move
     const combat = options.combat
     const touch = createPlayerTouch(combat)
+    const freeFlightTouch = createFreeFlightTouch()
+    const freeFlightVisible = ref(false)
+    const freeFlightTouchHandle = mountVue(CameraTouch, {touch: freeFlightTouch, visible: freeFlightVisible})
     const lock = options.lock
     const pointerActions = options.pointerActions
     const signal = options.signal
+    signal?.addEventListener('abort', () => {
+        freeFlightTouch.reset()
+        freeFlightTouchHandle.unmount()
+    }, {once: true})
 
     let yaw = options.initialYaw ?? PLAYER_CAMERA_DEFAULT_YAW
     let pitch = options.initialPitch ?? PLAYER_CAMERA_DEFAULT_PITCH
@@ -255,6 +265,7 @@ export const createPlayerControl = (
         lightButton = undefined
         heavyButton = undefined
         freeFlightSpeed = 1
+        freeFlightTouch.reset()
         wallPushAccum = 0
         wallPushSign = 0
         combat?.onLightAttackCancel?.()
@@ -464,12 +475,17 @@ export const createPlayerControl = (
             view.reset()
             hasFollowTarget = false
             locked = false
+            freeFlightVisible.value = true
             /* 无玩家：退化为自由飞行（与纯摄像机一致，持续移动平滑加速至 4×） */
             camera.rotation.order = 'YXZ'
             camera.rotation.set(pitch, yaw, 0)
-            const speed = advanceFreeFlightSpeed(freeFlightSpeed, input.isActionActive('boost'), dt)
-            freeFlightSpeed = applyFreeFlightMovement(camera, input, speed) ? speed : 1
+            const speed = advanceFreeFlightSpeed(freeFlightSpeed, input.isActionActive('boost') || freeFlightTouch.boost, dt)
+            freeFlightSpeed = applyFreeFlightMovement(camera, input, speed, freeFlightTouch) ? speed : 1
             return
+        }
+        if (freeFlightVisible.value) {
+            freeFlightVisible.value = false
+            freeFlightTouch.reset()
         }
         freeFlightSpeed = 1
 
