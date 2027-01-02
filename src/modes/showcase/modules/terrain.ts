@@ -4,8 +4,25 @@ import {ref} from 'vue'
 import {setupShowcaseScene} from '../scene.ts'
 import {setupClickFocus} from '../focus.ts'
 import {createSharedWorld} from '../../../physics/world.ts'
+import {createPhysicsEnv} from '../../../physics/env.ts'
+import {createVelocitySnapshots} from '../../../physics/velocity_snapshots.ts'
+import {setupFragmentEntities} from '../../../entity/fragment/common/physics/world.ts'
 import {setupTerrain} from '../../../entity/terrain/common/physics/world.ts'
 import {setupBuildingGenerator} from '../../../entity/building_generator/world.ts'
+import {setupAreas} from '../../../entity/area/physics/world.ts'
+import {setupBoxes} from '../../../entity/box/physics/world.ts'
+import {setupInteractables} from '../../../entity/interactable/physics/world.ts'
+import {setupItemEntities} from '../../../entity/item/physics/world.ts'
+import {setupCharacterEntities} from '../../../entity/character/physics/world.ts'
+import {setupSlopeBlocks} from '../../../entity/slope_block/physics/world.ts'
+import {createItemModel} from '../../play/inventory_ui/silhouette.ts'
+import {createOwnershipStore} from '../../../types/ownership_store.ts'
+import {setupDioramas} from '../../../composition/diorama/world.ts'
+import {deleteOwnedEntities} from '../../../composition/diorama/ownership.ts'
+import {clampDioramaSize} from '../../../composition/diorama/blueprint.ts'
+import {solveDioramaPlan, type Footprint} from '../../../composition/diorama/plan.ts'
+import {DIORAMA_RECIPE_IDS, createDioramaBlueprint, findDioramaRecipe} from '../../../composition/diorama/recipes/index.ts'
+import type {DioramaPorts, DioramaSizeSpec} from '../../../composition/diorama/types.ts'
 import {
     BUILDING_RECIPE_IDS,
     PREFAB_PACKS,
@@ -13,38 +30,33 @@ import {
     findPrefabSpecByRecipe,
     generatePrefabLayout,
     generateSnappedPrefabProps,
-    type BuildingGeneratorContext,
     type PrefabLayout,
 } from '../../../entity/building_generator/types/index.ts'
 import {BUILDING_PROP_KINDS} from '../../../entity/building_generator/props/kinds.ts'
 import {createPropMesh, disposePropMesh} from '../../../entity/building_generator/render/prop_mesh.ts'
 import {RECIPE_LABELS} from '../../../entity/building_generator/ui/labels.ts'
 import type {BuildingConfig} from '../../../entity/building_generator/validation.ts'
+import {CHUNK_SIZE, VOXEL_SIZE} from '../../../entity/building_generator/constants.ts'
 import {SURFACE_MATERIAL_IDS, getSurfaceMaterial} from '../../../render/materials/index.ts'
-import {captureBuildingOps, type BuildingBlockOp} from '../building_generation_ops.ts'
 import {
-    TERRAIN_GRID_SIZE,
-    TERRAIN_CELL_SIZE,
-    TERRAIN_MIN_HEIGHT,
-    TERRAIN_MAX_HEIGHT,
-    TERRAIN_FRICTION,
-    TERRAIN_DEFAULT_GENERATOR,
-    TERRAIN_GENERATORS,
+    buildingBoundsOf,
+    captureBuildingOps,
+    createStepStream,
+    prepareDioramaStepStream,
+    type StepGenerationStream,
+} from '../building_generation_ops.ts'
+import {
     TERRAIN_CAMERA_DISTANCE,
     TERRAIN_CAMERA_TARGET_Y,
-    BUILDING_STEP_INTERVAL,
     BUILDING_DEFAULT_OPS_PER_STEP,
+    BUILDING_DEFAULT_STEPS_PER_SEC,
 } from '../constants.ts'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {mountVue} from '../../../ui/mount.ts'
-import TerrainPanel from './TerrainPanel.vue'
+import TerrainPanel, {type TargetCategory, type TargetOption} from './TerrainPanel.vue'
 
-const GENERATOR_LABELS: Record<string, StringLocaleKey> = {
-    fbm: 'terrain_gen.fbm',
-    sine: 'terrain_gen.sine',
-    steps: 'terrain_gen.steps',
-    flat: 'terrain_gen.flat',
-}
+const SHOWCASE_RENDER_CHUNK_RADIUS = 16
+const MAX_FRAME_CAMERA_DISTANCE = SHOWCASE_RENDER_CHUNK_RADIUS * CHUNK_SIZE * VOXEL_SIZE - 16
 
 const SOCKET_COLORS: Record<string, number> = {
     passage: 0x38bdf8,
@@ -95,10 +107,18 @@ const BASE_RECIPE_SIZES: Record<string, SizeSpec> = {
     stormveil_castle: {x: 64, y: 36, z: 64},
 }
 
-const sizeOf = (recipe: string): SizeSpec => {
+const sizeOfRecipe = (recipe: string): SizeSpec => {
     const prefab = findPrefabSpecByRecipe(recipe)
     if (prefab !== undefined) return {x: prefab.defaultSize.sizeX, y: prefab.defaultSize.sizeY, z: prefab.defaultSize.sizeZ}
     return BASE_RECIPE_SIZES[recipe] ?? {x: 8, y: 5, z: 8}
+}
+
+const defaultOpsForTarget = (category: TargetCategory, targetId: string): number => {
+    if (category === 'diorama') return Math.max(BUILDING_DEFAULT_OPS_PER_STEP, 256)
+    if (category === 'prefab' || targetId === 'dungeon' || targetId === 'stormveil_castle') {
+        return Math.max(BUILDING_DEFAULT_OPS_PER_STEP, 128)
+    }
+    return BUILDING_DEFAULT_OPS_PER_STEP
 }
 
 interface OverlayEntry {
@@ -109,9 +129,10 @@ interface OverlayEntry {
 }
 
 /**
- * 复杂地形、建筑与预制结构统一展示子模块：
- * - 「单建筑 / 预制体」模式：在起伏地形上单独生成任意基础建筑或模块化预制结构（支持即时完整生成与逐块回放，预制体装饰严格吸附于表面，并可叠加 Socket / 语义锚点线框）；
- * - 「预制体图鉴」模式：按风格包（PREFAB_PACKS）全景陈列全部预制模块、15 种表面材质与 13 种装饰道具，点击即可聚焦或切入单独生成。
+ * 建筑与箱庭展示子模块：
+ * - 「单独生成」模式：按「建筑 / 预制体 / 完整箱庭」二级分类选择目标，支持立即生成与逐步生成二选一 toggle，
+ *   以及双维度速度控制（每步块数 / 每秒步数）与预计总耗时显示；
+ * - 「预制体图鉴」模式：按风格包（PREFAB_PACKS）全景陈列全部预制模块、表面材质与装饰道具。
  */
 export const terrainModule: ShowcaseModule = {
     id: 'terrain',
@@ -120,8 +141,31 @@ export const terrainModule: ShowcaseModule = {
     setup: host => {
         const sceneCtx = setupShowcaseScene(host.renderer)
         const shared = createSharedWorld()
-        const terrain = setupTerrain(sceneCtx.scene, shared, () => [])
-        const building: BuildingGeneratorContext = setupBuildingGenerator(sceneCtx.scene, shared)
+        const physicsEnv = createPhysicsEnv()
+        const velocitySnapshots = createVelocitySnapshots(shared.eventBus, () => physicsEnv.getAllBodies())
+        const fragments = setupFragmentEntities(sceneCtx.scene, shared)
+        const terrain = setupTerrain(sceneCtx.scene, shared, () => physicsEnv.getAllBodies())
+        const building = setupBuildingGenerator(sceneCtx.scene, shared, {renderChunkRadius: SHOWCASE_RENDER_CHUNK_RADIUS})
+        const area = setupAreas(sceneCtx.scene, physicsEnv)
+        const box = setupBoxes(sceneCtx.scene, shared, {fragmentCtx: fragments, velocitySnapshots, physicsEnv})
+        const interactable = setupInteractables(sceneCtx.scene, shared)
+        const item = setupItemEntities(sceneCtx.scene, shared, createItemModel)
+        const character = setupCharacterEntities(sceneCtx.scene, shared)
+        const slopeBlock = setupSlopeBlocks(sceneCtx.scene, shared)
+        const ownership = createOwnershipStore()
+
+        const ports: DioramaPorts = {
+            building,
+            ownership,
+            terrain,
+            area,
+            box,
+            interactable,
+            item,
+            character,
+            slopeBlock,
+        }
+        const dioramas = setupDioramas(sceneCtx.scene, ports)
 
         sceneCtx.orbit.target.set(0, TERRAIN_CAMERA_TARGET_Y, 0)
         sceneCtx.orbit.setDistance(TERRAIN_CAMERA_DISTANCE)
@@ -137,16 +181,32 @@ export const terrainModule: ShowcaseModule = {
         const placedWorldIds: number[] = []
         const overlayEntries: OverlayEntry[] = []
 
-        let generatorId = TERRAIN_DEFAULT_GENERATOR
+        const targetsByCategory: Record<TargetCategory, readonly TargetOption[]> = {
+            building: BUILDING_RECIPE_IDS
+                .filter(id => findPrefabSpecByRecipe(id) === undefined && id !== 'stormveil_segment')
+                .map(id => ({id, labelKey: RECIPE_LABELS[id]})),
+            prefab: BUILDING_RECIPE_IDS
+                .filter(id => findPrefabSpecByRecipe(id) !== undefined)
+                .map(id => ({id, labelKey: RECIPE_LABELS[id]})),
+            diorama: DIORAMA_RECIPE_IDS.map(id => ({
+                id,
+                labelKey: findDioramaRecipe(id)?.labelKey,
+            })),
+        }
+
         const form = ref<{
             viewMode: 'single' | 'gallery'
+            category: TargetCategory
+            targetId: string
+            genMode: 'immediate' | 'step'
             packId: string
-            recipe: string
             seed: string
             sizeX: string
             sizeY: string
             sizeZ: string
-            ops: string
+            sizeConfigurable: boolean
+            opsPerStep: string
+            stepsPerSec: string
             playing: boolean
             cursor: number
             total: number
@@ -154,36 +214,31 @@ export const terrainModule: ShowcaseModule = {
             showAnchors: boolean
         }>({
             viewMode: 'single',
+            category: 'building',
+            targetId: 'house',
+            genMode: 'immediate',
             packId: PREFAB_PACKS[0]?.id ?? 'stormveil',
-            recipe: 'house',
             seed: '1',
             sizeX: '',
             sizeY: '',
             sizeZ: '',
-            ops: String(BUILDING_DEFAULT_OPS_PER_STEP),
+            sizeConfigurable: true,
+            opsPerStep: String(BUILDING_DEFAULT_OPS_PER_STEP),
+            stepsPerSec: String(BUILDING_DEFAULT_STEPS_PER_SEC),
             playing: false,
             cursor: 0,
             total: 0,
             showSockets: false,
             showAnchors: false,
         })
-        let worldId: number | undefined
-        let ops: BuildingBlockOp[] = []
+
+        let activeDioramaId: number | undefined
+        let activeStepDioramaId: string | undefined
+        let stepDioramaSeq = 0
+        let activeStream: StepGenerationStream | undefined
+        let customOpsPerStep = false
+        let lastAutoOpsPerStep = String(BUILDING_DEFAULT_OPS_PER_STEP)
         let stepTimer = 0
-
-        const terrainId = terrain.add(
-            {
-                gridSize: TERRAIN_GRID_SIZE,
-                cellSize: TERRAIN_CELL_SIZE,
-                minHeight: TERRAIN_MIN_HEIGHT,
-                maxHeight: TERRAIN_MAX_HEIGHT,
-                friction: TERRAIN_FRICTION,
-                generatorId,
-            },
-            0, 0, 0,
-        ).id
-
-        const activeGenerator = ref(generatorId)
 
         const clearOverlayMeshes = (): void => {
             overlayRoot.clear()
@@ -203,15 +258,22 @@ export const terrainModule: ShowcaseModule = {
         }
 
         const clearPlacedWorlds = (): void => {
+            if (activeDioramaId !== undefined) {
+                dioramas.removeCascade(activeDioramaId)
+                activeDioramaId = undefined
+            }
+            if (activeStepDioramaId !== undefined) {
+                deleteOwnedEntities(ownership, ports, activeStepDioramaId)
+                activeStepDioramaId = undefined
+            }
             for (const id of placedWorldIds) building.remove(id)
             placedWorldIds.length = 0
             overlayEntries.length = 0
-            worldId = undefined
+            activeStream = undefined
             clearOverlaysAndStands()
         }
 
         const rebuildOverlays = (): void => {
-            /* 立即释放旧线框几何与材质（资产展台保持不动，仅在切模式时清理） */
             clearOverlayMeshes()
             for (const entry of overlayEntries) {
                 const [ox, oy, oz] = entry.origin
@@ -254,6 +316,16 @@ export const terrainModule: ShowcaseModule = {
             }
         }
 
+        const frameBounds = (bounds: Footprint | undefined): void => {
+            if (bounds === undefined) return
+            const cx = (bounds.minX + bounds.maxX) / 2
+            const cy = (bounds.minY + bounds.maxY) / 2
+            const cz = (bounds.minZ + bounds.maxZ) / 2
+            const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, bounds.maxZ - bounds.minZ)
+            sceneCtx.orbit.target.set(cx, cy, cz)
+            sceneCtx.orbit.setDistance(Math.min(MAX_FRAME_CAMERA_DISTANCE, Math.max(TERRAIN_CAMERA_DISTANCE, span * 1.45 + 14)))
+        }
+
         const buildAssetStand = (zRow: number, baseY: number): void => {
             const matStep = 2.6
             const matStartX = -((SURFACE_MATERIAL_IDS.length - 1) * matStep) / 2
@@ -281,67 +353,141 @@ export const terrainModule: ShowcaseModule = {
             })
         }
 
+        const normalizeSpeedInputs = (): void => {
+            const opsPerStep = Math.max(1, Number.parseInt(form.value.opsPerStep, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
+            const stepsPerSec = Math.max(0.1, Number.parseFloat(form.value.stepsPerSec) || BUILDING_DEFAULT_STEPS_PER_SEC)
+            form.value.opsPerStep = String(opsPerStep)
+            form.value.stepsPerSec = String(stepsPerSec)
+        }
+
         const applyBatch = (): void => {
-            const opsPerStep = Math.max(1, Number.parseInt(form.value.ops, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
-            if (worldId === undefined || form.value.cursor >= ops.length) {
+            const opsPerStep = Math.max(1, Number.parseInt(form.value.opsPerStep, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
+            if (activeStream === undefined || form.value.cursor >= activeStream.total) {
                 form.value.playing = false
                 return
             }
-            const count = Math.max(1, Math.min(opsPerStep, ops.length - form.value.cursor))
-            for (let i = 0; i < count; i++) {
-                const op = ops[form.value.cursor + i]
-                if (op !== undefined) building.setBlock(worldId, op.x, op.y, op.z, op.material, op.shape)
-            }
-            form.value.cursor += count
-            if (form.value.cursor >= ops.length) form.value.playing = false
+            const done = activeStream.advance(opsPerStep)
+            form.value.cursor += done
+            if (done === 0 || form.value.cursor >= activeStream.total) form.value.playing = false
         }
 
-        /** 单建筑 / 单预制体生成（immediate = true 直接完整呈现，否则从第 0 块进入逐块回放） */
-        const buildSingle = (immediate = false): void => {
+        /** 按当前分类、目标与生成方式重建场景 */
+        const buildSingle = (autoPlayInStep = false, resetCamera = false): void => {
             clearPlacedWorlds()
-            const {recipe} = form.value
-            const defaults = sizeOf(recipe)
-            const sizeX = Math.max(1, Number.parseInt(form.value.sizeX, 10) || defaults.x)
-            const sizeY = Math.max(1, Number.parseInt(form.value.sizeY, 10) || defaults.y)
-            const sizeZ = Math.max(1, Number.parseInt(form.value.sizeZ, 10) || defaults.z)
-            const seed = Number.parseInt(form.value.seed, 10) || 0
-            const config: BuildingConfig = {recipe, seed, sizeX, sizeY, sizeZ}
-            Object.assign(form.value, {seed: String(seed), sizeX: String(sizeX), sizeY: String(sizeY), sizeZ: String(sizeZ)})
+            normalizeSpeedInputs()
             form.value.playing = false
             stepTimer = 0
 
-            const y = (terrain.getHeightAt(0, 0, 20) ?? 0) + 0.05
-            const world = building.add(config, 0, y, 0)
-            worldId = world.id
-            placedWorldIds.push(world.id)
+            const {category, targetId, genMode} = form.value
+            const seed = Number.parseInt(form.value.seed, 10) || 0
+            form.value.seed = String(seed)
 
-            const prefabLayout = generatePrefabLayout(config)
-            if (prefabLayout !== undefined) {
-                attachPrefabProps(world.id, config)
-                overlayEntries.push({worldId: world.id, recipeId: recipe, origin: [0, y, 0], layout: prefabLayout})
+            if (category === 'diorama') {
+                const recipe = findDioramaRecipe(targetId)
+                if (recipe === undefined) return
+                let requestedSize: DioramaSizeSpec | undefined
+                if (recipe.sizeBounds !== undefined) {
+                    const def = recipe.sizeBounds.defaultSize
+                    const clamped = clampDioramaSize({
+                        sizeX: Number.parseInt(form.value.sizeX, 10) || def.sizeX,
+                        sizeY: Number.parseInt(form.value.sizeY, 10) || def.sizeY,
+                        sizeZ: Number.parseInt(form.value.sizeZ, 10) || def.sizeZ,
+                    }, recipe.sizeBounds)
+                    requestedSize = clamped
+                    form.value.sizeX = String(clamped.sizeX)
+                    form.value.sizeY = String(clamped.sizeY)
+                    form.value.sizeZ = String(clamped.sizeZ)
+                    form.value.sizeConfigurable = true
+                } else {
+                    form.value.sizeConfigurable = false
+                }
+
+                const blueprint = createDioramaBlueprint(targetId, seed, requestedSize)
+                if (blueprint === undefined) return
+
+                if (genMode === 'immediate') {
+                    const plan = solveDioramaPlan(blueprint, {x: 0, y: 0, z: 0}, 0)
+                    const entity = dioramas.add(blueprint, 0, 0, 0, 0)
+                    activeDioramaId = entity.id
+                    form.value.cursor = 1
+                    form.value.total = 1
+                    if (resetCamera) frameBounds(buildingBoundsOf(plan))
+                } else {
+                    const stepId = `showcase-diorama-${++stepDioramaSeq}`
+                    const prepared = prepareDioramaStepStream(blueprint, ports, stepId)
+                    activeStepDioramaId = stepId
+                    activeStream = prepared.stream
+                    form.value.cursor = 0
+                    form.value.total = activeStream.total
+                    form.value.playing = autoPlayInStep && activeStream.total > 0
+                    if (resetCamera) frameBounds(prepared.bounds)
+                }
+                rebuildOverlays()
+                return
             }
 
-            if (immediate || recipe === 'stormveil_castle') {
-                ops = []
+            /* 建筑 / 预制体 */
+            form.value.sizeConfigurable = true
+            const defaults = sizeOfRecipe(targetId)
+            const sizeX = Math.max(1, Number.parseInt(form.value.sizeX, 10) || defaults.x)
+            const sizeY = Math.max(1, Number.parseInt(form.value.sizeY, 10) || defaults.y)
+            const sizeZ = Math.max(1, Number.parseInt(form.value.sizeZ, 10) || defaults.z)
+            form.value.sizeX = String(sizeX)
+            form.value.sizeY = String(sizeY)
+            form.value.sizeZ = String(sizeZ)
+            const config: BuildingConfig = {recipe: targetId, seed, sizeX, sizeY, sizeZ}
+            const prefabLayout = generatePrefabLayout(config)
+
+            if (genMode === 'immediate') {
+                const world = building.add(config, 0, 0, 0)
+                placedWorldIds.push(world.id)
+                if (prefabLayout !== undefined) {
+                    attachPrefabProps(world.id, config)
+                    overlayEntries.push({worldId: world.id, recipeId: targetId, origin: [0, 0, 0], layout: prefabLayout})
+                }
                 form.value.cursor = 1
                 form.value.total = 1
             } else {
-                ops = captureBuildingOps(config)
-                for (const op of ops) building.setBlock(world.id, op.x, op.y, op.z)
+                const world = building.add(config, 0, 0, 0, 0, true)
+                placedWorldIds.push(world.id)
+                const blockOps = captureBuildingOps(config)
+                const ensureWorld = (): number => world.id
+                const stages = [
+                    ...(blockOps.length > 0 ? [{kind: 'blocks' as const, ensureWorld, ops: blockOps}] : []),
+                    ...(prefabLayout !== undefined
+                        ? [{
+                            kind: 'props' as const,
+                            ensureWorld,
+                            items: generateSnappedPrefabProps(config).map(prop => ({
+                                kind: prop.kind,
+                                material: prop.material,
+                                position: [prop.position[0] + 0.5, prop.position[1] + 0.5, prop.position[2] + 0.5] as [number, number, number],
+                                yawQuarter: prop.yawQuarter,
+                            })),
+                        }]
+                        : []),
+                ]
+                if (prefabLayout !== undefined) {
+                    overlayEntries.push({worldId: world.id, recipeId: targetId, origin: [0, 0, 0], layout: prefabLayout})
+                }
+                activeStream = createStepStream(building, stages)
                 form.value.cursor = 0
-                form.value.total = ops.length
+                form.value.total = activeStream.total
+                form.value.playing = autoPlayInStep && activeStream.total > 0
             }
+
             rebuildOverlays()
-            const maxSize = Math.max(sizeX, sizeY, sizeZ)
-            sceneCtx.orbit.target.set(sizeX / 2, y + sizeY / 2, sizeZ / 2)
-            sceneCtx.orbit.setDistance(Math.max(TERRAIN_CAMERA_DISTANCE, maxSize * 1.6 + 12))
+            if (resetCamera) {
+                const maxSize = Math.max(sizeX, sizeY, sizeZ)
+                sceneCtx.orbit.target.set(sizeX / 2, sizeY / 2, sizeZ / 2)
+                sceneCtx.orbit.setDistance(Math.min(MAX_FRAME_CAMERA_DISTANCE, Math.max(TERRAIN_CAMERA_DISTANCE, maxSize * 1.6 + 12)))
+            }
         }
 
         /** 按所选风格预制包在场地上全景陈列全部预制模块、材质与装饰件 */
         const buildGallery = (): void => {
             clearPlacedWorlds()
             form.value.playing = false
-            ops = []
             form.value.cursor = 0
             form.value.total = 0
             const pack = findPrefabPack(form.value.packId) ?? PREFAB_PACKS[0]
@@ -352,7 +498,6 @@ export const terrainModule: ShowcaseModule = {
             const cellZ = 36
             const offsetX = -((cols - 1) * cellX) / 2
             const offsetZ = -34
-            const baseY = (terrain.getHeightAt(0, 0, 20) ?? 0) + 0.5
 
             pack.specs.forEach((spec, idx) => {
                 const col = idx % cols
@@ -366,56 +511,74 @@ export const terrainModule: ShowcaseModule = {
                     sizeY: spec.defaultSize.sizeY,
                     sizeZ: spec.defaultSize.sizeZ,
                 }
-                const world = building.add(cfg, ox, baseY, oz, 0)
+                const world = building.add(cfg, ox, 0, oz, 0)
                 placedWorldIds.push(world.id)
                 attachPrefabProps(world.id, cfg)
                 const layout = generatePrefabLayout(cfg)
                 if (layout !== undefined) {
-                    overlayEntries.push({worldId: world.id, recipeId: spec.recipeId, origin: [ox, baseY, oz], layout})
+                    overlayEntries.push({worldId: world.id, recipeId: spec.recipeId, origin: [ox, 0, oz], layout})
                 }
             })
-            buildAssetStand(-62, baseY)
+            buildAssetStand(-62, 0)
             rebuildOverlays()
-            sceneCtx.orbit.target.set(0, baseY + 8, 0)
+            sceneCtx.orbit.target.set(0, 8, 0)
             sceneCtx.orbit.setDistance(76)
         }
 
-        const regenerate = (immediate = false): void => {
-            if (form.value.viewMode === 'gallery') buildGallery()
-            else buildSingle(immediate)
-        }
-
-        const applyGenerator = (next: string): void => {
-            generatorId = next
-            activeGenerator.value = next
-            terrain.updateConfig(terrainId, {
-                gridSize: TERRAIN_GRID_SIZE,
-                cellSize: TERRAIN_CELL_SIZE,
-                minHeight: TERRAIN_MIN_HEIGHT,
-                maxHeight: TERRAIN_MAX_HEIGHT,
-                friction: TERRAIN_FRICTION,
-                generatorId,
-            })
-            regenerate(form.value.viewMode === 'gallery' || findPrefabSpecByRecipe(form.value.recipe) !== undefined)
-        }
-
-        const selectRecipe = (recipe: string, immediate = false): void => {
-            const size = sizeOf(recipe)
+        const selectTarget = (category: TargetCategory, targetId: string): void => {
             form.value.viewMode = 'single'
-            form.value.recipe = recipe
-            form.value.sizeX = String(size.x)
-            form.value.sizeY = String(size.y)
-            form.value.sizeZ = String(size.z)
-            const isPrefab = findPrefabSpecByRecipe(recipe) !== undefined
-            form.value.ops = String(recipe === 'dungeon' || isPrefab ? Math.max(BUILDING_DEFAULT_OPS_PER_STEP, 128) : BUILDING_DEFAULT_OPS_PER_STEP)
-            buildSingle(immediate || isPrefab)
+            form.value.category = category
+            form.value.targetId = targetId
+            if (category === 'diorama') {
+                const bounds = findDioramaRecipe(targetId)?.sizeBounds
+                form.value.sizeConfigurable = bounds !== undefined
+                if (bounds !== undefined) {
+                    form.value.sizeX = String(bounds.defaultSize.sizeX)
+                    form.value.sizeY = String(bounds.defaultSize.sizeY)
+                    form.value.sizeZ = String(bounds.defaultSize.sizeZ)
+                }
+            } else {
+                const size = sizeOfRecipe(targetId)
+                form.value.sizeConfigurable = true
+                form.value.sizeX = String(size.x)
+                form.value.sizeY = String(size.y)
+                form.value.sizeZ = String(size.z)
+            }
+            if (!customOpsPerStep) {
+                const autoOps = String(defaultOpsForTarget(category, targetId))
+                form.value.opsPerStep = autoOps
+                lastAutoOpsPerStep = autoOps
+            }
+            buildSingle(form.value.genMode === 'step', true)
+        }
+
+        const onSelectCategory = (category: TargetCategory): void => {
+            const first = targetsByCategory[category][0]
+            if (first !== undefined) selectTarget(category, first.id)
+        }
+
+        const onSwitchGenMode = (mode: 'immediate' | 'step'): void => {
+            if (form.value.genMode === mode) return
+            form.value.genMode = mode
+            buildSingle(mode === 'step', false)
+        }
+
+        const onSpeedChange = (): void => {
+            const parsedOps = Number.parseInt(form.value.opsPerStep, 10)
+            if (parsedOps > 0 && form.value.opsPerStep !== lastAutoOpsPerStep) customOpsPerStep = true
+            normalizeSpeedInputs()
+        }
+
+        const onParamsChange = (resetCamera = false): void => {
+            if (form.value.viewMode === 'gallery') return
+            buildSingle(form.value.genMode === 'step', resetCamera)
         }
 
         const onSwitchViewMode = (mode: 'single' | 'gallery'): void => {
             if (form.value.viewMode === mode) return
             form.value.viewMode = mode
             if (mode === 'gallery') buildGallery()
-            else buildSingle(findPrefabSpecByRecipe(form.value.recipe) !== undefined)
+            else buildSingle(form.value.genMode === 'step', true)
         }
 
         const onSelectPack = (packId: string): void => {
@@ -423,12 +586,10 @@ export const terrainModule: ShowcaseModule = {
             if (form.value.viewMode === 'gallery') buildGallery()
         }
 
-        selectRecipe(form.value.recipe, false)
+        selectTarget('building', 'house')
 
         const panelHandle = mountVue(TerrainPanel, {
-            generators: TERRAIN_GENERATORS.map(id => ({id, labelKey: GENERATOR_LABELS[id]})),
-            activeGenerator,
-            recipes: BUILDING_RECIPE_IDS.map(id => ({id, labelKey: RECIPE_LABELS[id]})),
+            targetsByCategory,
             packs: PREFAB_PACKS.map(p => ({
                 id: p.id,
                 titleKey: p.titleKey as StringLocaleKey,
@@ -441,13 +602,21 @@ export const terrainModule: ShowcaseModule = {
             form: form.value,
             onSwitchViewMode,
             onSelectPack,
-            onSelectGenerator: applyGenerator,
-            onSelectRecipe: (recipe: string) => selectRecipe(recipe, findPrefabSpecByRecipe(recipe) !== undefined),
-            onSpawnImmediate: () => regenerate(true),
-            onRegenerate: () => regenerate(false),
+            onSelectCategory,
+            onSelectTarget: selectTarget,
+            onSwitchGenMode,
+            onSpeedChange,
+            onParamsChange,
+            onRegenerate: () => {
+                if (form.value.viewMode === 'gallery') buildGallery()
+                else buildSingle(form.value.genMode === 'step')
+            },
             onStep: applyBatch,
             onPlay: () => {
-                if (form.value.cursor >= ops.length) buildSingle(false)
+                if (activeStream === undefined || form.value.cursor >= activeStream.total) {
+                    buildSingle(true)
+                    return
+                }
                 form.value.playing = !form.value.playing
             },
             onToggleOverlays: rebuildOverlays,
@@ -482,16 +651,24 @@ export const terrainModule: ShowcaseModule = {
             onFocus: id => {
                 if (id === null) return
                 const entry = overlayEntries.find(e => e.worldId === id)
-                if (entry !== undefined) form.value.recipe = entry.recipeId
+                if (entry !== undefined) {
+                    form.value.category = 'prefab'
+                    form.value.targetId = entry.recipeId
+                }
             },
         })
 
         const updater = (dt: number): void => {
             if (form.value.playing) {
-                stepTimer += dt
-                while (form.value.playing && stepTimer >= BUILDING_STEP_INTERVAL) {
-                    stepTimer -= BUILDING_STEP_INTERVAL
+                const stepsPerSec = Math.max(0.1, Number.parseFloat(form.value.stepsPerSec) || BUILDING_DEFAULT_STEPS_PER_SEC)
+                const interval = 1 / stepsPerSec
+                const maxStepsThisFrame = Math.max(1, Math.ceil(stepsPerSec * 0.1))
+                stepTimer += Math.min(dt, 0.1)
+                let executed = 0
+                while (form.value.playing && stepTimer >= interval && executed < maxStepsThisFrame) {
+                    stepTimer -= interval
                     applyBatch()
+                    executed++
                 }
             } else {
                 stepTimer = 0

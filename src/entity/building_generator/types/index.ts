@@ -217,7 +217,7 @@ export interface BlockPick {
 }
 
 export interface BuildingGeneratorContext extends EntityInfoSource {
-    add: (config: BuildingConfig, x: number, y: number, z: number, yawQuarter?: number) => BuildingWorld
+    add: (config: BuildingConfig, x: number, y: number, z: number, yawQuarter?: number, skipGenerate?: boolean) => BuildingWorld
     /** 在指定世界写入声明式结构原语（不发送独立实体） */
     stampStructure: (id: number, spec: BuildingStructureSpec) => void
     /** 按配方返回世界局部连接锚点 */
@@ -257,6 +257,8 @@ export interface BuildingGeneratorContext extends EntityInfoSource {
         x: number, y: number, z: number,
         yawQuarter: number,
     ) => void
+    /** 批量放置自由道具（仅重建一次道具网格） */
+    placeProps: (id: number, items: readonly BuildingProp[]) => void
     /** 更新指定序号的自由道具（材质 / 偏航） */
     updateProp: (id: number, index: number, partial: Partial<Pick<BuildingProp, 'material' | 'yawQuarter'>>) => void
     /** 移除指定序号的自由道具 */

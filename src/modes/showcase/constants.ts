@@ -207,30 +207,19 @@ export const PLAYER_JUMP_HEIGHT = DEFAULT_JUMP_HEIGHT
 export const PLAYER_SPAWN_Z = 3.5
 export const INTERACTABLE_RESPAWN_DELAY = 2.5
 
-// ── 复杂地形与建筑展示 ──
-
-/** 地形网格边长（格点数）与格边长（m） */
-export const TERRAIN_GRID_SIZE = 32
-export const TERRAIN_CELL_SIZE = 3
-/** 地形最低 / 最高高度（m）与摩擦 */
-export const TERRAIN_MIN_HEIGHT = 0
-export const TERRAIN_MAX_HEIGHT = 4
-export const TERRAIN_FRICTION = 0.3
-/** 默认地形生成器与可切换生成器列表 */
-export const TERRAIN_DEFAULT_GENERATOR = 'fbm'
-export const TERRAIN_GENERATORS = ['fbm', 'sine', 'steps', 'flat'] as const
+// ── 建筑与箱庭展示 ──
 
 /** 建筑摆放网格：列数与行列间距（m） */
 export const BUILDING_GRID_COLUMNS = 4
 export const BUILDING_GRID_SPACING = 18
 
-/** 地形 / 建筑展示相机默认距离（m）与目标高度（m） */
+/** 建筑与箱庭展示相机默认距离（m）与目标高度（m） */
 export const TERRAIN_CAMERA_DISTANCE = 42
 export const TERRAIN_CAMERA_TARGET_Y = 3
 
-/* 建筑生成过程单步演示 */
-export const BUILDING_STEP_INTERVAL = 0.12
+/* 建筑 / 箱庭逐步生成默认速度 */
 export const BUILDING_DEFAULT_OPS_PER_STEP = 16
+export const BUILDING_DEFAULT_STEPS_PER_SEC = 8
 
 export const INTERACTABLE_RANGE_COLOR = 0xb269ff
 

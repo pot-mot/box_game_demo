@@ -44,7 +44,16 @@ const TYPE = 'building_generator' as const
 const BADGE_LABEL = 'B'
 const BADGE_COLOR = '#4a7a5a'
 
-export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): BuildingGeneratorContext => {
+export interface BuildingGeneratorOptions {
+    /** 覆盖默认渲染距离（chunk 数），供展示模式全景预览大建筑使用 */
+    readonly renderChunkRadius?: number
+}
+
+export const setupBuildingGenerator = (
+    scene: Scene,
+    shared: SharedWorld,
+    options?: BuildingGeneratorOptions,
+): BuildingGeneratorContext => {
     const worlds: BuildingWorld[] = []
     const renderers = new Map<number, WorldMeshRenderer>()
     const colliders = new Map<number, WorldColliderManager>()
@@ -223,7 +232,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         const world: BuildingWorld = {
             id, config: {...config}, group, body, chunks, shapes, props, propGroup, dirty, colliderDirty, yawQuarter, rowText: '',
         }
-        renderers.set(id, createWorldMeshRenderer(group, chunks, dirty, shapes))
+        renderers.set(id, createWorldMeshRenderer(group, chunks, dirty, shapes, options?.renderChunkRadius))
         colliders.set(id, createWorldColliderManager(shared.world, body, chunks, shapes))
         return world
     }
@@ -240,28 +249,37 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         boundsDirty.add(world.id)
     }
 
-    const add = (config: BuildingConfig, x: number, y: number, z: number, yawQuarter = 0): BuildingWorld => {
+    const add = (
+        config: BuildingConfig,
+        x: number,
+        y: number,
+        z: number,
+        yawQuarter = 0,
+        skipGenerate = false,
+    ): BuildingWorld => {
         const world = createWorld(config, x, y, z, yawQuarter)
-        const writer: BlockWriter = {
-            set: (lx, ly, lz, material: SurfaceMaterialId, shape?: VoxelShapeCode) =>
-                writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material], shape),
-            clear: (lx, ly, lz) => writeBlock(world, lx, ly, lz, 0),
-        }
-        generateBuilding(config, writer)
-        if (config.recipe === 'stormveil_segment') {
-            for (const prop of getStormveilSegmentProps(config)) {
-                world.props.push({
-                    kind: prop.kind,
-                    material: prop.material,
-                    position: [prop.position[0], prop.position[1], prop.position[2]],
-                    yawQuarter: prop.yawQuarter,
-                })
+        if (!skipGenerate) {
+            const writer: BlockWriter = {
+                set: (lx, ly, lz, material: SurfaceMaterialId, shape?: VoxelShapeCode) =>
+                    writeBlock(world, lx, ly, lz, SURFACE_MATERIAL_INDEX[material], shape),
+                clear: (lx, ly, lz) => writeBlock(world, lx, ly, lz, 0),
             }
-            if (world.props.length > 0) rebuildPropMeshes(world)
-        }
-        for (const key of world.chunks.keys()) {
-            world.dirty.add(key)
-            world.colliderDirty.add(key)
+            generateBuilding(config, writer)
+            if (config.recipe === 'stormveil_segment') {
+                for (const prop of getStormveilSegmentProps(config)) {
+                    world.props.push({
+                        kind: prop.kind,
+                        material: prop.material,
+                        position: [prop.position[0], prop.position[1], prop.position[2]],
+                        yawQuarter: prop.yawQuarter,
+                    })
+                }
+                if (world.props.length > 0) rebuildPropMeshes(world)
+            }
+            for (const key of world.chunks.keys()) {
+                world.dirty.add(key)
+                world.colliderDirty.add(key)
+            }
         }
         worlds.push(world)
         refreshRowText(world)
@@ -534,6 +552,22 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         refreshRowText(world)
     }
 
+    const placeProps = (id: number, items: readonly BuildingProp[]): void => {
+        if (items.length === 0) return
+        const world = worlds.find(w => w.id === id)
+        if (!world) return
+        for (const item of items) {
+            world.props.push({
+                kind: item.kind,
+                material: item.material,
+                position: [item.position[0], item.position[1], item.position[2]],
+                yawQuarter: item.yawQuarter,
+            })
+        }
+        rebuildPropMeshes(world)
+        refreshRowText(world)
+    }
+
     const updateProp = (
         id: number,
         index: number,
@@ -716,6 +750,7 @@ export const setupBuildingGenerator = (scene: Scene, shared: SharedWorld): Build
         replaceMaterialInRegion,
         stampPrefab,
         placeProp,
+        placeProps,
         updateProp,
         removeProp,
         setRegionPreview,

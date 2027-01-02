@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import {computed, type Ref} from 'vue'
+import {computed} from 'vue'
 import type {StringLocaleKey} from '../../../i18n/index.ts'
 import {useI18n} from '../../../i18n/vue.ts'
+import {estimateStepGeneration, formatStepDuration} from '../building_generation_ops.ts'
+import {BUILDING_DEFAULT_OPS_PER_STEP, BUILDING_DEFAULT_STEPS_PER_SEC} from '../constants.ts'
 
-export interface TerrainGeneratorOption {
+export type TargetCategory = 'building' | 'prefab' | 'diorama'
+
+export interface TargetOption {
     readonly id: string
     readonly labelKey?: StringLocaleKey
 }
@@ -15,44 +19,71 @@ export interface PrefabPackOption {
 }
 
 const props = defineProps<{
-    readonly generators: readonly TerrainGeneratorOption[]
-    readonly activeGenerator: Ref<string>
-    readonly recipes: ReadonlyArray<{readonly id: string; readonly labelKey?: StringLocaleKey}>
+    readonly targetsByCategory: Record<TargetCategory, readonly TargetOption[]>
     readonly packs: readonly PrefabPackOption[]
     readonly onSwitchViewMode: (mode: 'single' | 'gallery') => void
     readonly onSelectPack: (packId: string) => void
-    readonly onSelectGenerator: (id: string) => void
+    readonly onSelectCategory: (category: TargetCategory) => void
+    readonly onSelectTarget: (category: TargetCategory, targetId: string) => void
+    readonly onSwitchGenMode: (mode: 'immediate' | 'step') => void
+    readonly onSpeedChange: () => void
+    readonly onParamsChange: (resetCamera?: boolean) => void
+    readonly onRegenerate: () => void
+    readonly onStep: () => void
+    readonly onPlay: () => void
+    readonly onToggleOverlays: () => void
     readonly form: {
         viewMode: 'single' | 'gallery'
+        category: TargetCategory
+        targetId: string
+        genMode: 'immediate' | 'step'
         packId: string
-        recipe: string
         seed: string
         sizeX: string
         sizeY: string
         sizeZ: string
-        ops: string
+        sizeConfigurable: boolean
+        opsPerStep: string
+        stepsPerSec: string
         playing: boolean
         cursor: number
         total: number
         showSockets: boolean
         showAnchors: boolean
     }
-    readonly onSelectRecipe: (recipe: string) => void
-    readonly onSpawnImmediate: () => void
-    readonly onRegenerate: () => void
-    readonly onStep: () => void
-    readonly onPlay: () => void
-    readonly onToggleOverlays: () => void
 }>()
 
 const form = props.form
-const fields = ['seed', 'sizeX', 'sizeY', 'sizeZ', 'ops'] as const
-const labels = ['showcase.terrain.seed', 'panel.x', 'panel.y', 'panel.z', 'showcase.terrain.ops_per_step'] as const
 const {t} = useI18n()
+
+const categories: ReadonlyArray<{readonly id: TargetCategory; readonly labelKey: StringLocaleKey}> = [
+    {id: 'building', labelKey: 'showcase.terrain.cat_building'},
+    {id: 'prefab', labelKey: 'showcase.terrain.cat_prefab'},
+    {id: 'diorama', labelKey: 'showcase.terrain.cat_diorama'},
+]
+
+const sizeFields = [
+    {key: 'sizeX', id: 'showcase-terrain-size-x', labelKey: 'panel.x'},
+    {key: 'sizeY', id: 'showcase-terrain-size-y', labelKey: 'panel.y'},
+    {key: 'sizeZ', id: 'showcase-terrain-size-z', labelKey: 'panel.z'},
+] as const
+
+const activeTargets = computed(() => props.targetsByCategory[form.category])
 
 const activePack = computed(() =>
     props.packs.find(p => p.id === form.packId) ?? props.packs[0],
 )
+
+const durationLabel = computed(() => {
+    const opsPerStep = Math.max(1, Number.parseInt(form.opsPerStep, 10) || BUILDING_DEFAULT_OPS_PER_STEP)
+    const stepsPerSec = Math.max(0.1, Number.parseFloat(form.stepsPerSec) || BUILDING_DEFAULT_STEPS_PER_SEC)
+    const estimate = estimateStepGeneration(form.total, opsPerStep, stepsPerSec)
+    const formatted = formatStepDuration(estimate.totalSeconds, {
+        seconds: t('showcase.terrain.unit_sec'),
+        minutes: t('showcase.terrain.unit_min'),
+    })
+    return t({key: 'showcase.terrain.duration', args: [formatted]})
+})
 
 const blurTarget = (e: MouseEvent): void => {
     ;(e.currentTarget as HTMLElement | null)?.blur()
@@ -89,48 +120,138 @@ const blurTarget = (e: MouseEvent): void => {
             </button>
         </div>
 
-        <div class="sch-ter-section">
-            {{ t('showcase.terrain.generator') }}
-        </div>
-        <div class="sch-ter-tabs">
-            <button
-                v-for="gen in props.generators"
-                :key="gen.id"
-                type="button"
-                class="sch-ter-tab"
-                :class="{active: props.activeGenerator.value === gen.id}"
-                @click="props.onSelectGenerator(gen.id); blurTarget($event)"
-            >
-                {{ gen.labelKey !== undefined ? t(gen.labelKey) : gen.id }}
-            </button>
-        </div>
-
         <template v-if="form.viewMode === 'single'">
-            <div class="sch-ter-section">{{ t('showcase.terrain.building') }}</div>
-            <select id="showcase-terrain-recipe" v-model="form.recipe" class="dc-select" @change="props.onSelectRecipe(form.recipe)">
-                <option v-for="spec in props.recipes" :key="spec.id" :value="spec.id">
+            <div class="sch-ter-section">{{ t('showcase.terrain.target') }}</div>
+            <div class="sch-ter-tabs">
+                <button
+                    v-for="cat in categories"
+                    :key="cat.id"
+                    :id="'showcase-terrain-cat-' + cat.id"
+                    type="button"
+                    class="sch-ter-tab"
+                    :class="{active: form.category === cat.id}"
+                    @click="props.onSelectCategory(cat.id); blurTarget($event)"
+                >
+                    {{ t(cat.labelKey) }}
+                </button>
+            </div>
+            <select
+                id="showcase-terrain-recipe"
+                v-model="form.targetId"
+                class="dc-select sch-ter-select"
+                @change="props.onSelectTarget(form.category, form.targetId)"
+            >
+                <option v-for="spec in activeTargets" :key="spec.id" :value="spec.id">
                     {{ spec.labelKey !== undefined ? t(spec.labelKey) : spec.id }}
                 </option>
             </select>
-            <label v-for="(key, i) in fields" :key="key" class="dc-label">
-                {{ t(labels[i]!) }}
-                <input
-                    :id="'showcase-terrain-' + key.replace('size', 'size-').toLowerCase()"
-                    class="dc-input sch-ter-input"
-                    type="number"
-                    :value="form[key]"
-                    @input="form[key] = ($event.target as HTMLInputElement).value"
-                />
-            </label>
+
+            <div class="sch-ter-section">{{ t('showcase.terrain.gen_mode') }}</div>
             <div class="sch-ter-tabs">
-                <button class="sch-ter-btn" @click="props.onSpawnImmediate(); blurTarget($event)">{{ t('showcase.terrain.spawn_now') }}</button>
-                <button class="sch-ter-btn" @click="props.onRegenerate(); blurTarget($event)">{{ t('showcase.terrain.regenerate') }}</button>
-                <button class="sch-ter-btn" :disabled="form.playing || form.cursor >= form.total" @click="props.onStep(); blurTarget($event)">{{ t('showcase.terrain.step') }}</button>
-                <button class="sch-ter-btn" :disabled="!form.total" @click="props.onPlay(); blurTarget($event)">
-                    {{ t(form.playing ? 'showcase.terrain.pause' : form.cursor >= form.total ? 'showcase.terrain.reset' : 'showcase.terrain.play') }}
+                <button
+                    id="showcase-terrain-gen-immediate"
+                    type="button"
+                    class="sch-ter-tab"
+                    :class="{active: form.genMode === 'immediate'}"
+                    @click="props.onSwitchGenMode('immediate'); blurTarget($event)"
+                >
+                    {{ t('showcase.terrain.mode_immediate') }}
+                </button>
+                <button
+                    id="showcase-terrain-gen-step"
+                    type="button"
+                    class="sch-ter-tab"
+                    :class="{active: form.genMode === 'step'}"
+                    @click="props.onSwitchGenMode('step'); blurTarget($event)"
+                >
+                    {{ t('showcase.terrain.mode_step') }}
                 </button>
             </div>
-            <div class="sch-ter-progress">{{ t({key: 'showcase.terrain.progress', args: [String(form.cursor), String(form.total)]}) }}</div>
+
+            <label class="dc-row dc-label sch-ter-field">
+                {{ t('showcase.terrain.seed') }}
+                <input
+                    id="showcase-terrain-seed"
+                    class="dc-input sch-ter-input"
+                    type="number"
+                    :value="form.seed"
+                    @input="form.seed = ($event.target as HTMLInputElement).value"
+                    @change="props.onParamsChange()"
+                />
+            </label>
+
+            <template v-if="form.sizeConfigurable">
+                <label v-for="field in sizeFields" :key="field.key" class="dc-row dc-label sch-ter-field">
+                    {{ t(field.labelKey) }}
+                    <input
+                        :id="field.id"
+                        class="dc-input sch-ter-input"
+                        type="number"
+                        min="1"
+                        :value="form[field.key]"
+                        @input="form[field.key] = ($event.target as HTMLInputElement).value"
+                        @change="props.onParamsChange(true)"
+                    />
+                </label>
+            </template>
+
+            <template v-if="form.genMode === 'step'">
+                <label class="dc-row dc-label sch-ter-field">
+                    {{ t('showcase.terrain.ops_per_step') }}
+                    <input
+                        id="showcase-terrain-ops"
+                        class="dc-input sch-ter-input"
+                        type="number"
+                        min="1"
+                        step="1"
+                        :value="form.opsPerStep"
+                        @input="form.opsPerStep = ($event.target as HTMLInputElement).value"
+                        @change="props.onSpeedChange()"
+                    />
+                </label>
+                <label class="dc-row dc-label sch-ter-field">
+                    {{ t('showcase.terrain.steps_per_sec') }}
+                    <input
+                        id="showcase-terrain-rate"
+                        class="dc-input sch-ter-input"
+                        type="number"
+                        min="0.1"
+                        step="any"
+                        :value="form.stepsPerSec"
+                        @input="form.stepsPerSec = ($event.target as HTMLInputElement).value"
+                        @change="props.onSpeedChange()"
+                    />
+                </label>
+                <div class="sch-ter-tabs">
+                    <button
+                        class="sch-ter-btn"
+                        :disabled="form.playing || form.cursor >= form.total"
+                        @click="props.onStep(); blurTarget($event)"
+                    >
+                        {{ t('showcase.terrain.step') }}
+                    </button>
+                    <button
+                        class="sch-ter-btn"
+                        :disabled="!form.total"
+                        @click="props.onPlay(); blurTarget($event)"
+                    >
+                        {{ t(form.playing ? 'showcase.terrain.pause' : form.cursor >= form.total ? 'showcase.terrain.reset' : 'showcase.terrain.play') }}
+                    </button>
+                </div>
+                <div class="sch-ter-progress">
+                    {{ t({key: 'showcase.terrain.progress', args: [String(form.cursor), String(form.total)]}) }}
+                </div>
+                <div class="sch-ter-progress">
+                    {{ durationLabel }}
+                </div>
+            </template>
+            <template v-else>
+                <div class="sch-ter-tabs">
+                    <button class="sch-ter-btn" @click="props.onRegenerate(); blurTarget($event)">
+                        {{ t('showcase.terrain.rebuild') }}
+                    </button>
+                </div>
+            </template>
         </template>
 
         <template v-else>
@@ -153,8 +274,8 @@ const blurTarget = (e: MouseEvent): void => {
                     :key="spec.recipeId"
                     type="button"
                     class="sch-ter-tab sch-ter-pack-item"
-                    :class="{active: form.recipe === spec.recipeId}"
-                    @click="props.onSelectRecipe(spec.recipeId); blurTarget($event)"
+                    :class="{active: form.category === 'prefab' && form.targetId === spec.recipeId}"
+                    @click="props.onSelectTarget('prefab', spec.recipeId); blurTarget($event)"
                 >
                     {{ t(spec.labelKey) }}
                 </button>
@@ -212,6 +333,15 @@ const blurTarget = (e: MouseEvent): void => {
     gap: var(--dc-space-1);
 }
 
+.sch-ter-select {
+    width: 100%;
+    margin-top: var(--dc-space-1);
+}
+
+.sch-ter-field {
+    justify-content: space-between;
+}
+
 .sch-ter-tab {
     background: var(--dc-bg-3);
     color: var(--dc-text-dim);
@@ -252,7 +382,14 @@ const blurTarget = (e: MouseEvent): void => {
 }
 
 .sch-ter-input {
-    width: 50%;
+    width: 7.5rem;
+    flex: none;
+}
+
+.sch-ter-progress {
+    color: var(--dc-text-dim);
+    font-size: var(--dc-fs-12);
+    margin-top: var(--dc-space-1);
 }
 
 .sch-ter-pack-list {
@@ -279,6 +416,8 @@ const blurTarget = (e: MouseEvent): void => {
 }
 
 .sch-ter-check {
+    display: flex;
+    align-items: center;
     justify-content: flex-start;
     gap: var(--dc-space-2);
     font-size: var(--dc-fs-12);

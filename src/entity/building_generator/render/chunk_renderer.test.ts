@@ -61,4 +61,35 @@ describe('chunk_renderer 全细节绘制与距离卸载', () => {
 
         renderer.dispose()
     })
+
+    it('超预算标脏时保留旧网格，分帧双缓冲替换不消失', () => {
+        const chunks: ChunkStore = new Map()
+        for (let cx = 0; cx < 4; cx++) {
+            setBlock(chunks, cx * 16, 0, 0, SURFACE_MATERIAL_INDEX.rock)
+        }
+        const dirty = new Set<string>(chunks.keys())
+        const group = new Group()
+        const renderer = createWorldMeshRenderer(group, chunks, dirty)
+
+        /* 分两帧构建完 4 个初始 chunk */
+        renderer.update(new Vector3(0, 1, 0))
+        renderer.update(new Vector3(0, 1, 0))
+        expect(group.children.length).toBe(4)
+        const oldMeshes = new Set(group.children)
+
+        /* 同帧将 4 个 chunk 全部标脏：第 1 帧只替换 2 个，其余 2 个保留旧网格不消失 */
+        for (const key of chunks.keys()) dirty.add(key)
+        renderer.update(new Vector3(0, 1, 0))
+        expect(group.children.length).toBe(4)
+        const replacedAfterFrame1 = group.children.filter(m => !oldMeshes.has(m)).length
+        expect(replacedAfterFrame1).toBe(2)
+
+        /* 第 2 帧完成剩余 2 个替换 */
+        renderer.update(new Vector3(0, 1, 0))
+        expect(group.children.length).toBe(4)
+        const replacedAfterFrame2 = group.children.filter(m => !oldMeshes.has(m)).length
+        expect(replacedAfterFrame2).toBe(4)
+
+        renderer.dispose()
+    })
 })

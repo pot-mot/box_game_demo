@@ -135,17 +135,24 @@ export type ShowcaseLocale = {
     'showcase.debug.skeleton_bones': string
     'showcase.debug.ground_normals': string
 
-    /* ── 复杂地形与建筑 ── */
+    /* ── 建筑与箱庭 ── */
     'showcase.terrain.title': string
     'showcase.terrain.subtitle': string
-    'showcase.terrain.generator': string
-    'showcase.terrain.reseed': string
-    'showcase.terrain.recipes': string
-    'showcase.terrain.building': string
+    'showcase.terrain.target': string
+    'showcase.terrain.cat_building': string
+    'showcase.terrain.cat_prefab': string
+    'showcase.terrain.cat_diorama': string
+    'showcase.terrain.gen_mode': string
+    'showcase.terrain.mode_immediate': string
+    'showcase.terrain.mode_step': string
     'showcase.terrain.seed': string
     'showcase.terrain.size': string
     'showcase.terrain.ops_per_step': string
-    'showcase.terrain.regenerate': string
+    'showcase.terrain.steps_per_sec': string
+    'showcase.terrain.duration': (time: string) => string
+    'showcase.terrain.unit_sec': string
+    'showcase.terrain.unit_min': string
+    'showcase.terrain.rebuild': string
     'showcase.terrain.step': string
     'showcase.terrain.play': string
     'showcase.terrain.pause': string
@@ -153,7 +160,6 @@ export type ShowcaseLocale = {
     'showcase.terrain.progress': (done: string, total: string) => string
     'showcase.terrain.mode_single': string
     'showcase.terrain.mode_gallery': string
-    'showcase.terrain.spawn_now': string
     'showcase.terrain.prefab_pack': string
 
     /* ── 交互物交互效果 ── */
@@ -208,8 +214,8 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.module.actions.title': '模型与动作',
     'showcase.module.actions.desc': '全武器模组阵列 / 单体聚焦 / 装备配置 / 地面倾角 / 逐帧预览与骨骼动画',
     'showcase.tab.form': '体形',
-    'showcase.module.terrain.title': '复杂地形、建筑与预制体',
-    'showcase.module.terrain.desc': 'FBM 起伏地形 + 全建筑配方与模块化预制结构（支持单独生成、逐块回放与风格图鉴全景）',
+    'showcase.module.terrain.title': '建筑与箱庭',
+    'showcase.module.terrain.desc': '全建筑配方、模块化预制体与完整箱庭（支持立即/逐步生成、双维调速与风格图鉴全景）',
     'showcase.module.interactables.title': '交互物',
     'showcase.module.interactables.desc': '全套交互物：门 / 单向门 / 锁钥门与钥匙 / 常规梯与踢落梯 / 闸门 / 升降梯 / 开关 / 宝箱 / 传送 / 存档',
     'showcase.module.catalog.title': '全物品图鉴',
@@ -331,17 +337,24 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.debug.skeleton_bones': '骨骼段',
     'showcase.debug.ground_normals': '地面向量',
 
-    /* ── 复杂地形与建筑 ── */
-    'showcase.terrain.title': '复杂地形、建筑与预制体',
-    'showcase.terrain.subtitle': '单独生成任意建筑或预制结构（支持逐块回放），或切至图鉴总览全部风格预制包',
-    'showcase.terrain.generator': '地形生成器',
-    'showcase.terrain.reseed': '随机重建',
-    'showcase.terrain.recipes': '建筑配方',
-    'showcase.terrain.building': '建筑 / 预制体',
+    /* ── 建筑与箱庭 ── */
+    'showcase.terrain.title': '建筑与箱庭',
+    'showcase.terrain.subtitle': '按建筑、预制体或完整箱庭生成（支持立即与逐步播放），或切至图鉴总览风格预制包',
+    'showcase.terrain.target': '生成目标',
+    'showcase.terrain.cat_building': '建筑',
+    'showcase.terrain.cat_prefab': '预制体',
+    'showcase.terrain.cat_diorama': '完整箱庭',
+    'showcase.terrain.gen_mode': '生成方式',
+    'showcase.terrain.mode_immediate': '立即生成',
+    'showcase.terrain.mode_step': '逐步生成',
     'showcase.terrain.seed': '种子',
     'showcase.terrain.size': '尺寸',
-    'showcase.terrain.ops_per_step': '每步块数',
-    'showcase.terrain.regenerate': '逐块回放',
+    'showcase.terrain.ops_per_step': '每步块数 (块/步)',
+    'showcase.terrain.steps_per_sec': '每秒步数 (步/s)',
+    'showcase.terrain.duration': (time) => `预计总耗时 ${time}`,
+    'showcase.terrain.unit_sec': '秒',
+    'showcase.terrain.unit_min': '分',
+    'showcase.terrain.rebuild': '重新生成',
     'showcase.terrain.step': '单步',
     'showcase.terrain.play': '播放',
     'showcase.terrain.pause': '暂停',
@@ -349,7 +362,6 @@ export const showcaseZh: ShowcaseLocale = {
     'showcase.terrain.progress': (done, total) => `生成进度 ${done} / ${total}`,
     'showcase.terrain.mode_single': '单独生成',
     'showcase.terrain.mode_gallery': '预制体图鉴',
-    'showcase.terrain.spawn_now': '立即生成',
     'showcase.terrain.prefab_pack': '风格预制包',
 
     /* ── 交互物交互效果 ── */
@@ -406,8 +418,8 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.module.actions.title': 'Model & Actions',
     'showcase.module.actions.desc': 'Full weapon module array / focus / equipment / floor angle / frame preview & bone animation',
     'showcase.tab.form': 'Body form',
-    'showcase.module.terrain.title': 'Terrain, Buildings & Prefabs',
-    'showcase.module.terrain.desc': 'FBM rolling terrain + all building recipes & modular prefab packs (standalone spawn, step replay & pack gallery)',
+    'showcase.module.terrain.title': 'Buildings & Dioramas',
+    'showcase.module.terrain.desc': 'All building recipes, modular prefabs & full dioramas (immediate/step generation, dual-axis speed & pack gallery)',
     'showcase.module.interactables.title': 'Interactables',
     'showcase.module.interactables.desc': 'Full suite: doors / one-way / key-locked + key / ladders + kick-down / gate / elevator / switch / chest / teleport / save',
     'showcase.module.catalog.title': 'Item Codex',
@@ -529,17 +541,24 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.debug.skeleton_bones': 'Bones',
     'showcase.debug.ground_normals': 'Ground Normals',
 
-    /* ── Complex terrain & buildings ── */
-    'showcase.terrain.title': 'Terrain, Buildings & Prefabs',
-    'showcase.terrain.subtitle': 'Spawn any building or prefab standalone (with step replay), or switch to full prefab pack gallery',
-    'showcase.terrain.generator': 'Terrain generator',
-    'showcase.terrain.reseed': 'Reseed',
-    'showcase.terrain.recipes': 'Building recipes',
-    'showcase.terrain.building': 'Building / Prefab',
+    /* ── Buildings & dioramas ── */
+    'showcase.terrain.title': 'Buildings & Dioramas',
+    'showcase.terrain.subtitle': 'Generate buildings, prefabs, or full dioramas (immediate or step-by-step), or browse prefab packs',
+    'showcase.terrain.target': 'Target',
+    'showcase.terrain.cat_building': 'Buildings',
+    'showcase.terrain.cat_prefab': 'Prefabs',
+    'showcase.terrain.cat_diorama': 'Dioramas',
+    'showcase.terrain.gen_mode': 'Generation mode',
+    'showcase.terrain.mode_immediate': 'Immediate',
+    'showcase.terrain.mode_step': 'Step-by-step',
     'showcase.terrain.seed': 'Seed',
     'showcase.terrain.size': 'Size',
-    'showcase.terrain.ops_per_step': 'Blocks per step',
-    'showcase.terrain.regenerate': 'Step Replay',
+    'showcase.terrain.ops_per_step': 'Blocks / step',
+    'showcase.terrain.steps_per_sec': 'Steps / sec',
+    'showcase.terrain.duration': (time) => `Est. total ${time}`,
+    'showcase.terrain.unit_sec': 's',
+    'showcase.terrain.unit_min': 'm',
+    'showcase.terrain.rebuild': 'Regenerate',
     'showcase.terrain.step': 'Step',
     'showcase.terrain.play': 'Play',
     'showcase.terrain.pause': 'Pause',
@@ -547,7 +566,6 @@ export const showcaseEn: ShowcaseLocale = {
     'showcase.terrain.progress': (done, total) => `Progress ${done} / ${total}`,
     'showcase.terrain.mode_single': 'Standalone',
     'showcase.terrain.mode_gallery': 'Prefab Gallery',
-    'showcase.terrain.spawn_now': 'Spawn Now',
     'showcase.terrain.prefab_pack': 'Prefab Pack',
 
     /* ── Interactable effects ── */

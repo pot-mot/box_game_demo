@@ -7,14 +7,6 @@ import {
 import {chunkKey, parseChunkKey, type ChunkStore, type ShapeStore} from '../grid/block_world.ts'
 import {buildChunkMeshData, type ChunkMeshData} from './chunk_mesher.ts'
 
-/** 渲染加载距离（世界单位） */
-const RENDER_DISTANCE = RENDER_CHUNK_RADIUS * CHUNK_SIZE * VOXEL_SIZE
-/** 卸载距离（世界单位，含滞回） */
-const UNLOAD_DISTANCE = (RENDER_CHUNK_RADIUS + UNLOAD_HYSTERESIS_CHUNKS) * CHUNK_SIZE * VOXEL_SIZE
-
-const RENDER_DISTANCE_SQ = RENDER_DISTANCE * RENDER_DISTANCE
-const UNLOAD_DISTANCE_SQ = UNLOAD_DISTANCE * UNLOAD_DISTANCE
-
 /** 单个建筑世界的分块网格渲染器 */
 export interface PackedMesh {
     positions: Float32Array
@@ -79,8 +71,15 @@ export const createWorldMeshRenderer = (
     chunks: ChunkStore,
     dirty: Set<string>,
     shapes?: ShapeStore,
+    renderChunkRadius = RENDER_CHUNK_RADIUS,
 ): WorldMeshRenderer => {
+    const renderDistance = renderChunkRadius * CHUNK_SIZE * VOXEL_SIZE
+    const unloadDistance = (renderChunkRadius + UNLOAD_HYSTERESIS_CHUNKS) * CHUNK_SIZE * VOXEL_SIZE
+    const renderDistanceSq = renderDistance * renderDistance
+    const unloadDistanceSq = unloadDistance * unloadDistance
     const meshes = new Map<string, Mesh>()
+    /** 待重建但保留旧网格显示的 chunk（双缓冲替换，避免标脏瞬间整块闪烁） */
+    const stale = new Set<string>()
     /** 已知无可见面的 chunk，避免每帧重复尝试构建 */
     const emptyChunks = new Set<string>()
     /** 缓存解析后的 chunk 坐标，避免每帧重复 split 字符串 */
@@ -109,6 +108,8 @@ export const createWorldMeshRenderer = (
     const build = (key: string): void => {
         const [cx, cy, cz] = coordsOf(key)
         const data = buildChunkMeshData(chunks, cx, cy, cz, true, shapes)
+        stale.delete(key)
+        disposeMesh(key)
         if (data === undefined) {
             emptyChunks.add(key)
             return
@@ -166,23 +167,29 @@ export const createWorldMeshRenderer = (
             return
         }
         lastCameraLocal.copy(cameraLocal)
-        /* 数据变更：失效已渲染网格与空缓存，交由下方按需重建 */
+        /* 数据变更：仅标记待重建并保留旧网格，待新网格就绪后再替换销毁 */
         for (const key of dirty) {
             cancel(key)
-            disposeMesh(key)
             emptyChunks.delete(key)
+            if (chunks.has(key)) stale.add(key)
+            else {
+                stale.delete(key)
+                disposeMesh(key)
+            }
         }
         dirty.clear()
         let mounted = 0
         for (const key of pending.keys()) {
             chunkCenter(center, ...coordsOf(key))
-            if (!job || center.distanceToSquared(cameraLocal) > UNLOAD_DISTANCE_SQ) cancel(key)
+            if (!job || center.distanceToSquared(cameraLocal) > unloadDistanceSq) cancel(key)
         }
         for (const [key, data] of completed) {
             if (mounted >= MAX_CHUNK_MESH_BUILDS_PER_FRAME) break
             completed.delete(key)
+            stale.delete(key)
+            disposeMesh(key)
             chunkCenter(center, ...coordsOf(key))
-            if (center.distanceToSquared(cameraLocal) > UNLOAD_DISTANCE_SQ) continue
+            if (center.distanceToSquared(cameraLocal) > unloadDistanceSq) continue
             if (!data) emptyChunks.add(key)
             else {
                 const mesh = createChunkMesh(data)
@@ -196,19 +203,21 @@ export const createWorldMeshRenderer = (
         for (const key of meshes.keys()) {
             const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
-            if (center.distanceToSquared(cameraLocal) > UNLOAD_DISTANCE_SQ) {
+            if (center.distanceToSquared(cameraLocal) > unloadDistanceSq) {
+                stale.delete(key)
                 disposeMesh(key)
             }
         }
 
-        /* 收集渲染距离内、尚无网格的 chunk，按距离由近到远构建 */
+        /* 收集渲染距离内、尚无网格或待重建（stale）的 chunk，按距离由近到远构建 */
         const candidates: Array<{key: string; distSq: number}> = []
         for (const key of chunks.keys()) {
-            if (meshes.has(key) || emptyChunks.has(key) || pending.has(key) || completed.has(key)) continue
+            const isStale = stale.has(key)
+            if ((!isStale && (meshes.has(key) || emptyChunks.has(key))) || pending.has(key) || completed.has(key)) continue
             const [cx, cy, cz] = coordsOf(key)
             chunkCenter(center, cx, cy, cz)
             const distSq = center.distanceToSquared(cameraLocal)
-            if (distSq > RENDER_DISTANCE_SQ) continue
+            if (distSq > renderDistanceSq) continue
             candidates.push({key, distSq})
         }
         if (candidates.length === 0) {
@@ -231,6 +240,7 @@ export const createWorldMeshRenderer = (
         clear: () => {
             cancelAll()
             for (const key of Array.from(meshes.keys())) disposeMesh(key)
+            stale.clear()
             emptyChunks.clear()
             coordsCache.clear()
             dirty.clear()
@@ -240,6 +250,7 @@ export const createWorldMeshRenderer = (
         dispose: () => {
             cancelAll()
             for (const key of Array.from(meshes.keys())) disposeMesh(key)
+            stale.clear()
             coordsCache.clear()
             dirty.clear()
         },

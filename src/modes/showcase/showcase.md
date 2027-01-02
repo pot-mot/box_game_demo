@@ -41,7 +41,7 @@
 | id | 文件 | 职责与契约 |
 |---|---|---|
 | `actions` | `modules/actions.ts` | 「模型与动作」按体形列阵，聚焦后保留左上控制与右下详情，可配置装备、逐帧预览或打开骨骼动画。 |
-| `terrain` | `modules/terrain.ts` | 复用 `setupTerrain` + `setupBuildingGenerator` 展示 FBM 地形、建筑配方（`BUILDING_RECIPE_IDS`）与预制体包（`PREFAB_PACKS`）。支持 `single`（立即生成附带吸附装饰 / 逐块回放 / Socket 与锚点线框）与 `gallery`（全景陈列预制模块、15 种表面材质块与装饰道具）。 |
+| `terrain` | `modules/terrain.ts` | 「建筑与箱庭」复用 `setupBuildingGenerator` 与 `setupDioramas`，按「建筑 / 预制体 / 完整箱庭」二级分类展示；无默认地形，支持立即/逐步二选一 toggle、双维度速度（每步块数、每秒步数）、预计总耗时、Socket/锚点线框与风格预制包图鉴。 |
 | `interactables` | `modules/interactables.ts` | 复用生产 `InteractableContext` + `ItemEntityContext` + `CharacterEntitySystem`，展示全套交互物（存档点 / 双传送点 / 开关闸门 / 单双开门 / 升降梯 / 单向捷径门 / 锁钥门与钥匙 / 宝箱 / 可破坏木箱 / 常规梯与可踢落捷径梯）。支持 `K` 击杀回存档点重生、点击聚焦呼吸环（不触发激活）。 |
 | `catalog` | `modules/catalog.ts` | 按 `ITEM_DEFS` 分类筛选，正方形格子复用背包物品图标，切换分类保留已绘制的格子。点击格子在物品列表左侧浮出背包共用的详情弹窗，显示占格形状和格数。取景只扣除列表占用的宽度，弹窗开关不改变镜头、视口中心或列表位置。左上角可切换已注册体形，保留所选物品、清除试装。角色和物品按原始尺寸并排对照，试装与背包共用槽位适配规则。区域方块使用预设颜色，不采样折射缓冲。 |
 | `inventory` | `modules/inventory.ts` | 使用本场景玩家 HUD 的快捷栏挂载点，复用 play 背包、双栏容器与装备预览面板（`createShowcaseInventory` 按体形筛选并自动寻位），装备变化即时同步预览与场景玩家。支持体形切换（各体形独立保留本次背包）、刷新散落物（保留玩家主动丢弃物）、开箱与尺寸/肢体开关配置（仅本次展示生效）。 |
